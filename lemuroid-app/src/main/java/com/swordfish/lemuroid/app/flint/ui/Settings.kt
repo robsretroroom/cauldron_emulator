@@ -47,7 +47,7 @@ fun SettingsScreen(
     startTab: Int,
 ) {
     var tab by remember { mutableIntStateOf(startTab.coerceIn(0, tabNames.size - 1)) }
-    val changed = { SettingsVersion.value++ }
+    val changed: () -> Unit = { SettingsVersion.value++ }
     PadEffect(enabled = st.dialog == null) {
         when (it) {
             Pad.L1 -> tab = (tab - 1 + tabNames.size) % tabNames.size
