@@ -58,16 +58,20 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-mdpi", application = android.app.Application::class)
 class ScreensTest {
-    @get:Rule val rule = createComposeRule()
+    // the release build has no test manifest, so the empty activity the compose rule opens is registered first
+    @get:Rule(order = 0)
+    val register =
+        object : org.junit.rules.TestWatcher() {
+            override fun starting(description: org.junit.runner.Description) {
+                val app = org.robolectric.RuntimeEnvironment.getApplication()
+                org.robolectric.Shadows.shadowOf(app.packageManager).addActivityIfNotPresent(
+                    android.content.ComponentName(app, androidx.activity.ComponentActivity::class.java),
+                )
+            }
+        }
 
-    // the release build has no test manifest, so the empty activity the compose rule opens is registered here
-    @org.junit.Before
-    fun registerActivity() {
-        val app = org.robolectric.RuntimeEnvironment.getApplication()
-        org.robolectric.Shadows.shadowOf(app.packageManager).addActivityIfNotPresent(
-            android.content.ComponentName(app, androidx.activity.ComponentActivity::class.java),
-        )
-    }
+    @get:Rule(order = 1)
+    val rule = createComposeRule()
 
     private fun shot(name: String) = rule.onRoot().captureRoboImage("build/screens/$name.png")
 
