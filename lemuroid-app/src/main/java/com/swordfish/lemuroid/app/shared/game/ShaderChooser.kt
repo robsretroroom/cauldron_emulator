@@ -65,6 +65,9 @@ object ShaderChooser {
             SystemID.WS -> ShaderConfig.LCD
             SystemID.WSC -> ShaderConfig.LCD
             SystemID.NINTENDO_3DS -> ShaderConfig.LCD
+            SystemID.SEGA32X -> ShaderConfig.CRT
+            SystemID.SATURN -> ShaderConfig.CRT
+            SystemID.DREAMCAST -> ShaderConfig.CRT
         }
     }
 
@@ -288,6 +291,9 @@ object ShaderChooser {
             SystemID.WS -> upscale16BitsMobile
             SystemID.WSC -> upscale16BitsMobile
             SystemID.NINTENDO_3DS -> modern
+            SystemID.SEGA32X -> upscale16Bits
+            SystemID.SATURN -> upscale32Bits
+            SystemID.DREAMCAST -> modern
         }
     }
 }

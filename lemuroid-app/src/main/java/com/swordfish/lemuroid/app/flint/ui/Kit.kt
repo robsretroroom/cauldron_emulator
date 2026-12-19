@@ -1,0 +1,639 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
+package com.swordfish.lemuroid.app.flint.ui
+
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.swordfish.lemuroid.app.flint.FlintPrefs
+import com.swordfish.lemuroid.app.flint.InputBus
+import com.swordfish.lemuroid.app.flint.LongPress
+import com.swordfish.lemuroid.app.flint.Pad
+import kotlinx.coroutines.delay
+import java.util.Date
+
+/** Hearth's palette, so Flint and Hearth look like one family. */
+class Pal(
+    val bg: Color,
+    val surface: Color,
+    val surface2: Color,
+    val text: Color,
+    val sub: Color,
+    val line: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val dark: Boolean,
+    val btn: Color,
+)
+
+val accentNames = listOf("Amber", "Mint", "Blue", "Violet", "Pink", "Red", "Orange", "Yellow", "Lime", "Cyan", "Grey")
+val accentColors =
+    listOf(
+        Color(0xFFFFB454), Color(0xFF7CE0C3), Color(0xFF6AA9FF), Color(0xFFA58BFF), Color(0xFFFF7EB6), Color(0xFFFF6B6B),
+        Color(0xFFFFA24D), Color(0xFFF2D14B), Color(0xFFA6E05A), Color(0xFF4DD6E8), Color(0xFFC8CDD6),
+    )
+val Danger = Color(0xFFD93B3B)
+
+fun palette(
+    theme: Int,
+    accent: Int,
+): Pal {
+    val base = accentColors[accent.coerceIn(0, accentColors.size - 1)]
+    return when (theme) {
+        FlintPrefs.THEME_LIGHT ->
+            Pal(
+                Color(0xFFF4F1EA), Color(0xFFFFFFFF), Color(0xFFDDD8CB), Color(0xFF1B1C1F), Color(0xFF6A6D74),
+                Color(0x22000000), lerp(base, Color.Black, 0.22f), Color(0xFF1B1409), false, Color(0xFFDDD8CB),
+            )
+        FlintPrefs.THEME_AMOLED ->
+            Pal(
+                Color(0xFF000000), Color(0xFF0B0C0E), Color(0xFF16181C), Color(0xFFF2F3F5), Color(0xFF8D919A),
+                Color(0x22FFFFFF), base, Color(0xFF101114), true, Color(0xFF16181C),
+            )
+        else ->
+            Pal(
+                Color(0xFF14161B), Color(0xFF1D2026), Color(0xFF2A2E36), Color(0xFFF2F3F5), Color(0xFF9AA0AA),
+                Color(0x22FFFFFF), base, Color(0xFF101114), true, Color(0xFF2A2E36),
+            )
+    }
+}
+
+val LocalPal = staticCompositionLocalOf { palette(FlintPrefs.THEME_DARK, 0) }
+
+/** True on narrow screens (a phone held upright). Layouts stack instead of sitting side by side. */
+val LocalCompact = staticCompositionLocalOf { false }
+
+/** An on-screen back button for touch use. Null when there is nothing to go back to. */
+val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/** Bumped when a setting that changes the look is saved, so the theme is read again. */
+object ThemeVersion {
+    var value by mutableIntStateOf(0)
+}
+
+@Composable
+fun FlintTheme(content: @Composable () -> Unit) {
+    val ctx = LocalContext.current
+    val version = ThemeVersion.value
+    val pal = remember(version) { palette(FlintPrefs.theme(ctx), FlintPrefs.accent(ctx)) }
+    val scheme =
+        if (pal.dark) {
+            darkColorScheme(primary = pal.accent, onPrimary = pal.onAccent, background = pal.bg, surface = pal.surface, onSurface = pal.text, onBackground = pal.text)
+        } else {
+            lightColorScheme(primary = pal.accent, onPrimary = pal.onAccent, background = pal.bg, surface = pal.surface, onSurface = pal.text, onBackground = pal.text)
+        }
+    MaterialTheme(colorScheme = scheme) {
+        CompositionLocalProvider(LocalPal provides pal) { content() }
+    }
+}
+
+private val tightStyle =
+    TextStyle(
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+    )
+
+@Composable
+fun Label(
+    text: String,
+    modifier: Modifier = Modifier,
+    size: Int = 16,
+    color: Color? = null,
+    weight: FontWeight = FontWeight.Normal,
+    maxLines: Int = 1,
+) {
+    Text(
+        text,
+        modifier = modifier,
+        color = color ?: LocalPal.current.text,
+        fontSize = size.sp,
+        fontWeight = weight,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+fun SubLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    size: Int = 14,
+    maxLines: Int = 2,
+) = Label(text, modifier, size, LocalPal.current.sub, maxLines = maxLines)
+
+/** A soft drop shadow that follows [shape]. Dark themes get a stronger one. */
+@Composable
+fun Modifier.lift(
+    elevation: Dp,
+    shape: Shape,
+    tint: Color = Color.Black,
+): Modifier {
+    if (elevation <= 0.dp) return this
+    val e = if (LocalPal.current.dark) elevation * 1.6f else elevation
+    return this.shadow(e, shape, clip = false, ambientColor = tint, spotColor = tint)
+}
+
+/** The one building block for everything that can be focused with a controller. */
+@Composable
+fun FocusBox(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(12.dp),
+    background: Color? = null,
+    onFocus: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    elevate: Boolean = true,
+    focusRequester: FocusRequester? = null,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val p = LocalPal.current
+    var focused by remember { mutableStateOf(false) }
+    val own = focusRequester ?: remember { FocusRequester() }
+    val scale by animateFloatAsState(if (focused) 1.03f else 1f, tween(120), label = "focusScale")
+    val keepFill = background == p.accent || background == Danger
+    val rest = background ?: Color.Transparent
+    val raised = elevate && background != null && background != Color.Transparent
+    val elev by animateDpAsState(if (!elevate) 0.dp else if (focused) 4.dp else if (raised) 3.dp else 0.dp, tween(120), label = "focusLift")
+    val longClick by rememberUpdatedState(onLongClick)
+    SideEffect { if (focused) LongPress.current = longClick }
+    Box(
+        modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .lift(elev, shape, if (focused && elevate) p.accent.copy(alpha = 0.45f) else Color.Black)
+            .clip(shape)
+            .background(if (focused && !keepFill) p.surface2 else rest, shape)
+            .then(if (focused) Modifier.border(2.dp, if (keepFill) p.text else p.accent, shape) else Modifier)
+            .focusRequester(own)
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) {
+                    LongPress.current = longClick
+                    onFocus?.invoke()
+                }
+            }
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+        content = content,
+    )
+}
+
+enum class BtnKind { Normal, Primary, Danger }
+
+/** The one button of the app. Always a full pill: with only an icon it is a circle. */
+@Composable
+fun HButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    label: String? = null,
+    kind: BtnKind = BtnKind.Normal,
+    size: Dp = 40.dp,
+    enabled: Boolean = true,
+    focusRequester: FocusRequester? = null,
+    onFocus: (() -> Unit)? = null,
+) {
+    val p = LocalPal.current
+    val fill =
+        when (kind) {
+            BtnKind.Primary -> p.accent
+            BtnKind.Danger -> Danger
+            else -> p.btn
+        }
+    val fg =
+        when (kind) {
+            BtnKind.Primary -> p.onAccent
+            BtnKind.Danger -> Color.White
+            else -> p.text
+        }
+    val iconOnly = label == null
+    val sizeMod = if (iconOnly) Modifier.size(size) else Modifier.heightIn(min = size)
+    FocusBox(
+        if (enabled) onClick else ({}),
+        modifier.then(sizeMod).then(if (enabled) Modifier else Modifier.alpha(0.4f)),
+        RoundedCornerShape(50),
+        background = fill,
+        focusRequester = focusRequester,
+        onFocus = onFocus,
+    ) {
+        Row(
+            Modifier.align(Alignment.Center).padding(horizontal = if (iconOnly) 0.dp else 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (icon != null) Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(20.dp))
+            if (label != null) Label(label, size = 15, color = fg, weight = FontWeight.Medium)
+        }
+    }
+}
+
+@Composable
+fun SettingRow(
+    title: String,
+    sub: String? = null,
+    value: String? = null,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    focusRequester: FocusRequester? = null,
+    onFocus: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    val p = LocalPal.current
+    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), background = p.surface, elevate = false, focusRequester = focusRequester, onFocus = onFocus) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                Icon(icon, null, tint = p.accent, modifier = Modifier.size(22.dp))
+                Spacer(Modifier.width(14.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Label(title, size = 16, weight = FontWeight.Medium)
+                if (sub != null) SubLabel(sub, size = 13)
+            }
+            if (value != null) {
+                Spacer(Modifier.width(12.dp))
+                Label(value, size = 15, color = p.accent, maxLines = 1)
+            }
+            if (trailing != null) {
+                Spacer(Modifier.width(12.dp))
+                trailing()
+            }
+        }
+    }
+}
+
+@Composable
+fun Switch(checked: Boolean) {
+    val p = LocalPal.current
+    Box(
+        Modifier.size(width = 44.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(if (checked) p.accent else p.line),
+        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        Box(Modifier.padding(3.dp).size(18.dp).clip(CircleShape).background(if (checked) p.onAccent else p.sub))
+    }
+}
+
+@Composable
+fun ToggleRow(
+    title: String,
+    sub: String? = null,
+    checked: Boolean,
+    focusRequester: FocusRequester? = null,
+    onChange: (Boolean) -> Unit,
+) = SettingRow(title, sub, focusRequester = focusRequester, trailing = { Switch(checked) }) { onChange(!checked) }
+
+@Composable
+fun SectionTitle(text: String) {
+    Label(text.uppercase(), Modifier.padding(start = 6.dp, top = 14.dp, bottom = 4.dp), 12, LocalPal.current.sub, FontWeight.SemiBold)
+}
+
+/** Cycles through options with A, so one row replaces a group of radio buttons. */
+@Composable
+fun ChoiceRow(
+    title: String,
+    sub: String? = null,
+    options: List<String>,
+    index: Int,
+    onChange: (Int) -> Unit,
+) {
+    SettingRow(title, sub, options.getOrElse(index) { "" }) { onChange((index + 1) % options.size) }
+}
+
+@Composable
+fun Segmented(
+    options: List<String>,
+    index: Int,
+    modifier: Modifier = Modifier,
+    onChange: (Int) -> Unit,
+) {
+    val p = LocalPal.current
+    Row(modifier.lift(2.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(p.surface).horizontalScroll(rememberScrollState()).padding(3.dp)) {
+        options.forEachIndexed { i, o ->
+            FocusBox({ onChange(i) }, Modifier.heightIn(min = 38.dp), RoundedCornerShape(50), background = if (i == index) p.accent else Color.Transparent, elevate = false) {
+                Label(o, Modifier.padding(horizontal = 16.dp, vertical = 9.dp).align(Alignment.Center), 14, if (i == index) p.onAccent else p.text)
+            }
+        }
+    }
+}
+
+@Composable
+fun Pill(
+    text: String,
+    ok: Boolean? = null,
+) {
+    val p = LocalPal.current
+    val c =
+        when (ok) {
+            true -> Color(0xFF6FD08C)
+            false -> Color(0xFFFFB454)
+            null -> p.sub
+        }
+    Box(Modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 3.dp)) {
+        Label(text, size = 13, color = c)
+    }
+}
+
+private fun padFor(key: String): Pad? =
+    when (key) {
+        "X" -> Pad.X
+        "Y" -> Pad.Y
+        "L1" -> Pad.L1
+        "R1" -> Pad.R1
+        "Start" -> Pad.START
+        "Select" -> Pad.SELECT
+        else -> null
+    }
+
+/** A round hint key. A finger can press it too: it sends the same event as the controller button. */
+@Composable
+fun HintKey(key: String) {
+    val p = LocalPal.current
+    val back = LocalBack.current
+    val pad = padFor(key)
+    val act: (() -> Unit)? =
+        when {
+            pad != null -> ({ InputBus.events.tryEmit(pad); Unit })
+            key == "B" -> back
+            else -> null
+        }
+    val shape = RoundedCornerShape(50)
+    val size = Modifier.heightIn(min = 38.dp).widthIn(min = 38.dp)
+    val glyph = @Composable { Text(key, color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = tightStyle) }
+    if (act != null) {
+        FocusBox(act, size, shape, background = p.btn) {
+            Box(Modifier.align(Alignment.Center).padding(horizontal = 8.dp)) { glyph() }
+        }
+    } else {
+        Box(size.lift(3.dp, shape).clip(shape).background(p.btn).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) { glyph() }
+    }
+}
+
+@Composable
+fun HintItems(hints: List<Pair<String, String>>) {
+    val p = LocalPal.current
+    hints.forEach { (k, v) ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            HintKey(k)
+            Text(
+                v.removePrefix("~"),
+                Modifier.padding(start = 6.dp, end = 12.dp),
+                color = p.sub,
+                fontSize = 14.sp,
+                maxLines = 1,
+                style = tightStyle,
+                textDecoration = if (v.startsWith("~")) TextDecoration.LineThrough else null,
+            )
+        }
+    }
+}
+
+@Composable
+fun HintBar(hints: List<Pair<String, String>>) {
+    if (LocalCompact.current) return
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+        HintItems(hints)
+    }
+}
+
+/** Side margin of a screen: tighter on a narrow phone. */
+@Composable
+fun sidePad(): Dp = if (LocalCompact.current) 16.dp else 28.dp
+
+/** Standard screen: title row (with a back button for touch), content, hint bar. */
+@Composable
+fun Frame(
+    title: String,
+    hints: List<Pair<String, String>>,
+    trailing: @Composable () -> Unit = {},
+    headerCenter: (@Composable () -> Unit)? = null,
+    status: Boolean = true,
+    bar: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val back = LocalBack.current
+    val side = sidePad()
+    val compact = LocalCompact.current
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
+            if (back != null) {
+                HButton(back, icon = FlintIcons.back)
+                Spacer(Modifier.width(12.dp))
+            }
+            if (headerCenter != null) {
+                Box(Modifier.weight(1f)) { headerCenter() }
+            } else {
+                Label(title, Modifier.weight(1f), 24, weight = FontWeight.SemiBold)
+            }
+            trailing()
+            if (status && !compact) {
+                Spacer(Modifier.width(16.dp))
+                StatusBar()
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+        if (bar != null) bar() else HintBar(hints)
+    }
+}
+
+/** Gives a controller something to be on as soon as a screen appears. */
+@Composable
+fun rememberAutoFocus(key: Any? = Unit): FocusRequester {
+    val fr = remember { FocusRequester() }
+    LaunchedEffect(key) {
+        delay(80)
+        runCatching { fr.requestFocus() }
+    }
+    return fr
+}
+
+/** Listens for the controller buttons that Compose does not handle (L1, R1, X, Y and so on). */
+@Composable
+fun PadEffect(
+    enabled: Boolean = true,
+    onPad: (Pad) -> Unit,
+) {
+    val handler by rememberUpdatedState(onPad)
+    val on by rememberUpdatedState(enabled)
+    LaunchedEffect(Unit) {
+        InputBus.events.collect { if (on) handler(it) }
+    }
+}
+
+@Composable
+fun StatusBar() {
+    val ctx = LocalContext.current
+    val p = LocalPal.current
+    var time by remember { mutableStateOf("") }
+    var level by remember { mutableStateOf(-1) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            time = android.text.format.DateFormat.getTimeFormat(ctx).format(Date())
+            level = batteryLevel(ctx)
+            delay(30_000)
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Label(time, size = 15)
+        if (level >= 0) {
+            BatteryIcon(level, p.text)
+            Label("$level%", size = 15)
+        }
+    }
+}
+
+@Composable
+private fun BatteryIcon(
+    level: Int,
+    color: Color,
+) {
+    val frac = (level / 100f).coerceIn(0f, 1f)
+    val fill = if (level <= 15) Color(0xFFFF6B6B) else color
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(width = 26.dp, height = 13.dp).border(1.5.dp, color, RoundedCornerShape(3.dp)).padding(2.dp)) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(fill, RoundedCornerShape(1.dp)))
+        }
+        Box(Modifier.size(width = 2.dp, height = 6.dp).background(color, RoundedCornerShape(topEnd = 1.dp, bottomEnd = 1.dp)))
+    }
+}
+
+private fun batteryLevel(ctx: Context): Int {
+    val i: Intent = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return -1
+    val l = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+    val s = i.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+    return if (l < 0 || s <= 0) -1 else l * 100 / s
+}
+
+/** The Flint mark: a chunky stone with a spark, drawn on a 48 by 48 grid. */
+@Composable
+fun FlintMark(
+    size: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val amber = Color(0xFFFFB454)
+    val shade = Color(0xFFD98A35)
+    val coral = Color(0xFFFF7A45)
+    Canvas(modifier.size(size)) {
+        val k = this.size.width / 48f
+        scale(k, k, pivot = Offset.Zero) {
+            translate(-2f, 3f) {
+                val stone =
+                    Path().apply {
+                        moveTo(9f, 31f)
+                        lineTo(13.5f, 18.5f)
+                        lineTo(24f, 12f)
+                        lineTo(34.5f, 15f)
+                        lineTo(39.5f, 27f)
+                        lineTo(33f, 36.5f)
+                        lineTo(18.5f, 38.5f)
+                        close()
+                    }
+                drawPath(stone, amber)
+                val facet =
+                    Path().apply {
+                        moveTo(24f, 12f)
+                        lineTo(34.5f, 15f)
+                        lineTo(39.5f, 27f)
+                        lineTo(28f, 21f)
+                        close()
+                    }
+                drawPath(facet, shade)
+                val cx = 38.5f
+                val cy = 9.5f
+                val r = 6.5f
+                val q = r * 0.24f
+                val star =
+                    Path().apply {
+                        moveTo(cx, cy - r)
+                        lineTo(cx + q, cy - q)
+                        lineTo(cx + r, cy)
+                        lineTo(cx + q, cy + q)
+                        lineTo(cx, cy + r)
+                        lineTo(cx - q, cy + q)
+                        lineTo(cx - r, cy)
+                        lineTo(cx - q, cy - q)
+                        close()
+                    }
+                drawPath(star, coral)
+                drawCircle(coral, 1.2f, Offset(43f, 16f))
+                drawCircle(coral, 1f, Offset(31.5f, 5f))
+            }
+        }
+    }
+}

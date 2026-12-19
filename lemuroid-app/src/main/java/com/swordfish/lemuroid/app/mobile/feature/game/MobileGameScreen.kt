@@ -170,7 +170,15 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         touchControlsVisibleState.value
 
                 if (isVisible) {
-                    CompositionLocalProvider(LocalLemuroidPadTheme provides LemuroidPadTheme()) {
+                    CompositionLocalProvider(
+                        LocalLemuroidPadTheme provides
+                            LemuroidPadTheme(
+                                com.swordfish.lemuroid.app.flint.ui.palette(
+                                    com.swordfish.lemuroid.app.flint.FlintPrefs.theme(androidx.compose.ui.platform.LocalContext.current),
+                                    com.swordfish.lemuroid.app.flint.FlintPrefs.accent(androidx.compose.ui.platform.LocalContext.current),
+                                ).accent,
+                            ),
+                    ) {
                         if (!isLandscape) {
                             PadContainer(
                                 modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_BOTTOM_CONTAINER),

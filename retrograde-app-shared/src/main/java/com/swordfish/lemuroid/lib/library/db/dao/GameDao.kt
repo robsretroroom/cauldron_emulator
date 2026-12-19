@@ -67,6 +67,22 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE systemId IN (:systemIds) ORDER BY COALESCE(customName, title) ASC, id DESC")
     fun selectBySystems(systemIds: List<String>): PagingSource<Int, Game>
 
+    // Flint: whole lists for the library screens
+    @Query("SELECT * FROM games WHERE systemId IN (:systemIds) ORDER BY COALESCE(customName, title) COLLATE NOCASE ASC, id DESC")
+    fun flintBySystems(systemIds: List<String>): Flow<List<Game>>
+
+    @Query("SELECT * FROM games WHERE isFavorite = 1 ORDER BY COALESCE(customName, title) COLLATE NOCASE ASC")
+    fun flintFavorites(): Flow<List<Game>>
+
+    @Query("SELECT * FROM games WHERE lastPlayedAt IS NOT NULL ORDER BY lastPlayedAt DESC LIMIT 60")
+    fun flintRecents(): Flow<List<Game>>
+
+    @Query("SELECT * FROM games WHERE COALESCE(customName, title) LIKE '%' || :query || '%' ORDER BY COALESCE(customName, title) COLLATE NOCASE ASC LIMIT 300")
+    fun flintSearch(query: String): Flow<List<Game>>
+
+    @Query("SELECT * FROM games")
+    suspend fun flintAll(): List<Game>
+
     @Query("SELECT DISTINCT systemId FROM games ORDER BY systemId ASC")
     suspend fun selectSystems(): List<String>
 

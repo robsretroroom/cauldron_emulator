@@ -182,6 +182,21 @@ class BiosManager(private val directoriesManager: DirectoriesManager) {
                     "945F9DC9",
                     "nds_firmware.bin",
                 ),
+                // Flint: Sega Saturn (Beetle Saturn)
+                Bios(
+                    "sega_101.bin",
+                    "85EC9CA47D8F6807718151CBCCA8B964",
+                    "Saturn JP",
+                    SystemID.SATURN,
+                    "224B752C",
+                ),
+                Bios(
+                    "mpr-17933.bin",
+                    "3240872C70984B6CBFDA1586CAB68DBE",
+                    "Saturn US/EU",
+                    SystemID.SATURN,
+                    "4AFCF0FA",
+                ),
             )
     }
 }

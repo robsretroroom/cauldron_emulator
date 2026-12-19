@@ -1,0 +1,160 @@
+package com.swordfish.lemuroid.app.flint.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.swordfish.lemuroid.app.flint.Dlg
+import com.swordfish.lemuroid.app.flint.FlintState
+import com.swordfish.lemuroid.app.flint.Pad
+import com.swordfish.lemuroid.lib.bios.BiosManager.BiosInfo
+import com.swordfish.lemuroid.lib.library.CoreID
+import com.swordfish.lemuroid.lib.library.GameSystem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+private fun coreFile(
+    st: FlintState,
+    core: CoreID,
+): File? =
+    sequenceOf(File(st.context.applicationInfo.nativeLibraryDir), st.directories.getCoresDirectory())
+        .flatMap { it.walkBottomUp() }
+        .firstOrNull { it.name == core.libretroFileName }
+
+@Composable
+fun CoresScreen(st: FlintState) {
+    val ctx = LocalContext.current
+    var version by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf<CoreID?>(null) }
+    var focusedSystem by remember { mutableStateOf<GameSystem?>(null) }
+    val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = emptyList())
+    val withGames = counts.filter { it.count > 0 }.map { it.systemId }.toSet()
+    val systems = remember(withGames) { GameSystem.all().sortedBy { if (it.id.dbname in withGames) 0 else 1 } }
+    var selected by remember { mutableStateOf<Map<String, CoreID>>(emptyMap()) }
+    var installed by remember { mutableStateOf<Set<CoreID>>(emptySet()) }
+    var bios by remember { mutableStateOf<BiosInfo?>(null) }
+
+    LaunchedEffect(version) {
+        selected =
+            withContext(Dispatchers.IO) {
+                GameSystem.all().associate { it.id.dbname to st.coresSelection.getCoreConfigForSystem(it).coreID }
+            }
+        installed = withContext(Dispatchers.IO) { CoreID.values().filter { coreFile(st, it) != null }.toSet() }
+        bios = st.biosManager.getBiosInfoAsync()
+    }
+
+    fun download(
+        core: CoreID,
+        fresh: Boolean,
+    ) {
+        if (busy != null) return
+        busy = core
+        st.scope.launch {
+            val r =
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        if (fresh) coreFile(st, core)?.takeIf { it.canWrite() }?.delete()
+                        st.coreUpdater.downloadCores(ctx, listOf(core))
+                    }
+                }
+            busy = null
+            version++
+            st.say(if (r.isSuccess) core.coreDisplayName + " is ready" else "Could not download " + core.coreDisplayName + ": " + (r.exceptionOrNull()?.message ?: "error"))
+        }
+    }
+
+    fun changeCore(system: GameSystem) {
+        val cores = system.systemCoreConfigs.map { it.coreID }
+        if (cores.size < 2) {
+            st.say("This system has one core")
+            return
+        }
+        val cur = cores.indexOf(selected[system.id.dbname]).coerceAtLeast(0)
+        st.dialog =
+            Dlg.Pick("Core for " + ctx.getString(system.titleResId), cores.map { it.coreDisplayName + if (it.buildbotName != null) "  (libretro)" else "" }, cur) { i ->
+                st.scope.launch {
+                    st.coresSelection.updateCoreConfigForSystem(system, cores[i])
+                    version++
+                    if (cores[i] !in installed) download(cores[i], false)
+                }
+            }
+    }
+
+    PadEffect(enabled = st.dialog == null) {
+        if (it == Pad.X) focusedSystem?.let { s -> changeCore(s) }
+    }
+
+    val first = rememberAutoFocus()
+    Frame("Cores and BIOS", listOf("A" to "Download", "X" to "Change core", "B" to "Back")) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item { SubLabel("One emulator core per system. Cores download on their own when you start a game; here you can get them ahead of time or pick another core.", size = 14, maxLines = 3) }
+            items(systems, key = { it.id.dbname }) { system ->
+                val core = selected[system.id.dbname] ?: system.systemCoreConfigs.first().coreID
+                val ready = core in installed
+                val others = system.systemCoreConfigs.size - 1
+                val sub =
+                    core.coreDisplayName + (if (core.buildbotName != null) " · libretro buildbot" else "") +
+                        (if (others > 0) " · $others more to choose from" else "") +
+                        (if (system.id.dbname in withGames) "" else " · no games yet")
+                SettingRow(
+                    stringResource(system.titleResId),
+                    sub,
+                    focusRequester = if (system == systems.first()) first else null,
+                    onFocus = { focusedSystem = system },
+                    trailing = {
+                        when {
+                            busy == core -> Pill("Downloading")
+                            ready -> Pill("Ready", true)
+                            else -> Pill("Download", false)
+                        }
+                    },
+                ) {
+                    if (ready) {
+                        st.dialog =
+                            Dlg.Confirm(
+                                core.coreDisplayName,
+                                if (core.buildbotName != null) "Download the newest build of this core again?" else "Download this core again?",
+                                "Download",
+                            ) { download(core, true) }
+                    } else {
+                        download(core, false)
+                    }
+                }
+            }
+            item { SectionTitle("BIOS files") }
+            item {
+                SubLabel(
+                    "Some systems need BIOS files. Copy them into your ROM folder and scan again: Flint finds and keeps the ones it knows.",
+                    size = 14,
+                    maxLines = 3,
+                )
+            }
+            val b = bios
+            if (b != null) {
+                items(b.detected + b.notDetected, key = { "bios_" + it.libretroFileName }) { f ->
+                    val ok = f in b.detected
+                    SettingRow(f.displayName(), f.description + " · " + f.systemID.dbname.uppercase(), trailing = { Pill(if (ok) "Found" else "Missing", ok) }) {}
+                }
+            }
+        }
+    }
+}

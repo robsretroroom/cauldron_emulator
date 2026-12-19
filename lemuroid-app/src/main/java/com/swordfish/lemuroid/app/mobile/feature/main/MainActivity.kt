@@ -103,6 +103,35 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     @Inject
     lateinit var inputDeviceManager: InputDeviceManager
 
+    @Inject
+    lateinit var coreUpdater: com.swordfish.lemuroid.lib.core.CoreUpdater
+
+    @Inject
+    lateinit var directoriesManager: DirectoriesManager
+
+    // Flint: the Hearth-style screens replace Lemuroid's
+    private lateinit var flint: com.swordfish.lemuroid.app.flint.FlintState
+    private val keyRouter by lazy {
+        com.swordfish.lemuroid.app.flint.KeyRouter(this) { if (!flint.back()) finish() }
+    }
+    private var folderCb: ((android.net.Uri) -> Unit)? = null
+    private var imageCb: ((android.net.Uri) -> Unit)? = null
+    private val folderLauncher =
+        registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
+            if (uri != null) folderCb?.invoke(uri)
+            folderCb = null
+        }
+    private val imageLauncher =
+        registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) imageCb?.invoke(uri)
+            imageCb = null
+        }
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (!::flint.isInitialized) return super.dispatchKeyEvent(event)
+        return keyRouter.handle(event) { super.dispatchKeyEvent(it) } ?: super.dispatchKeyEvent(event)
+    }
+
     private val reviewManager = ReviewManager()
 
     private val mainViewModel: MainViewModel by viewModels {
@@ -120,9 +149,29 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             reviewManager.initialize(applicationContext)
         }
 
+        flint =
+            com.swordfish.lemuroid.app.flint.FlintState(
+                applicationContext, retrogradeDb, gameInteractor, coresSelection, coreUpdater, biosManager, directoriesManager, inputDeviceManager,
+            )
+        flint.pickFolder = { initial, cb ->
+            folderCb = cb
+            folderLauncher.launch(initial)
+        }
+        flint.pickImage = { cb ->
+            imageCb = cb
+            imageLauncher.launch("image/*")
+        }
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : androidx.activity.OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (!flint.back()) finish()
+                }
+            },
+        )
+
         setContent {
-            val navController = rememberNavController()
-            MainScreen(navController)
+            com.swordfish.lemuroid.app.flint.ui.FlintApp(flint)
         }
     }
 

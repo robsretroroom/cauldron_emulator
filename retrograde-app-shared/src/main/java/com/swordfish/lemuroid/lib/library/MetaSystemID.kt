@@ -113,6 +113,21 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
         R.drawable.game_system_3ds,
         listOf(SystemID.NINTENDO_3DS),
     ),
+    SEGA32X(
+        R.string.game_system_title_32x,
+        R.drawable.game_system_genesis,
+        listOf(SystemID.SEGA32X),
+    ),
+    SATURN(
+        R.string.game_system_title_saturn,
+        R.drawable.game_system_genesis,
+        listOf(SystemID.SATURN),
+    ),
+    DREAMCAST(
+        R.string.game_system_title_dc,
+        R.drawable.game_system_psx,
+        listOf(SystemID.DREAMCAST),
+    ),
     ;
 
     fun color(): Int {
@@ -147,6 +162,9 @@ enum class MetaSystemID(val titleResId: Int, val imageResId: Int, val systemIDs:
                 SystemID.WS -> WS
                 SystemID.WSC -> WS
                 SystemID.NINTENDO_3DS -> NINTENDO_3DS
+                SystemID.SEGA32X -> SEGA32X
+                SystemID.SATURN -> SATURN
+                SystemID.DREAMCAST -> DREAMCAST
             }
         }
     }

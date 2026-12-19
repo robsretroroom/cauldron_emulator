@@ -66,7 +66,8 @@ class CoreUpdaterImpl(
         context: Context,
         coreID: CoreID,
     ) {
-        findBundledLibrary(context, coreID) ?: downloadCoreFromGithub(coreID)
+        findBundledLibrary(context, coreID)
+            ?: if (coreID.buildbotName != null) downloadCoreFromBuildbot(coreID) else downloadCoreFromGithub(coreID)
     }
 
     private suspend fun retrieveAssets(
@@ -108,6 +109,46 @@ class CoreUpdaterImpl(
             downloadFile(uri, destFile)
             return destFile
         } catch (e: Throwable) {
+            destFile.safeDelete()
+            throw e
+        }
+    }
+
+    /**
+     * Flint: cores that Lemuroid does not ship come from the libretro buildbot as a zip with one .so inside.
+     * They are kept next to Lemuroid's cores, so the game loader finds them by file name.
+     */
+    private suspend fun downloadCoreFromBuildbot(coreID: CoreID): File {
+        Timber.i("Downloading core $coreID from the libretro buildbot")
+        val mainCoresDirectory = directoriesManager.getCoresDirectory()
+        val coresDirectory = File(mainCoresDirectory, CORES_VERSION).apply { mkdirs() }
+        val destFile = File(coresDirectory, coreID.libretroFileName)
+        if (destFile.exists()) return destFile
+
+        val abi = Build.SUPPORTED_ABIS.first()
+        val url = "https://buildbot.libretro.com/nightly/android/latest/$abi/${coreID.buildbotName}_libretro_android.so.zip"
+        val response = api.downloadZip(url)
+        if (!response.isSuccessful) {
+            throw Exception("Download error ${response.code()} for ${coreID.coreDisplayName}")
+        }
+        val tmp = File(coresDirectory, coreID.libretroFileName + ".part")
+        try {
+            withContext(Dispatchers.IO) {
+                response.body()?.use { zip ->
+                    while (true) {
+                        val entry = zip.nextEntry ?: break
+                        if (entry.name.endsWith(".so")) {
+                            tmp.outputStream().use { out -> zip.copyTo(out) }
+                            break
+                        }
+                    }
+                }
+            }
+            if (!tmp.exists() || tmp.length() == 0L) throw Exception("The download of ${coreID.coreDisplayName} was empty")
+            tmp.renameTo(destFile)
+            return destFile
+        } catch (e: Throwable) {
+            tmp.safeDelete()
             destFile.safeDelete()
             throw e
         }

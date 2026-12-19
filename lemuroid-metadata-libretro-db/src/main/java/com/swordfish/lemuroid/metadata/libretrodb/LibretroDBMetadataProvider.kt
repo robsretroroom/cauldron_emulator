@@ -79,8 +79,14 @@ class LibretroDBMetadataProvider(private val ovgdbManager: LibretroDBManager) :
     }
 
     private fun findByPathAndSupportedExtension(file: StorageFile): GameMetadata? {
+        // Flint: a folder named like Hearth's (megadrive, dreamcast, ...) decides the system first
+        val byFolder =
+            com.swordfish.lemuroid.lib.library.FlintSystems.systemForPath(file.path)
+                ?.let { GameSystem.findById(it.dbname) }
+                ?.takeIf { it.supportedExtensions.contains(file.extension) }
+
         val system =
-            sortedSystemIds
+            byFolder ?: sortedSystemIds
                 .filter { parentContainsSystem(file.path, it) }
                 .map { GameSystem.findById(it) }
                 .filter { it.scanOptions.scanByPathAndSupportedExtensions }

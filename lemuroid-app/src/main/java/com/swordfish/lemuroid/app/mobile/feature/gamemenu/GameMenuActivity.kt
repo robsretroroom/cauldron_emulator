@@ -130,8 +130,35 @@ class GameMenuActivity : RetrogradeComponentActivity() {
             )
 
         setContent {
-            GameMenuScreen(gameMenuRequest)
+            val saveVm: GameMenuStatesViewModel =
+                viewModel(
+                    key = "save",
+                    factory = GameMenuStatesViewModel.Factory(application, gameMenuRequest, statesManager, false, statesPreviewManager),
+                )
+            val loadVm: GameMenuStatesViewModel =
+                viewModel(
+                    key = "load",
+                    factory = GameMenuStatesViewModel.Factory(application, gameMenuRequest, statesManager, true, statesPreviewManager),
+                )
+            com.swordfish.lemuroid.app.flint.ui.FlintGameMenu(
+                gameMenuRequest,
+                flintNav,
+                saveVm,
+                loadVm,
+                onResult = { block -> onResult(block) },
+                onClose = { onResult { } },
+            )
         }
+    }
+
+    // Flint: Hearth-style menu with controller support
+    private val flintNav = com.swordfish.lemuroid.app.flint.ui.GameMenuNav()
+    private val keyRouter by lazy {
+        com.swordfish.lemuroid.app.flint.KeyRouter(this) { if (!flintNav.back()) onResult { } }
+    }
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        return keyRouter.handle(event) { super.dispatchKeyEvent(it) } ?: super.dispatchKeyEvent(event)
     }
 
     @OptIn(ExperimentalMaterial3Api::class)

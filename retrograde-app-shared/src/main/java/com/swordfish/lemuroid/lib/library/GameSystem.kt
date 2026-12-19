@@ -40,7 +40,7 @@ data class GameSystem(
     val hasTouchScreen: Boolean = false,
 ) {
     companion object {
-        private val SYSTEMS =
+        private val BASE_SYSTEMS =
             listOf(
                 GameSystem(
                     SystemID.ATARI2600,
@@ -1298,6 +1298,9 @@ data class GameSystem(
                     hasTouchScreen = true,
                 ),
             )
+
+        // Flint: Lemuroid's systems with extra cores to choose from, plus the systems Flint adds.
+        private val SYSTEMS: List<GameSystem> by lazy { FlintSystems.extend(BASE_SYSTEMS) }
 
         private val byIdCache by lazy { mapOf(*SYSTEMS.map { it.id.dbname to it }.toTypedArray()) }
         private val byExtensionCache by lazy {

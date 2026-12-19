@@ -10,6 +10,8 @@ enum class CoreID(
     val coreName: String,
     val coreDisplayName: String,
     val libretroFileName: String,
+    /** Set for cores Flint downloads from the libretro buildbot instead of Lemuroid's core repository. */
+    val buildbotName: String? = null,
 ) {
     STELLA(
         "stella",
@@ -111,6 +113,15 @@ enum class CoreID(
         "DosBox Pure",
         "libdosbox_pure_libretro_android.so",
     ),
+    // Cores added by Flint. They come from the libretro buildbot.
+    FLYCAST("flycast", "Flycast", "libflycast_libretro_android.so", "flycast"),
+    PICODRIVE("picodrive", "PicoDrive", "libpicodrive_libretro_android.so", "picodrive"),
+    MEDNAFEN_SATURN("mednafen_saturn", "Beetle Saturn", "libmednafen_saturn_libretro_android.so", "mednafen_saturn"),
+    NESTOPIA("nestopia", "Nestopia UE", "libnestopia_libretro_android.so", "nestopia"),
+    BSNES("bsnes", "bsnes", "libbsnes_libretro_android.so", "bsnes"),
+    GPSP("gpsp", "gpSP", "libgpsp_libretro_android.so", "gpsp"),
+    SWANSTATION("swanstation", "SwanStation", "libswanstation_libretro_android.so", "swanstation"),
+    MEDNAFEN_PSX("mednafen_psx", "Beetle PSX", "libmednafen_psx_libretro_android.so", "mednafen_psx"),
     ;
 
     companion object {

@@ -26,4 +26,8 @@ enum class SystemID(val dbname: String) {
     WSC("wsc"),
     DOS("dos"),
     NINTENDO_3DS("3ds"),
+    // Added by Flint, cores from the libretro buildbot
+    DREAMCAST("dc"),
+    SATURN("saturn"),
+    SEGA32X("32x"),
 }

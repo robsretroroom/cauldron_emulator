@@ -6,7 +6,8 @@ import androidx.compose.ui.graphics.DefaultShadowColor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-class LemuroidPadTheme {
+/** Flint: Hearth's look for the touch controls. Dark round buttons with a soft edge, the accent color when pressed. */
+class LemuroidPadTheme(private val accent: Color = Color(0xFFFFB454)) {
     private fun gray(
         luminosity: Float,
         opacity: Float,
@@ -17,25 +18,25 @@ class LemuroidPadTheme {
     val foregroundPadding: Dp = 8.dp
     val padding: Dp = 4.dp
 
-    private val icons = gray(0.0f, 0.50f)
-    private val iconsPressed = gray(1.0f, 0.50f)
+    private val icons = Color(0xF2F2F3F5)
+    private val iconsPressed = Color(0xFF101114)
 
-    private val level3Fill = gray(1.0f, 0.50f)
-    private val level3FillPressed = gray(0.0f, 0.50f)
+    private val level3Fill = Color(0xB82A2E36)
+    private val level3FillPressed = accent.copy(alpha = 0.92f)
     val level3Shadow = DefaultShadowColor.copy(0.05f)
     val level3ShadowWidth = 4.dp
 
-    private val level2Fill = gray(1.0f, 0.125f)
-    private val level2FillPressed = gray(0.0f, 0.125f)
+    private val level2Fill = Color(0x402A2E36)
+    private val level2FillPressed = accent.copy(alpha = 0.35f)
     val level2Shadow = DefaultShadowColor.copy(0.05f)
     val level2ShadowWidth = 4.dp
 
-    val level1Fill = gray(1.0f, 0.10f)
+    val level1Fill = Color(0x331D2026)
     val level1Shadow = DefaultShadowColor.copy(0.10f)
     val level1ShadowWidth = 4.dp
 
     val level0CornerRadius = 0.dp
-    val level0Fill = gray(1.0f, 0.05f)
+    val level0Fill = Color(0x1A1D2026)
     val level0Shadow = DefaultShadowColor.copy(0.10f)
     val level0ShadowWidth = 2.dp
 
