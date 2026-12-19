@@ -29,7 +29,10 @@ class GameLauncher(
 
         GlobalScope.launch {
             val system = GameSystem.findById(game.systemId)
-            val coreConfig = coresSelection.getCoreConfigForSystem(system)
+            val systemDefault = coresSelection.getCoreConfigForSystem(system)
+            // Flint: a game can use another core than its system (Game settings in the library)
+            val override = com.swordfish.lemuroid.app.flint.FlintPrefs.gameCore(activity.applicationContext, game.id)
+            val coreConfig = system.systemCoreConfigs.firstOrNull { it.coreID.name == override } ?: systemDefault
             gameLaunchTaskHandler.handleGameStart(activity.applicationContext)
             BaseGameActivity.launchGame(activity, coreConfig, game, loadSave, leanback)
         }

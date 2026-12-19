@@ -2,6 +2,7 @@ package com.swordfish.lemuroid.app.shared.game
 
 import android.content.Intent
 import android.os.Bundle
+import androidx.activity.compose.setContent
 import android.view.View
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
@@ -54,14 +55,23 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
     lateinit var gameLauncher: GameLauncher
 
     private val loadingState = MutableStateFlow(true)
+    private val startTitle = androidx.compose.runtime.mutableStateOf("")
+    private val startedAt = System.currentTimeMillis()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        setContentView(R.layout.activity_loading)
+        // Flint: Hearth starts a game with action app.hearth.flint.PLAY and the file's path in "path".
+        // The screen opens on Hearth's own Starting picture and hands over to Flint's.
+        val hearthPath = if (intent.action == HEARTH_PLAY) intent.getStringExtra("path") else null
+        com.swordfish.lemuroid.app.flint.FlintPrefs.setFromHearth(applicationContext, hearthPath != null)
+        if (hearthPath != null) startTitle.value = android.net.Uri.decode(hearthPath).substringAfterLast('/').substringBeforeLast('.')
+        setContent {
+            com.swordfish.lemuroid.app.flint.ui.FlintTheme {
+                com.swordfish.lemuroid.app.flint.ui.StartingScreen(startTitle.value, null, fromHearth = hearthPath != null, showBar = true)
+            }
+        }
         if (savedInstanceState == null) {
-            // Flint: Hearth starts a game with action app.hearth.flint.PLAY and the file's path in "path"
-            val hearthPath = if (intent.action == HEARTH_PLAY) intent.getStringExtra("path") else null
             val gameId = if (hearthPath != null) null else intent.data?.pathSegments?.let { it[it.size - 1].toInt() }!!
 
             lifecycleScope.launch {
@@ -74,18 +84,8 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
                 loadingState.value = false
             }
 
-            launchOnState(Lifecycle.State.RESUMED) {
-                initializeLoadingFlow(loadingState)
-            }
-        }
-    }
 
-    private suspend fun initializeLoadingFlow(loadingSubject: MutableStateFlow<Boolean>) {
-        loadingSubject
-            .debounce(longAnimationDuration().toLong())
-            .collect {
-                findViewById<View>(R.id.progressBar).isVisible = it
-            }
+        }
     }
 
     private suspend fun loadGame(gameId: Int) {
@@ -95,6 +95,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
             retrogradeDatabase.gameDao().selectById(gameId)
                 ?: throw IllegalArgumentException("Game not found: $gameId")
 
+        startTitle.value = game.customName ?: game.title
         delay(animationDuration().toLong())
 
         val gameLaunchSuccessful =
@@ -128,6 +129,9 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
             ) { finish() }
             return
         }
+        startTitle.value = game.customName ?: game.title
+        val wait = 1300L - (System.currentTimeMillis() - startedAt)
+        if (wait > 0) delay(wait)
         val ok = gameLauncher.launchGameAsync(this, game, true, false)
         if (!ok) finish()
     }

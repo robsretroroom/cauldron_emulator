@@ -62,6 +62,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -229,6 +235,7 @@ fun FocusBox(
 ) {
     val p = LocalPal.current
     var focused by remember { mutableStateOf(false) }
+    val focused0 = remember { booleanArrayOf(false) }
     val own = focusRequester ?: remember { FocusRequester() }
     val scale by animateFloatAsState(if (focused) 1.03f else 1f, tween(120), label = "focusScale")
     val keepFill = background == p.accent || background == Danger
@@ -250,6 +257,8 @@ fun FocusBox(
             .focusRequester(own)
             .onFocusChanged {
                 focused = it.isFocused
+                if (it.isFocused && !focused0[0]) com.swordfish.lemuroid.app.flint.Sounds.move()
+                focused0[0] = it.isFocused
                 if (it.isFocused) {
                     LongPress.current = longClick
                     onFocus?.invoke()
@@ -258,7 +267,10 @@ fun FocusBox(
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
-                onClick = onClick,
+                onClick = {
+                    com.swordfish.lemuroid.app.flint.Sounds.select()
+                    onClick()
+                },
                 onLongClick = onLongClick,
             ),
         content = content,
@@ -590,60 +602,148 @@ private fun batteryLevel(ctx: Context): Int {
     return if (l < 0 || s <= 0) -1 else l * 100 / s
 }
 
-/** The Flint mark: a chunky stone with a spark, drawn on a 48 by 48 grid. */
+/** The Flint mark: a chunky stone with a spark, drawn on a 48 by 48 grid. [spark] scales the spark and its two embers. */
 @Composable
 fun FlintMark(
     size: Dp,
     modifier: Modifier = Modifier,
+    spark: Float = 1f,
+    sparkAlpha: Float = 1f,
+    stoneAlpha: Float = 1f,
+    sparkTurn: Float = 0f,
+    embers: Float = 0f,
+    streak: Float = 0f,
 ) {
-    val amber = Color(0xFFFFB454)
-    val shade = Color(0xFFD98A35)
-    val coral = Color(0xFFFF7A45)
     Canvas(modifier.size(size)) {
         val k = this.size.width / 48f
         scale(k, k, pivot = Offset.Zero) {
-            translate(-2f, 3f) {
-                val stone =
-                    Path().apply {
-                        moveTo(9f, 31f)
-                        lineTo(13.5f, 18.5f)
-                        lineTo(24f, 12f)
-                        lineTo(34.5f, 15f)
-                        lineTo(39.5f, 27f)
-                        lineTo(33f, 36.5f)
-                        lineTo(18.5f, 38.5f)
-                        close()
-                    }
-                drawPath(stone, amber)
-                val facet =
-                    Path().apply {
-                        moveTo(24f, 12f)
-                        lineTo(34.5f, 15f)
-                        lineTo(39.5f, 27f)
-                        lineTo(28f, 21f)
-                        close()
-                    }
-                drawPath(facet, shade)
-                val cx = 38.5f
-                val cy = 9.5f
-                val r = 6.5f
-                val q = r * 0.24f
-                val star =
-                    Path().apply {
-                        moveTo(cx, cy - r)
-                        lineTo(cx + q, cy - q)
-                        lineTo(cx + r, cy)
-                        lineTo(cx + q, cy + q)
-                        lineTo(cx, cy + r)
-                        lineTo(cx - q, cy + q)
-                        lineTo(cx - r, cy)
-                        lineTo(cx - q, cy - q)
-                        close()
-                    }
-                drawPath(star, coral)
-                drawCircle(coral, 1.2f, Offset(43f, 16f))
-                drawCircle(coral, 1f, Offset(31.5f, 5f))
+            translate(-2f, 3f) { drawFlint(spark, sparkAlpha, stoneAlpha, sparkTurn, embers, streak) }
+        }
+    }
+}
+
+private val amber = Color(0xFFFFB454)
+private val shade = Color(0xFFD98A35)
+private val coral = Color(0xFFFF7A45)
+
+/** Draws the stone and spark in the logo's own 48 grid (already shifted by -2, 3). */
+fun DrawScope.drawFlint(
+    spark: Float = 1f,
+    sparkAlpha: Float = 1f,
+    stoneAlpha: Float = 1f,
+    sparkTurn: Float = 0f,
+    embers: Float = 0f,
+    streak: Float = 0f,
+) {
+    if (stoneAlpha > 0f) {
+        val stone =
+            Path().apply {
+                moveTo(9f, 31f)
+                lineTo(13.5f, 18.5f)
+                lineTo(24f, 12f)
+                lineTo(34.5f, 15f)
+                lineTo(39.5f, 27f)
+                lineTo(33f, 36.5f)
+                lineTo(18.5f, 38.5f)
+                close()
+            }
+        drawPath(stone, amber, alpha = stoneAlpha)
+        drawPath(stone, amber, alpha = stoneAlpha, style = Stroke(1.6f, join = StrokeJoin.Round))
+        val facet =
+            Path().apply {
+                moveTo(24f, 12f)
+                lineTo(34.5f, 15f)
+                lineTo(39.5f, 27f)
+                lineTo(28f, 21f)
+                close()
+            }
+        drawPath(facet, shade, alpha = stoneAlpha)
+    }
+    if (streak > 0f) {
+        drawLine(Color(0xFFFFF4D6), Offset(30f, 13.5f), Offset(37f, 9.5f), 1.6f, StrokeCap.Round, alpha = streak.coerceIn(0f, 1f))
+    }
+    if (sparkAlpha > 0f && spark > 0f) {
+        val cx = 38.5f
+        val cy = 9.5f
+        withTransform({
+            scale(spark, spark, Offset(cx, cy))
+            rotate(sparkTurn, Offset(cx, cy))
+        }) {
+            val r = 6.5f
+            val q = r * 0.24f
+            val star =
+                Path().apply {
+                    moveTo(cx, cy - r)
+                    lineTo(cx + q, cy - q)
+                    lineTo(cx + r, cy)
+                    lineTo(cx + q, cy + q)
+                    lineTo(cx, cy + r)
+                    lineTo(cx - q, cy + q)
+                    lineTo(cx - r, cy)
+                    lineTo(cx - q, cy - q)
+                    close()
+                }
+            drawPath(star, coral, alpha = sparkAlpha)
+        }
+        // the two embers fly out a little when the spark bursts, then settle
+        val ex = (43f - cx) * spark + cx + 3f * embers
+        val ey = (16f - cy) * spark + cy + 3f * embers
+        val fx = (31.5f - cx) * spark + cx - 3f * embers
+        val fy = (5f - cy) * spark + cy - 3f * embers
+        drawCircle(coral, 1.2f * spark.coerceAtLeast(0.5f), Offset(ex, ey), alpha = sparkAlpha)
+        drawCircle(coral, 1f * spark.coerceAtLeast(0.5f), Offset(fx, fy), alpha = sparkAlpha)
+    }
+}
+
+/** Hearth's mark (arch and flame), for the moment Hearth hands a game over to Flint. */
+@Composable
+fun HearthMark(
+    size: Dp,
+    modifier: Modifier = Modifier,
+    archAlpha: Float = 1f,
+    archScale: Float = 1f,
+    flameAlpha: Float = 1f,
+    flameTo: Float = 0f,
+    flameScale: Float = 1f,
+) {
+    val arch = remember { hearthArch.map { (d, c) -> PathParser().parsePathString(d).toPath() to c } }
+    val flame = remember { hearthFlame.map { (d, c) -> PathParser().parsePathString(d).toPath() to c } }
+    Canvas(modifier.size(size)) {
+        val k = this.size.width / 48f
+        scale(k, k, pivot = Offset.Zero) {
+            if (archAlpha > 0f) {
+                withTransform({ scale(archScale, archScale, Offset(24f, 24f)) }) {
+                    arch.forEach { (path, c) -> drawPath(path, c, alpha = archAlpha) }
+                }
+            }
+            if (flameAlpha > 0f) {
+                // the flame rises to where Flint's spark sits
+                withTransform({
+                    translate(12.5f * flameTo, -21.5f * flameTo)
+                    scale(flameScale, flameScale, Offset(24f, 37f))
+                }) {
+                    flame.forEach { (path, c) -> drawPath(path, c, alpha = flameAlpha) }
+                }
             }
         }
     }
 }
+
+private val hearthArch =
+    listOf(
+        "M7.000 21.100A17 17 0 0 1 9.322 13.423L12.670 15.625A13 13 0 0 0 11.000 21.100Z" to Color(0xFFFFB454),
+        "M10.311 11.920A17 17 0 0 1 16.450 6.769L18.037 10.448A13 13 0 0 0 13.659 14.122Z" to Color(0xFFFFB454),
+        "M17.825 5.412A17.7 17.7 0 0 1 30.175 5.412L28.032 10.380A12.3 12.3 0 0 0 19.968 10.380Z" to Color(0xFFFF7A45),
+        "M31.550 6.769A17 17 0 0 1 37.689 11.920L34.341 14.122A13 13 0 0 0 29.963 10.448Z" to Color(0xFFFFB454),
+        "M38.678 13.423A17 17 0 0 1 41.000 21.100L37.000 21.100A13 13 0 0 0 35.330 15.625Z" to Color(0xFFFFB454),
+        "M7.000,22.900H11.000V31.550H7.000Z" to Color(0xFFFFB454),
+        "M37.000,22.900H41.000V31.550H37.000Z" to Color(0xFFFFB454),
+        "M7.000,33.350H11.000V42.000H7.000Z" to Color(0xFFFFB454),
+        "M37.000,33.350H41.000V42.000H37.000Z" to Color(0xFFFFB454),
+    )
+
+private val hearthFlame =
+    listOf(
+        "M24,37c-4.4,0 -7,-2.8 -7,-6.4c0,-3 2,-5 3.7,-7c0.6,1.6 1.5,2.4 2.5,3c0,-3.2 1.6,-6.4 4,-8.6c0.4,4 4.8,6.2 4.8,12.2c0,3.8 -3,6.8 -8,6.8z" to Color(0xFFFFB454),
+        "M24,37c-2.2,0 -3.6,-1.4 -3.6,-3.2c0,-1.9 1.4,-3 2.2,-4.2c0.5,0.9 1.2,1.3 1.7,1.7c0.4,-1.4 1.3,-2.4 2,-3.3c0.9,2 1.3,3.2 1.3,4.8c0,2.4 -1.8,4.2 -3.6,4.2z" to Color(0xFFFF7A45),
+    )

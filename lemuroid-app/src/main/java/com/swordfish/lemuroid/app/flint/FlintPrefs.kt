@@ -122,6 +122,219 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("flint_auto_scrape", v).apply()
 
+    // ---- 0.3.0 ----
+
+    /** Short animations, the setup animation and the splash. Off: instant changes, like Hearth's Animations switch. */
+    fun animations(ctx: Context) = p(ctx).getBoolean("flint_animations", true)
+
+    fun setAnimations(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("flint_animations", v).apply()
+
+    fun uiSounds(ctx: Context) = p(ctx).getBoolean("flint_ui_sounds", true)
+
+    fun setUiSounds(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("flint_ui_sounds", v).apply()
+
+    /** 0 Ember wood, 1 Hearth glow, 2 Chime: the same three packs as Hearth. */
+    fun soundStyle(ctx: Context) = p(ctx).getInt("flint_sound_style", 0).coerceIn(0, 2)
+
+    fun setSoundStyle(
+        ctx: Context,
+        v: Int,
+    ) = p(ctx).edit().putInt("flint_sound_style", v).apply()
+
+    /** The Documents/Hearth folder Flint may read, so theme, accent, sounds, favorites and hidden games follow Hearth. */
+    fun hearthFolder(ctx: Context) = p(ctx).getString("flint_hearth_folder", null)
+
+    fun setHearthFolder(
+        ctx: Context,
+        v: String?,
+    ) = p(ctx).edit().putString("flint_hearth_folder", v).apply()
+
+    fun followHearth(ctx: Context) = p(ctx).getBoolean("flint_follow_hearth", false)
+
+    fun setFollowHearth(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("flint_follow_hearth", v).apply()
+
+    /** Favorites and hidden games shared with Hearth (read from Hearth's newest backup). */
+    fun shareWithHearth(ctx: Context) = p(ctx).getBoolean("flint_share_hearth", true)
+
+    fun setShareWithHearth(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("flint_share_hearth", v).apply()
+
+    /** Hidden games, by their file name. */
+    fun hidden(ctx: Context): Set<String> = p(ctx).getStringSet("flint_hidden", emptySet()).orEmpty()
+
+    fun setHidden(
+        ctx: Context,
+        v: Set<String>,
+    ) = p(ctx).edit().putStringSet("flint_hidden", v).apply()
+
+    /** Games Hearth hides, from its newest backup. */
+    fun hearthHidden(ctx: Context): Set<String> = p(ctx).getStringSet("flint_hearth_hidden", emptySet()).orEmpty()
+
+    fun setHearthHidden(
+        ctx: Context,
+        v: Set<String>,
+    ) = p(ctx).edit().putStringSet("flint_hearth_hidden", v).apply()
+
+    /** Library order: 0 A to Z, 1 last played, 2 most played. */
+    fun sort(ctx: Context) = p(ctx).getInt("flint_sort", 0).coerceIn(0, 2)
+
+    fun setSort(
+        ctx: Context,
+        v: Int,
+    ) = p(ctx).edit().putInt("flint_sort", v).apply()
+
+    /** Titles on covers: 0 only the selected one, 1 all, 2 none. */
+    fun coverTitles(ctx: Context) = p(ctx).getInt("flint_cover_titles", 0).coerceIn(0, 2)
+
+    fun setCoverTitles(
+        ctx: Context,
+        v: Int,
+    ) = p(ctx).edit().putInt("flint_cover_titles", v).apply()
+
+    /** Continue where you left off: 0 ask, 1 always, 2 never. */
+    fun resumeMode(ctx: Context) = p(ctx).getInt("flint_resume", 0).coerceIn(0, 2)
+
+    fun setResumeMode(
+        ctx: Context,
+        v: Int,
+    ) = p(ctx).edit().putInt("flint_resume", v).apply()
+
+    /** Saves the game when the screen turns off or another app comes to the front. */
+    fun backgroundSave(ctx: Context) = p(ctx).getBoolean("flint_bg_save", true)
+
+    fun setBackgroundSave(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("flint_bg_save", v).apply()
+
+    /** The slot quick save and quick load use (0 to 3). */
+    fun quickSlot(ctx: Context) = p(ctx).getInt("flint_quick_slot", 0).coerceIn(0, 3)
+
+    fun setQuickSlot(
+        ctx: Context,
+        v: Int,
+    ) = p(ctx).edit().putInt("flint_quick_slot", v.coerceIn(0, 3)).apply()
+
+    /** Minutes played, per game id. */
+    fun playMinutes(
+        ctx: Context,
+        gameId: Int,
+    ) = p(ctx).getLong("flint_play_$gameId", 0L)
+
+    fun addPlayTime(
+        ctx: Context,
+        gameId: Int,
+        millis: Long,
+    ) {
+        if (millis <= 0) return
+        val cur = playMinutes(ctx, gameId)
+        p(ctx).edit().putLong("flint_play_$gameId", cur + (millis + 30_000) / 60_000).apply()
+    }
+
+    /** The game was started by Hearth, so leaving it goes back to Hearth. */
+    fun fromHearth(ctx: Context) = p(ctx).getBoolean("flint_from_hearth", false)
+
+    fun setFromHearth(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("flint_from_hearth", v).commit()
+
+    /** Per-game choices; empty means the system's default from the Emulation tab. */
+    fun gameCore(
+        ctx: Context,
+        gameId: Int,
+    ) = p(ctx).getString("flint_game_core_$gameId", "") ?: ""
+
+    fun setGameCore(
+        ctx: Context,
+        gameId: Int,
+        v: String,
+    ) = p(ctx).edit().putString("flint_game_core_$gameId", v).apply()
+
+    fun gameShader(
+        ctx: Context,
+        gameId: Int,
+    ) = p(ctx).getString("flint_game_shader_$gameId", "") ?: ""
+
+    fun setGameShader(
+        ctx: Context,
+        gameId: Int,
+        v: String,
+    ) = p(ctx).edit().putString("flint_game_shader_$gameId", v).apply()
+
+    /** Flint updates: true checks GitHub by itself once a day. */
+    fun autoUpdateCheck(ctx: Context) = p(ctx).getBoolean("flint_update_check", true)
+
+    fun setAutoUpdateCheck(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("flint_update_check", v).apply()
+
+    fun lastUpdateCheck(ctx: Context) = p(ctx).getLong("flint_update_last", 0L)
+
+    fun setLastUpdateCheck(
+        ctx: Context,
+        v: Long,
+    ) = p(ctx).edit().putLong("flint_update_last", v).apply()
+
+    /** The setup animation has played (it plays once, after the setup). */
+    fun setupAnimationDue(ctx: Context) = p(ctx).getBoolean("flint_setup_anim_due", false)
+
+    fun setSetupAnimationDue(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("flint_setup_anim_due", v).apply()
+
+    /** Every Flint setting and key, for a backup. */
+    fun exportAll(ctx: Context): org.json.JSONObject {
+        val o = org.json.JSONObject()
+        p(ctx).all.filterKeys { it.startsWith("flint_") && !it.startsWith("flint_setup_") && it != "flint_from_hearth" }.forEach { (k, v) ->
+            when (v) {
+                is Set<*> -> o.put(k, org.json.JSONObject().put("set", org.json.JSONArray(v.map { it.toString() })))
+                is Long -> o.put(k, org.json.JSONObject().put("long", v))
+                else -> o.put(k, v)
+            }
+        }
+        return o
+    }
+
+    fun importAll(
+        ctx: Context,
+        o: org.json.JSONObject,
+    ): Int {
+        val e = p(ctx).edit()
+        var n = 0
+        o.keys().forEach { k ->
+            if (!k.startsWith("flint_")) return@forEach
+            when (val v = o.get(k)) {
+                is org.json.JSONObject ->
+                    when {
+                        v.has("set") -> e.putStringSet(k, (0 until v.getJSONArray("set").length()).map { v.getJSONArray("set").getString(it) }.toSet())
+                        v.has("long") -> e.putLong(k, v.getLong("long"))
+                    }
+                is Boolean -> e.putBoolean(k, v)
+                is Int -> e.putInt(k, v)
+                is Long -> e.putLong(k, v)
+                is Double -> e.putFloat(k, v.toFloat())
+                is String -> e.putString(k, v)
+            }
+            n++
+        }
+        e.apply()
+        return n
+    }
+
     // Lemuroid's own settings, read and written with the same keys
     fun bool(
         ctx: Context,

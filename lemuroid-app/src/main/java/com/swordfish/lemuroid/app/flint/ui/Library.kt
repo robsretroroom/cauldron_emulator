@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,27 +19,34 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -53,17 +61,50 @@ import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.MetaSystemID
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 
-/** One tab of the library: Favorites, Recent or one system. */
-data class LibTab(val key: String, val label: String, val meta: MetaSystemID?)
+/** One tab of the library: All, Favorites, Recent or one system. */
+data class LibTab(val key: String, val label: String, val meta: MetaSystemID?, val count: Int? = null)
 
 @Composable
 fun systemShortName(meta: MetaSystemID): String {
     val first = meta.systemIDs.firstOrNull()?.let { id -> GameSystem.all().firstOrNull { it.id == id } }
     return if (first != null && meta.systemIDs.size == 1) stringResource(first.shortTitleResId) else stringResource(meta.titleResId)
+}
+
+val sortNames = listOf("A–Z", "Last played", "Most played")
+
+/** "Played today", "3 days ago", or "Never played". */
+fun playedLine(
+    ctx: android.content.Context,
+    g: Game,
+): String {
+    val at = g.lastPlayedAt ?: return "Never played"
+    val days = ((System.currentTimeMillis() - at) / 86_400_000L).toInt()
+    val ago =
+        when {
+            days <= 0 -> "Played today"
+            days == 1 -> "Played yesterday"
+            days < 7 -> "Played $days days ago"
+            days < 31 -> "Played " + (days / 7) + " week" + (if (days / 7 == 1) "" else "s") + " ago"
+            else -> "Played in " + java.text.SimpleDateFormat("MMMM", java.util.Locale.getDefault()).format(java.util.Date(at))
+        }
+    val t = playTime(FlintPrefs.playMinutes(ctx, g.id))
+    return if (t == null) ago else "$ago · $t"
+}
+
+fun playTime(minutes: Long): String? =
+    when {
+        minutes <= 0 -> null
+        minutes < 60 -> "$minutes min"
+        else -> (minutes / 60).toString() + " h " + (minutes % 60).toString().padStart(2, '0') + " min"
+    }
+
+private fun letterOf(g: Game): Char {
+    val c = g.displayName().trim().firstOrNull()?.uppercaseChar() ?: '#'
+    return if (c in 'A'..'Z') c else '#'
 }
 
 @Composable
@@ -73,6 +114,7 @@ fun LibraryScreen(st: FlintState) {
     val favorites by remember { st.db.gameDao().flintFavorites() }.collectAsState(initial = emptyList())
     val recents by remember { st.db.gameDao().flintRecents() }.collectAsState(initial = emptyList())
     val scanning by remember { PendingOperationsMonitor(ctx).anyLibraryOperationInProgress() }.collectAsState(initial = false)
+    val hidden = remember(st.hiddenVersion) { st.hiddenNames() }
 
     val presentMetas =
         remember(counts) {
@@ -81,16 +123,26 @@ fun LibraryScreen(st: FlintState) {
         }
     val systemLabels = presentMetas.map { systemShortName(it) }
     val tabs =
-        remember(presentMetas, favorites.isNotEmpty(), recents.isNotEmpty(), systemLabels) {
+        remember(presentMetas, favorites.isNotEmpty(), recents.isNotEmpty(), systemLabels, counts) {
             buildList {
+                if (presentMetas.isNotEmpty()) add(LibTab("all", "All", null))
                 if (favorites.isNotEmpty()) add(LibTab("fav", "Favorites", null))
                 if (recents.isNotEmpty()) add(LibTab("recent", "Recent", null))
-                presentMetas.forEachIndexed { i, m -> add(LibTab(m.name, systemLabels[i], m)) }
+                presentMetas.forEachIndexed { i, m ->
+                    val n = counts.orEmpty().filter { c -> m.systemIDs.any { it.dbname == c.systemId } }.sumOf { it.count }
+                    add(LibTab(m.name, systemLabels[i], m, n))
+                }
             }
         }
     var tabKey by remember { mutableStateOf(FlintPrefs.lastTab(ctx)) }
     val tab = tabs.firstOrNull { it.key == tabKey } ?: tabs.firstOrNull { it.meta != null } ?: tabs.firstOrNull()
     var grid by remember { mutableStateOf(FlintPrefs.gridView(ctx)) }
+    var sort by remember { mutableIntStateOf(FlintPrefs.sort(ctx)) }
+    LaunchedEffect(st.dialog) {
+        // the Start menu changes view and sort; read them again when it closes
+        grid = FlintPrefs.gridView(ctx)
+        sort = FlintPrefs.sort(ctx)
+    }
 
     fun moveTab(d: Int) {
         if (tabs.isEmpty() || tab == null) return
@@ -103,24 +155,40 @@ fun LibraryScreen(st: FlintState) {
         remember(tab?.key) {
             when {
                 tab == null -> flowOf(emptyList())
+                tab.key == "all" -> st.db.gameDao().flintAllFlow()
                 tab.key == "fav" -> st.db.gameDao().flintFavorites()
                 tab.key == "recent" -> st.db.gameDao().flintRecents()
                 else -> st.db.gameDao().flintBySystems(tab.meta!!.systemIDs.map { it.dbname })
             }
         }
-    val games by gamesFlow.collectAsState(initial = emptyList())
+    val raw by gamesFlow.collectAsState(initial = emptyList())
+    val games =
+        remember(raw, hidden, sort, tab?.key) {
+            val visible = raw.filter { com.swordfish.lemuroid.app.flint.HearthLink.nameOf(it.fileUri) !in hidden }
+            when {
+                tab?.key == "recent" -> visible
+                sort == 1 -> visible.sortedByDescending { it.lastPlayedAt ?: 0L }
+                sort == 2 -> visible.sortedByDescending { FlintPrefs.playMinutes(ctx, it.id) }
+                else -> visible
+            }
+        }
+    val continueList = remember(recents, hidden) { recents.filter { com.swordfish.lemuroid.app.flint.HearthLink.nameOf(it.fileUri) !in hidden }.take(3) }
     var focused by remember { mutableStateOf<Game?>(null) }
+    val jump = remember { JumpState() }
+    val alphabetical = sort == 0 && tab?.key != "recent"
 
     PadEffect(enabled = st.dialog == null) { pad ->
         when (pad) {
             Pad.L1 -> moveTab(-1)
             Pad.R1 -> moveTab(1)
+            Pad.L2, Pad.R2 -> if (alphabetical) jump.letter(games, focused, if (pad == Pad.R2) 1 else -1)
             Pad.X -> focused?.let { st.dialog = Dlg.Options(it) }
             Pad.Y -> focused?.let { st.games.onFavoriteToggle(it, !it.isFavorite) }
-            Pad.START -> st.open(Screen.Settings())
+            Pad.START -> st.dialog = Dlg.StartMenu
             Pad.SELECT -> {
-                grid = !grid
-                FlintPrefs.setGridView(ctx, grid)
+                sort = (sort + 1) % sortNames.size
+                FlintPrefs.setSort(ctx, sort)
+                st.say("Sort: " + sortNames[sort])
             }
         }
     }
@@ -144,7 +212,7 @@ fun LibraryScreen(st: FlintState) {
             }
         },
         trailing = {
-            val act = st.activity ?: if (scanning) "Scanning your games" else null
+            val act = st.activity ?: if (scanning && tabs.isNotEmpty()) "Scanning your games" else null
             if (act != null && !compact) {
                 Pill(act)
                 Spacer(Modifier.width(12.dp))
@@ -153,18 +221,19 @@ fun LibraryScreen(st: FlintState) {
         },
         bar = {
             Row(
-                Modifier.fillMaxWidth().height(if (compact) 72.dp else 64.dp).padding(horizontal = sidePad()),
+                Modifier.fillMaxWidth().height(if (compact) 76.dp else 64.dp).padding(horizontal = sidePad()),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                HButton({ st.open(Screen.Settings()) }, icon = FlintIcons.settings, label = "Settings")
-                HButton({
-                    grid = !grid
-                    FlintPrefs.setGridView(ctx, grid)
-                }, icon = if (grid) FlintIcons.list else FlintIcons.grid)
-                if (compact) HButton({ st.open(Screen.Search) }, icon = FlintIcons.search)
-                Spacer(Modifier.weight(1f))
-                if (!compact) HintItems(listOf("A" to "Play", "X" to "Options", "Y" to "Favorite", "Start" to "Menu"))
+                if (compact) {
+                    HButton({ st.open(Screen.Search) }, icon = FlintIcons.search, label = "Search")
+                    Spacer(Modifier.weight(1f))
+                    HButton({ st.dialog = Dlg.StartMenu }, icon = FlintIcons.more, label = "Menu")
+                } else {
+                    HintItems(listOf("Select" to "Sort: " + sortNames[sort]))
+                    Spacer(Modifier.weight(1f))
+                    HintItems(listOf("A" to "Play", "X" to "Options", "Y" to "Favorite", "Start" to "Menu"))
+                }
             }
         },
     ) {
@@ -179,11 +248,61 @@ fun LibraryScreen(st: FlintState) {
             }
             when {
                 counts == null -> Box(Modifier.fillMaxSize())
+                tabs.isEmpty() && scanning -> Scanning(st)
                 tabs.isEmpty() -> EmptyLibrary(st, scanning)
-                grid -> GameGrid(st, games, tab?.key ?: "") { focused = it }
-                else -> GameList(st, games, tab?.key ?: "") { focused = it }
+                grid ->
+                    Row(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f)) {
+                            GameGrid(st, games, tab?.key ?: "", if (tab?.key == "recent") emptyList() else continueList, jump) { focused = it }
+                        }
+                        if (alphabetical && !compact) LetterRail(focused?.let { letterOf(it) })
+                    }
+                else ->
+                    Row(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f)) { GameList(st, games, tab?.key ?: "", jump, alphabetical) { focused = it } }
+                    }
             }
         }
+    }
+}
+
+/** Jumping by letter with L2 and R2: scrolls to the first game of the next or previous letter and puts the focus on it. */
+class JumpState {
+    var target by mutableStateOf<Int?>(null)
+
+    fun letter(
+        games: List<Game>,
+        from: Game?,
+        dir: Int,
+    ) {
+        if (games.isEmpty()) return
+        val cur = from?.let { letterOf(it) } ?: letterOf(games.first())
+        val letters = games.map { letterOf(it) }.distinct()
+        val i = letters.indexOf(cur)
+        val next = letters.getOrNull((i + dir).coerceIn(0, letters.size - 1)) ?: return
+        target = games.indexOfFirst { letterOf(it) == next }.takeIf { it >= 0 }
+    }
+}
+
+@Composable
+private fun LetterRail(current: Char?) {
+    val p = LocalPal.current
+    Column(
+        Modifier.width(26.dp).fillMaxHeight().padding(end = 8.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        ("#" + ('A'..'Z').joinToString("")).forEach { c ->
+            val on = c == current
+            Box(
+                Modifier.size(width = 16.dp, height = 13.dp).clip(RoundedCornerShape(4.dp)).background(if (on) p.accent else Color.Transparent),
+                contentAlignment = Alignment.Center,
+            ) {
+                Label(c.toString(), size = 9, color = if (on) p.onAccent else p.sub.copy(alpha = 0.7f), weight = if (on) FontWeight.Bold else FontWeight.Normal)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Label("L2 R2", size = 9, color = p.sub)
     }
 }
 
@@ -198,23 +317,31 @@ private fun Tabs(
     val p = LocalPal.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (keys) HButton({ onMove(-1) }, label = "L1")
-        Row(Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            tabs.forEach { t ->
+        Row(
+            Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEachIndexed { i, t ->
+                // a thin line between the collections (All, Favorites, Recent) and the systems
+                if (t.meta != null && i > 0 && tabs[i - 1].meta == null) {
+                    Box(Modifier.padding(horizontal = 6.dp).size(width = 1.dp, height = 22.dp).background(p.text.copy(alpha = 0.16f)))
+                }
                 val on = t == current
                 FocusBox(
                     { onPick(t) },
                     Modifier.height(40.dp),
                     RoundedCornerShape(50),
-                    background = if (on) p.text.copy(alpha = 0.14f) else Color.Transparent,
+                    background = if (on) p.accent else Color.Transparent,
                     elevate = false,
                 ) {
-                    Label(
-                        t.label,
-                        Modifier.align(Alignment.Center).padding(horizontal = 14.dp),
-                        15,
-                        if (on) p.text else p.sub,
-                        if (on) FontWeight.SemiBold else FontWeight.Medium,
-                    )
+                    Row(Modifier.align(Alignment.Center).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Label(t.label, size = 15, color = if (on) p.onAccent else p.text.copy(alpha = 0.85f), weight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+                        if (t.count != null) {
+                            Spacer(Modifier.width(6.dp))
+                            Label(t.count.toString(), size = 12, color = if (on) p.onAccent.copy(alpha = 0.75f) else p.sub, weight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
         }
@@ -237,7 +364,7 @@ fun Cover(
         if (failed) {
             Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Label(game.displayName().take(1).uppercase(), size = letterSize, color = p.accent, weight = FontWeight.SemiBold)
-                if (!showTitle) Label(game.displayName(), size = 12, color = p.sub, maxLines = 3)
+                if (!showTitle && letterSize > 20) Label(game.displayName(), size = 12, color = p.sub, maxLines = 3)
             }
         }
         if (url != null) {
@@ -262,48 +389,136 @@ fun Cover(
     }
 }
 
+/** Touch picks a game with the first tap and plays it with the second; a controller plays it with A right away. */
+@Composable
+private fun rememberTapToPlay(
+    st: FlintState,
+    selected: Int?,
+    select: (Game) -> Unit,
+): (Game) -> Unit {
+    val mode = LocalInputModeManager.current
+    return { g ->
+        if (mode.inputMode == InputMode.Touch && selected != g.id) select(g) else st.play(g)
+    }
+}
+
+@Composable
+private fun ContinueRow(
+    st: FlintState,
+    list: List<Game>,
+    focusRequester: FocusRequester?,
+    onFocus: (Game) -> Unit,
+) {
+    val p = LocalPal.current
+    val ctx = LocalContext.current
+    val first = list.firstOrNull() ?: return
+    Row(Modifier.fillMaxWidth().height(112.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        FocusBox(
+            { st.games.onGamePlay(first) },
+            Modifier.weight(1f).fillMaxHeight(),
+            RoundedCornerShape(16.dp),
+            background = p.surface2,
+            focusRequester = focusRequester,
+            onFocus = { onFocus(first) },
+            onLongClick = { st.dialog = Dlg.Options(first) },
+        ) {
+            Row(Modifier.fillMaxSize().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Cover(first, Modifier.fillMaxHeight(), letterSize = 22)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Label("CONTINUE", size = 12, color = p.accent, weight = FontWeight.Bold)
+                    Label(first.displayName(), size = 19, weight = FontWeight.SemiBold)
+                    SubLabel(playedLine(ctx, first), size = 13, maxLines = 1)
+                }
+                if (!LocalCompact.current) {
+                    HintKey("A")
+                    Label("Continue", Modifier.padding(start = 6.dp, end = 8.dp), 14, p.sub)
+                }
+            }
+        }
+        if (!LocalCompact.current) {
+            list.drop(1).forEach { g ->
+                FocusBox(
+                    { st.games.onGamePlay(g) },
+                    Modifier.width(132.dp).fillMaxHeight(),
+                    RoundedCornerShape(16.dp),
+                    background = p.surface,
+                    elevate = false,
+                    onFocus = { onFocus(g) },
+                    onLongClick = { st.dialog = Dlg.Options(g) },
+                ) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                        Label(stringResource(GameSystem.findById(g.systemId).shortTitleResId), size = 11, color = p.sub, weight = FontWeight.SemiBold)
+                        Column {
+                            Label(g.displayName(), size = 14, weight = FontWeight.SemiBold, maxLines = 2)
+                            SubLabel(playedLine(ctx, g).substringBefore(" · ").removePrefix("Played "), size = 12, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun GameGrid(
     st: FlintState,
     games: List<Game>,
     tabKey: String,
+    continueList: List<Game>,
+    jump: JumpState,
     onFocus: (Game) -> Unit,
 ) {
+    val ctx = LocalContext.current
     val compact = LocalCompact.current
     val state = rememberLazyGridState()
     val first = rememberAutoFocus(tabKey + games.size.coerceAtMost(1))
     var focusedId by remember { mutableStateOf<Int?>(null) }
+    val requesters = remember(tabKey) { HashMap<Int, FocusRequester>() }
+    val titles = remember(ThemeVersion.value) { FlintPrefs.coverTitles(ctx) }
+    val header = if (continueList.isNotEmpty()) 1 else 0
     LaunchedEffect(tabKey) { state.scrollToItem(0) }
+    LaunchedEffect(jump.target) {
+        val t = jump.target ?: return@LaunchedEffect
+        val g = games.getOrNull(t) ?: return@LaunchedEffect
+        state.scrollToItem(t + header)
+        delay(60)
+        runCatching { requesters[g.id]?.requestFocus() }
+        jump.target = null
+    }
+    val select: (Game) -> Unit = { g ->
+        focusedId = g.id
+        onFocus(g)
+    }
+    val tap = rememberTapToPlay(st, focusedId, select)
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(((if (compact) 104 else 128) * (LocalCoverRatio.current / (2f / 3f)).coerceIn(1f, 2.4f)).dp),
+        columns = GridCells.Adaptive(((if (compact) 104 else 112) * (LocalCoverRatio.current / (2f / 3f)).coerceIn(1f, 2.4f)).dp),
         state = state,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = sidePad(), vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        if (header == 1) {
+            item(span = { GridItemSpan(maxLineSpan) }, key = "continue") {
+                ContinueRow(st, continueList, first, select)
+            }
+        }
         itemsIndexed(games, key = { _, g -> g.id }) { i, g ->
+            val fr = requesters.getOrPut(g.id) { if (i == 0 && header == 0) first else FocusRequester() }
             FocusBox(
-                { st.games.onGamePlay(g) },
+                { tap(g) },
                 Modifier.fillMaxWidth(),
                 RoundedCornerShape(12.dp),
                 elevate = false,
-                focusRequester = if (i == 0) first else null,
-                onFocus = {
-                    focusedId = g.id
-                    onFocus(g)
-                },
+                focusRequester = fr,
+                onFocus = { select(g) },
                 onLongClick = { st.dialog = Dlg.Options(g) },
             ) {
                 Box {
-                    Cover(g, Modifier.fillMaxWidth(), showTitle = focusedId == g.id)
+                    Cover(g, Modifier.fillMaxWidth(), showTitle = titles == 1 || (titles == 0 && focusedId == g.id))
                     if (g.isFavorite) {
-                        androidx.compose.material3.Icon(
-                            FlintIcons.favorite,
-                            null,
-                            tint = LocalPal.current.accent,
-                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(18.dp),
-                        )
+                        Icon(FlintIcons.favorite, null, tint = LocalPal.current.accent, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(18.dp))
                     }
                 }
             }
@@ -316,6 +531,8 @@ private fun GameList(
     st: FlintState,
     games: List<Game>,
     tabKey: String,
+    jump: JumpState,
+    alphabetical: Boolean,
     onFocus: (Game) -> Unit,
 ) {
     val p = LocalPal.current
@@ -324,8 +541,22 @@ private fun GameList(
     val first = rememberAutoFocus(tabKey + games.size.coerceAtMost(1))
     var current by remember(tabKey) { mutableStateOf(games.firstOrNull()) }
     val state = rememberLazyListState()
+    val requesters = remember(tabKey) { HashMap<Int, FocusRequester>() }
     LaunchedEffect(tabKey) { state.scrollToItem(0) }
-    Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+    LaunchedEffect(jump.target) {
+        val t = jump.target ?: return@LaunchedEffect
+        val g = games.getOrNull(t) ?: return@LaunchedEffect
+        state.scrollToItem(t)
+        delay(60)
+        runCatching { requesters[g.id]?.requestFocus() }
+        jump.target = null
+    }
+    val select: (Game) -> Unit = { g ->
+        current = g
+        onFocus(g)
+    }
+    val tap = rememberTapToPlay(st, current?.id, select)
+    Row(Modifier.fillMaxSize().padding(start = sidePad(), end = if (compact) sidePad() else 0.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         LazyColumn(
             Modifier.weight(1f).fillMaxSize(),
             state = state,
@@ -333,36 +564,34 @@ private fun GameList(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             itemsIndexed(games, key = { _, g -> g.id }) { i, g ->
-                val details = remember(g.fileUri, st.detailsVersion) { Meta.details(ctx, g) }
+                val fr = requesters.getOrPut(g.id) { if (i == 0) first else FocusRequester() }
                 FocusBox(
-                    { st.games.onGamePlay(g) },
+                    { tap(g) },
                     Modifier.fillMaxWidth().heightIn(min = 66.dp),
                     RoundedCornerShape(16.dp),
                     background = p.surface,
                     elevate = false,
-                    focusRequester = if (i == 0) first else null,
-                    onFocus = {
-                        current = g
-                        onFocus(g)
-                    },
+                    focusRequester = fr,
+                    onFocus = { select(g) },
                     onLongClick = { st.dialog = Dlg.Options(g) },
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Cover(g, Modifier.height(54.dp), letterSize = 15)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Label(g.displayName(), size = 16, weight = FontWeight.SemiBold)
-                            val line = listOfNotNull(details?.year(), details?.genre?.substringBefore(',')).joinToString(" · ")
-                            SubLabel(line.ifBlank { g.developer ?: "" }, size = 13, maxLines = 1)
+                            SubLabel(playedLine(ctx, g), size = 13, maxLines = 1)
                         }
-                        if (g.isFavorite) androidx.compose.material3.Icon(FlintIcons.favorite, null, tint = p.accent, modifier = Modifier.size(18.dp))
+                        if (g.isFavorite) Icon(FlintIcons.favorite, null, tint = p.accent, modifier = Modifier.padding(end = 8.dp).size(16.dp))
+                        if (g.lastPlayedAt != null) Box(Modifier.size(8.dp).clip(CircleShape).background(p.accent))
                     }
                 }
             }
         }
         if (!compact) {
+            if (alphabetical) LetterRail(current?.let { letterOf(it) })
             val g = current ?: games.firstOrNull()
-            if (g != null) GameDetailPane(st, g, Modifier.width(250.dp))
+            if (g != null) GameDetailPane(st, g, Modifier.width(300.dp).padding(end = sidePad()))
         }
     }
 }
@@ -373,17 +602,76 @@ private fun GameDetailPane(
     g: Game,
     modifier: Modifier,
 ) {
+    val p = LocalPal.current
     val ctx = LocalContext.current
     val d = remember(g.fileUri, st.detailsVersion) { Meta.details(ctx, g) }
-    Column(modifier.fillMaxSize().padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Cover(g, Modifier.height(if (LocalCoverRatio.current > 1.2f) 110.dp else 160.dp))
-        Column(Modifier.fillMaxWidth()) {
-            Label(g.displayName(), size = 15, weight = FontWeight.SemiBold, maxLines = 2)
-            val line = listOfNotNull(d?.developer ?: g.developer, d?.year(), d?.genre).joinToString(" · ")
-            if (line.isNotBlank()) SubLabel(line, size = 12, maxLines = 2)
-            if (d?.summary != null) {
-                Spacer(Modifier.height(4.dp))
-                Label(d.summary, size = 12, color = LocalPal.current.text.copy(alpha = 0.8f), maxLines = 4)
+    val minutes = remember(g.id, g.lastPlayedAt) { FlintPrefs.playMinutes(ctx, g.id) }
+    Column(modifier.fillMaxHeight().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row {
+            Cover(g, Modifier.height(if (LocalCoverRatio.current > 1.2f) 72.dp else 144.dp), letterSize = 30)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Label(g.displayName(), size = 18, weight = FontWeight.SemiBold, maxLines = 2)
+                val line = listOfNotNull(d?.developer ?: g.developer, d?.year(), d?.genre?.substringBefore(',')).joinToString(" · ")
+                if (line.isNotBlank()) SubLabel(line, size = 12, maxLines = 2)
+                Spacer(Modifier.height(8.dp))
+                playTime(minutes)?.let { InfoLine(FlintIcons.clock, "$it played") }
+                val core = FlintPrefs.gameCore(ctx, g.id).ifBlank { null }
+                InfoLine(FlintIcons.chip, core?.lowercase()?.replaceFirstChar { it.uppercase() } ?: stringResource(GameSystem.findById(g.systemId).shortTitleResId))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (g.lastPlayedAt != null) {
+                HButton({ st.games.onGamePlay(g) }, Modifier.weight(1f), FlintIcons.play, "Continue", BtnKind.Primary)
+                HButton({ st.games.onGameRestart(g) }, Modifier.weight(1f), label = "Start fresh")
+            } else {
+                HButton({ st.games.onGameRestart(g) }, Modifier.weight(1f), FlintIcons.play, "Play", BtnKind.Primary)
+            }
+        }
+        if (d?.summary != null) Label(d.summary, size = 12, color = p.text.copy(alpha = 0.8f), maxLines = 4)
+    }
+}
+
+@Composable
+private fun InfoLine(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+        Icon(icon, null, tint = LocalPal.current.sub, modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(6.dp))
+        Label(text, size = 12, color = LocalPal.current.text.copy(alpha = 0.85f))
+    }
+}
+
+/** The first scan: what Flint has found so far, system by system. */
+@Composable
+private fun Scanning(st: FlintState) {
+    val p = LocalPal.current
+    val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = emptyList())
+    val found = counts.filter { it.count > 0 }
+    Row(Modifier.fillMaxSize().padding(horizontal = 40.dp), horizontalArrangement = Arrangement.spacedBy(56.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.width(320.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FlintMark(110.dp)
+            Label("Looking for games", size = 26, weight = FontWeight.SemiBold)
+            SubLabel("Flint reads your ROM folder. Covers come in after the scan, so you can start playing now.", size = 14, maxLines = 3)
+            androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = p.accent, trackColor = p.surface2)
+            SubLabel(found.sumOf { it.count }.toString() + " games found", size = 13)
+        }
+        if (found.isNotEmpty() && !LocalCompact.current) {
+            Column(
+                Modifier.width(320.dp).clip(RoundedCornerShape(18.dp)).background(p.surface).padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                found.take(9).forEach { c ->
+                    val name = GameSystem.all().firstOrNull { it.id.dbname == c.systemId }?.let { stringResource(it.titleResId) } ?: c.systemId
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(p.accent))
+                        Spacer(Modifier.width(12.dp))
+                        Label(name, Modifier.weight(1f), 14)
+                        Label(c.count.toString() + " games", size = 14, color = p.accent)
+                    }
+                }
             }
         }
     }
@@ -400,11 +688,7 @@ private fun EmptyLibrary(
             FlintMark(96.dp)
             Label(if (scanning) "Looking for your games" else "No games yet", size = 22, weight = FontWeight.SemiBold)
             SubLabel(
-                if (scanning) {
-                    "Flint is scanning your ROM folder. Games show up here as they are found."
-                } else {
-                    "Choose your ROM folder. Flint finds the games in one folder per system, like Hearth's Hearth/roms."
-                },
+                "Choose your ROM folder. Flint finds the games in one folder per system, like Hearth's Hearth/roms.",
                 Modifier.padding(horizontal = 40.dp),
                 15,
                 4,

@@ -50,6 +50,80 @@ object HearthLink {
             out
         }.getOrNull()
 
+    /** What Flint takes from Hearth's newest backup when it follows Hearth. */
+    class Look(
+        val theme: Int?,
+        val accent: Int?,
+        val animations: Boolean?,
+        val uiSounds: Boolean?,
+        val soundStyle: Int?,
+        val favorites: Set<String>,
+        val hidden: Set<String>,
+        val keys: Map<String, String>,
+    )
+
+    /** The newest hearth-backup-*.json in the Documents/Hearth folder the person allowed Flint to read. */
+    fun newestBackup(ctx: Context): Uri? =
+        runCatching {
+            val tree = FlintPrefs.hearthFolder(ctx)?.let { Uri.parse(it) } ?: return null
+            val dir = androidx.documentfile.provider.DocumentFile.fromTreeUri(ctx, tree) ?: return null
+            dir.listFiles()
+                .filter { (it.name ?: "").startsWith("hearth-backup-") && (it.name ?: "").endsWith(".json") }
+                .maxByOrNull { it.name ?: "" }?.uri
+        }.getOrNull()
+
+    /** The file name a game is known by in both apps (Hearth keeps paths, Flint keeps document links). */
+    fun nameOf(pathOrUri: String): String {
+        val decoded = Uri.decode(pathOrUri)
+        return decoded.substringAfterLast('/').substringAfterLast(':').lowercase()
+    }
+
+    fun readLook(
+        ctx: Context,
+        file: Uri,
+    ): Look? =
+        runCatching {
+            val text = ctx.contentResolver.openInputStream(file)?.use { it.bufferedReader().readText() } ?: return null
+            val root = org.json.JSONObject(text)
+            val s = root.getJSONObject("settings")
+            val theme =
+                when (s.optString("theme", "")) {
+                    "LIGHT" -> FlintPrefs.THEME_LIGHT
+                    "AMOLED" -> FlintPrefs.THEME_AMOLED
+                    "DARK", "SYSTEM" -> FlintPrefs.THEME_DARK
+                    else -> null
+                }
+            val games = root.optJSONArray("games")
+            val pathById = HashMap<String, String>()
+            if (games != null) {
+                for (i in 0 until games.length()) {
+                    val g = games.getJSONObject(i)
+                    pathById[g.optString("id")] = g.optString("path")
+                }
+            }
+            val fav = HashSet<String>()
+            val hid = HashSet<String>()
+            root.optJSONObject("meta")?.let { meta ->
+                meta.keys().forEach { id ->
+                    val m = meta.optJSONObject(id) ?: return@forEach
+                    val path = pathById[id] ?: return@forEach
+                    if (path.isBlank()) return@forEach
+                    if (m.optBoolean("favorite", false)) fav.add(nameOf(path))
+                    if (m.optBoolean("hidden", false)) hid.add(nameOf(path))
+                }
+            }
+            Look(
+                theme,
+                if (s.has("accent")) s.optInt("accent", 0) else null,
+                if (s.has("animations")) s.optBoolean("animations", true) else null,
+                if (s.has("uiSounds")) s.optBoolean("uiSounds", true) else null,
+                if (s.has("uiSoundStyle")) s.optInt("uiSoundStyle", 0) else null,
+                fav,
+                hid,
+                readBackup(ctx, file).orEmpty(),
+            )
+        }.getOrNull()
+
     /** Copies Hearth's keys and source order into Flint. Returns how many keys were taken over. */
     fun importInto(
         ctx: Context,

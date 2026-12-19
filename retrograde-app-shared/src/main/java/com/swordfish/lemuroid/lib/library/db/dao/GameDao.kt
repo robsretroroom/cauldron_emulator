@@ -83,6 +83,9 @@ interface GameDao {
     @Query("SELECT * FROM games")
     suspend fun flintAll(): List<Game>
 
+    @Query("SELECT * FROM games ORDER BY COALESCE(customName, title) COLLATE NOCASE ASC")
+    fun flintAllFlow(): Flow<List<Game>>
+
     @Query("SELECT DISTINCT systemId FROM games ORDER BY systemId ASC")
     suspend fun selectSystems(): List<String>
 

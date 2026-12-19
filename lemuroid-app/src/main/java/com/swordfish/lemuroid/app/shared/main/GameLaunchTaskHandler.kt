@@ -13,6 +13,9 @@ import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.delay
 
+private fun Intent.serializableExtraOrNull(key: String): com.swordfish.lemuroid.lib.library.db.entity.Game? =
+    runCatching { @Suppress("DEPRECATION") getSerializableExtra(key) as? com.swordfish.lemuroid.lib.library.db.entity.Game }.getOrNull()
+
 class GameLaunchTaskHandler(
     private val reviewManager: ReviewManager,
     private val retrogradeDb: RetrogradeDatabase,
@@ -73,6 +76,10 @@ class GameLaunchTaskHandler(
         val duration =
             data?.extras?.getLong(BaseGameActivity.PLAY_GAME_RESULT_SESSION_DURATION)
                 ?: 0L
+        // Flint: minutes played per game, for the library and the Continue card
+        (data?.serializableExtraOrNull(BaseGameActivity.PLAY_GAME_RESULT_GAME))?.let { g ->
+            com.swordfish.lemuroid.app.flint.FlintPrefs.addPlayTime(activity.applicationContext, g.id, duration)
+        }
         val game = data?.extras?.getSerializable(BaseGameActivity.PLAY_GAME_RESULT_GAME) as Game
 
         updateGamePlayedTimestamp(game)

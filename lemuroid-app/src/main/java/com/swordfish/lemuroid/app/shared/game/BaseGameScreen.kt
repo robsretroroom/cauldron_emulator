@@ -19,6 +19,7 @@ import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelRetroGameVi
 @Composable
 fun BaseGameScreen(
     viewModel: BaseGameScreenViewModel,
+    title: String = "",
     gameScreen: @Composable (BaseGameScreenViewModel) -> Unit,
 ) {
     val gameState =
@@ -33,22 +34,10 @@ fun BaseGameScreen(
     if (isGameReady) {
         gameScreen(viewModel)
     } else {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                modifier = Modifier.wrapContentSize(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CircularProgressIndicator()
-
-                val message = if (gameState is GameViewModelRetroGameView.GameState.Loading) gameState.message else null
-                AnimatedVisibility(message != null) {
-                    Text(text = message!!, color = MaterialTheme.colorScheme.onBackground)
-                }
-            }
+        // Flint: the same Starting screen as when Hearth hands a game over, with a bar while the core and game load
+        val message = if (gameState is GameViewModelRetroGameView.GameState.Loading) gameState.message.ifBlank { null } else null
+        com.swordfish.lemuroid.app.flint.ui.FlintTheme {
+            com.swordfish.lemuroid.app.flint.ui.StartingScreen(title, message, fromHearth = false, showBar = true)
         }
     }
 }

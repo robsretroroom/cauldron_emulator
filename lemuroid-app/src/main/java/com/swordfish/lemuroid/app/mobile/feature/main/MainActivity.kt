@@ -109,10 +109,16 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     @Inject
     lateinit var directoriesManager: DirectoriesManager
 
+    @Inject
+    lateinit var statesManager: com.swordfish.lemuroid.lib.saves.StatesManager
+
     // Flint: the Hearth-style screens replace Lemuroid's
     private lateinit var flint: com.swordfish.lemuroid.app.flint.FlintState
     private val keyRouter by lazy {
-        com.swordfish.lemuroid.app.flint.KeyRouter(this) { if (!flint.back()) finish() }
+        com.swordfish.lemuroid.app.flint.KeyRouter(this) {
+            com.swordfish.lemuroid.app.flint.Sounds.back()
+            if (!flint.back()) finish()
+        }
     }
     private var folderCb: ((android.net.Uri) -> Unit)? = null
     private var imageCb: ((android.net.Uri) -> Unit)? = null
@@ -127,14 +133,33 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             if (uri != null) docCb?.invoke(uri)
             docCb = null
         }
+    private var createCb: ((android.net.Uri) -> Unit)? = null
+    private val createLauncher =
+        registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            if (uri != null) createCb?.invoke(uri)
+            createCb = null
+        }
     private val imageLauncher =
         registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) imageCb?.invoke(uri)
             imageCb = null
         }
 
+    private var skippedAt = 0L
+
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         if (!::flint.isInitialized) return super.dispatchKeyEvent(event)
+        // any button skips the splash and the setup animation
+        if (flint.splash || flint.setupAnimation) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                flint.splash = false
+                flint.setupAnimation = false
+                skippedAt = System.currentTimeMillis()
+            }
+            return true
+        }
+        // the release of the button that skipped is swallowed too, so B cannot also go back
+        if (System.currentTimeMillis() - skippedAt < 500 && event.action == android.view.KeyEvent.ACTION_UP) return true
         return keyRouter.handle(event) { super.dispatchKeyEvent(it) } ?: super.dispatchKeyEvent(event)
     }
 
@@ -158,7 +183,19 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
         flint =
             com.swordfish.lemuroid.app.flint.FlintState(
                 applicationContext, retrogradeDb, gameInteractor, coresSelection, coreUpdater, biosManager, directoriesManager, inputDeviceManager,
+                statesManager,
             )
+        com.swordfish.lemuroid.app.flint.Sounds.init(applicationContext)
+        flint.createDocument = { name, cb ->
+            createCb = cb
+            createLauncher.launch(name)
+        }
+        if (com.swordfish.lemuroid.app.flint.FlintPrefs.hearthFolder(this) != null) flint.applyHearth()
+        if (com.swordfish.lemuroid.app.flint.FlintPrefs.autoUpdateCheck(this) &&
+            System.currentTimeMillis() - com.swordfish.lemuroid.app.flint.FlintPrefs.lastUpdateCheck(this) > 24L * 3600 * 1000
+        ) {
+            flint.checkUpdate(false)
+        }
         flint.pickFolder = { initial, cb ->
             folderCb = cb
             folderLauncher.launch(initial)

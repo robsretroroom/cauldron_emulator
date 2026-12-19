@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +45,7 @@ import com.swordfish.lemuroid.app.flint.HearthLink
 import com.swordfish.lemuroid.app.flint.Screen
 import com.swordfish.lemuroid.app.flint.Scrapers
 
-private val steps = listOf("Welcome", "Files", "Games", "Artwork", "Cores", "Done")
+private val steps = listOf("Welcome", "Games", "Artwork", "Done")
 
 @Composable
 fun SetupScreen(st: FlintState) {
@@ -67,8 +69,11 @@ fun SetupScreen(st: FlintState) {
     }
 
     fun finish() {
+        val firstTime = !FlintPrefs.setupDone(ctx)
         FlintPrefs.setSetupDone(ctx, true)
         FlintPrefs.setSetupStep(ctx, 0)
+        // the setup animation picks up the stone where the Done step leaves it, then fades into the library
+        if (firstTime && FlintPrefs.animations(ctx)) st.setupAnimation = true
         st.replace(Screen.Library)
         if (FlintPrefs.autoScrape(ctx)) st.scrape(quiet = true)
     }
@@ -76,13 +81,19 @@ fun SetupScreen(st: FlintState) {
     androidx.compose.runtime.CompositionLocalProvider(LocalBack provides back) {
         Row(Modifier.fillMaxSize()) {
             if (!compact) {
+                // like Hearth's setup: the stone is whole from the start, and its spark grows with every step
+                val spark by androidx.compose.animation.core.animateFloatAsState(
+                    0.32f + 0.68f * step / (steps.size - 1),
+                    androidx.compose.animation.core.tween(if (FlintPrefs.animations(ctx)) 500 else 0),
+                    label = "setupSpark",
+                )
                 Column(
                     Modifier.width(320.dp).fillMaxHeight()
-                        .background(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.14f), Color.Transparent))),
+                        .background(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.10f + 0.05f * step), Color.Transparent))),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    FlintMark(150.dp)
+                    FlintMark(150.dp, spark = spark)
                     Spacer(Modifier.height(18.dp))
                     Column(Modifier.padding(start = 40.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         steps.forEachIndexed { i, s ->
@@ -105,10 +116,8 @@ fun SetupScreen(st: FlintState) {
                     Spacer(Modifier.height(6.dp))
                     when (step) {
                         0 -> Welcome { step = 1 }
-                        1 -> Files { step = 2 }
-                        2 -> Games(st) { step = 3 }
-                        3 -> Artwork(st, version, { version++ }) { step = 4 }
-                        4 -> CoresStep(st) { step = 5 }
+                        1 -> Games(st) { step = 2 }
+                        2 -> Artwork(st, version, { version++ }) { step = 3 }
                         else -> Done(st) { finish() }
                     }
                 }
@@ -137,31 +146,20 @@ private fun Buttons(content: @Composable () -> Unit) {
 
 @Composable
 private fun Welcome(next: () -> Unit) {
-    val fr = rememberAutoFocus()
-    StepText("Welcome to Flint", "The emulator for Hearth: pick a game in Hearth, Flint lights it. It also works on its own, with a library that looks like Hearth's.")
-    Buttons { HButton(next, label = "Get started", kind = BtnKind.Primary, focusRequester = fr) }
-}
-
-@Composable
-private fun Files(next: () -> Unit) {
     val ctx = LocalContext.current
     fun granted() =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    var ok by remember { mutableStateOf(granted()) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok = granted() }
-    val fr = rememberAutoFocus(ok)
-    StepText("Allow notifications", "A game keeps running in the background while it is open, and Android shows that as a notification. Flint needs it to start games.")
-    SettingRow("Notifications", "Needed to run games", trailing = { Pill(if (ok) "Allowed" else "Not allowed", ok) }) {
-        if (!ok && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { next() }
+    val fr = rememberAutoFocus()
+    val hearth = remember { FolderActions.hearthFolderExists() }
+    StepText("Flint plays your games", "The emulator for Hearth, in the same look. It also works on its own, with its own library.")
+    if (hearth) SettingRow("Hearth is installed", "Flint uses the same folders, covers and scraper keys", trailing = { Pill("Found", true) }) {}
+    SubLabel("About two minutes. Nothing is downloaded until you start a game. Android asks once to allow notifications: a running game shows one.", Modifier.padding(top = 10.dp), 13, 3)
     Buttons {
-        if (!ok && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            HButton({ launcher.launch(Manifest.permission.POST_NOTIFICATIONS) }, label = "Allow", kind = BtnKind.Primary, focusRequester = fr)
-            HButton(next, label = "Skip")
-        } else {
-            HButton(next, label = "Continue", kind = BtnKind.Primary, focusRequester = fr)
-        }
+        HButton({
+            if (!granted() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) launcher.launch(Manifest.permission.POST_NOTIFICATIONS) else next()
+        }, label = "Start", kind = BtnKind.Primary, focusRequester = fr)
     }
 }
 
@@ -173,7 +171,7 @@ private fun Games(
     val fr = rememberAutoFocus()
     val found = remember { FolderActions.hearthFolderExists() }
     var current by remember { mutableStateOf(FolderActions.currentFolder(st)) }
-    StepText("Where are your games?", "Flint uses the same folder layout as Hearth, so both apps see the same games: Hearth/roms with one folder per system.")
+    StepText("Where are your games?", "Flint asks for access once you pick, then uses the same layout as Hearth: Hearth/roms with one folder per system.")
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SettingRow(
             "Use Hearth's folders",
@@ -200,11 +198,8 @@ private fun Games(
             }
         }
     }
-    Buttons {
-        if (current != null) {
-            HButton(next, label = "Continue with $current", kind = BtnKind.Primary)
-        }
-        HButton(next, label = "Skip")
+    if (current != null) {
+        Buttons { HButton(next, label = "Continue with $current", kind = BtnKind.Primary) }
     }
 }
 
@@ -265,34 +260,30 @@ private fun Artwork(
 }
 
 @Composable
-private fun CoresStep(
-    st: FlintState,
-    next: () -> Unit,
-) {
-    val fr = rememberAutoFocus()
-    StepText(
-        "Cores",
-        "Every system runs on an emulator core. Flint downloads the right one the first time you start a game of that system. Under Settings, Cores and BIOS you can get them ahead of time, pick another core or check your BIOS files.",
-    )
-    Buttons {
-        HButton(next, label = "Continue", kind = BtnKind.Primary, focusRequester = fr)
-        HButton({ st.open(Screen.Cores) }, label = "Open Cores and BIOS")
-    }
-}
-
-@Composable
 private fun Done(
     st: FlintState,
     finish: () -> Unit,
 ) {
     val ctx = LocalContext.current
+    val p = LocalPal.current
     val fr = rememberAutoFocus()
-    val folder = FolderActions.currentFolder(st)
+    val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = emptyList())
     val keys = Scrapers.all.count { it.needsKey() && FlintPrefs.key(ctx, it.name).isNotBlank() }
-    StepText("All set", "Flint is ready. You can change all of this later in Settings.")
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SettingRow("ROM folder", null, folder ?: "Later") {}
-        SettingRow("Artwork sources", null, if (keys == 0) "Libretro covers" else "$keys key" + if (keys == 1) "" else "s") {}
+    val games = counts.sumOf { it.count }
+    val systems = counts.count { it.count > 0 }
+    StepText("Ready to play", "Hearth can now start your games in Flint.")
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(
+            games.toString() to "games in $systems systems",
+            (if (keys == 0) "Libretro" else "$keys") to (if (keys == 0) "covers, no keys" else "scraper keys"),
+            (FolderActions.currentFolder(st) ?: "Later") to "game folder",
+        ).forEach { (n, l) ->
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(p.surface).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Label(n, size = 22, color = p.accent, weight = FontWeight.Bold)
+                SubLabel(l, size = 13, maxLines = 1)
+            }
+        }
     }
-    Buttons { HButton(finish, label = "Done", kind = BtnKind.Primary, focusRequester = fr) }
+    SubLabel("Each system's core downloads the first time you start one of its games.", Modifier.padding(top = 10.dp), 13, 2)
+    Buttons { HButton(finish, label = "Open the library", kind = BtnKind.Primary, focusRequester = fr) }
 }

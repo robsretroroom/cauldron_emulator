@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.shared.game
 
+import com.swordfish.lemuroid.common.graphics.takeScreenshot
 import android.app.Activity
 import android.content.Intent
 import android.content.SharedPreferences
@@ -121,7 +122,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
         setContent {
             AppTheme {
-                BaseGameScreen(viewModel = baseGameScreenViewModel) {
+                BaseGameScreen(viewModel = baseGameScreenViewModel, title = game.customName ?: game.title) {
                     GameScreen(viewModel)
                 }
             }
@@ -344,7 +345,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     }
 
     override fun onStop() {
-        if (!finishTriggered && !isFinishing && !isChangingConfigurations) {
+        if (!finishTriggered && !isFinishing && !isChangingConfigurations && com.swordfish.lemuroid.app.flint.FlintPrefs.backgroundSave(this)) {
             baseGameScreenViewModel.requestBackgroundSave()
         }
         super.onStop()
@@ -403,7 +404,23 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                             GameMenuContract.RESULT_ENABLE_FAST_FORWARD,
                             false,
                         )
-                    this.frameSpeed = if (fastForwardEnabled) 2 else 1
+                    this.frameSpeed = if (fastForwardEnabled) com.swordfish.lemuroid.app.flint.FlintPrefs.int(this@BaseGameActivity, "flint_ff_speed", 3).coerceIn(2, 8) else 1
+                }
+            }
+            if (data?.getBooleanExtra(GameMenuContract.RESULT_SCREENSHOT, false) == true) {
+                // Flint: a full-size picture of the game, saved in Pictures/Flint
+                GlobalScope.launch {
+                    kotlinx.coroutines.delay(350)
+                    val view = baseGameScreenViewModel.retroGameView.retroGameView
+                    val bmp = view?.takeScreenshot(1920, 3)
+                    val ok = bmp != null && com.swordfish.lemuroid.app.flint.Screenshots.save(applicationContext, bmp, game.title)
+                    runOnUiThread {
+                        android.widget.Toast.makeText(
+                            this@BaseGameActivity,
+                            if (ok) "Screenshot saved in Pictures/Flint" else "Could not take a screenshot",
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    }
                 }
             }
             if (data?.getBooleanExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, false) == true) {

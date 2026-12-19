@@ -239,7 +239,8 @@ class GameViewModelRetroGameView(
                     appContext,
                     hdMode,
                     hdModeQuality,
-                    screenFilter,
+                    // Flint: a game can have its own shader (Game settings in the library)
+                    com.swordfish.lemuroid.app.flint.FlintPrefs.gameShader(appContext, gameData.game.id).ifBlank { screenFilter },
                     GameSystem.findById(gameData.game.systemId),
                 )
             viewportAlignment =

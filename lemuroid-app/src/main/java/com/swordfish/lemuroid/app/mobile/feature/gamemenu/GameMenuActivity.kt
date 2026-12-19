@@ -129,6 +129,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                         ?: emptyList(),
             )
 
+        com.swordfish.lemuroid.app.flint.Sounds.init(applicationContext)
         setContent {
             val saveVm: GameMenuStatesViewModel =
                 viewModel(
@@ -154,7 +155,10 @@ class GameMenuActivity : RetrogradeComponentActivity() {
     // Flint: Hearth-style menu with controller support
     private val flintNav = com.swordfish.lemuroid.app.flint.ui.GameMenuNav()
     private val keyRouter by lazy {
-        com.swordfish.lemuroid.app.flint.KeyRouter(this) { if (!flintNav.back()) onResult { } }
+        com.swordfish.lemuroid.app.flint.KeyRouter(this) {
+            com.swordfish.lemuroid.app.flint.Sounds.back()
+            if (!flintNav.back()) onResult { }
+        }
     }
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {

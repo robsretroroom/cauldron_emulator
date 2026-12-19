@@ -30,6 +30,8 @@ sealed class Screen {
     data object Cores : Screen()
 
     data object Setup : Screen()
+
+    data class GameSettings(val game: Game) : Screen()
 }
 
 sealed class Dlg {
@@ -44,6 +46,10 @@ sealed class Dlg {
     data class Confirm(val title: String, val body: String, val action: String, val danger: Boolean = false, val onYes: () -> Unit) : Dlg()
 
     data class Info(val title: String, val body: String) : Dlg()
+
+    data object StartMenu : Dlg()
+
+    data class Resume(val game: Game, val savedAt: Long) : Dlg()
 }
 
 /** Everything the Flint screens share: where you are, the open dialog, messages and background jobs. */
@@ -56,6 +62,7 @@ class FlintState(
     val biosManager: BiosManager,
     val directories: DirectoriesManager,
     val inputDevices: com.swordfish.lemuroid.app.shared.input.InputDeviceManager,
+    val statesManager: com.swordfish.lemuroid.lib.saves.StatesManager,
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -95,6 +102,40 @@ class FlintState(
                 }
             }
             then()
+        }
+    }
+
+    /** Set by the activity: asks where to save a new file. */
+    var createDocument: (name: String, cb: (Uri) -> Unit) -> Unit = { _, _ -> }
+
+    /** Writes every Flint setting and key into a file the person picks. */
+    fun backUp() {
+        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date())
+        createDocument("flint-backup-$stamp.json") { uri ->
+            val ok =
+                runCatching {
+                    val o = org.json.JSONObject().put("flint", 1).put("settings", FlintPrefs.exportAll(context))
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(o.toString(2).toByteArray()) } != null
+                }.getOrDefault(false)
+            say(if (ok) "Backed up settings and keys" else "Could not write the backup")
+        }
+    }
+
+    fun restore() {
+        pickDocument { uri ->
+            val n =
+                runCatching {
+                    val text = context.contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() } ?: ""
+                    FlintPrefs.importAll(context, org.json.JSONObject(text).getJSONObject("settings"))
+                }.getOrNull()
+            if (n == null) {
+                say("That file is not a Flint backup")
+            } else {
+                Sounds.reload(context)
+                com.swordfish.lemuroid.app.flint.ui.ThemeVersion.value++
+                hiddenVersion++
+                say("Restored $n settings")
+            }
         }
     }
 
@@ -167,6 +208,130 @@ class FlintState(
                 detailsVersion++
                 if (!quiet || n > 0) say(if (n == 0) "Nothing new found" else "Updated $n game" + if (n == 1) "" else "s")
             }
+    }
+
+    /** Bumped when hidden games change, so the lists filter again. */
+    var hiddenVersion by mutableStateOf(0)
+
+    fun hiddenNames(): Set<String> = FlintPrefs.hidden(context) + (if (FlintPrefs.shareWithHearth(context)) FlintPrefs.hearthHidden(context) else emptySet())
+
+    fun isHidden(game: Game) = HearthLink.nameOf(game.fileUri) in hiddenNames()
+
+    fun setHidden(
+        game: Game,
+        hide: Boolean,
+    ) {
+        val n = HearthLink.nameOf(game.fileUri)
+        FlintPrefs.setHidden(context, if (hide) FlintPrefs.hidden(context) + n else FlintPrefs.hidden(context) - n)
+        if (!hide && n in FlintPrefs.hearthHidden(context)) FlintPrefs.setHearthHidden(context, FlintPrefs.hearthHidden(context) - n)
+        hiddenVersion++
+        say(if (hide) "Hidden. Show it again from Settings, Library" else "Shown again")
+    }
+
+    /** Plays the splash once Flint opens; the setup animation once after the setup. */
+    var splash by mutableStateOf(FlintPrefs.animations(context) && FlintPrefs.setupDone(context))
+    var setupAnimation by mutableStateOf(false)
+
+    private suspend fun coreOf(game: Game): com.swordfish.lemuroid.lib.library.SystemCoreConfig {
+        val system = com.swordfish.lemuroid.lib.library.GameSystem.findById(game.systemId)
+        val override = FlintPrefs.gameCore(context, game.id)
+        return system.systemCoreConfigs.firstOrNull { it.coreID.name == override } ?: coresSelection.getCoreConfigForSystem(system)
+    }
+
+    /** Starts a game. With an auto save it asks Continue or Start fresh, as set under Settings, System. */
+    fun play(game: Game) {
+        FlintPrefs.setFromHearth(context, false)
+        val autosave = FlintPrefs.bool(context, context.getString(com.swordfish.lemuroid.R.string.pref_key_autosave), true)
+        when {
+            !autosave -> games.onGamePlay(game)
+            FlintPrefs.resumeMode(context) == 1 -> games.onGamePlay(game)
+            FlintPrefs.resumeMode(context) == 2 -> games.onGameRestart(game)
+            else ->
+                scope.launch {
+                    val info = runCatching { statesManager.getAutoSaveInfo(game, coreOf(game).coreID) }.getOrNull()
+                    if (info != null && info.exists) dialog = Dlg.Resume(game, info.date) else games.onGamePlay(game)
+                }
+        }
+    }
+
+    /** Deletes the auto save and the four slots of a game. */
+    fun deleteSaves(game: Game) {
+        scope.launch {
+            val n =
+                kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    val base = java.io.File(directories.getStatesDirectory(), coreOf(game).coreID.coreName)
+                    val names = listOf("${game.fileName}.state") + (1..4).map { "${game.fileName}.slot$it" }
+                    names.flatMap { listOf(java.io.File(base, it), java.io.File(base, "$it.metadata")) }.count { it.exists() && it.delete() }
+                }
+            say(if (n == 0) "There were no saves" else "Saves deleted")
+        }
+    }
+
+    /** Asks for Documents/Hearth once, then reads Hearth's newest backup from there. */
+    fun connectHearth(then: () -> Unit = {}) {
+        val initial = android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents/Hearth")
+        pickFolder(initial) { uri ->
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            FlintPrefs.setHearthFolder(context, uri.toString())
+            if (HearthLink.newestBackup(context) == null) {
+                dialog = Dlg.Info("No Hearth backup there", "Pick the Documents/Hearth folder. In Hearth, open Settings, Back up and tap Back up now, so there is a backup to read.")
+            } else {
+                applyHearth(announce = true)
+            }
+            then()
+        }
+    }
+
+    /** Takes theme, accent, sounds, favorites and hidden games from Hearth's newest backup, as far as they are switched on. */
+    fun applyHearth(announce: Boolean = false) {
+        scope.launch {
+            val file = kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.newestBackup(context) } ?: return@launch
+            val look = kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.readLook(context, file) } ?: return@launch
+            if (FlintPrefs.followHearth(context)) {
+                look.theme?.let { FlintPrefs.setTheme(context, it) }
+                look.accent?.let { FlintPrefs.setAccent(context, it) }
+                look.animations?.let { FlintPrefs.setAnimations(context, it) }
+                look.uiSounds?.let { FlintPrefs.setUiSounds(context, it) }
+                look.soundStyle?.let { FlintPrefs.setSoundStyle(context, it) }
+                Sounds.reload(context)
+                com.swordfish.lemuroid.app.flint.ui.ThemeVersion.value++
+            }
+            var marked = 0
+            if (FlintPrefs.shareWithHearth(context)) {
+                FlintPrefs.setHearthHidden(context, look.hidden)
+                hiddenVersion++
+                marked =
+                    kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        db.gameDao().flintAll().filter { !it.isFavorite && HearthLink.nameOf(it.fileUri) in look.favorites }
+                            .onEach { db.gameDao().update(it.copy(isFavorite = true)) }.size
+                    }
+            }
+            if (look.keys.isNotEmpty() && Scrapers.all.filter { it.needsKey() }.all { FlintPrefs.key(context, it.name).isBlank() }) {
+                HearthLink.importInto(context, look.keys)
+            }
+            if (announce) say("Took over Hearth's settings" + if (marked > 0) ", $marked favorites" else "")
+        }
+    }
+
+    /** The newest Flint on GitHub, when it is newer than this one. */
+    var update by mutableStateOf<Updates.Release?>(null)
+
+    fun checkUpdate(manual: Boolean) {
+        scope.launch {
+            val r = kotlinx.coroutines.withContext(Dispatchers.IO) { Updates.latest() }
+            FlintPrefs.setLastUpdateCheck(context, System.currentTimeMillis())
+            when {
+                r == null -> if (manual) say("Could not reach GitHub")
+                Updates.isNewer(r.version, com.swordfish.lemuroid.BuildConfig.VERSION_NAME) -> {
+                    update = r
+                    if (manual) dialog = Dlg.Confirm("Flint " + r.version + " is out", "Download it from GitHub? Android asks you to confirm the install.", "Download") { Updates.open(context, r) }
+                    else say("Flint " + r.version + " is available. See Settings, System")
+                }
+                else -> if (manual) say("Flint is up to date")
+            }
+        }
     }
 
     fun stopScrape() {

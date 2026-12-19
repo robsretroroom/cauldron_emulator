@@ -43,10 +43,13 @@ fun FlintApp(st: FlintState) {
                         is Screen.Settings -> SettingsScreen(st, s.tab)
                         Screen.Cores -> CoresScreen(st)
                         Screen.Setup -> SetupScreen(st)
+                        is Screen.GameSettings -> GameSettingsScreen(st, s.game)
                     }
                 }
                 DialogHost(st)
                 ToastHost(st)
+                if (st.setupAnimation) SetupAnimation { st.setupAnimation = false }
+                if (st.splash && !st.setupAnimation) LaunchSplash { st.splash = false }
             }
         }
     }

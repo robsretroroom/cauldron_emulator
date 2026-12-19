@@ -8,7 +8,7 @@ import android.view.KeyEvent
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /** Controller buttons that Compose does not handle by itself. */
-enum class Pad { L1, R1, X, Y, START, SELECT }
+enum class Pad { L1, R1, L2, R2, X, Y, START, SELECT }
 
 object InputBus {
     val events = MutableSharedFlow<Pad>(extraBufferCapacity = 8)
@@ -75,6 +75,8 @@ class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) 
                 yKey -> Pad.Y
                 KeyEvent.KEYCODE_BUTTON_L1 -> Pad.L1
                 KeyEvent.KEYCODE_BUTTON_R1 -> Pad.R1
+                KeyEvent.KEYCODE_BUTTON_L2 -> Pad.L2
+                KeyEvent.KEYCODE_BUTTON_R2 -> Pad.R2
                 KeyEvent.KEYCODE_BUTTON_START -> Pad.START
                 KeyEvent.KEYCODE_BUTTON_SELECT -> Pad.SELECT
                 else -> null

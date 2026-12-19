@@ -38,6 +38,24 @@ private fun coreFile(
 
 @Composable
 fun CoresScreen(st: FlintState) {
+    val first = rememberAutoFocus()
+    Frame("Cores and BIOS", listOf("A" to "Download", "X" to "Change core", "B" to "Back")) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item { CoresList(st, first) }
+        }
+    }
+}
+
+/** One row per system (its core, ready or not), then the BIOS files. X changes the core of the focused system. */
+@Composable
+fun CoresList(
+    st: FlintState,
+    first: androidx.compose.ui.focus.FocusRequester?,
+) {
     val ctx = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf<CoreID?>(null) }
@@ -99,61 +117,52 @@ fun CoresScreen(st: FlintState) {
         if (it == Pad.X) focusedSystem?.let { s -> changeCore(s) }
     }
 
-    val first = rememberAutoFocus()
-    Frame("Cores and BIOS", listOf("A" to "Download", "X" to "Change core", "B" to "Back")) {
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            item { SubLabel("One emulator core per system. Cores download on their own when you start a game; here you can get them ahead of time or pick another core.", size = 14, maxLines = 3) }
-            items(systems, key = { it.id.dbname }) { system ->
-                val core = selected[system.id.dbname] ?: system.systemCoreConfigs.first().coreID
-                val ready = core in installed
-                val others = system.systemCoreConfigs.size - 1
-                val sub =
-                    core.coreDisplayName + (if (core.buildbotName != null) " · libretro buildbot" else "") +
-                        (if (others > 0) " · $others more to choose from" else "") +
-                        (if (system.id.dbname in withGames) "" else " · no games yet")
-                SettingRow(
-                    stringResource(system.titleResId),
-                    sub,
-                    focusRequester = if (system == systems.first()) first else null,
-                    onFocus = { focusedSystem = system },
-                    trailing = {
-                        when {
-                            busy == core -> Pill("Downloading")
-                            ready -> Pill("Ready", true)
-                            else -> Pill("Download", false)
-                        }
-                    },
-                ) {
-                    if (ready) {
-                        st.dialog =
-                            Dlg.Confirm(
-                                core.coreDisplayName,
-                                if (core.buildbotName != null) "Download the newest build of this core again?" else "Download this core again?",
-                                "Download",
-                            ) { download(core, true) }
-                    } else {
-                        download(core, false)
+    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SubLabel("One core per system, used by all of its games unless a game has its own under Game settings. Cores download by themselves the first time you start a game. X picks another core.", size = 13, maxLines = 3)
+        systems.forEach { system ->
+            val core = selected[system.id.dbname] ?: system.systemCoreConfigs.first().coreID
+            val ready = core in installed
+            val others = system.systemCoreConfigs.size - 1
+            val sub =
+                core.coreDisplayName + (if (core.buildbotName != null) " · libretro buildbot" else "") +
+                    (if (others > 0) " · $others more to choose from" else "") +
+                    (if (system.id.dbname in withGames) "" else " · no games yet")
+            SettingRow(
+                stringResource(system.titleResId),
+                sub,
+                focusRequester = if (system == systems.first()) first else null,
+                onFocus = { focusedSystem = system },
+                trailing = {
+                    when {
+                        busy == core -> Pill("Downloading")
+                        ready -> Pill("Ready", true)
+                        else -> Pill("Download", false)
                     }
+                },
+            ) {
+                if (ready) {
+                    st.dialog =
+                        Dlg.Confirm(
+                            core.coreDisplayName,
+                            if (core.buildbotName != null) "Download the newest build of this core again?" else "Download this core again?",
+                            "Download",
+                        ) { download(core, true) }
+                } else {
+                    download(core, false)
                 }
             }
-            item { SectionTitle("BIOS files") }
-            item {
-                SubLabel(
-                    "Some systems need BIOS files. Copy them into your ROM folder and scan again: Flint finds and keeps the ones it knows.",
-                    size = 14,
-                    maxLines = 3,
-                )
-            }
-            val b = bios
-            if (b != null) {
-                items(b.detected + b.notDetected, key = { "bios_" + it.libretroFileName }) { f ->
-                    val ok = f in b.detected
-                    SettingRow(f.displayName(), f.description + " · " + f.systemID.dbname.uppercase(), trailing = { Pill(if (ok) "Found" else "Missing", ok) }) {}
-                }
+        }
+        SectionTitle("BIOS files")
+        SubLabel(
+            "Some systems need BIOS files. Copy them into your ROM folder (Hearth/bios works too) and scan again: Flint finds and keeps the ones it knows.",
+            size = 13,
+            maxLines = 3,
+        )
+        val b = bios
+        if (b != null) {
+            (b.detected + b.notDetected).forEach { f ->
+                val ok = f in b.detected
+                SettingRow(f.displayName(), f.description + " · " + f.systemID.dbname.uppercase(), icon = FlintIcons.bios, trailing = { Pill(if (ok) "Found" else "Missing", ok) }) {}
             }
         }
     }

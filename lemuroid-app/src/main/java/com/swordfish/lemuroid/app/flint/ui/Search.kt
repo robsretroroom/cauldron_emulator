@@ -89,7 +89,7 @@ fun SearchScreen(st: FlintState) {
                     ) {
                         items(results, key = { it.id }) { g ->
                             FocusBox(
-                                { st.games.onGamePlay(g) },
+                                { st.play(g) },
                                 Modifier.fillMaxWidth(),
                                 RoundedCornerShape(12.dp),
                                 elevate = false,

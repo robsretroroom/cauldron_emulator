@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.swordfish.lemuroid.app.flint.CoverCandidate
 import com.swordfish.lemuroid.app.flint.Dlg
+import com.swordfish.lemuroid.app.flint.FlintPrefs
 import com.swordfish.lemuroid.app.flint.FlintState
 import com.swordfish.lemuroid.app.flint.Meta
 import com.swordfish.lemuroid.lib.library.db.entity.Game
@@ -91,6 +92,8 @@ fun DialogHost(st: FlintState) {
                 is Dlg.Pick -> PickDialog(st, d)
                 is Dlg.Confirm -> ConfirmDialog(st, d)
                 is Dlg.Info -> InfoDialog(st, d)
+                Dlg.StartMenu -> StartMenuDialog(st)
+                is Dlg.Resume -> ResumeDialog(st, d)
             }
         }
     }
@@ -115,19 +118,26 @@ private fun OptionsDialog(
     game: Game,
 ) {
     val first = rememberAutoFocus()
-    DialogTitle(game.displayName(), "Options")
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Cover(game, Modifier.height(60.dp), letterSize = 16)
+        Spacer(Modifier.width(14.dp))
+        Column {
+            Label(game.displayName(), size = 19, weight = FontWeight.SemiBold, maxLines = 2)
+            SubLabel(playedLine(ctx, game), size = 13, maxLines = 1)
+        }
+    }
     LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val rows =
             buildList<Opt> {
-                add(Opt("Play", FlintIcons.play) { st.dialog = null; st.games.onGamePlay(game) })
-                add(Opt("Start fresh (skip the auto save)", FlintIcons.restart) { st.dialog = null; st.games.onGameRestart(game) })
+                add(Opt("Game settings", FlintIcons.settings) { st.dialog = null; st.open(com.swordfish.lemuroid.app.flint.Screen.GameSettings(game)) })
                 add(
                     Opt(if (game.isFavorite) "Remove from favorites" else "Add to favorites", FlintIcons.favorite) {
                         st.dialog = null
                         st.games.onFavoriteToggle(game, !game.isFavorite)
                     },
                 )
-                add(Opt("Change cover", FlintIcons.image) { st.dialog = Dlg.Covers(game) })
+                add(Opt("Change cover", FlintIcons.art) { st.dialog = Dlg.Covers(game) })
                 add(
                     Opt("Get details again", FlintIcons.art) {
                         st.dialog = null
@@ -142,12 +152,97 @@ private fun OptionsDialog(
                     },
                 )
                 if (game.customName != null) add(Opt("Use the original name", FlintIcons.close) { st.dialog = null; st.games.onClearCustomName(game) })
-                if (st.games.supportShortcuts()) add(Opt("Add to the home screen", FlintIcons.pad) { st.dialog = null; st.games.onCreateShortcut(game) })
+                add(Opt(if (st.isHidden(game)) "Show this game again" else "Hide game", FlintIcons.hide) { st.dialog = null; st.setHidden(game, !st.isHidden(game)) })
+                if (st.games.supportShortcuts()) add(Opt("Add to the home screen", FlintIcons.play) { st.dialog = null; st.games.onCreateShortcut(game) })
+                add(
+                    Opt("Delete saves", FlintIcons.delete) {
+                        st.dialog =
+                            Dlg.Confirm("Delete the saves of " + game.displayName() + "?", "The auto save and the four save slots go. Progress the game keeps by itself (in-game saves) stays.", "Delete", danger = true) {
+                                st.deleteSaves(game)
+                            }
+                    },
+                )
             }
         itemsIndexed(rows) { i, (label, icon, action) ->
             SettingRow(label, icon = icon, focusRequester = if (i == 0) first else null, onClick = action)
         }
     }
+}
+
+/** The Start menu of the library: view, sort, rescan, settings and about. */
+@Composable
+private fun StartMenuDialog(st: FlintState) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val first = rememberAutoFocus()
+    var version by remember { mutableStateOf(0) }
+    DialogTitle("Menu")
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        version
+        val grid = FlintPrefs.gridView(ctx)
+        SettingRow("View", null, if (grid) "Grid" else "List", icon = if (grid) FlintIcons.grid else FlintIcons.list, focusRequester = first) {
+            FlintPrefs.setGridView(ctx, !grid)
+            version++
+        }
+        val sort = FlintPrefs.sort(ctx)
+        SettingRow("Sort", null, sortNames[sort], icon = FlintIcons.sort) {
+            FlintPrefs.setSort(ctx, (sort + 1) % sortNames.size)
+            version++
+        }
+        SettingRow("Rescan games", null, icon = FlintIcons.rescan) {
+            st.dialog = null
+            FolderActions.rescan(st)
+        }
+        SettingRow("Settings", null, icon = FlintIcons.settings) {
+            st.dialog = null
+            st.open(com.swordfish.lemuroid.app.flint.Screen.Settings())
+        }
+        SettingRow("About Flint", null, "Version " + com.swordfish.lemuroid.BuildConfig.VERSION_NAME, icon = FlintIcons.flint) {
+            st.dialog =
+                Dlg.Info(
+                    "Flint " + com.swordfish.lemuroid.BuildConfig.VERSION_NAME,
+                    "The emulator for Hearth: pick a game in Hearth, Flint lights it. Flint is a fork of Lemuroid (github.com/Swordfish90/Lemuroid) " +
+                        "and uses LibretroDroid and the libretro cores. Like Lemuroid it is free software under the GNU GPL v3; every core keeps its own license, " +
+                        "some are for non-commercial use only. The source is at github.com/paulghimboasa/flint.",
+                )
+        }
+    }
+}
+
+/** Starting a game that has an auto save: continue from it or start fresh. */
+@Composable
+private fun ResumeDialog(
+    st: FlintState,
+    d: Dlg.Resume,
+) {
+    val fr = rememberAutoFocus()
+    val ago =
+        ((System.currentTimeMillis() - d.savedAt) / 60_000L).let { m ->
+            when {
+                m < 1 -> "just now"
+                m < 60 -> "$m min ago"
+                m < 1440 -> (m / 60).toString() + " h ago"
+                else -> (m / 1440).toString() + " days ago"
+            }
+        }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Cover(d.game, Modifier.height(86.dp), letterSize = 22)
+        Spacer(Modifier.width(16.dp))
+        Column {
+            Label("Continue " + d.game.displayName() + "?", size = 19, weight = FontWeight.SemiBold, maxLines = 2)
+            SubLabel("Auto save from $ago, when you left the game.", size = 14, maxLines = 2)
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+        HButton({
+            st.dialog = null
+            st.games.onGameRestart(d.game)
+        }, label = "Start fresh")
+        HButton({
+            st.dialog = null
+            st.games.onGamePlay(d.game)
+        }, icon = FlintIcons.play, label = "Continue", kind = BtnKind.Primary, focusRequester = fr)
+    }
+    SubLabel("Settings, System, Continue where you left off: Ask", size = 12)
 }
 
 @Composable
