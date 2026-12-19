@@ -1,0 +1,61 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Build Flint
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleFreeDynamicRelease --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flint-apk
+          path: lemuroid-app/build/outputs/apk/freeDynamic/release/*.apk
+          if-no-files-found: error
+
+      # A permanent release for every version number. An existing one is never touched.
+      - name: Create the release for this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          VERSION=$(grep -oP 'versionName = System.getenv\("VERSION_NAME"\) \?: "\K[^"]+' lemuroid-app/build.gradle.kts)
+          echo "version $VERSION"
+          if gh api "repos/$REPO/releases/tags/v$VERSION" > /dev/null 2>&1; then echo "v$VERSION already exists, left as it is"; exit 0; fi
+          mkdir rel
+          cp lemuroid-app/build/outputs/apk/freeDynamic/release/*.apk "rel/Flint-$VERSION.apk"
+          (cd rel && sha256sum "Flint-$VERSION.apk" > "Flint-$VERSION.apk.sha256")
+          gh release create "v$VERSION" "rel/Flint-$VERSION.apk" "rel/Flint-$VERSION.apk.sha256" --target "$GITHUB_SHA" --prerelease --title "Flint $VERSION" \
+            --notes "Flint $VERSION, built from commit ${GITHUB_SHA::7}. arm64 only. Not signed with a release key yet, so uninstall the previous build before installing."
+
+      # Rolling download link for the newest build.
+      - name: Put the APK on the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp lemuroid-app/build/outputs/apk/freeDynamic/release/*.apk Flint.apk
+          sha256sum Flint.apk > Flint.sha256
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest Flint.apk Flint.sha256 --prerelease --target "$GITHUB_SHA" --title "Latest build" \
+            --notes "Build of commit ${GITHUB_SHA::7}. arm64 only. Not signed with a release key yet, so uninstall the previous build before installing."

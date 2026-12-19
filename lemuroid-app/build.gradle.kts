@@ -10,9 +10,14 @@ plugins {
 
 android {
     defaultConfig {
-        versionCode = 252
-        versionName = "1.17.0" // Always remember to update Cores Tag!
-        applicationId = "com.swordfish.lemuroid"
+        // Flint keeps its own version numbers. The cores version lives in CoreUpdaterImpl.
+        versionCode = 1
+        versionName = System.getenv("VERSION_NAME") ?: "0.1.0"
+        applicationId = "app.hearth.flint"
+        // Flint targets arm64 phones and handhelds only.
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
     flavorDimensions += listOf("opensource", "cores")
 
@@ -56,11 +61,6 @@ android {
             dimension = "opensource"
         }
 
-        // Include cores in the final apk
-        create("bundle") {
-            dimension = "cores"
-        }
-
         // Download cores on demand (from GooglePlay or GitHub)
         create("dynamic") {
             dimension = "cores"
@@ -84,24 +84,28 @@ android {
         }
 
         maybeCreate("release").apply {
-            storeFile = file("$rootDir/release.jks")
-            keyAlias = "lemuroid"
-            storePassword = "lemuroid"
-            keyPassword = "lemuroid"
+            val ks = System.getenv("KEYSTORE_FILE")
+            if (ks != null) {
+                storeFile = file(ks)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
         }
     }
 
     buildTypes {
         getByName("release") {
             isMinifyEnabled = true
-            signingConfig = signingConfigs["release"]
+            // Until Flint has its own release key, release builds are signed with the debug key.
+            signingConfig = if (System.getenv("KEYSTORE_FILE") != null) signingConfigs["release"] else signingConfigs["debug"]
             proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
-            resValue("string", "lemuroid_name", "Lemuroid")
+            resValue("string", "lemuroid_name", "Flint")
         }
         getByName("debug") {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-DEBUG"
-            resValue("string", "lemuroid_name", "LemuroiDebug")
+            resValue("string", "lemuroid_name", "Flint Debug")
         }
     }
 
@@ -132,8 +136,6 @@ dependencies {
 
     "baselineProfile"(project(":baselineprofile"))
     implementation(deps.libs.androidx.profileInstaller)
-
-    "bundleImplementation"(project(":bundled-cores"))
 
     "freeImplementation"(project(":lemuroid-app-ext-free"))
     "playImplementation"(project(":lemuroid-app-ext-play"))

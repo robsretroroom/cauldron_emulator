@@ -15,11 +15,9 @@ include(
     ":lemuroid-metadata-libretro-db",
     ":lemuroid-app-ext-free",
     ":lemuroid-app-ext-play",
-    ":bundled-cores",
     ":baselineprofile"
 )
 
-project(":bundled-cores").projectDir = File("lemuroid-cores/bundled-cores")
 
 fun usePlayDynamicFeatures(): Boolean {
     val task = gradle.startParameter.taskRequests.toString()
