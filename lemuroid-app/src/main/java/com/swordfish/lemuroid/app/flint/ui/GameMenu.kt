@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -342,7 +343,7 @@ private fun Modifier.graphicsFlip(): Modifier = this.graphicsLayer { scaleX = -1
 @Composable
 private fun SidePanel(
     compact: Boolean,
-    content: @Composable () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val p = LocalPal.current
     Box(Modifier.fillMaxSize().background(Color(0x40000000)), contentAlignment = Alignment.CenterEnd) {
@@ -361,7 +362,7 @@ private object MenuVersion {
 }
 
 @Composable
-private fun SettingsPanel(
+private fun ColumnScope.SettingsPanel(
     req: GameMenuActivity.GameMenuRequest,
     nav: GameMenuNav,
     onResult: (Intent.() -> Unit) -> Unit,
@@ -512,7 +513,7 @@ private fun CorePage(
 }
 
 @Composable
-private fun DiskPanel(
+private fun ColumnScope.DiskPanel(
     req: GameMenuActivity.GameMenuRequest,
     onResult: (Intent.() -> Unit) -> Unit,
 ) {

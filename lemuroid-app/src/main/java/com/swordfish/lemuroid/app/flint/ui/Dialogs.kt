@@ -146,7 +146,7 @@ private fun GameSheetHost(
 }
 
 @Composable
-private fun GameSheet(
+private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
     st: FlintState,
     game: Game,
 ) {

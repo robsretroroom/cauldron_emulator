@@ -28,6 +28,25 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleFreeDynamicRelease --stacktrace
 
+      # Cauldron: draw the screens and put the pictures on the "screens" pre-release, to check them before a release
+      - name: Draw the screens
+        if: github.ref != 'refs/heads/master'
+        continue-on-error: true
+        run: ./gradlew testFreeDynamicReleaseUnitTest --tests "app.hearth.cauldron.ScreensTest" --stacktrace
+
+      - name: Publish the screen pictures
+        if: github.ref != 'refs/heads/master'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p shots
+          cp lemuroid-app/build/screens/*.png shots/ 2>/dev/null || true
+          find lemuroid-app/build -path "*test-results*" -name "*.xml" -exec cp {} shots/ \; 2>/dev/null || true
+          (cd shots && zip -q ../screens.zip * || true)
+          gh release delete screens --cleanup-tag --yes || true
+          gh release create screens screens.zip --prerelease --target "$GITHUB_SHA" --title "Screens of the work branch" --notes "Pictures of Cauldron's screens from commit ${GITHUB_SHA::7}, for checking." || true
+
       - uses: actions/upload-artifact@v4
         with:
           name: cauldron-apk
