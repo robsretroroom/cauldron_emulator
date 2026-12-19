@@ -132,8 +132,15 @@ class ScreensTest {
     }
 
     @Test fun starting() {
-        screen { StartingScreen("Chrono Trigger", null, fromHearth = false, showBar = true) }
-        shot("05_starting")
+        // the starting screen animates for ever, so the clock is moved by hand
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            FlintTheme { StartingScreen("Chrono Trigger", null, fromHearth = true, showBar = true) }
+        }
+        rule.mainClock.advanceTimeBy(800)
+        shot("05_starting_from_hearth_0.8s")
+        rule.mainClock.advanceTimeBy(1600)
+        shot("05_starting_2.4s")
     }
 
     private fun pad(

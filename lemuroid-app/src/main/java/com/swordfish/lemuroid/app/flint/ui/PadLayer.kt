@@ -458,9 +458,9 @@ fun PadEditor(
                 }
             }
 
-            // bottom strip: what the buttons do here
+            // second strip, under the first: what the buttons do here (the bottom of the screen stays free for Select and Start)
             Row(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp).clip(RoundedCornerShape(26.dp)).background(p.surface.copy(alpha = 0.95f))
+                Modifier.align(Alignment.TopCenter).padding(top = 70.dp).clip(RoundedCornerShape(26.dp)).background(p.surface.copy(alpha = 0.95f))
                     .padding(horizontal = 14.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
