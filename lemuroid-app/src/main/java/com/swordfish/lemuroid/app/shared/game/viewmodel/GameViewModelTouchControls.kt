@@ -106,8 +106,17 @@ class GameViewModelTouchControls(
     }
 
     fun isTouchControllerVisible(): Flow<Boolean> {
-        return inputs.getEnabledInputDevices()
-            .map { it.isEmpty() }
+        // Flint: the on-screen controller can be forced on or off; "auto" shows it only without a controller
+        return kotlinx.coroutines.flow.combine(
+            inputs.getEnabledInputDevices(),
+            settingsManager.touchControlsMode(),
+        ) { devices, mode ->
+            when (mode) {
+                "always" -> true
+                "never" -> false
+                else -> devices.isEmpty()
+            }
+        }
     }
 
     fun getTouchControllerConfig(): Flow<ControllerConfig> {

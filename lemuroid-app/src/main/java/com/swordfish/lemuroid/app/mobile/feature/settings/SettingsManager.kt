@@ -18,6 +18,10 @@ class SettingsManager(private val context: Context, sharedPreferences: Lazy<Shar
 
     private fun getString(resId: Int) = context.getString(resId)
 
+    /** Flint: on-screen controller "auto" (only without a controller), "always" or "never". Follows changes live. */
+    fun touchControlsMode(): kotlinx.coroutines.flow.Flow<String> =
+        sharedPreferences.getString("flint_touch_mode", "auto").asFlow()
+
     suspend fun autoSave() = booleanPreference(R.string.pref_key_autosave, true)
 
     suspend fun hapticFeedbackMode() = stringPreference(R.string.pref_key_haptic_feedback_mode, "press")

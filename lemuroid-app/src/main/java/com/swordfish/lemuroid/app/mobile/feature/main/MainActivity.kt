@@ -121,6 +121,12 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             if (uri != null) folderCb?.invoke(uri)
             folderCb = null
         }
+    private var docCb: ((android.net.Uri) -> Unit)? = null
+    private val docLauncher =
+        registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) docCb?.invoke(uri)
+            docCb = null
+        }
     private val imageLauncher =
         registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) imageCb?.invoke(uri)
@@ -156,6 +162,10 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
         flint.pickFolder = { initial, cb ->
             folderCb = cb
             folderLauncher.launch(initial)
+        }
+        flint.pickDocument = { cb ->
+            docCb = cb
+            docLauncher.launch(arrayOf("application/json", "application/octet-stream", "*/*"))
         }
         flint.pickImage = { cb ->
             imageCb = cb

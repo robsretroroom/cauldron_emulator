@@ -173,6 +173,11 @@ private fun LazyListScope.artwork(
 ) {
     val ctx = st.context
     row { SectionTitle("Accounts and keys") }
+    row {
+        SettingRow("Take over Hearth's keys", "From a Hearth backup in Documents/Hearth (made with Include API keys on)", icon = FlintIcons.key) {
+            st.importHearthBackup { changed() }
+        }
+    }
     Scrapers.all.filter { it.needsKey() }.forEachIndexed { i, s ->
         row {
             val set = FlintPrefs.key(ctx, s.name).isNotBlank()
@@ -285,9 +290,22 @@ private fun LazyListScope.controls(
     changed: () -> Unit,
 ) {
     val ctx = st.context
+    row { SectionTitle("On-screen controller") }
+    row {
+        val modes = listOf("auto", "always", "never")
+        val names = listOf("Auto: only when no controller is connected", "Always show", "Never show")
+        val cur = modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0)
+        SettingRow("On-screen controller", "Touch buttons over the game. Also in the game menu, under Controls", listOf("Auto", "Always", "Never")[cur], icon = FlintIcons.touch, focusRequester = first) {
+            st.dialog =
+                Dlg.Pick("On-screen controller", names, cur) {
+                    FlintPrefs.setTouchMode(ctx, modes[it])
+                    changed()
+                }
+        }
+    }
     row { SectionTitle("Feel") }
     row {
-        ToggleRow("Rumble", "Controllers that support it", FlintPrefs.bool(ctx, ctx.getString(R.string.pref_key_enable_rumble), false), first) {
+        ToggleRow("Rumble", "Controllers that support it", FlintPrefs.bool(ctx, ctx.getString(R.string.pref_key_enable_rumble), false)) {
             FlintPrefs.setBool(ctx, ctx.getString(R.string.pref_key_enable_rumble), it)
             changed()
         }

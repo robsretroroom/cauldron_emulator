@@ -74,6 +74,30 @@ class FlintState(
     /** Set by the activity: opens Android's folder picker, starting at [initial] when given. */
     var pickFolder: (initial: Uri?, cb: (Uri) -> Unit) -> Unit = { _, _ -> }
 
+    /** Set by the activity: opens Android's file picker for one document. */
+    var pickDocument: (cb: (Uri) -> Unit) -> Unit = { _ -> }
+
+    /** Takes over the scraper keys and order from a Hearth backup the person picks. */
+    fun importHearthBackup(then: () -> Unit = {}) {
+        pickDocument { uri ->
+            val shared = HearthLink.readBackup(context, uri)
+            when {
+                shared == null -> say("That file is not a Hearth backup")
+                shared.keys.none { it in Scrapers.all.map { s -> s.name } } ->
+                    dialog =
+                        Dlg.Info(
+                            "No keys in this backup",
+                            "Hearth only saves the API keys in a backup when Include API keys is on. In Hearth, turn on Include API keys in the Back up section of Settings, tap Back up now, then pick that new file here.",
+                        )
+                else -> {
+                    val n = HearthLink.importInto(context, shared)
+                    say("Took over $n key" + (if (n == 1) "" else "s") + " from Hearth")
+                }
+            }
+            then()
+        }
+    }
+
     /** Set by the activity: opens Android's picture picker. */
     var pickImage: (cb: (Uri) -> Unit) -> Unit = { _ -> }
 

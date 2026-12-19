@@ -50,6 +50,22 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("flint_setup_done", v).apply()
 
+    /** Where the setup stopped, so it carries on there if Android restarts Flint in between. */
+    fun setupStep(ctx: Context) = p(ctx).getInt("flint_setup_step", 0)
+
+    fun setSetupStep(
+        ctx: Context,
+        v: Int,
+    ) = p(ctx).edit().putInt("flint_setup_step", v).apply()
+
+    /** On-screen controller: auto (only without a controller), always or never. */
+    fun touchMode(ctx: Context) = p(ctx).getString("flint_touch_mode", "auto") ?: "auto"
+
+    fun setTouchMode(
+        ctx: Context,
+        v: String,
+    ) = p(ctx).edit().putString("flint_touch_mode", v).apply()
+
     fun lastTab(ctx: Context) = p(ctx).getString("flint_last_tab", null)
 
     fun setLastTab(

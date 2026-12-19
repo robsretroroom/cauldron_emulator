@@ -26,6 +26,30 @@ object HearthLink {
             }
         }.getOrNull()?.takeIf { it.isNotEmpty() }
 
+    /**
+     * Reads a Hearth backup file (Documents/Hearth/hearth-backup-*.json). Hearth only puts the API keys in it
+     * when "Include API keys" is on in its backup settings. Returns the same names as [read], or null when the file is no Hearth backup.
+     */
+    fun readBackup(
+        ctx: Context,
+        file: Uri,
+    ): Map<String, String>? =
+        runCatching {
+            val text = ctx.contentResolver.openInputStream(file)?.use { it.bufferedReader().readText() } ?: return null
+            val s = org.json.JSONObject(text).getJSONObject("settings")
+            fun f(n: String) = s.optString(n, "").trim()
+            val out = HashMap<String, String>()
+            f("steamGridKey").takeIf { it.isNotBlank() }?.let { out["SteamGridDB"] = it }
+            f("gamesDbKey").takeIf { it.isNotBlank() }?.let { out["TheGamesDB"] = it }
+            if (f("igdbId").isNotBlank() && f("igdbSecret").isNotBlank()) out["IGDB"] = f("igdbId") + ":" + f("igdbSecret")
+            if (f("ssDevId").isNotBlank()) out["ScreenScraper"] = listOf(f("ssDevId"), f("ssDevPass"), f("ssUser"), f("ssPass")).joinToString("|")
+            // Hearth's preferred scraper: 0 SteamGridDB, 1 ScreenScraper, 2 TheGamesDB, 3 Libretro, 4 IGDB
+            val first = listOf("SteamGridDB", "ScreenScraper", "TheGamesDB", "Libretro", "IGDB").getOrNull(s.optInt("scraper", 0))
+            if (first != null) out["order"] = (listOf(first) + Scrapers.all.map { it.name }.filter { it != first }).joinToString(",")
+            f("romRoot").takeIf { it.isNotBlank() }?.let { out["romRoot"] = it }
+            out
+        }.getOrNull()
+
     /** Copies Hearth's keys and source order into Flint. Returns how many keys were taken over. */
     fun importInto(
         ctx: Context,

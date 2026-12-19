@@ -253,7 +253,17 @@ private fun LazyListScope.controlsPage(
     ctx: android.content.Context,
     onResult: (Intent.() -> Unit) -> Unit,
 ) {
-    item { MenuRow("Edit touch controls", FlintIcons.touch, first = true) { onResult { putExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, true) } } }
+    item {
+        MenuVersion.value
+        val modes = listOf("auto", "always", "never")
+        val names = listOf("Auto", "Always", "Never")
+        val cur = modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0)
+        MenuRow("On-screen controller", FlintIcons.touch, names[cur], first = true) {
+            FlintPrefs.setTouchMode(ctx, modes[(cur + 1) % modes.size])
+            MenuVersion.value++
+        }
+    }
+    item { MenuRow("Edit on-screen controller", FlintIcons.edit) { onResult { putExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, true) } } }
     req.coreConfig.controllerConfigs.filter { it.value.size >= 2 }.toSortedMap().forEach { (port, configs) ->
         item {
             MenuVersion.value

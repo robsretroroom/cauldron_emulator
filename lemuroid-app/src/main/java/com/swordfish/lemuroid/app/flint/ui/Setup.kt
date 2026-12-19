@@ -50,7 +50,8 @@ fun SetupScreen(st: FlintState) {
     val ctx = LocalContext.current
     val p = LocalPal.current
     val compact = LocalCompact.current
-    var step by remember { mutableIntStateOf(0) }
+    var step by remember { mutableIntStateOf(FlintPrefs.setupStep(ctx).coerceIn(0, steps.size - 1)) }
+    androidx.compose.runtime.LaunchedEffect(step) { FlintPrefs.setSetupStep(ctx, step) }
     var version by remember { mutableIntStateOf(0) }
     val back: () -> Unit = { if (step > 0) step-- else if (st.canGoBack()) st.back() }
     androidx.compose.runtime.DisposableEffect(Unit) {
@@ -67,6 +68,7 @@ fun SetupScreen(st: FlintState) {
 
     fun finish() {
         FlintPrefs.setSetupDone(ctx, true)
+        FlintPrefs.setSetupStep(ctx, 0)
         st.replace(Screen.Library)
         if (FlintPrefs.autoScrape(ctx)) st.scrape(quiet = true)
     }
@@ -228,6 +230,12 @@ private fun Artwork(
                 changed()
             }
         }
+        SettingRow(
+            "Take over Hearth's keys",
+            "Pick a Hearth backup from Documents/Hearth. It needs Include API keys on in Hearth's backup settings.",
+            icon = FlintIcons.key,
+            focusRequester = if (shared == null) fr else null,
+        ) { st.importHearthBackup { changed() } }
         // version is read so the rows show a key as set right after it is entered
         Scrapers.all.filter { it.needsKey() }.forEachIndexed { i, s ->
             val set = version >= 0 && FlintPrefs.key(ctx, s.name).isNotBlank()
@@ -239,7 +247,7 @@ private fun Artwork(
                     "IGDB" -> "clientId:clientSecret of a free Twitch app"
                     else -> "devid|devpassword|user|password"
                 },
-                focusRequester = if (shared == null && i == 0) fr else null,
+                focusRequester = null,
                 trailing = { Pill(if (set) "Set" else "Not set", set) },
             ) {
                 st.dialog =
