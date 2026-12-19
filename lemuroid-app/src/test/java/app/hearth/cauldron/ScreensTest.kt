@@ -60,6 +60,15 @@ import org.robolectric.annotation.GraphicsMode
 class ScreensTest {
     @get:Rule val rule = createComposeRule()
 
+    // the release build has no test manifest, so the empty activity the compose rule opens is registered here
+    @org.junit.Before
+    fun registerActivity() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        org.robolectric.Shadows.shadowOf(app.packageManager).addActivityIfNotPresent(
+            android.content.ComponentName(app, androidx.activity.ComponentActivity::class.java),
+        )
+    }
+
     private fun shot(name: String) = rule.onRoot().captureRoboImage("build/screens/$name.png")
 
     private fun screen(content: @Composable () -> Unit) {
