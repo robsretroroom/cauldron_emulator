@@ -112,6 +112,18 @@ private fun LazyListScope.appearance(
         }
     }
     row {
+        val shapes = FlintPrefs.coverRatios
+        val cur = shapes.indexOf(FlintPrefs.coverRatio(ctx)).coerceAtLeast(0)
+        SettingRow("Cover shape", "Like Hearth's box art shapes. New covers are fetched in this shape", shapes[cur]) {
+            st.dialog =
+                Dlg.Pick("Cover shape", listOf("2:3 (SteamGridDB, tall)", "3:4 (box art)", "1:1 (square)", "16:9 (wide)"), cur) {
+                    FlintPrefs.setCoverRatio(ctx, shapes[it])
+                    ThemeVersion.value++
+                    changed()
+                }
+        }
+    }
+    row {
         SettingRow("Accent color", null, accentNames[FlintPrefs.accent(ctx).coerceIn(0, accentNames.size - 1)]) {
             st.dialog =
                 Dlg.Pick("Accent color", accentNames, FlintPrefs.accent(ctx)) {
@@ -122,14 +134,25 @@ private fun LazyListScope.appearance(
         }
     }
     row {
-        val names = listOf("Xbox layout (A on the bottom confirms)", "Nintendo layout (A on the right confirms)")
+        val names = listOf("Standard: the button labeled A confirms", "Swapped: the button labeled B confirms")
         val i = if (FlintPrefs.nintendoLayout(ctx)) 1 else 0
-        SettingRow("Button layout in menus", "Which button confirms in Flint's menus. Games keep their own mapping.", if (i == 1) "Nintendo" else "Xbox") {
+        SettingRow("Button layout in menus", "Which button confirms in Flint's menus, like in Hearth. Games keep their own mapping.", if (i == 1) "Swapped" else "Standard") {
             st.dialog =
                 Dlg.Pick("Button layout in menus", names, i) {
                     FlintPrefs.setNintendoLayout(ctx, it == 1)
                     changed()
                 }
+        }
+    }
+    row {
+        SettingRow("Learn the confirm button", "Press the button that should confirm and Flint sets the layout", "Start") {
+            st.dialog = Dlg.Info("Press the confirm button", "Press the button you want to confirm with in Flint's menus.")
+            com.swordfish.lemuroid.app.flint.ConfirmLearn.onKey = { code ->
+                FlintPrefs.setNintendoLayout(ctx, code == android.view.KeyEvent.KEYCODE_BUTTON_B)
+                st.dialog = null
+                st.say(if (code == android.view.KeyEvent.KEYCODE_BUTTON_B) "The button labeled B confirms now" else "The button labeled A confirms now")
+                changed()
+            }
         }
     }
 }

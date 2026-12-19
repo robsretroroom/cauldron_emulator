@@ -37,6 +37,10 @@ import javax.inject.Inject
  */
 @OptIn(FlowPreview::class)
 class ExternalGameLauncherActivity : ImmersiveActivity() {
+    companion object {
+        const val HEARTH_PLAY = "app.hearth.flint.PLAY"
+    }
+
     @Inject
     lateinit var retrogradeDatabase: RetrogradeDatabase
 
@@ -56,12 +60,14 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
 
         setContentView(R.layout.activity_loading)
         if (savedInstanceState == null) {
-            val gameId = intent.data?.pathSegments?.let { it[it.size - 1].toInt() }!!
+            // Flint: Hearth starts a game with action app.hearth.flint.PLAY and the file's path in "path"
+            val hearthPath = if (intent.action == HEARTH_PLAY) intent.getStringExtra("path") else null
+            val gameId = if (hearthPath != null) null else intent.data?.pathSegments?.let { it[it.size - 1].toInt() }!!
 
             lifecycleScope.launch {
                 loadingState.value = true
                 try {
-                    loadGame(gameId)
+                    if (hearthPath != null) loadGameByPath(hearthPath) else loadGame(gameId!!)
                 } catch (e: Throwable) {
                     displayErrorMessage()
                 }
@@ -102,6 +108,43 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         if (!gameLaunchSuccessful) {
             finish()
         }
+    }
+
+    /** Finds the game Hearth asks for by its file path. Flint's library must contain the same folder (Hearth/roms). */
+    private suspend fun loadGameByPath(path: String) {
+        waitPendingOperations()
+        var game = findByPath(path)
+        if (game == null) {
+            // maybe the game is new: scan once and look again
+            com.swordfish.lemuroid.app.shared.library.LibraryIndexScheduler.scheduleLibrarySync(applicationContext)
+            delay(1500)
+            waitPendingOperations()
+            game = findByPath(path)
+        }
+        if (game == null) {
+            displayErrorDialog(
+                "Flint has not found this game. Open Flint once, choose Hearth/roms as the ROM folder and let it scan.",
+                getString(R.string.ok),
+            ) { finish() }
+            return
+        }
+        val ok = gameLauncher.launchGameAsync(this, game, true, false)
+        if (!ok) finish()
+    }
+
+    private suspend fun findByPath(path: String): com.swordfish.lemuroid.lib.library.db.entity.Game? {
+        val clean = path.trimEnd('/')
+        val volumeAndRel =
+            when {
+                clean.startsWith("/storage/emulated/0/") -> "primary:" + clean.removePrefix("/storage/emulated/0/")
+                clean.startsWith("/sdcard/") -> "primary:" + clean.removePrefix("/sdcard/")
+                clean.startsWith("/storage/") -> clean.removePrefix("/storage/").let { it.substringBefore('/') + ":" + it.substringAfter('/') }
+                else -> clean
+            }
+        val name = clean.substringAfterLast('/')
+        val all = retrogradeDatabase.gameDao().flintAll()
+        return all.firstOrNull { android.net.Uri.decode(it.fileUri).endsWith(volumeAndRel) }
+            ?: all.firstOrNull { android.net.Uri.decode(it.fileUri).endsWith("/" + name) || it.fileName == name }
     }
 
     private suspend fun waitPendingOperations() {

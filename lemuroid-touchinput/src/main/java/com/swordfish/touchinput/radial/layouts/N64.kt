@@ -79,7 +79,7 @@ fun PadKitScope.N64Right(
                         .radialScale(2.0f),
                 id = Id.DiscreteDirection(ComposeTouchLayouts.MOTION_SOURCE_RIGHT_STICK),
                 allowDiagonals = false,
-                foreground = { LemuroidCrossForegroundAlternate(it) },
+                foreground = { com.swordfish.touchinput.radial.ui.N64CButtonsForeground(it) },
             )
             SecondaryButtonMenu(settings)
         },

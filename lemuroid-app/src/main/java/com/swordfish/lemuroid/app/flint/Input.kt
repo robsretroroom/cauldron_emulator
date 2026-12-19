@@ -14,6 +14,11 @@ object InputBus {
     val events = MutableSharedFlow<Pad>(extraBufferCapacity = 8)
 }
 
+/** While set, the next press of the A or B button is passed here instead (Learn the confirm button). */
+object ConfirmLearn {
+    @Volatile var onKey: ((Int) -> Unit)? = null
+}
+
 /** The long-press action of the item that has the controller focus. A held A button runs it, like a long press with a finger. */
 object LongPress {
     @Volatile var current: (() -> Unit)? = null
@@ -22,7 +27,7 @@ object LongPress {
 /**
  * Turns controller buttons into what Flint's screens expect, like Hearth does:
  * A clicks the focused item (held, it long-presses), B goes back, and X, Y, L1, R1, Start and Select go to [InputBus].
- * With the Nintendo layout A and B (and X and Y) swap places.
+ * With the swapped layout the buttons labeled A and B (and X and Y) trade places.
  */
 class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) {
     private val handler = Handler(Looper.getMainLooper())
@@ -55,6 +60,15 @@ class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) 
         val yKey = if (nintendo) KeyEvent.KEYCODE_BUTTON_X else KeyEvent.KEYCODE_BUTTON_Y
         val code = e.keyCode
         val down = e.action == KeyEvent.ACTION_DOWN
+        ConfirmLearn.onKey?.let { learn ->
+            if (code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B) {
+                if (down && e.repeatCount == 0) {
+                    ConfirmLearn.onKey = null
+                    learn(code)
+                }
+                return true
+            }
+        }
         val pad: Pad? =
             when (code) {
                 xKey -> Pad.X
@@ -88,8 +102,9 @@ class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) 
             }
             if (wasDown) {
                 superDispatch(synthetic(KeyEvent(e.downTime, e.downTime, KeyEvent.ACTION_DOWN, code, 0), KeyEvent.KEYCODE_DPAD_CENTER))
-                return superDispatch(synthetic(e, KeyEvent.KEYCODE_DPAD_CENTER))
+                superDispatch(synthetic(e, KeyEvent.KEYCODE_DPAD_CENTER))
             }
+            // always handled: an unhandled B would come back from Android as a Back press and leave the screen
             return true
         }
         if (code == backKey || code == KeyEvent.KEYCODE_BACK) {

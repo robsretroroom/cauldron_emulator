@@ -137,6 +137,15 @@ val LocalCompact = staticCompositionLocalOf { false }
 /** An on-screen back button for touch use. Null when there is nothing to go back to. */
 val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 
+/** Width divided by height of the covers, from the cover shape setting. */
+val LocalCoverRatio = staticCompositionLocalOf { 2f / 3f }
+
+fun ratioValue(r: String): Float {
+    val w = r.substringBefore(':').toFloatOrNull() ?: 2f
+    val h = r.substringAfter(':').toFloatOrNull() ?: 3f
+    return if (h == 0f) 2f / 3f else w / h
+}
+
 /** Bumped when a setting that changes the look is saved, so the theme is read again. */
 object ThemeVersion {
     var value by mutableIntStateOf(0)
@@ -153,8 +162,9 @@ fun FlintTheme(content: @Composable () -> Unit) {
         } else {
             lightColorScheme(primary = pal.accent, onPrimary = pal.onAccent, background = pal.bg, surface = pal.surface, onSurface = pal.text, onBackground = pal.text)
         }
+    val ratio = remember(version) { ratioValue(FlintPrefs.coverRatio(ctx)) }
     MaterialTheme(colorScheme = scheme) {
-        CompositionLocalProvider(LocalPal provides pal) { content() }
+        CompositionLocalProvider(LocalPal provides pal, LocalCoverRatio provides ratio) { content() }
     }
 }
 

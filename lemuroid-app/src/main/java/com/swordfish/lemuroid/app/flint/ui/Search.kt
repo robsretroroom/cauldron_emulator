@@ -101,9 +101,9 @@ fun SearchScreen(st: FlintState) {
                     if (!LocalCompact.current) {
                         val g = focused
                         if (g != null && g in results) {
-                            Column(Modifier.width(260.dp).padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.width(200.dp).padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Cover(g, Modifier.fillMaxWidth())
-                                Label(g.displayName(), size = 18, maxLines = 2)
+                                Label(g.displayName(), size = 15, maxLines = 2)
                             }
                         }
                     }

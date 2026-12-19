@@ -231,7 +231,7 @@ fun Cover(
 ) {
     val p = LocalPal.current
     val shape = RoundedCornerShape(12.dp)
-    Box(modifier.aspectRatio(2f / 3f).lift(3.dp, shape).clip(shape).background(p.surface2), contentAlignment = Alignment.Center) {
+    Box(modifier.aspectRatio(LocalCoverRatio.current).lift(3.dp, shape).clip(shape).background(p.surface2), contentAlignment = Alignment.Center) {
         val url = game.displayCoverUrl()
         var failed by remember(url) { mutableStateOf(url == null) }
         if (failed) {
@@ -275,7 +275,7 @@ private fun GameGrid(
     var focusedId by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(tabKey) { state.scrollToItem(0) }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(if (compact) 104.dp else 128.dp),
+        columns = GridCells.Adaptive(((if (compact) 104 else 128) * (LocalCoverRatio.current / (2f / 3f)).coerceIn(1f, 2.4f)).dp),
         state = state,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = sidePad(), vertical = 10.dp),
@@ -348,7 +348,7 @@ private fun GameList(
                     onLongClick = { st.dialog = Dlg.Options(g) },
                 ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Cover(g, Modifier.width(36.dp), letterSize = 15)
+                        Cover(g, Modifier.height(54.dp), letterSize = 15)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Label(g.displayName(), size = 16, weight = FontWeight.SemiBold)
@@ -362,7 +362,7 @@ private fun GameList(
         }
         if (!compact) {
             val g = current ?: games.firstOrNull()
-            if (g != null) GameDetailPane(st, g, Modifier.width(320.dp))
+            if (g != null) GameDetailPane(st, g, Modifier.width(250.dp))
         }
     }
 }
@@ -376,14 +376,14 @@ private fun GameDetailPane(
     val ctx = LocalContext.current
     val d = remember(g.fileUri, st.detailsVersion) { Meta.details(ctx, g) }
     Column(modifier.fillMaxSize().padding(top = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Cover(g, Modifier.height(230.dp))
+        Cover(g, Modifier.height(if (LocalCoverRatio.current > 1.2f) 110.dp else 160.dp))
         Column(Modifier.fillMaxWidth()) {
-            Label(g.displayName(), size = 20, weight = FontWeight.SemiBold, maxLines = 2)
+            Label(g.displayName(), size = 15, weight = FontWeight.SemiBold, maxLines = 2)
             val line = listOfNotNull(d?.developer ?: g.developer, d?.year(), d?.genre).joinToString(" · ")
-            if (line.isNotBlank()) SubLabel(line, size = 13, maxLines = 2)
+            if (line.isNotBlank()) SubLabel(line, size = 12, maxLines = 2)
             if (d?.summary != null) {
-                Spacer(Modifier.height(6.dp))
-                Label(d.summary, size = 13, color = LocalPal.current.text.copy(alpha = 0.8f), maxLines = 5)
+                Spacer(Modifier.height(4.dp))
+                Label(d.summary, size = 12, color = LocalPal.current.text.copy(alpha = 0.8f), maxLines = 4)
             }
         }
     }

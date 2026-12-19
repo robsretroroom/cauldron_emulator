@@ -137,7 +137,7 @@ object Meta {
             val g = scrapeGame(game)
             val sys = scraperSystem(game.systemId)
             usableScrapers(ctx).flatMap { s ->
-                runCatching { s.searchFor(g, sys, "2:3", FlintPrefs.key(ctx, s.name)).take(10) }.getOrDefault(emptyList())
+                runCatching { s.searchFor(g, sys, FlintPrefs.coverRatio(ctx), FlintPrefs.key(ctx, s.name)).take(10) }.getOrDefault(emptyList())
             }
         }
 

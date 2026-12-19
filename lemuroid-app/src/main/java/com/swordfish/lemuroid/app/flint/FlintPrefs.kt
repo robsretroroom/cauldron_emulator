@@ -66,6 +66,16 @@ object FlintPrefs {
         v: String,
     ) = p(ctx).edit().putString("flint_touch_mode", v).apply()
 
+    /** Cover shape, the same choices as Hearth: 2:3, 3:4, 1:1 or 16:9. */
+    val coverRatios = listOf("2:3", "3:4", "1:1", "16:9")
+
+    fun coverRatio(ctx: Context) = (p(ctx).getString("flint_cover_ratio", "2:3") ?: "2:3").takeIf { it in coverRatios } ?: "2:3"
+
+    fun setCoverRatio(
+        ctx: Context,
+        v: String,
+    ) = p(ctx).edit().putString("flint_cover_ratio", v).apply()
+
     fun lastTab(ctx: Context) = p(ctx).getString("flint_last_tab", null)
 
     fun setLastTab(

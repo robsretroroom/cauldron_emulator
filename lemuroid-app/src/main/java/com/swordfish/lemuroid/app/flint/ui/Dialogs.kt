@@ -201,7 +201,7 @@ private fun CoversDialog(
                             model = c.thumb,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)),
+                            modifier = Modifier.fillMaxWidth().aspectRatio(LocalCoverRatio.current).clip(RoundedCornerShape(10.dp)),
                         )
                         SubLabel(c.source, Modifier.padding(4.dp), 11, 1)
                     }
