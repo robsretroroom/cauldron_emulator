@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 
-/** Details of a game from the scrapers. Lemuroid's database has no room for them, so Flint keeps them in its own file. */
+/** Details of a game from the scrapers. Lemuroid's database has no room for them, so Cauldron keeps them in its own file. */
 data class GameDetails(
     val released: String? = null,
     val genre: String? = null,
@@ -183,7 +183,7 @@ object Meta {
         }
 
     /**
-     * Fills in covers and details. With [replace] off, games that already have a Flint cover or details keep them.
+     * Fills in covers and details. With [replace] off, games that already have a Cauldron cover or details keep them.
      * Returns how many games got something new.
      */
     suspend fun scrapeAll(

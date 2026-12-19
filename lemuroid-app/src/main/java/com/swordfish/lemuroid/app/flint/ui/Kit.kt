@@ -88,8 +88,13 @@ import com.swordfish.lemuroid.app.flint.LongPress
 import com.swordfish.lemuroid.app.flint.Pad
 import kotlinx.coroutines.delay
 import java.util.Date
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 
-/** Hearth's palette, so Flint and Hearth look like one family. */
+/** Hearth's palette, so Cauldron and Hearth look like one family. */
 class Pal(
     val bg: Color,
     val surface: Color,
@@ -237,11 +242,12 @@ fun FocusBox(
     var focused by remember { mutableStateOf(false) }
     val focused0 = remember { booleanArrayOf(false) }
     val own = focusRequester ?: remember { FocusRequester() }
-    val scale by animateFloatAsState(if (focused) 1.03f else 1f, tween(120), label = "focusScale")
+    // Cauldron: no growing on focus, so the ring never leaves the item and no list can cut it off
+    val scale = 1f
     val keepFill = background == p.accent || background == Danger
     val rest = background ?: Color.Transparent
     val raised = elevate && background != null && background != Color.Transparent
-    val elev by animateDpAsState(if (!elevate) 0.dp else if (focused) 4.dp else if (raised) 3.dp else 0.dp, tween(120), label = "focusLift")
+    val elev by animateDpAsState(if (!elevate) 0.dp else if (raised) 2.dp else 0.dp, tween(120), label = "focusLift")
     val longClick by rememberUpdatedState(onLongClick)
     SideEffect { if (focused) LongPress.current = longClick }
     Box(
@@ -250,7 +256,7 @@ fun FocusBox(
                 scaleX = scale
                 scaleY = scale
             }
-            .lift(elev, shape, if (focused && elevate) p.accent.copy(alpha = 0.45f) else Color.Black)
+            .lift(elev, shape)
             .clip(shape)
             .background(if (focused && !keepFill) p.surface2 else rest, shape)
             .then(if (focused) Modifier.border(2.dp, if (keepFill) p.text else p.accent, shape) else Modifier)
@@ -602,7 +608,7 @@ private fun batteryLevel(ctx: Context): Int {
     return if (l < 0 || s <= 0) -1 else l * 100 / s
 }
 
-/** The Flint mark: a chunky stone with a spark, drawn on a 48 by 48 grid. [spark] scales the spark and its two embers. */
+/** Kept for older call sites: draws the Cauldron mark. [spark] grows the flame. */
 @Composable
 fun FlintMark(
     size: Dp,
@@ -613,20 +619,8 @@ fun FlintMark(
     sparkTurn: Float = 0f,
     embers: Float = 0f,
     streak: Float = 0f,
-) {
-    Canvas(modifier.size(size)) {
-        val k = this.size.width / 48f
-        scale(k, k, pivot = Offset.Zero) {
-            translate(-2f, 3f) { drawFlint(spark, sparkAlpha, stoneAlpha, sparkTurn, embers, streak) }
-        }
-    }
-}
+) = CauldronMark(size, modifier.then(Modifier.alpha(stoneAlpha.coerceIn(0f, 1f))), flame = spark, bubbles = if (spark >= 0.99f) logoBubbles else emptyList())
 
-private val amber = Color(0xFFFFB454)
-private val shade = Color(0xFFD98A35)
-private val coral = Color(0xFFFF7A45)
-
-/** Draws the stone and spark in the logo's own 48 grid (already shifted by -2, 3). */
 fun DrawScope.drawFlint(
     spark: Float = 1f,
     sparkAlpha: Float = 1f,
@@ -695,7 +689,7 @@ fun DrawScope.drawFlint(
     }
 }
 
-/** Hearth's mark (arch and flame), for the moment Hearth hands a game over to Flint. */
+/** Hearth's mark (arch and flame), for the moment Hearth hands a game over to Cauldron. */
 @Composable
 fun HearthMark(
     size: Dp,
@@ -717,7 +711,7 @@ fun HearthMark(
                 }
             }
             if (flameAlpha > 0f) {
-                // the flame rises to where Flint's spark sits
+                // the flame rises to where Cauldron's spark sits
                 withTransform({
                     translate(12.5f * flameTo, -21.5f * flameTo)
                     scale(flameScale, flameScale, Offset(24f, 37f))
@@ -747,3 +741,59 @@ private val hearthFlame =
         "M24,37c-4.4,0 -7,-2.8 -7,-6.4c0,-3 2,-5 3.7,-7c0.6,1.6 1.5,2.4 2.5,3c0,-3.2 1.6,-6.4 4,-8.6c0.4,4 4.8,6.2 4.8,12.2c0,3.8 -3,6.8 -8,6.8z" to Color(0xFFFFB454),
         "M24,37c-2.2,0 -3.6,-1.4 -3.6,-3.2c0,-1.9 1.4,-3 2.2,-4.2c0.5,0.9 1.2,1.3 1.7,1.7c0.4,-1.4 1.3,-2.4 2,-3.3c0.9,2 1.3,3.2 1.3,4.8c0,2.4 -1.8,4.2 -3.6,4.2z" to Color(0xFFFF7A45),
     )
+
+/**
+ * A setting with a few choices, shown right in the row as a segmented control. A or left/right with the
+ * controller change it in place, a finger taps the choice. Used instead of a dialog for two to five options.
+ */
+@Composable
+fun SegRow(
+    title: String,
+    sub: String? = null,
+    options: List<String>,
+    index: Int,
+    icon: ImageVector? = null,
+    focusRequester: FocusRequester? = null,
+    onChange: (Int) -> Unit,
+) {
+    val p = LocalPal.current
+    val n = options.size
+    val cur = index.coerceIn(0, (n - 1).coerceAtLeast(0))
+    SettingRow(
+        title,
+        sub,
+        modifier =
+            Modifier.onPreviewKeyEvent { e ->
+                if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (e.key) {
+                    androidx.compose.ui.input.key.Key.DirectionLeft -> {
+                        if (cur > 0) onChange(cur - 1)
+                        true
+                    }
+                    androidx.compose.ui.input.key.Key.DirectionRight -> {
+                        if (cur < n - 1) onChange(cur + 1)
+                        true
+                    }
+                    else -> false
+                }
+            },
+        icon = icon,
+        focusRequester = focusRequester,
+        trailing = {
+            Row(Modifier.clip(RoundedCornerShape(50)).background(p.bg).padding(3.dp)) {
+                options.forEachIndexed { i, o ->
+                    val on = i == cur
+                    Box(
+                        Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(if (on) p.accent else Color.Transparent)
+                            .focusProperties { canFocus = false }
+                            .clickable { onChange(i) }
+                            .padding(horizontal = 13.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Label(o, size = 14, color = if (on) p.onAccent else p.sub, weight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+                    }
+                }
+            }
+        },
+    ) { if (n > 0) onChange((cur + 1) % n) }
+}

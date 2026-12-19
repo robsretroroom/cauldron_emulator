@@ -154,7 +154,7 @@ fun CoresList(
         }
         SectionTitle("BIOS files")
         SubLabel(
-            "Some systems need BIOS files. Copy them into your ROM folder (Hearth/bios works too) and scan again: Flint finds and keeps the ones it knows.",
+            "Some systems need BIOS files. Copy them into your ROM folder (Hearth/bios works too) and scan again: Cauldron finds and keeps the ones it knows.",
             size = 13,
             maxLines = 3,
         )

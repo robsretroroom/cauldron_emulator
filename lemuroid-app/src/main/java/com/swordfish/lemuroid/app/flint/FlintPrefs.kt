@@ -5,11 +5,11 @@ import android.content.SharedPreferences
 import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
 
 /**
- * Flint's own settings. They live in the same multi-process preferences file as Lemuroid's,
+ * Cauldron's own settings. They live in the same multi-process preferences file as Lemuroid's,
  * so the in-game menu (which runs in the game's process) sees the same theme.
  */
 object FlintPrefs {
-    private fun p(ctx: Context): SharedPreferences = SharedPreferencesHelper.getSharedPreferences(ctx.applicationContext)
+    private fun p(ctx: Context): SharedPreferences = FreshPrefs.of(SharedPreferencesHelper.getSharedPreferences(ctx.applicationContext))
 
     const val THEME_DARK = 0
     const val THEME_LIGHT = 1
@@ -50,7 +50,7 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("flint_setup_done", v).apply()
 
-    /** Where the setup stopped, so it carries on there if Android restarts Flint in between. */
+    /** Where the setup stopped, so it carries on there if Android restarts Cauldron in between. */
     fun setupStep(ctx: Context) = p(ctx).getInt("flint_setup_step", 0)
 
     fun setSetupStep(
@@ -147,7 +147,7 @@ object FlintPrefs {
         v: Int,
     ) = p(ctx).edit().putInt("flint_sound_style", v).apply()
 
-    /** The Documents/Hearth folder Flint may read, so theme, accent, sounds, favorites and hidden games follow Hearth. */
+    /** The Documents/Hearth folder Cauldron may read, so theme, accent, sounds, favorites and hidden games follow Hearth. */
     fun hearthFolder(ctx: Context) = p(ctx).getString("flint_hearth_folder", null)
 
     fun setHearthFolder(
@@ -273,7 +273,7 @@ object FlintPrefs {
         v: String,
     ) = p(ctx).edit().putString("flint_game_shader_$gameId", v).apply()
 
-    /** Flint updates: true checks GitHub by itself once a day. */
+    /** Cauldron updates: true checks GitHub by itself once a day. */
     fun autoUpdateCheck(ctx: Context) = p(ctx).getBoolean("flint_update_check", true)
 
     fun setAutoUpdateCheck(
@@ -296,7 +296,7 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("flint_setup_anim_due", v).apply()
 
-    /** Every Flint setting and key, for a backup. */
+    /** Every Cauldron setting and key, for a backup. */
     fun exportAll(ctx: Context): org.json.JSONObject {
         val o = org.json.JSONObject()
         p(ctx).all.filterKeys { it.startsWith("flint_") && !it.startsWith("flint_setup_") && it != "flint_from_hearth" }.forEach { (k, v) ->
@@ -371,4 +371,12 @@ object FlintPrefs {
         key: String,
         v: Int,
     ) = p(ctx).edit().putInt(key, v).apply()
+
+    /** Take Hearth's button layout (which button confirms) along with its look. */
+    fun hearthButtons(ctx: Context) = p(ctx).getBoolean("flint_hearth_buttons", true)
+
+    fun setHearthButtons(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("flint_hearth_buttons", v).apply()
 }

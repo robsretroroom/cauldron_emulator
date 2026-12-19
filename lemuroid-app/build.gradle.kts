@@ -11,9 +11,9 @@ plugins {
 android {
     defaultConfig {
         // Flint keeps its own version numbers. The cores version lives in CoreUpdaterImpl.
-        versionCode = 4
-        versionName = System.getenv("VERSION_NAME") ?: "0.3.0"
-        applicationId = "app.hearth.flint"
+        versionCode = 1
+        versionName = System.getenv("VERSION_NAME") ?: "0.0.1"
+        applicationId = "app.hearth.cauldron"
         // Flint targets arm64 phones and handhelds only.
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -100,12 +100,12 @@ android {
             // Until Flint has its own release key, release builds are signed with the debug key.
             signingConfig = if (System.getenv("KEYSTORE_FILE") != null) signingConfigs["release"] else signingConfigs["debug"]
             proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
-            resValue("string", "lemuroid_name", "Flint")
+            resValue("string", "lemuroid_name", "Cauldron")
         }
         getByName("debug") {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-DEBUG"
-            resValue("string", "lemuroid_name", "Flint Debug")
+            resValue("string", "lemuroid_name", "Cauldron Debug")
         }
     }
 

@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.Uri
 
 /**
- * Reads the settings Hearth shares with Flint: scraper keys, the order of the sources and the ROM folder.
+ * Reads the settings Hearth shares with Cauldron: scraper keys, the order of the sources and the ROM folder.
  *
  * Hearth answers on the content provider `content://app.hearth.home.flint/settings` with two columns,
  * `name` and `value`. Names: the scraper names (SteamGridDB, TheGamesDB, IGDB, ScreenScraper), `order`
@@ -50,7 +50,7 @@ object HearthLink {
             out
         }.getOrNull()
 
-    /** What Flint takes from Hearth's newest backup when it follows Hearth. */
+    /** What Cauldron takes from Hearth's newest backup when it follows Hearth. */
     class Look(
         val theme: Int?,
         val accent: Int?,
@@ -60,9 +60,10 @@ object HearthLink {
         val favorites: Set<String>,
         val hidden: Set<String>,
         val keys: Map<String, String>,
+        val nintendoLayout: Boolean? = null,
     )
 
-    /** The newest hearth-backup-*.json in the Documents/Hearth folder the person allowed Flint to read. */
+    /** The newest hearth-backup-*.json in the Documents/Hearth folder the person allowed Cauldron to read. */
     fun newestBackup(ctx: Context): Uri? =
         runCatching {
             val tree = FlintPrefs.hearthFolder(ctx)?.let { Uri.parse(it) } ?: return null
@@ -72,7 +73,7 @@ object HearthLink {
                 .maxByOrNull { it.name ?: "" }?.uri
         }.getOrNull()
 
-    /** The file name a game is known by in both apps (Hearth keeps paths, Flint keeps document links). */
+    /** The file name a game is known by in both apps (Hearth keeps paths, Cauldron keeps document links). */
     fun nameOf(pathOrUri: String): String {
         val decoded = Uri.decode(pathOrUri)
         return decoded.substringAfterLast('/').substringAfterLast(':').lowercase()
@@ -93,14 +94,17 @@ object HearthLink {
                     "DARK", "SYSTEM" -> FlintPrefs.THEME_DARK
                     else -> null
                 }
-            val games = root.optJSONArray("games")
+            // Hearth keeps games per system ("games": {"snes": [...], ...}); older backups had one list
             val pathById = HashMap<String, String>()
-            if (games != null) {
-                for (i in 0 until games.length()) {
-                    val g = games.getJSONObject(i)
+            fun take(arr: org.json.JSONArray?) {
+                if (arr == null) return
+                for (i in 0 until arr.length()) {
+                    val g = arr.optJSONObject(i) ?: continue
                     pathById[g.optString("id")] = g.optString("path")
                 }
             }
+            take(root.optJSONArray("games"))
+            root.optJSONObject("games")?.let { byId -> byId.keys().forEach { take(byId.optJSONArray(it)) } }
             val fav = HashSet<String>()
             val hid = HashSet<String>()
             root.optJSONObject("meta")?.let { meta ->
@@ -121,10 +125,11 @@ object HearthLink {
                 fav,
                 hid,
                 readBackup(ctx, file).orEmpty(),
+                if (s.has("nintendoLayout")) s.optBoolean("nintendoLayout", false) else null,
             )
         }.getOrNull()
 
-    /** Copies Hearth's keys and source order into Flint. Returns how many keys were taken over. */
+    /** Copies Hearth's keys and source order into Cauldron. Returns how many keys were taken over. */
     fun importInto(
         ctx: Context,
         shared: Map<String, String>,
@@ -139,5 +144,45 @@ object HearthLink {
         }
         shared["order"]?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() }?.let { if (it.isNotEmpty()) FlintPrefs.setScraperOrder(ctx, it) }
         return n
+    }
+
+    /** One of Hearth's systems and the folder Hearth reads it from. */
+    class SystemFolder(val id: String, val name: String, val folder: String)
+
+    /** Hearth's ROM folder and each system's folder, from a backup. Null when the file is no Hearth backup. */
+    class Folders(val romRoot: String, val systems: List<SystemFolder>)
+
+    fun readFolders(
+        ctx: Context,
+        file: Uri,
+    ): Folders? =
+        runCatching {
+            val text = ctx.contentResolver.openInputStream(file)?.use { it.bufferedReader().readText() } ?: return null
+            val root = org.json.JSONObject(text)
+            val s = root.getJSONObject("settings")
+            val list = ArrayList<SystemFolder>()
+            root.optJSONArray("systems")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val id = o.optString("id")
+                    if (id == "android" || id == "pc") continue
+                    list.add(SystemFolder(id, o.optString("name", id), o.optString("folder", "")))
+                }
+            }
+            Folders(s.optString("romRoot", ""), list)
+        }.getOrNull()
+
+    /** A path like /storage/9C33-6BBD/Hearth/Roms as the document id the folder picker understands (9C33-6BBD:Hearth/Roms). */
+    fun documentIdOf(path: String): String? {
+        val p = path.trimEnd('/')
+        return when {
+            p.startsWith("/storage/emulated/0") -> "primary:" + p.removePrefix("/storage/emulated/0").trimStart('/')
+            p.startsWith("/sdcard") -> "primary:" + p.removePrefix("/sdcard").trimStart('/')
+            p.startsWith("/storage/") -> {
+                val rest = p.removePrefix("/storage/")
+                rest.substringBefore('/') + ":" + rest.substringAfter('/', "")
+            }
+            else -> null
+        }
     }
 }

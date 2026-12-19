@@ -3,7 +3,6 @@ package com.swordfish.lemuroid.app.flint.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -22,9 +21,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.app.flint.Sounds
 import kotlinx.coroutines.delay
 
-/** Position of [t] between [a] and [b], from 0 to 1. Times are in percent of the whole animation, as in Hearth. */
+/** Position of [t] between [a] and [b], from 0 to 1. */
 private fun seg(
     t: Float,
     a: Float,
@@ -52,120 +52,127 @@ private fun lerp(
     f: Float,
 ) = a + (b - a) * f
 
-/** The splash when Flint opens: the mark and the name, like Hearth's, for a moment before the library. */
+private fun ease(x: Float) = FastOutSlowInEasing.transform(x.coerceIn(0f, 1f))
+
+/** Seconds since this composable appeared, updated every frame. */
+@Composable
+private fun rememberSeconds(): Float {
+    var t by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val start = withFrameNanos { it }
+        while (true) {
+            withFrameNanos { t = (it - start) / 1e9f }
+        }
+    }
+    return t
+}
+
+/**
+ * The splash when Cauldron opens: the short version of the setup animation, so both read as one.
+ * The flame grows under the pot, two bubbles rise, then it fades into the library (1.15 s).
+ */
 @Composable
 fun LaunchSplash(onDone: () -> Unit) {
     val p = LocalPal.current
-    var fading by remember { mutableStateOf(false) }
-    val a by animateFloatAsState(if (fading) 0f else 1f, tween(250), label = "splashFade")
+    val t = rememberSeconds()
     LaunchedEffect(Unit) {
-        delay(900)
-        fading = true
-        delay(260)
+        delay(600)
+        Sounds.crackle()
+        delay(550)
         onDone()
     }
-    Box(Modifier.fillMaxSize().alpha(a).background(p.bg), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FlintMark(88.dp)
-            Label("Flint", size = 28, weight = FontWeight.SemiBold)
+    val flame = lerp(0.32f, 1f, ease(seg(t, 0f, 0.35f)))
+    val fade = 1f - seg(t, 0.9f, 1.15f)
+    Box(Modifier.fillMaxSize().background(p.bg).alpha(fade).pointerInput(Unit) { detectTapGestures { onDone() } }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(420.dp).background(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.12f + 0.18f * flame), Color.Transparent))))
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            CauldronMark(170.dp, flame = flame, bubbles = listOf(Bubble(22f, 2f, (t - 0.3f) / 0.5f), Bubble(27f, 1.5f, (t - 0.45f) / 0.5f)))
+            Box(Modifier.alpha(seg(t, 0f, 0.2f))) { Label("Cauldron", size = 32, weight = FontWeight.SemiBold) }
         }
     }
 }
 
-private const val SETUP_MS = 5200
+private const val SETUP_S = 5.2f
 
 /**
- * Plays once after the setup, on Hearth's 5.2 second timeline. It carries on from the Done step: the same whole stone with
- * its full spark glides to the middle, three light strikes make the spark flicker, the real strike makes it flare and settle,
- * "Flint" rises, and everything fades into the library. Any button or a tap skips it.
+ * Plays once after the setup, on Hearth's 5.2 second timeline. It carries on from the Done step: the pot with its full flame
+ * glides to the middle, three bubbles rise and pop, the flame flares and the rim glows, "Cauldron" comes in under it, and
+ * everything fades into the library. Any button or a tap skips it.
  */
 @Composable
 fun SetupAnimation(onDone: () -> Unit) {
     val p = LocalPal.current
     val clock = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        clock.animateTo(100f, tween(SETUP_MS, easing = LinearEasing))
+        clock.animateTo(SETUP_S, tween((SETUP_S * 1000).toInt(), easing = LinearEasing))
         onDone()
     }
     LaunchedEffect(Unit) {
+        // Hearth's cues from the chosen sound pack: a crackle for each bubble that pops, the ignite for the flare
         var at = 0f
         suspend fun cue(
-            percent: Float,
+            s: Float,
             action: () -> Unit,
         ) {
-            delay(((percent - at) * SETUP_MS / 100f).toLong().coerceAtLeast(0))
-            at = percent
+            delay(((s - at) * 1000).toLong().coerceAtLeast(0))
+            at = s
             action()
         }
-        cue(14f) { Sounds.stone() }
-        cue(20f) { Sounds.stone() }
-        cue(26f) { Sounds.stone() }
-        cue(29f) { Sounds.crackle() }
-        cue(32f) { Sounds.ignite() }
+        cue(1.25f) { Sounds.crackle() }
+        cue(1.55f) { Sounds.crackle() }
+        cue(1.6f) { Sounds.ignite() }
+        cue(1.85f) { Sounds.crackle() }
     }
     val t = clock.value
-    val glide = FastOutSlowInEasing.transform(seg(t, 0f, 12f))
-    val flicker = listOf(15f, 21f, 27f).sumOf { c -> (if (t in (c - 1f)..(c + 1.5f)) 0.12 * (1 - kotlin.math.abs(t - c) / 1.5) else 0.0) }.toFloat()
-    val spark =
-        when {
-            t < 31f -> 1f + flicker.coerceAtLeast(0f)
-            t < 36f -> lerp(1f, 1.45f, seg(t, 31f, 36f))
-            t < 42f -> lerp(1.45f, 0.92f, seg(t, 36f, 42f))
-            else -> lerp(0.92f, 1f, seg(t, 42f, 50f))
-        }
-    val turn =
-        when {
-            t < 31f -> 0f
-            t < 36f -> 12f * seg(t, 31f, 36f)
-            t < 42f -> lerp(12f, 4f, seg(t, 36f, 42f))
-            else -> lerp(4f, 0f, seg(t, 42f, 50f))
-        }
-    val embers = if (t < 38f) seg(t, 32f, 38f) else 1f - seg(t, 38f, 50f)
-    val streak =
-        listOf(14f to 0.7f, 20f to 0.7f, 26f to 0.7f).maxOf { (c, v) -> if (t in c..(c + 1.5f)) v * (1f - seg(t, c, c + 1.5f)) else 0f }
-            .coerceAtLeast(if (t in 29f..32f) (if (t < 30f) seg(t, 29f, 30f) else 1f - seg(t, 30f, 32f)) else 0f)
-    val glow = (if (t < 30f) 0.3f * seg(t, 0f, 12f) else lerp(0.3f, 1f, seg(t, 30f, 53f))) * (1f - seg(t, 84f, 100f))
-    val fade = 1f - seg(t, 84f, 99f)
-    val word = seg(t, 50f, 59f) * fade
-    val by = seg(t, 58f, 65f) * 0.85f * fade
-    BoxWithConstraints(
-        Modifier.fillMaxSize().background(p.bg.copy(alpha = 1f - seg(t, 90f, 100f))).pointerInput(Unit) { detectTapGestures { onDone() } },
-    ) {
+    val glide = ease(seg(t, 0f, 0.6f))
+    val starts = listOf(0.75f, 1.05f, 1.35f, 3.0f, 3.8f)
+    val pulse = starts.take(3).sumOf { s -> (0.12f * (1f - kotlin.math.abs(t - (s + 0.45f)) / 0.25f).coerceAtLeast(0f)).toDouble() }.toFloat()
+    val flare = 0.3f * (1f - kotlin.math.abs(t - 1.75f) / 0.4f).coerceAtLeast(0f)
+    val bubbles =
+        listOf(Bubble(20f, 2.2f, 0f), Bubble(28f, 1.8f, 0f), Bubble(24f, 1.5f, 0f), Bubble(21f, 1.6f, 0f), Bubble(27f, 1.4f, 0f))
+            .mapIndexed { i, b -> b.copy(progress = (t - starts[i]) / 0.6f) }
+    val fade = 1f - seg(t, 4.6f, 5.2f)
+    val word = seg(t, 1.8f, 2.4f)
+    BoxWithConstraints(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { detectTapGestures { onDone() } }) {
         val compact = maxWidth < 600.dp
-        // where the Done step leaves the stone: the middle of the 320 dp side column, a little above centre
-        val startX: Dp = if (compact) maxWidth / 2 else 160.dp
-        val startY: Dp = maxHeight / 2 - (if (compact) 0.dp else 60.dp)
+        // where the Done step leaves the pot: the middle of the setup's side panel
+        val startX: Dp = if (compact) maxWidth / 2 else SETUP_PANEL / 2
+        val startY: Dp = if (compact) 120.dp else maxHeight / 2 - 15.dp
         val endX: Dp = maxWidth / 2
         val endY: Dp = maxHeight / 2 - 30.dp
-        val startSize = if (compact) 64f else 150f
-        val size = lerp(startSize, 210f, glide)
+        val startSize = if (compact) 96f else 150f
+        val size = lerp(startSize, 190f, glide)
         val cx = startX + (endX - startX) * glide
         val cy = startY + (endY - startY) * glide
+        val glow = (0.25f + 0.1f * seg(t, 1.5f, 1.9f)) * glide * fade
         Box(
-            Modifier.offset(endX - 210.dp, endY - 210.dp).size(420.dp).alpha(glow)
-                .background(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.25f), Color(0xFFFF7A45).copy(alpha = 0.08f), Color.Transparent))),
+            Modifier.offset(cx - 260.dp, cy - 260.dp).size(520.dp).alpha(glow)
+                .background(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.9f), Color.Transparent))),
         )
-        FlintMark(
+        CauldronMark(
             size.dp,
             Modifier.offset(cx - (size / 2).dp, cy - (size / 2).dp).alpha(fade),
-            spark = spark,
-            sparkTurn = turn,
-            embers = embers,
-            streak = streak,
+            flame = 1f + pulse + flare,
+            bubbles = if (t < 0.6f) emptyList() else bubbles,
+            rimGlow = flare * 2f,
         )
-        Column(Modifier.fillMaxWidth().offset(y = endY + 105.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.alpha(word).graphicsLayer { translationY = 8.dp.toPx() * (1f - seg(t, 50f, 59f)) }) {
-                Label("Flint", size = 32, weight = FontWeight.SemiBold)
+        Column(Modifier.fillMaxWidth().offset(y = endY + 113.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.alpha(word * fade).graphicsLayer { translationY = 8.dp.toPx() * (1f - word) }) {
+                Label("Cauldron", size = 34, weight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(2.dp))
-            Box(Modifier.alpha(by)) { Label("by Rob\u2019s Retro Room", size = 12, color = p.sub) }
+            Box(Modifier.alpha(seg(t, 2.2f, 2.8f) * 0.85f * fade)) { Label("by Rob\u2019s Retro Room", size = 13, color = p.sub) }
         }
     }
 }
 
+/** Width of the setup's side panel, where the pot sits during the setup. */
+val SETUP_PANEL = 330.dp
+
 /**
- * The screen while a game starts: the mark, "Starting" and the game's name, then a bar while the core and the game load.
- * When Hearth started the game, it opens on Hearth's own Starting picture, and Hearth's flame rises to become Flint's spark.
+ * The screen while a game starts: the mark, "Starting" and the game's name, then "Loading the game" with a bar.
+ * When Hearth started the game, it opens on Hearth's own Starting picture: the arch fades, Hearth's flame settles low,
+ * the pot comes down over it and bubbles. The words never move, only the mark changes.
  */
 @Composable
 fun StartingScreen(
@@ -175,47 +182,42 @@ fun StartingScreen(
     showBar: Boolean,
 ) {
     val p = LocalPal.current
-    val clock = remember { Animatable(if (fromHearth) 0f else 1f) }
-    LaunchedEffect(fromHearth) {
-        if (fromHearth) {
-            delay(500)
-            clock.animateTo(1f, tween(700, easing = LinearEasing))
+    val t = rememberSeconds()
+    // without Hearth the pot is there from the start
+    val h = if (fromHearth) t else t + 1.6f
+    val k = ease(seg(h, 0.3f, 0.7f))
+    val pot = ease(seg(h, 0.55f, 0.95f))
+    val bubbles =
+        if (h < 1.6f) {
+            listOf(Bubble(20f, 2f, (h - 0.95f) / 0.55f), Bubble(27f, 1.6f, (h - 1.15f) / 0.55f), Bubble(24f, 1.3f, (h - 1.35f) / 0.55f))
+        } else {
+            loopBubbles(h)
         }
-    }
-    val h = clock.value
+    val ready = h >= 2.0f
     Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(64.dp)) {
-                if (h < 1f) {
-                    val go = FastOutSlowInEasing.transform(seg(h, 0.05f, 0.75f))
-                    HearthMark(
-                        64.dp,
-                        archAlpha = 1f - seg(h, 0f, 0.5f),
-                        archScale = lerp(1f, 0.88f, seg(h, 0f, 0.5f)),
-                        flameAlpha = 1f - seg(h, 0.7f, 0.9f),
-                        flameTo = go,
-                        flameScale = lerp(1f, 0.35f, go),
-                    )
-                }
-                FlintMark(
-                    64.dp,
-                    stoneAlpha = seg(h, 0.35f, 0.85f),
-                    sparkAlpha = seg(h, 0.6f, 0.85f),
-                    spark = if (h < 0.85f) lerp(0.4f, 1.25f, seg(h, 0.6f, 0.85f)) else lerp(1.25f, 1f, seg(h, 0.85f, 1f)),
-                )
-            }
-            Label("Starting", size = 14, color = p.sub)
+            CauldronMark(
+                64.dp,
+                flame = lerp(1f / 0.6f, 1f, k),
+                flameDy = lerp(0f, 4f, k),
+                arch = 1f - seg(h, 0.35f, 0.75f),
+                archScale = lerp(1f, 0.9f, seg(h, 0.35f, 0.75f)),
+                potAlpha = pot,
+                potDy = lerp(-14f, 0f, pot),
+                bubbles = bubbles,
+            )
+            Label(if (ready) "Loading the game" else "Starting", size = 14, color = p.sub)
             Label(title, size = 24, weight = FontWeight.SemiBold, maxLines = 2)
             Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
-                if (showBar && h >= 1f) {
+                if (showBar && ready) {
                     androidx.compose.material3.LinearProgressIndicator(
-                        Modifier.width(160.dp).height(6.dp).clip(RoundedCornerShape(3.dp)),
+                        Modifier.width(180.dp).height(6.dp).clip(RoundedCornerShape(3.dp)),
                         color = p.accent,
                         trackColor = p.surface2,
                     )
                 }
             }
-            if (message != null && h >= 1f) Label(message, size = 13, color = p.sub)
+            if (message != null && ready) Label(message, size = 13, color = p.sub)
         }
     }
 }

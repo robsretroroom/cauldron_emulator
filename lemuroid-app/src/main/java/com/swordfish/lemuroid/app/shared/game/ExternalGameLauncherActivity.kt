@@ -39,7 +39,10 @@ import javax.inject.Inject
 @OptIn(FlowPreview::class)
 class ExternalGameLauncherActivity : ImmersiveActivity() {
     companion object {
-        const val HEARTH_PLAY = "app.hearth.flint.PLAY"
+        const val HEARTH_PLAY = "app.hearth.cauldron.PLAY"
+
+        /** The action Hearth used while the emulator was called Cauldron. Still accepted. */
+        const val HEARTH_PLAY_OLD = "app.hearth.flint.PLAY"
     }
 
     @Inject
@@ -61,9 +64,9 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Flint: Hearth starts a game with action app.hearth.flint.PLAY and the file's path in "path".
-        // The screen opens on Hearth's own Starting picture and hands over to Flint's.
-        val hearthPath = if (intent.action == HEARTH_PLAY) intent.getStringExtra("path") else null
+        // Cauldron: Hearth starts a game with action app.hearth.flint.PLAY and the file's path in "path".
+        // The screen opens on Hearth's own Starting picture and hands over to Cauldron's.
+        val hearthPath = if (intent.action == HEARTH_PLAY || intent.action == HEARTH_PLAY_OLD) intent.getStringExtra("path") else null
         com.swordfish.lemuroid.app.flint.FlintPrefs.setFromHearth(applicationContext, hearthPath != null)
         if (hearthPath != null) startTitle.value = android.net.Uri.decode(hearthPath).substringAfterLast('/').substringBeforeLast('.')
         setContent {
@@ -111,7 +114,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         }
     }
 
-    /** Finds the game Hearth asks for by its file path. Flint's library must contain the same folder (Hearth/roms). */
+    /** Finds the game Hearth asks for by its file path. Cauldron's library must contain the same folder (Hearth/roms). */
     private suspend fun loadGameByPath(path: String) {
         waitPendingOperations()
         var game = findByPath(path)
@@ -124,7 +127,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         }
         if (game == null) {
             displayErrorDialog(
-                "Flint has not found this game. Open Flint once, choose Hearth/roms as the ROM folder and let it scan.",
+                "Cauldron has not found this game. Open Cauldron once, choose Hearth/roms as the ROM folder and let it scan.",
                 getString(R.string.ok),
             ) { finish() }
             return

@@ -79,6 +79,12 @@ import javax.inject.Inject
 
 @OptIn(DelicateCoroutinesApi::class)
 class MainActivity : RetrogradeComponentActivity(), BusyActivity {
+    // Cauldron: no Android status bar or navigation bar on any screen
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) com.swordfish.lemuroid.app.flint.Immersive.apply(this)
+    }
+
     @Inject
     lateinit var gameLaunchTaskHandler: GameLaunchTaskHandler
 
@@ -112,7 +118,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     @Inject
     lateinit var statesManager: com.swordfish.lemuroid.lib.saves.StatesManager
 
-    // Flint: the Hearth-style screens replace Lemuroid's
+    // Cauldron: the Hearth-style screens replace Lemuroid's
     private lateinit var flint: com.swordfish.lemuroid.app.flint.FlintState
     private val keyRouter by lazy {
         com.swordfish.lemuroid.app.flint.KeyRouter(this) {
@@ -175,6 +181,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        com.swordfish.lemuroid.app.flint.Immersive.apply(this)
 
         GlobalScope.safeLaunch {
             reviewManager.initialize(applicationContext)

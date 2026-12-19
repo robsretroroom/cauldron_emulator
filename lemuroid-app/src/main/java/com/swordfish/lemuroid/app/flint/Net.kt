@@ -11,7 +11,7 @@ object Net {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 15000
         c.readTimeout = 20000
-        c.setRequestProperty("User-Agent", "Flint/" + com.swordfish.lemuroid.BuildConfig.VERSION_NAME)
+        c.setRequestProperty("User-Agent", "Cauldron/" + com.swordfish.lemuroid.BuildConfig.VERSION_NAME)
         headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
         return c
     }

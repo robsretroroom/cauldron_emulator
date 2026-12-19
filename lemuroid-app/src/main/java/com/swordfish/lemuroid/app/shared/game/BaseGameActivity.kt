@@ -275,10 +275,27 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         return super.onGenericMotionEvent(event)
     }
 
+    // Cauldron: the layout editor gets the controller before the screen's own focus handling
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val h = com.swordfish.lemuroid.app.flint.ui.PadEditorKeys.handler
+        if (h != null) {
+            if (event.action == KeyEvent.ACTION_DOWN && h(event.keyCode)) return true
+            if (event.action == KeyEvent.ACTION_UP && event.keyCode != KeyEvent.KEYCODE_BACK) return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onKeyDown(
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
+        // Cauldron: the layout editor takes the controller while it is open
+        com.swordfish.lemuroid.app.flint.ui.PadEditorKeys.handler?.let { h -> if (h(keyCode)) return true }
+        if (keyCode == KeyEvent.KEYCODE_BUTTON_SELECT && com.swordfish.lemuroid.app.flint.UndoLoad.active()) {
+            com.swordfish.lemuroid.app.flint.UndoLoad.clear()
+            GlobalScope.launch { baseGameScreenViewModel.undoLoad() }
+            return true
+        }
         val handled = baseGameScreenViewModel.sendKeyEvent(keyCode, event)
         if (handled) {
             return true
@@ -290,6 +307,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
+        if (com.swordfish.lemuroid.app.flint.ui.PadEditorKeys.handler != null) return true
         val handled = baseGameScreenViewModel.sendKeyEvent(keyCode, event)
         if (handled) {
             return true
@@ -377,8 +395,10 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 }
             }
             if (data?.hasExtra(GameMenuContract.RESULT_LOAD) == true) {
+                val slot = data.getIntExtra(GameMenuContract.RESULT_LOAD, 0)
                 GlobalScope.launch {
-                    baseGameScreenViewModel.loadSlot(data.getIntExtra(GameMenuContract.RESULT_LOAD, 0))
+                    baseGameScreenViewModel.loadSlot(slot)
+                    com.swordfish.lemuroid.app.flint.UndoLoad.show("Loaded slot ${slot + 1}")
                 }
             }
             if (data?.getBooleanExtra(GameMenuContract.RESULT_QUIT, false) == true) {
@@ -408,7 +428,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 }
             }
             if (data?.getBooleanExtra(GameMenuContract.RESULT_SCREENSHOT, false) == true) {
-                // Flint: a full-size picture of the game, saved in Pictures/Flint
+                // Cauldron: a full-size picture of the game, saved in Pictures/Cauldron
                 GlobalScope.launch {
                     kotlinx.coroutines.delay(350)
                     val view = baseGameScreenViewModel.retroGameView.retroGameView
@@ -417,7 +437,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     runOnUiThread {
                         android.widget.Toast.makeText(
                             this@BaseGameActivity,
-                            if (ok) "Screenshot saved in Pictures/Flint" else "Could not take a screenshot",
+                            if (ok) "Screenshot saved in Pictures/Cauldron" else "Could not take a screenshot",
                             android.widget.Toast.LENGTH_SHORT,
                         ).show()
                     }

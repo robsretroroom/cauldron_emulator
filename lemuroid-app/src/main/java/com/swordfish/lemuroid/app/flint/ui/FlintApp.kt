@@ -4,7 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +32,7 @@ fun FlintApp(st: FlintState) {
             }
             wasScanning[0] = scanning
         }
-        BoxWithConstraints(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(p.bg).displayCutoutPadding()) {
             val compact = maxWidth < 600.dp
             val back: (() -> Unit)? = if (st.canGoBack()) ({ st.back(); Unit }) else null
             CompositionLocalProvider(LocalCompact provides compact, LocalBack provides back) {

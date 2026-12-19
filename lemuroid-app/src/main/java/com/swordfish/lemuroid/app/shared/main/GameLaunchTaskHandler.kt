@@ -76,7 +76,7 @@ class GameLaunchTaskHandler(
         val duration =
             data?.extras?.getLong(BaseGameActivity.PLAY_GAME_RESULT_SESSION_DURATION)
                 ?: 0L
-        // Flint: minutes played per game, for the library and the Continue card
+        // Cauldron: minutes played per game, for the library and the Continue card
         (data?.serializableExtraOrNull(BaseGameActivity.PLAY_GAME_RESULT_GAME))?.let { g ->
             com.swordfish.lemuroid.app.flint.FlintPrefs.addPlayTime(activity.applicationContext, g.id, duration)
         }

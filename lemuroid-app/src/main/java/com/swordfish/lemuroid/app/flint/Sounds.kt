@@ -182,7 +182,7 @@ object Sounds {
     fun crackle() = play("crackle", 0)
     fun ignite() = play("ignite", 0)
 
-    /** Reads the setting from Flint's preferences. Call after a change. */
+    /** Reads the setting from Cauldron's preferences. Call after a change. */
     fun reload(ctx: Context) {
         enabled = FlintPrefs.uiSounds(ctx)
         style = FlintPrefs.soundStyle(ctx)

@@ -59,8 +59,16 @@ import com.swordfish.lemuroid.lib.saves.StatesPreviewManager
 import com.swordfish.touchinput.radial.sensors.TiltConfiguration
 import java.security.InvalidParameterException
 import javax.inject.Inject
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 
 class GameMenuActivity : RetrogradeComponentActivity() {
+    // Cauldron: no Android status bar or navigation bar on any screen
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) com.swordfish.lemuroid.app.flint.Immersive.apply(this)
+    }
+
     @Inject
     lateinit var inputDeviceManager: InputDeviceManager
 
@@ -86,6 +94,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.swordfish.lemuroid.app.flint.Immersive.apply(this)
 
         enableEdgeToEdge(
             SystemBarStyle.dark(Color.TRANSPARENT),
@@ -148,11 +157,16 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                 loadVm,
                 onResult = { block -> onResult(block) },
                 onClose = { onResult { } },
+                onDeleteSlot = { i ->
+                    lifecycleScope.launch {
+                        statesManager.deleteSlot(gameMenuRequest.game, gameMenuRequest.coreConfig.coreID, i)
+                    }
+                },
             )
         }
     }
 
-    // Flint: Hearth-style menu with controller support
+    // Cauldron: Hearth-style menu with controller support
     private val flintNav = com.swordfish.lemuroid.app.flint.ui.GameMenuNav()
     private val keyRouter by lazy {
         com.swordfish.lemuroid.app.flint.KeyRouter(this) {

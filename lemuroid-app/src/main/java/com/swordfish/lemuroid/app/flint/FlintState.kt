@@ -25,7 +25,7 @@ sealed class Screen {
 
     data object Search : Screen()
 
-    data class Settings(val tab: Int = 0) : Screen()
+    data class Settings(val tab: Int = -1) : Screen()
 
     data object Cores : Screen()
 
@@ -52,7 +52,7 @@ sealed class Dlg {
     data class Resume(val game: Game, val savedAt: Long) : Dlg()
 }
 
-/** Everything the Flint screens share: where you are, the open dialog, messages and background jobs. */
+/** Everything the Cauldron screens share: where you are, the open dialog, messages and background jobs. */
 class FlintState(
     val context: Context,
     val db: RetrogradeDatabase,
@@ -75,7 +75,7 @@ class FlintState(
     /** A background job's progress line, shown in the header. Null when nothing runs. */
     var activity by mutableStateOf<String?>(null)
 
-    /** Bumped when Flint's own data (covers, details) changed, so lists draw again. */
+    /** Bumped when Cauldron's own data (covers, details) changed, so lists draw again. */
     var detailsVersion by mutableStateOf(0)
 
     /** Set by the activity: opens Android's folder picker, starting at [initial] when given. */
@@ -108,7 +108,7 @@ class FlintState(
     /** Set by the activity: asks where to save a new file. */
     var createDocument: (name: String, cb: (Uri) -> Unit) -> Unit = { _, _ -> }
 
-    /** Writes every Flint setting and key into a file the person picks. */
+    /** Writes every Cauldron setting and key into a file the person picks. */
     fun backUp() {
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date())
         createDocument("flint-backup-$stamp.json") { uri ->
@@ -129,7 +129,7 @@ class FlintState(
                     FlintPrefs.importAll(context, org.json.JSONObject(text).getJSONObject("settings"))
                 }.getOrNull()
             if (n == null) {
-                say("That file is not a Flint backup")
+                say("That file is not a Cauldron backup")
             } else {
                 Sounds.reload(context)
                 com.swordfish.lemuroid.app.flint.ui.ThemeVersion.value++
@@ -228,7 +228,7 @@ class FlintState(
         say(if (hide) "Hidden. Show it again from Settings, Library" else "Shown again")
     }
 
-    /** Plays the splash once Flint opens; the setup animation once after the setup. */
+    /** Plays the splash once Cauldron opens; the setup animation once after the setup. */
     var splash by mutableStateOf(FlintPrefs.animations(context) && FlintPrefs.setupDone(context))
     var setupAnimation by mutableStateOf(false)
 
@@ -298,6 +298,7 @@ class FlintState(
                 Sounds.reload(context)
                 com.swordfish.lemuroid.app.flint.ui.ThemeVersion.value++
             }
+            if (FlintPrefs.hearthButtons(context)) look.nintendoLayout?.let { FlintPrefs.setNintendoLayout(context, it) }
             var marked = 0
             if (FlintPrefs.shareWithHearth(context)) {
                 FlintPrefs.setHearthHidden(context, look.hidden)
@@ -315,7 +316,37 @@ class FlintState(
         }
     }
 
-    /** The newest Flint on GitHub, when it is newer than this one. */
+    fun importHearthKeysAvailable() = FlintPrefs.hearthFolder(context) != null
+
+    /** Takes the scraper keys from Hearth's newest backup in the connected Documents/Hearth folder. */
+    fun importHearthBackupFromFolder() {
+        scope.launch {
+            val file = kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.newestBackup(context) }
+            val shared = file?.let { kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.readBackup(context, it) } }
+            when {
+                shared == null -> say("No Hearth backup found. In Hearth: Settings, Back up now")
+                shared.keys.none { it in Scrapers.all.map { s -> s.name } } ->
+                    dialog = Dlg.Info("No keys in this backup", "Hearth only saves the API keys in a backup when Include API keys is on. Turn it on in Hearth, back up again, then try here.")
+                else -> {
+                    val n = HearthLink.importInto(context, shared)
+                    say("Took over $n key" + (if (n == 1) "" else "s") + " from Hearth")
+                }
+            }
+        }
+    }
+
+    /** Hearth's ROM folder and system folders, read for Settings, Library, Import from Hearth. */
+    var hearthFolders by mutableStateOf<HearthLink.Folders?>(null)
+
+    fun loadHearthFolders() {
+        scope.launch {
+            val file = kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.newestBackup(context) }
+            hearthFolders = file?.let { kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.readFolders(context, it) } }
+            if (file == null) say("No Hearth backup found. In Hearth: Settings, Back up now")
+        }
+    }
+
+    /** The newest Cauldron on GitHub, when it is newer than this one. */
     var update by mutableStateOf<Updates.Release?>(null)
 
     fun checkUpdate(manual: Boolean) {
@@ -326,10 +357,10 @@ class FlintState(
                 r == null -> if (manual) say("Could not reach GitHub")
                 Updates.isNewer(r.version, com.swordfish.lemuroid.BuildConfig.VERSION_NAME) -> {
                     update = r
-                    if (manual) dialog = Dlg.Confirm("Flint " + r.version + " is out", "Download it from GitHub? Android asks you to confirm the install.", "Download") { Updates.open(context, r) }
-                    else say("Flint " + r.version + " is available. See Settings, System")
+                    if (manual) dialog = Dlg.Confirm("Cauldron " + r.version + " is out", "Download it from GitHub? Android asks you to confirm the install.", "Download") { Updates.open(context, r) }
+                    else say("Cauldron " + r.version + " is available. See Settings, System")
                 }
-                else -> if (manual) say("Flint is up to date")
+                else -> if (manual) say("Cauldron is up to date")
             }
         }
     }

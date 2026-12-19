@@ -59,6 +59,12 @@ class BaseGameScreenViewModel(
     coreVariablesManager: CoreVariablesManager,
     rumbleManager: RumbleManager,
 ) : ViewModel(), DefaultLifecycleObserver {
+    // Cauldron: what the on-screen controller needs to find its saved layout
+    val cauldronGameId: Int = game.id
+    val cauldronSystemId: String = system.id.dbname
+    val cauldronDefaultPad: com.swordfish.touchinput.radial.settings.TouchControllerID? =
+        systemCoreConfig.controllerConfigs[0]?.firstOrNull()?.touchControllerID
+
     class Factory(
         private val appContext: Context,
         private val game: Game,
@@ -250,6 +256,9 @@ class BaseGameScreenViewModel(
             saves.loadSlot(index)
         }
     }
+
+    /** Cauldron: back to where the game was before the last slot was loaded. */
+    suspend fun undoLoad(): Boolean = saves.undoLoad()
 
     fun saveQuickSave() {
         Timber.d("Saving quick save")

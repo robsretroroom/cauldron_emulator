@@ -45,7 +45,7 @@ import com.swordfish.lemuroid.app.flint.HearthLink
 import com.swordfish.lemuroid.app.flint.Screen
 import com.swordfish.lemuroid.app.flint.Scrapers
 
-private val steps = listOf("Welcome", "Games", "Artwork", "Done")
+private val steps = listOf("Welcome", "Games", "Hearth", "Done")
 
 @Composable
 fun SetupScreen(st: FlintState) {
@@ -55,6 +55,8 @@ fun SetupScreen(st: FlintState) {
     var step by remember { mutableIntStateOf(FlintPrefs.setupStep(ctx).coerceIn(0, steps.size - 1)) }
     androidx.compose.runtime.LaunchedEffect(step) { FlintPrefs.setSetupStep(ctx, step) }
     var version by remember { mutableIntStateOf(0) }
+    // the third step connects Hearth when it is on this device; without Hearth it sets up covers instead
+    val hearthHere = remember { FolderActions.hearthFolderExists() || FlintPrefs.hearthFolder(ctx) != null }
     val back: () -> Unit = { if (step > 0) step-- else if (st.canGoBack()) st.back() }
     androidx.compose.runtime.DisposableEffect(Unit) {
         st.backHandler = {
@@ -81,27 +83,23 @@ fun SetupScreen(st: FlintState) {
     androidx.compose.runtime.CompositionLocalProvider(LocalBack provides back) {
         Row(Modifier.fillMaxSize()) {
             if (!compact) {
-                // like Hearth's setup: the stone is whole from the start, and its spark grows with every step
-                val spark by androidx.compose.animation.core.animateFloatAsState(
+                // like Hearth's setup: the pot is there from the start, and the flame under it grows with every step
+                val flame by androidx.compose.animation.core.animateFloatAsState(
                     0.32f + 0.68f * step / (steps.size - 1),
                     androidx.compose.animation.core.tween(if (FlintPrefs.animations(ctx)) 500 else 0),
-                    label = "setupSpark",
+                    label = "setupFlame",
                 )
                 Column(
-                    Modifier.width(320.dp).fillMaxHeight()
+                    Modifier.width(SETUP_PANEL).fillMaxHeight()
                         .background(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.10f + 0.05f * step), Color.Transparent))),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    FlintMark(150.dp, spark = spark)
-                    Spacer(Modifier.height(18.dp))
-                    Column(Modifier.padding(start = 40.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        steps.forEachIndexed { i, s ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(8.dp).clip(CircleShape).background(if (i <= step) p.accent else p.line))
-                                Spacer(Modifier.width(10.dp))
-                                Label(s, size = 14, color = if (i == step) p.text else p.sub, weight = if (i == step) FontWeight.SemiBold else FontWeight.Normal)
-                            }
+                    CauldronMark(150.dp, flame = flame, bubbles = if (step == steps.size - 1) logoBubbles else emptyList())
+                    Spacer(Modifier.height(22.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        steps.indices.forEach { i ->
+                            Box(Modifier.size(width = if (i == step) 26.dp else 8.dp, height = 8.dp).clip(RoundedCornerShape(4.dp)).background(if (i <= step) p.accent else p.line))
                         }
                     }
                 }
@@ -111,13 +109,13 @@ fun SetupScreen(st: FlintState) {
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = if (compact) 20.dp else 12.dp, end = if (compact) 20.dp else 44.dp, top = 24.dp),
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    if (compact) FlintMark(64.dp)
-                    Label("STEP ${step + 1} OF ${steps.size}", size = 12, color = p.accent, weight = FontWeight.SemiBold)
+                    if (compact) CauldronMark(64.dp, flame = 0.32f + 0.68f * step / (steps.size - 1), bubbles = emptyList())
+                    Label("STEP ${step + 1} OF ${steps.size}", size = 13, color = p.accent, weight = FontWeight.SemiBold)
                     Spacer(Modifier.height(6.dp))
                     when (step) {
                         0 -> Welcome { step = 1 }
                         1 -> Games(st) { step = 2 }
-                        2 -> Artwork(st, version, { version++ }) { step = 3 }
+                        2 -> if (hearthHere) HearthStep(st) { step = 3 } else Artwork(st, version, { version++ }) { step = 3 }
                         else -> Done(st) { finish() }
                     }
                 }
@@ -153,13 +151,28 @@ private fun Welcome(next: () -> Unit) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { next() }
     val fr = rememberAutoFocus()
     val hearth = remember { FolderActions.hearthFolderExists() }
-    StepText("Flint plays your games", "The emulator for Hearth, in the same look. It also works on its own, with its own library.")
-    if (hearth) SettingRow("Hearth is installed", "Flint uses the same folders, covers and scraper keys", trailing = { Pill("Found", true) }) {}
+    var layoutVersion by remember { mutableIntStateOf(0) }
+    StepText("Welcome to Cauldron", "Plays your games with the look of Hearth. Three short steps, all changeable later in Settings.")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        layoutVersion
+        val swapped = FlintPrefs.nintendoLayout(ctx)
+        SegRow("Button layout", if (swapped) "The button labeled B confirms" else "The button labeled A confirms", listOf("Standard", "Swapped"), if (swapped) 1 else 0, FlintIcons.confirm, focusRequester = fr) {
+            FlintPrefs.setNintendoLayout(ctx, it == 1)
+            layoutVersion++
+        }
+        SettingRow("Learn the confirm button", "Press the button you use to confirm", icon = FlintIcons.learn) {
+            com.swordfish.lemuroid.app.flint.ConfirmLearn.onKey = { code ->
+                FlintPrefs.setNintendoLayout(ctx, code == android.view.KeyEvent.KEYCODE_BUTTON_B)
+                layoutVersion++
+            }
+        }
+        if (hearth) SettingRow("Hearth is on this device", "Cauldron uses the same folders, look and covers", trailing = { Pill("Found", true) }) {}
+    }
     SubLabel("About two minutes. Nothing is downloaded until you start a game. Android asks once to allow notifications: a running game shows one.", Modifier.padding(top = 10.dp), 13, 3)
     Buttons {
         HButton({
             if (!granted() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) launcher.launch(Manifest.permission.POST_NOTIFICATIONS) else next()
-        }, label = "Start", kind = BtnKind.Primary, focusRequester = fr)
+        }, label = "Start", kind = BtnKind.Primary)
     }
 }
 
@@ -171,7 +184,7 @@ private fun Games(
     val fr = rememberAutoFocus()
     val found = remember { FolderActions.hearthFolderExists() }
     var current by remember { mutableStateOf(FolderActions.currentFolder(st)) }
-    StepText("Where are your games?", "Flint asks for access once you pick, then uses the same layout as Hearth: Hearth/roms with one folder per system.")
+    StepText("Where are your games?", "Cauldron asks for access once you pick, then uses the same layout as Hearth: Hearth/roms with one folder per system.")
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SettingRow(
             "Use Hearth's folders",
@@ -191,7 +204,7 @@ private fun Games(
                 next()
             }
         }
-        SettingRow("Choose another folder", "Pick any folder. Flint looks for one subfolder per system", icon = FlintIcons.folder) {
+        SettingRow("Pick another folder", "Cauldron looks inside every folder below it", icon = FlintIcons.folder) {
             FolderActions.chooseFolder(st) {
                 current = FolderActions.currentFolder(st)
                 next()
@@ -215,7 +228,7 @@ private fun Artwork(
     val shared = remember { HearthLink.read(ctx) }
     StepText(
         "Artwork and details",
-        "Flint gets covers in 2:3 and game details from the same sources as Hearth, in the same fallback order. Without keys it uses libretro's free covers.",
+        "Cauldron gets covers in 2:3 and game details from the same sources as Hearth, in the same fallback order. Without keys it uses libretro's free covers.",
     )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (shared != null) {
@@ -260,6 +273,36 @@ private fun Artwork(
 }
 
 @Composable
+private fun HearthStep(
+    st: FlintState,
+    next: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    val fr = rememberAutoFocus()
+    val connected = FlintPrefs.hearthFolder(ctx) != null
+    StepText(
+        "Hearth is on this device",
+        "Connect it so Cauldron uses the same look, favorites and hidden games, and Hearth's scraper keys. Android asks once to open Documents/Hearth.",
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SettingRow(
+            if (connected) "Connected to Hearth" else "Connect Hearth",
+            "Look, sounds, favorites, button layout",
+            icon = FlintIcons.hearth,
+            focusRequester = fr,
+            trailing = { if (connected) Pill("Done", true) },
+        ) {
+            FlintPrefs.setFollowHearth(ctx, true)
+            st.connectHearth {
+                st.importHearthBackupFromFolder()
+                next()
+            }
+        }
+        SettingRow(if (connected) "Continue" else "Not now", "Then you pick covers and look in Settings", onClick = next)
+    }
+}
+
+@Composable
 private fun Done(
     st: FlintState,
     finish: () -> Unit,
@@ -271,7 +314,7 @@ private fun Done(
     val keys = Scrapers.all.count { it.needsKey() && FlintPrefs.key(ctx, it.name).isNotBlank() }
     val games = counts.sumOf { it.count }
     val systems = counts.count { it.count > 0 }
-    StepText("Ready to play", "Hearth can now start your games in Flint.")
+    StepText("All set", "Covers keep loading in the background. You can start playing now.")
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         listOf(
             games.toString() to "games in $systems systems",

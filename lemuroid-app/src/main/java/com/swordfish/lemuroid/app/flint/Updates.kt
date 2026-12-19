@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 
-/** Looks for a newer Flint on GitHub (paulghimboasa/Flint), like Hearth's update check. */
+/** Looks for a newer Cauldron on GitHub, like Hearth's update check. Only releases with a Cauldron APK count (the repo also holds the old Cauldron builds). */
 object Updates {
     class Release(val version: String, val apkUrl: String, val pageUrl: String)
 
@@ -23,7 +23,7 @@ object Updates {
                 var apk: String? = null
                 for (j in 0 until assets.length()) {
                     val a = assets.getJSONObject(j)
-                    if (a.optString("name").endsWith(".apk")) apk = a.optString("browser_download_url")
+                    if (a.optString("name").startsWith("Cauldron") && a.optString("name").endsWith(".apk")) apk = a.optString("browser_download_url")
                 }
                 if (apk == null) continue
                 if (best == null || isNewer(version, best.version)) best = Release(version, apk, r.optString("html_url"))

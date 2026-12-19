@@ -138,8 +138,8 @@ fun LibraryScreen(st: FlintState) {
     val tab = tabs.firstOrNull { it.key == tabKey } ?: tabs.firstOrNull { it.meta != null } ?: tabs.firstOrNull()
     var grid by remember { mutableStateOf(FlintPrefs.gridView(ctx)) }
     var sort by remember { mutableIntStateOf(FlintPrefs.sort(ctx)) }
-    LaunchedEffect(st.dialog) {
-        // the Start menu changes view and sort; read them again when it closes
+    LaunchedEffect(st.dialog, SettingsVersion.value) {
+        // the Start menu changes view and sort in place; read them again at once
         grid = FlintPrefs.gridView(ctx)
         sort = FlintPrefs.sort(ctx)
     }
@@ -185,24 +185,20 @@ fun LibraryScreen(st: FlintState) {
             Pad.X -> focused?.let { st.dialog = Dlg.Options(it) }
             Pad.Y -> focused?.let { st.games.onFavoriteToggle(it, !it.isFavorite) }
             Pad.START -> st.dialog = Dlg.StartMenu
-            Pad.SELECT -> {
-                sort = (sort + 1) % sortNames.size
-                FlintPrefs.setSort(ctx, sort)
-                st.say("Sort: " + sortNames[sort])
-            }
+            else -> {}
         }
     }
 
     val compact = LocalCompact.current
     Frame(
-        title = "Flint",
+        title = "Cauldron",
         hints = emptyList(),
         headerCenter = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FlintMark(30.dp)
                 Spacer(Modifier.width(12.dp))
                 if (compact) {
-                    Label("Flint", size = 22, weight = FontWeight.SemiBold)
+                    Label("Cauldron", size = 22, weight = FontWeight.SemiBold)
                 } else {
                     Tabs(tabs, tab, onPick = {
                         tabKey = it.key
@@ -230,9 +226,9 @@ fun LibraryScreen(st: FlintState) {
                     Spacer(Modifier.weight(1f))
                     HButton({ st.dialog = Dlg.StartMenu }, icon = FlintIcons.more, label = "Menu")
                 } else {
-                    HintItems(listOf("Select" to "Sort: " + sortNames[sort]))
+                    if (alphabetical && games.isNotEmpty()) HintItems(listOf("L2" to "", "R2" to "Jump to a letter"))
                     Spacer(Modifier.weight(1f))
-                    HintItems(listOf("A" to "Play", "X" to "Options", "Y" to "Favorite", "Start" to "Menu"))
+                    HintItems(listOf("A" to "Play", "X" to "Game", "Y" to "Favorite", "Start" to "Menu"))
                 }
             }
         },
@@ -255,7 +251,6 @@ fun LibraryScreen(st: FlintState) {
                         Box(Modifier.weight(1f)) {
                             GameGrid(st, games, tab?.key ?: "", if (tab?.key == "recent") emptyList() else continueList, jump) { focused = it }
                         }
-                        if (alphabetical && !compact) LetterRail(focused?.let { letterOf(it) })
                     }
                 else ->
                     Row(Modifier.fillMaxSize()) {
@@ -263,12 +258,19 @@ fun LibraryScreen(st: FlintState) {
                     }
             }
         }
+        LetterBubble(jump)
     }
 }
 
 /** Jumping by letter with L2 and R2: scrolls to the first game of the next or previous letter and puts the focus on it. */
 class JumpState {
     var target by mutableStateOf<Int?>(null)
+
+    /** The letter jumped to, shown big in the middle for a moment, and the game it landed on. */
+    var shown by mutableStateOf<Char?>(null)
+    var shownCount by mutableStateOf(0)
+    var shownTitle by mutableStateOf("")
+    var shownAt by mutableStateOf(0L)
 
     fun letter(
         games: List<Game>,
@@ -281,28 +283,41 @@ class JumpState {
         val i = letters.indexOf(cur)
         val next = letters.getOrNull((i + dir).coerceIn(0, letters.size - 1)) ?: return
         target = games.indexOfFirst { letterOf(it) == next }.takeIf { it >= 0 }
+        shown = next
+        shownCount = games.count { letterOf(it) == next }
+        shownTitle = target?.let { games[it].displayName() } ?: ""
+        shownAt = System.currentTimeMillis()
     }
 }
 
+/** The letter L2 / R2 jumped to: big and readable in the middle of the screen, with its neighbours, for a moment. */
 @Composable
-private fun LetterRail(current: Char?) {
+private fun LetterBubble(jump: JumpState) {
     val p = LocalPal.current
-    Column(
-        Modifier.width(26.dp).fillMaxHeight().padding(end = 8.dp, bottom = 8.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        ("#" + ('A'..'Z').joinToString("")).forEach { c ->
-            val on = c == current
-            Box(
-                Modifier.size(width = 16.dp, height = 13.dp).clip(RoundedCornerShape(4.dp)).background(if (on) p.accent else Color.Transparent),
-                contentAlignment = Alignment.Center,
-            ) {
-                Label(c.toString(), size = 9, color = if (on) p.onAccent else p.sub.copy(alpha = 0.7f), weight = if (on) FontWeight.Bold else FontWeight.Normal)
+    val c = jump.shown ?: return
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(jump.shownAt) {
+        visible = true
+        kotlinx.coroutines.delay(900)
+        visible = false
+    }
+    if (!visible) return
+    val letters = "#ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    val i = letters.indexOf(c).coerceAtLeast(0)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.width(220.dp).lift(12.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).background(p.surface).padding(vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Label(c.toString(), size = 88, color = p.accent, weight = FontWeight.Bold)
+            Label(jump.shownTitle + " · " + jump.shownCount + (if (jump.shownCount == 1) " game" else " games"), Modifier.padding(horizontal = 14.dp), 15, p.sub)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                (i - 2..i + 2).forEach { k ->
+                    if (k in letters.indices) Label(letters[k].toString(), size = 20, color = if (k == i) p.text else p.sub, weight = FontWeight.SemiBold)
+                }
             }
         }
-        Spacer(Modifier.height(6.dp))
-        Label("L2 R2", size = 9, color = p.sub)
     }
 }
 
@@ -339,7 +354,7 @@ private fun Tabs(
                         Label(t.label, size = 15, color = if (on) p.onAccent else p.text.copy(alpha = 0.85f), weight = if (on) FontWeight.SemiBold else FontWeight.Medium)
                         if (t.count != null) {
                             Spacer(Modifier.width(6.dp))
-                            Label(t.count.toString(), size = 12, color = if (on) p.onAccent.copy(alpha = 0.75f) else p.sub, weight = FontWeight.SemiBold)
+                            Label(t.count.toString(), size = 13, color = if (on) p.onAccent.copy(alpha = 0.75f) else p.sub, weight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -589,7 +604,6 @@ private fun GameList(
             }
         }
         if (!compact) {
-            if (alphabetical) LetterRail(current?.let { letterOf(it) })
             val g = current ?: games.firstOrNull()
             if (g != null) GameDetailPane(st, g, Modifier.width(300.dp).padding(end = sidePad()))
         }
@@ -644,7 +658,7 @@ private fun InfoLine(
     }
 }
 
-/** The first scan: what Flint has found so far, system by system. */
+/** The first scan: what Cauldron has found so far, system by system. */
 @Composable
 private fun Scanning(st: FlintState) {
     val p = LocalPal.current
@@ -654,7 +668,7 @@ private fun Scanning(st: FlintState) {
         Column(Modifier.width(320.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             FlintMark(110.dp)
             Label("Looking for games", size = 26, weight = FontWeight.SemiBold)
-            SubLabel("Flint reads your ROM folder. Covers come in after the scan, so you can start playing now.", size = 14, maxLines = 3)
+            SubLabel("Cauldron reads your ROM folder. Covers come in after the scan, so you can start playing now.", size = 14, maxLines = 3)
             androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = p.accent, trackColor = p.surface2)
             SubLabel(found.sumOf { it.count }.toString() + " games found", size = 13)
         }
@@ -688,7 +702,7 @@ private fun EmptyLibrary(
             FlintMark(96.dp)
             Label(if (scanning) "Looking for your games" else "No games yet", size = 22, weight = FontWeight.SemiBold)
             SubLabel(
-                "Choose your ROM folder. Flint finds the games in one folder per system, like Hearth's Hearth/roms.",
+                "Choose your ROM folder. Cauldron finds the games in one folder per system, like Hearth's Hearth/roms.",
                 Modifier.padding(horizontal = 40.dp),
                 15,
                 4,

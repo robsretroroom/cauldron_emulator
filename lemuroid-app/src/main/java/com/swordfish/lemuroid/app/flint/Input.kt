@@ -25,7 +25,7 @@ object LongPress {
 }
 
 /**
- * Turns controller buttons into what Flint's screens expect, like Hearth does:
+ * Turns controller buttons into what Cauldron's screens expect, like Hearth does:
  * A clicks the focused item (held, it long-presses), B goes back, and X, Y, L1, R1, Start and Select go to [InputBus].
  * With the swapped layout the buttons labeled A and B (and X and Y) trade places.
  */

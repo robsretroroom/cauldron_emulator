@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 /**
  * Line icons on a 24 by 24 grid, drawn like Hearth's (1.8 stroke, round ends).
  * Where Hearth has an icon with the same meaning, it is Hearth's own path. Every icon here means one thing only,
- * in Flint and in Hearth: an icon Hearth uses for something unrelated is never reused for something else.
+ * in Cauldron and in Hearth: an icon Hearth uses for something unrelated is never reused for something else.
  */
 object FlintIcons {
     private fun icon(
@@ -48,8 +48,8 @@ object FlintIcons {
     val more = icon("more", "M5 12h.01M12 12h.01M19 12h.01")
     val check = icon("check", "M5 12.5l4.5 4.5L19 7.5")
 
-    // ---- Flint's own: Hearth has none with this meaning ----
-    val flint = icon("flint", "M4 15.5L6.5 8.5L12.5 5L18.5 7L21 14L17.5 19.5L9 20.5Z", "M12.5 5L15 11.5L21 14", "M15 11.5L9 20.5", "M20.5 1.5v3.5M18.75 3.25h3.5")
+    // ---- Cauldron's own: Hearth has none with this meaning ----
+    val flint = icon("cauldron", "M4.5 9h15", "M5.5 9c0 5.5 2.9 8.5 6.5 8.5s6.5-3 6.5-8.5", "M8 17l-1.5 3M16 17l1.5 3", "M10 5.5h.01M13.5 4h.01")
     val save = icon("save", "M5 4h11l3 3v13H5z", "M8 4v5h7V4", "M8 20v-6h8v6")
     val load = icon("load", "M12 4v10", "M8 10l4 4 4-4", "M4 15v4h16v-4")
     val states = icon("states", "M8.5 8h8.5l3 3v9H8.5z", "M11.5 8v3.5h5V8", "M11.5 20v-4.5h5.5V20", "M5.5 16.5V4.5h9")
@@ -98,4 +98,13 @@ object FlintIcons {
     val tune = settings
     val palette = drop
     val favoriteOff = favorite
+
+    val size = icon("size", "M4 9V4h5", "M20 15v5h-5", "M4 4l6 6", "M20 20l-6-6")
+    val opacity = icon("opacity", "M12 4a8 8 0 1 0 0 16z", "M12 4a8 8 0 0 1 0 16")
+    val link = icon("link", "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1", "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1")
+    val unlink = icon("unlink", "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1", "M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1", "M4 4l16 16")
+    val snap = icon("snap", "M4 4h16v16H4z", "M9.33 4v16M14.67 4v16M4 9.33h16M4 14.67h16")
+    val undo = icon("undo", "M9 14L4 9l5-5", "M4 9h10a6 6 0 0 1 0 12h-3")
+    val layers = icon("layers", "M12 4l8 4-8 4-8-4z", "M4 12l8 4 8-4", "M4 16l8 4 8-4")
+    val test = icon("test", "M3 12h4l2.5-6 5 12 2.5-6h4")
 }

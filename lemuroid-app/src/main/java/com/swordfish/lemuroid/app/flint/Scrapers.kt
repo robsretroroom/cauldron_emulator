@@ -136,7 +136,7 @@ object Scrapers {
             val user = p.getOrElse(2) { "" }
             val pass = p.getOrElse(3) { "" }
             val rom = java.io.File(g.path).name.ifBlank { g.title }
-            var url = "https://api.screenscraper.fr/api2/jeuInfos.php?output=json&softname=Flint&devid=" + enc(dev) + "&devpassword=" + enc(devPass) +
+            var url = "https://api.screenscraper.fr/api2/jeuInfos.php?output=json&softname=Cauldron&devid=" + enc(dev) + "&devpassword=" + enc(devPass) +
                 "&systemeid=" + sid + "&romnom=" + enc(rom)
             if (user.isNotBlank()) url += "&ssid=" + enc(user) + "&sspassword=" + enc(pass)
             val jeu = parse(Net.get(url)).jsonObject["response"]?.jsonObject?.get("jeu")?.jsonObject ?: return null
@@ -169,7 +169,7 @@ object Scrapers {
             val user = p.getOrElse(2) { "" }
             val pass = p.getOrElse(3) { "" }
             val rom = java.io.File(g.path).name.ifBlank { g.title }
-            var url = "https://api.screenscraper.fr/api2/jeuInfos.php?output=json&softname=Flint&devid=" + enc(dev) + "&devpassword=" + enc(devPass) +
+            var url = "https://api.screenscraper.fr/api2/jeuInfos.php?output=json&softname=Cauldron&devid=" + enc(dev) + "&devpassword=" + enc(devPass) +
                 "&systemeid=" + sid + "&romnom=" + enc(rom)
             if (user.isNotBlank()) url += "&ssid=" + enc(user) + "&sspassword=" + enc(pass)
             val root = parse(Net.get(url)).jsonObject
@@ -190,7 +190,7 @@ object Scrapers {
             val user = p.getOrElse(2) { "" }
             val pass = p.getOrElse(3) { "" }
             val rom = java.io.File(g.path).name.ifBlank { g.title }
-            var url = "https://api.screenscraper.fr/api2/jeuInfos.php?output=json&softname=Flint&devid=" + enc(dev) + "&devpassword=" + enc(devPass) +
+            var url = "https://api.screenscraper.fr/api2/jeuInfos.php?output=json&softname=Cauldron&devid=" + enc(dev) + "&devpassword=" + enc(devPass) +
                 "&systemeid=" + sid + "&romnom=" + enc(rom)
             if (user.isNotBlank()) url += "&ssid=" + enc(user) + "&sspassword=" + enc(pass)
             val medias = parse(Net.get(url)).jsonObject["response"]?.jsonObject?.get("jeu")?.jsonObject?.get("medias")?.jsonArray ?: return GameArt(null, null, null)

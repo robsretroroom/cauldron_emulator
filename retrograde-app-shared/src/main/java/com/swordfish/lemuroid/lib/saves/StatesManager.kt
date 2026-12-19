@@ -140,6 +140,18 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
         return File(statesDirectories, "$stateFileName.metadata")
     }
 
+    /** Cauldron: deletes one save slot with its metadata and its picture. */
+    suspend fun deleteSlot(
+        game: Game,
+        coreID: CoreID,
+        index: Int,
+    ) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val name = getSlotSaveFileName(game, index)
+        getStateFile(name, coreID.coreName).delete()
+        getMetadataStateFile(name, coreID.coreName).delete()
+        File(File(directoriesManager.getStatesPreviewDirectory(), coreID.coreName), "$name.jpg").delete()
+    }
+
     private fun getAutoSaveFileName(game: Game) = "${game.fileName}.state"
 
     private fun getSlotSaveFileName(

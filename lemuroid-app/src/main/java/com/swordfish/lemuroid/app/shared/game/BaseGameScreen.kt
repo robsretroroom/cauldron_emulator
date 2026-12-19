@@ -34,7 +34,7 @@ fun BaseGameScreen(
     if (isGameReady) {
         gameScreen(viewModel)
     } else {
-        // Flint: the same Starting screen as when Hearth hands a game over, with a bar while the core and game load
+        // Cauldron: the same Starting screen as when Hearth hands a game over, with a bar while the core and game load
         val message = if (gameState is GameViewModelRetroGameView.GameState.Loading) gameState.message.ifBlank { null } else null
         com.swordfish.lemuroid.app.flint.ui.FlintTheme {
             com.swordfish.lemuroid.app.flint.ui.StartingScreen(title, message, fromHearth = false, showBar = true)

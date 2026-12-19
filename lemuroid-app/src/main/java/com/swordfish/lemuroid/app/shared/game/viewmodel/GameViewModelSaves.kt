@@ -48,8 +48,18 @@ class GameViewModelSaves(
         }
     }
 
+    /** Cauldron: the moment before the last slot was loaded, so Select can go back to it. */
+    private var beforeLoad: SaveState? = null
+
+    suspend fun undoLoad(): Boolean {
+        val s = beforeLoad ?: return false
+        beforeLoad = null
+        return withContext(Dispatchers.IO) { runCatching { loadSaveState(s) }.getOrDefault(false) }
+    }
+
     suspend fun loadSlot(index: Int) {
         try {
+            beforeLoad = runCatching { getCurrentSaveState() }.getOrNull()
             statesManager.getSlotSave(game, systemCoreConfig.coreID, index)?.let {
                 val loaded =
                     withContext(Dispatchers.IO) {

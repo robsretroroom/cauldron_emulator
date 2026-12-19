@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -65,6 +67,10 @@ import kotlinx.coroutines.launch
 fun DialogHost(st: FlintState) {
     val d = st.dialog ?: return
     val p = LocalPal.current
+    if (d is Dlg.Options) {
+        GameSheetHost(st, d.game)
+        return
+    }
     Box(
         Modifier.fillMaxSize().background(Color(0x99000000)).clickable(
             interactionSource = remember { MutableInteractionSource() },
@@ -86,7 +92,7 @@ fun DialogHost(st: FlintState) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (d) {
-                is Dlg.Options -> OptionsDialog(st, d.game)
+                is Dlg.Options -> {}
                 is Dlg.Covers -> CoversDialog(st, d.game)
                 is Dlg.Text -> TextDialog(st, d)
                 is Dlg.Pick -> PickDialog(st, d)
@@ -110,85 +116,147 @@ private fun DialogTitle(
     }
 }
 
-private data class Opt(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val action: () -> Unit)
-
+/** X on a game: one sheet with everything about it, sliding in from the right. Replaces the old Options list and Game settings screen. */
 @Composable
-private fun OptionsDialog(
+private fun GameSheetHost(
     st: FlintState,
     game: Game,
 ) {
-    val first = rememberAutoFocus()
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Cover(game, Modifier.height(60.dp), letterSize = 16)
-        Spacer(Modifier.width(14.dp))
-        Column {
-            Label(game.displayName(), size = 19, weight = FontWeight.SemiBold, maxLines = 2)
-            SubLabel(playedLine(ctx, game), size = 13, maxLines = 1)
-        }
-    }
-    LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        val rows =
-            buildList<Opt> {
-                add(Opt("Game settings", FlintIcons.settings) { st.dialog = null; st.open(com.swordfish.lemuroid.app.flint.Screen.GameSettings(game)) })
-                add(
-                    Opt(if (game.isFavorite) "Remove from favorites" else "Add to favorites", FlintIcons.favorite) {
-                        st.dialog = null
-                        st.games.onFavoriteToggle(game, !game.isFavorite)
-                    },
-                )
-                add(Opt("Change cover", FlintIcons.art) { st.dialog = Dlg.Covers(game) })
-                add(
-                    Opt("Get details again", FlintIcons.art) {
-                        st.dialog = null
-                        st.scrape(listOf(game), replace = true)
-                    },
-                )
-                add(
-                    Opt("Rename", FlintIcons.edit) {
-                        st.dialog = Dlg.Text("Rename", game.displayName()) { name ->
-                            if (name.isBlank()) st.games.onClearCustomName(game) else st.games.onSetCustomName(game, name)
-                        }
-                    },
-                )
-                if (game.customName != null) add(Opt("Use the original name", FlintIcons.close) { st.dialog = null; st.games.onClearCustomName(game) })
-                add(Opt(if (st.isHidden(game)) "Show this game again" else "Hide game", FlintIcons.hide) { st.dialog = null; st.setHidden(game, !st.isHidden(game)) })
-                if (st.games.supportShortcuts()) add(Opt("Add to the home screen", FlintIcons.play) { st.dialog = null; st.games.onCreateShortcut(game) })
-                add(
-                    Opt("Delete saves", FlintIcons.delete) {
-                        st.dialog =
-                            Dlg.Confirm("Delete the saves of " + game.displayName() + "?", "The auto save and the four save slots go. Progress the game keeps by itself (in-game saves) stays.", "Delete", danger = true) {
-                                st.deleteSaves(game)
-                            }
-                    },
-                )
-            }
-        itemsIndexed(rows) { i, (label, icon, action) ->
-            SettingRow(label, icon = icon, focusRequester = if (i == 0) first else null, onClick = action)
-        }
+    val p = LocalPal.current
+    Box(
+        Modifier.fillMaxSize().background(Color(0x99000000)).clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+        ) { st.dialog = null },
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Column(
+            Modifier
+                .fillMaxHeight()
+                .widthIn(max = 480.dp)
+                .fillMaxWidth()
+                .lift(16.dp, RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
+                .clip(RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
+                .background(p.surface)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .focusProperties { exit = { FocusRequester.Cancel } }
+                .focusGroup(),
+        ) { GameSheet(st, game) }
     }
 }
 
-/** The Start menu of the library: view, sort, rescan, settings and about. */
+@Composable
+private fun GameSheet(
+    st: FlintState,
+    game: Game,
+) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val p = LocalPal.current
+    SettingsVersion.value
+    val first = rememberAutoFocus()
+    val system = remember(game.systemId) { com.swordfish.lemuroid.lib.library.GameSystem.findById(game.systemId) }
+    val cores = system.systemCoreConfigs.map { it.coreID }
+    val shaderValues = ctx.resources.getStringArray(com.swordfish.lemuroid.R.array.pref_key_shader_filter_values).toList()
+    val shaderNames = ctx.resources.getStringArray(com.swordfish.lemuroid.R.array.pref_key_shader_filter_display_names).toList()
+    var fav by remember(game.id) { mutableStateOf(game.isFavorite) }
+    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Cover(game, Modifier.height(66.dp), letterSize = 16)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Label(game.displayName(), size = 20, weight = FontWeight.SemiBold, maxLines = 2)
+            SubLabel(androidx.compose.ui.res.stringResource(system.shortTitleResId) + " · " + playedLine(ctx, game), size = 14, maxLines = 1)
+        }
+    }
+    Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 18.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        SectionTitle("This game")
+        SettingRow("Start fresh", "Ignore the auto save and start from the beginning", icon = FlintIcons.play, focusRequester = first) {
+            st.dialog = null
+            st.games.onGameRestart(game)
+        }
+        ToggleRow("Favorite", null, fav) {
+            fav = it
+            st.games.onFavoriteToggle(game, it)
+        }
+        SettingRow("Cover and details", "Pick another cover, rename, get details again", icon = FlintIcons.art) {
+            st.dialog =
+                Dlg.Pick("Cover and details", listOf("Pick another cover", "Get details again", "Rename") + (if (game.customName != null) listOf("Use the original name") else emptyList()), -1) { i ->
+                    when (i) {
+                        0 -> st.dialog = Dlg.Covers(game)
+                        1 -> st.scrape(listOf(game), replace = true)
+                        2 ->
+                            st.dialog =
+                                Dlg.Text("Rename", game.displayName()) { name ->
+                                    if (name.isBlank()) st.games.onClearCustomName(game) else st.games.onSetCustomName(game, name)
+                                }
+                        else -> st.games.onClearCustomName(game)
+                    }
+                }
+        }
+        SettingRow(if (st.isHidden(game)) "Show this game again" else "Hide game", "Shown again from Settings, Library, Hidden games", icon = FlintIcons.hide) {
+            st.dialog = null
+            st.setHidden(game, !st.isHidden(game))
+        }
+        if (st.games.supportShortcuts()) {
+            SettingRow("Add to the home screen", null, icon = FlintIcons.shortcuts) {
+                st.dialog = null
+                st.games.onCreateShortcut(game)
+            }
+        }
+        SectionTitle("How it plays")
+        if (cores.size > 1) {
+            val cur = FlintPrefs.gameCore(ctx, game.id)
+            SegRow(
+                "Core",
+                "System default follows Settings, Playing",
+                listOf("Default") + cores.map { it.coreDisplayName },
+                (cores.indexOfFirst { it.name == cur } + 1).coerceAtLeast(0),
+                FlintIcons.chip,
+            ) { i ->
+                FlintPrefs.setGameCore(ctx, game.id, if (i == 0) "" else cores[i - 1].name)
+                SettingsVersion.value++
+            }
+        }
+        val curShader = FlintPrefs.gameShader(ctx, game.id)
+        val idx = (shaderValues.indexOf(curShader) + 1).coerceAtLeast(0)
+        SettingRow("Shader", "Default follows Settings, Playing", (listOf("Default") + shaderNames).getOrElse(idx) { "Default" }, icon = FlintIcons.display) {
+            st.dialog =
+                Dlg.Pick("Shader for " + game.displayName(), listOf("System default") + shaderNames, idx) { i ->
+                    FlintPrefs.setGameShader(ctx, game.id, if (i == 0) "" else shaderValues[i - 1])
+                    st.dialog = Dlg.Options(game)
+                }
+        }
+        SettingRow("Delete saves", "The auto save and the four save slots", icon = FlintIcons.delete) {
+            st.dialog =
+                Dlg.Confirm("Delete the saves of " + game.displayName() + "?", "The auto save and the four save slots go. Progress the game keeps by itself (in-game saves) stays.", "Delete", danger = true) {
+                    st.deleteSaves(game)
+                }
+        }
+    }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp), horizontalArrangement = Arrangement.End) {
+        HintItems(listOf("A" to "Change", "B" to "Close"))
+    }
+}
+
+/** The Start menu of the library: view and sort change in the row, Look for new games, Settings. */
 @Composable
 private fun StartMenuDialog(st: FlintState) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val first = rememberAutoFocus()
-    var version by remember { mutableStateOf(0) }
+    SettingsVersion.value
     DialogTitle("Menu")
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        version
-        val grid = FlintPrefs.gridView(ctx)
-        SettingRow("View", null, if (grid) "Grid" else "List", icon = if (grid) FlintIcons.grid else FlintIcons.list, focusRequester = first) {
-            FlintPrefs.setGridView(ctx, !grid)
-            version++
+        SegRow("View", null, listOf("Grid", "List"), if (FlintPrefs.gridView(ctx)) 0 else 1, FlintIcons.grid, focusRequester = first) {
+            FlintPrefs.setGridView(ctx, it == 0)
+            SettingsVersion.value++
         }
-        val sort = FlintPrefs.sort(ctx)
-        SettingRow("Sort", null, sortNames[sort], icon = FlintIcons.sort) {
-            FlintPrefs.setSort(ctx, (sort + 1) % sortNames.size)
-            version++
+        SegRow("Sort", null, listOf("A–Z", "Recent", "Most played"), FlintPrefs.sort(ctx), FlintIcons.sort) {
+            FlintPrefs.setSort(ctx, it)
+            SettingsVersion.value++
         }
-        SettingRow("Rescan games", null, icon = FlintIcons.rescan) {
+        SettingRow("Look for new games", FolderActions.currentFolder(st)?.let { "In $it" }, icon = FlintIcons.rescan) {
             st.dialog = null
             FolderActions.rescan(st)
         }
@@ -196,16 +264,8 @@ private fun StartMenuDialog(st: FlintState) {
             st.dialog = null
             st.open(com.swordfish.lemuroid.app.flint.Screen.Settings())
         }
-        SettingRow("About Flint", null, "Version " + com.swordfish.lemuroid.BuildConfig.VERSION_NAME, icon = FlintIcons.flint) {
-            st.dialog =
-                Dlg.Info(
-                    "Flint " + com.swordfish.lemuroid.BuildConfig.VERSION_NAME,
-                    "The emulator for Hearth: pick a game in Hearth, Flint lights it. Flint is a fork of Lemuroid (github.com/Swordfish90/Lemuroid) " +
-                        "and uses LibretroDroid and the libretro cores. Like Lemuroid it is free software under the GNU GPL v3; every core keeps its own license, " +
-                        "some are for non-commercial use only. The source is at github.com/paulghimboasa/flint.",
-                )
-        }
     }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { HintItems(listOf("A" to "Change", "B" to "Close")) }
 }
 
 /** Starting a game that has an auto save: continue from it or start fresh. */

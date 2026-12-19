@@ -61,6 +61,8 @@ import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.ui.GlassSurface
 import com.swordfish.touchinput.radial.ui.LemuroidButtonPressFeedback
 import gg.padkit.PadKit
+import kotlinx.coroutines.launch
+import com.swordfish.lemuroid.app.flint.ui.CauldronPad
 import gg.padkit.config.HapticFeedbackType
 import gg.padkit.inputstate.InputState
 
@@ -93,9 +95,23 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
         val tiltSimulatedStates = viewModel.getSimulatedTiltEvents().collectAsState(InputState())
         val tiltSimulatedControls = remember { derivedStateOf { tiltConfiguration.value.controlIds() } }
 
-        val touchGamePads = currentControllerConfig?.getTouchControllerConfig()
-        val leftGamePad = touchGamePads?.leftComposable
-        val rightGamePad = touchGamePads?.rightComposable
+        // Cauldron: which pad shape, where its buttons are, and whether it shows
+        val padId = currentControllerConfig?.touchControllerID ?: viewModel.cauldronDefaultPad
+        val wDp = with(LocalDensity.current) { constraints.maxWidth.toDp().value }
+        val hDp = with(LocalDensity.current) { constraints.maxHeight.toDp().value }
+        val padCtx = androidx.compose.ui.platform.LocalContext.current
+        val layout =
+            remember(padId, isLandscape, wDp, hDp) {
+                mutableStateOf(
+                    if (padId == null) {
+                        emptyList<com.swordfish.lemuroid.app.flint.PadLayouts.El>() to null
+                    } else {
+                        com.swordfish.lemuroid.app.flint.PadLayouts.load(padCtx, padId, viewModel.cauldronGameId, viewModel.cauldronSystemId, !isLandscape, wDp, hDp)
+                    },
+                )
+            }
+        val editing = viewModel.isEditControlShown().collectAsState(false).value
+        val cauldronVisible = com.swordfish.lemuroid.app.flint.ui.rememberPadVisible()
 
         val hapticFeedbackMode =
             viewModel
@@ -164,10 +180,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             .onGloballyPositioned { viewportPosition.value = it.boundsInRoot() },
                 )
 
-                val isVisible =
-                    touchControllerSettings != null &&
-                        currentControllerConfig != null &&
-                        touchControlsVisibleState.value
+                val isVisible = cauldronVisible && padId != null && !editing
 
                 if (isVisible) {
                     CompositionLocalProvider(
@@ -183,7 +196,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             PadContainer(
                                 modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_BOTTOM_CONTAINER),
                             )
-                        } else if (!currentControllerConfig.allowTouchOverlay) {
+                        } else if (currentControllerConfig?.allowTouchOverlay == false) {
                             PadContainer(
                                 modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_LEFT_CONTAINER),
                             )
@@ -192,26 +205,73 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                             )
                         }
 
-                        leftGamePad?.invoke(
-                            this,
-                            Modifier.layoutId(GameScreenLayout.CONSTRAINTS_LEFT_PAD),
-                            touchControllerSettings,
-                        )
-                        rightGamePad?.invoke(
-                            this,
-                            Modifier.layoutId(GameScreenLayout.CONSTRAINTS_RIGHT_PAD),
-                            touchControllerSettings,
-                        )
-
                         GameScreenRunningCentralMenu(
                             modifier = Modifier.layoutId(GameScreenLayout.CONSTRAINTS_GAME_CONTAINER),
-                            controllerConfig = currentControllerConfig,
-                            touchControllerSettings = touchControllerSettings,
                             viewModel = viewModel,
                         )
                     }
                 }
             }
+
+            // Cauldron: every button at its own place, as set in the layout editor
+            if (cauldronVisible && padId != null && !editing) {
+                CompositionLocalProvider(
+                    LocalLemuroidPadTheme provides
+                        LemuroidPadTheme(
+                            com.swordfish.lemuroid.app.flint.ui.palette(
+                                com.swordfish.lemuroid.app.flint.FlintPrefs.theme(androidx.compose.ui.platform.LocalContext.current),
+                                com.swordfish.lemuroid.app.flint.FlintPrefs.accent(androidx.compose.ui.platform.LocalContext.current),
+                            ).accent,
+                        ),
+                ) {
+                    CauldronPad(layout.value.first, wDp, hDp)
+                }
+            }
+        }
+
+        // Cauldron: after loading a save slot, one press of Select goes back
+        val undo = com.swordfish.lemuroid.app.flint.UndoLoad.message
+        if (undo != null) {
+            LaunchedEffect(undo) {
+                kotlinx.coroutines.delay(5000)
+                com.swordfish.lemuroid.app.flint.UndoLoad.clear()
+            }
+            com.swordfish.lemuroid.app.flint.ui.FlintTheme {
+                Box(Modifier.fillMaxSize().padding(bottom = 28.dp), contentAlignment = Alignment.BottomCenter) {
+                    com.swordfish.lemuroid.app.flint.ui.UndoNote(undo) {
+                        com.swordfish.lemuroid.app.flint.UndoLoad.clear()
+                        kotlinx.coroutines.GlobalScope.launch { viewModel.undoLoad() }
+                    }
+                }
+            }
+        }
+
+        if (editing && padId != null) {
+            val ctxEdit = androidx.compose.ui.platform.LocalContext.current
+            val systemName =
+                remember(viewModel.cauldronSystemId) {
+                    runCatching {
+                        ctxEdit.getString(com.swordfish.lemuroid.lib.library.GameSystem.findById(viewModel.cauldronSystemId).shortTitleResId)
+                    }.getOrDefault("these")
+                }
+            com.swordfish.lemuroid.app.flint.ui.PadEditor(
+                start = layout.value.first,
+                defaults = com.swordfish.lemuroid.app.flint.PadLayouts.defaults(padId, !isLandscape, wDp, hDp),
+                savedFor = layout.value.second,
+                systemName = systemName,
+                wDp = wDp,
+                hDp = hDp,
+                onSave = { els, scope ->
+                    if (scope == null) {
+                        com.swordfish.lemuroid.app.flint.PadLayouts.reset(ctxEdit, padId, viewModel.cauldronGameId, viewModel.cauldronSystemId, !isLandscape)
+                    } else {
+                        com.swordfish.lemuroid.app.flint.PadLayouts.save(ctxEdit, scope, padId, viewModel.cauldronGameId, viewModel.cauldronSystemId, !isLandscape, els)
+                    }
+                    layout.value = els to scope
+                    viewModel.showEditControls(false)
+                },
+                onCancel = { viewModel.showEditControls(false) },
+            )
         }
 
         val isLoading =
@@ -246,8 +306,6 @@ private fun PadContainer(modifier: Modifier = Modifier) {
 private fun GameScreenRunningCentralMenu(
     modifier: Modifier = Modifier,
     viewModel: BaseGameScreenViewModel,
-    touchControllerSettings: TouchControllerSettingsManager.Settings,
-    controllerConfig: ControllerConfig,
 ) {
     val menuPressed = viewModel.isMenuPressed().collectAsState(false)
     Box(
@@ -259,7 +317,6 @@ private fun GameScreenRunningCentralMenu(
             animationDurationMillis = MENU_LOADING_ANIMATION_MILLIS,
             icon = R.drawable.button_menu,
         )
-        MenuEditTouchControls(viewModel, controllerConfig, touchControllerSettings)
     }
 }
 
