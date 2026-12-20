@@ -97,7 +97,8 @@ fun ShowcaseBackdrop(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = 0.5f)))
+        // stronger on Light: dark text needs more of the light layer over a dark picture than light text needs of a dark one
+        Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (p.dark) 0.5f else 0.74f)))
     }
 }
 

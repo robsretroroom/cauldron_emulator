@@ -119,6 +119,18 @@ val accentColors =
     )
 val Danger = Color(0xFFD93B3B)
 
+/**
+ * A see-through layer for text in the theme's colours to sit on, over a game or a picture: near-black in the dark themes,
+ * the theme's own background in Light, a little stronger there so dark text on it stays easy to read.
+ */
+/** Green for "ready" and "in use": the light shade on dark themes, a deeper one on Light so it stays readable there. */
+fun Pal.good(): Color = if (dark) Color(0xFF6FD08C) else Color(0xFF1E7A3E)
+
+/** Amber for "needs something", with a deeper shade on Light for the same reason. */
+fun Pal.warn(): Color = if (dark) Color(0xFFFFB454) else Color(0xFF9A5A00)
+
+fun Pal.veil(alpha: Float): Color = if (dark) Color(0xFF0A0B0E).copy(alpha = alpha) else bg.copy(alpha = (alpha + 0.08f).coerceAtMost(0.97f))
+
 fun palette(
     theme: Int,
     accent: Int,
@@ -494,6 +506,8 @@ fun SettingRow(
     trailing: (@Composable () -> Unit)? = null,
     /** The trailing part is wide (a 3-way switch): on a narrow row it goes under the title instead of squeezing it. */
     wide: Boolean = false,
+    /** An extra line under the description, such as the fastest-core hint. */
+    below: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val p = LocalPal.current
@@ -514,6 +528,7 @@ fun SettingRow(
                         Column(Modifier.weight(1f)) {
                             Label(title, size = 16, weight = FontWeight.Medium, maxLines = 2)
                             if (sub != null) SubLabel(sub, size = 13)
+                            if (below != null) below()
                         }
                     }
                     Row(Modifier.padding(start = if (icon != null) 36.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -527,6 +542,7 @@ fun SettingRow(
                     Column(Modifier.weight(1f)) {
                         Label(title, size = 16, weight = FontWeight.Medium)
                         if (sub != null) SubLabel(sub, size = 13)
+                        if (below != null) below()
                     }
                     if (value != null) {
                         Spacer(Modifier.width(12.dp))
@@ -671,13 +687,14 @@ fun Segmented(
 fun Pill(
     text: String,
     ok: Boolean? = null,
+    color: Color? = null,
 ) {
     val p = LocalPal.current
     val c =
         when (ok) {
-            true -> Color(0xFF6FD08C)
-            false -> Color(0xFFFFB454)
-            null -> p.sub
+            true -> p.good()
+            false -> p.warn()
+            null -> color ?: p.sub
         }
     Box(Modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 3.dp)) {
         Label(text, size = 13, color = c)

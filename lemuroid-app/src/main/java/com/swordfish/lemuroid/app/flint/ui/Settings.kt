@@ -4,6 +4,8 @@ import android.content.Intent
 import android.view.InputDevice
 import android.view.KeyEvent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -144,9 +146,10 @@ private fun SettingsHome(st: FlintState) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             tiles.chunked(cols).forEachIndexed { r, rowTiles ->
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                // every tile the same size: tall enough for a two-line description, and a row's tiles stay even
+                Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     rowTiles.forEachIndexed { c, t ->
-                        TileBox(t, Modifier.weight(1f), if (r == 0 && c == 0) first else null) { st.open(Screen.Settings(t.page)) }
+                        TileBox(t, Modifier.weight(1f).fillMaxHeight(), if (r == 0 && c == 0) first else null) { st.open(Screen.Settings(t.page)) }
                     }
                     repeat(cols - rowTiles.size) { Spacer(Modifier.weight(1f)) }
                 }
@@ -165,7 +168,7 @@ private fun TileBox(
     onClick: () -> Unit,
 ) {
     val p = LocalPal.current
-    FocusBox(onClick, modifier.heightIn(min = 118.dp), RoundedCornerShape(18.dp), background = p.surface, elevate = false, focusRequester = fr) {
+    FocusBox(onClick, modifier.heightIn(min = 140.dp), RoundedCornerShape(18.dp), background = p.surface, elevate = false, focusRequester = fr) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(t.icon, null, tint = p.accent, modifier = Modifier.size(26.dp))

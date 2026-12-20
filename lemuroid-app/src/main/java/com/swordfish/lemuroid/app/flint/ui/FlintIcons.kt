@@ -118,6 +118,9 @@ object FlintIcons {
     /** The first-time tour: a signpost. */
     val tour = icon("tour", "M12 3v18", "M12 5h6.5l2 2.25-2 2.25H12", "M12 11H5.5l-2 2.25 2 2.25H12", "M9 21h6")
 
+    /** Fastest core: a lightning bolt. */
+    val bolt = icon("bolt", "M13 2L4 14h7l-1 8 9-12h-7z")
+
     /** Licences: a pair of scales. */
     val licences = icon("licences", "M12 4v16", "M8 20h8", "M5 7h14", "M5 7l-2.5 6.5a2.8 2.8 0 0 0 5 0z", "M19 7l-2.5 6.5a2.8 2.8 0 0 0 5 0z")
 

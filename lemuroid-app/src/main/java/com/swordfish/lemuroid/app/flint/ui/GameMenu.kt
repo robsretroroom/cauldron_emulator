@@ -150,7 +150,7 @@ private fun HomePage(
         }
     }
     Column(
-        Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Color(0xF20A0B0E), Color(0xE60A0B0E), Color(0xB30A0B0E)))),
+        Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(p.veil(0.95f), p.veil(0.90f), p.veil(0.70f)))),
     ) {
         Row(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically) {
             CauldronMark(30.dp)
@@ -178,6 +178,7 @@ private fun HomePage(
                     size = 44.dp,
                 )
             }
+            SpeedTip(req)
             if (req.coreConfig.statesSupported) {
                 SectionTitle("Saves")
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
@@ -213,6 +214,14 @@ private fun HomePage(
                     }
             }
             quick += { m -> QuickToggle(m, FlintIcons.mute, "Mute", !req.audioEnabled) { onResult { putExtra(GameMenuContract.RESULT_ENABLE_AUDIO, !req.audioEnabled) } } }
+            quick +=
+                { m ->
+                    QuickToggle(m, FlintIcons.bolt, "Frame rate", com.swordfish.lemuroid.app.flint.SpeedWatch.showFps) {
+                        val on = !com.swordfish.lemuroid.app.flint.SpeedWatch.showFps
+                        com.swordfish.lemuroid.app.flint.SpeedWatch.showFps = on
+                        FlintPrefs.setShowFps(ctx, on)
+                    }
+                }
             quick +=
                 { m ->
                     val tm = modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0)
@@ -312,6 +321,60 @@ private fun TileRows(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { t -> t(Modifier.weight(1f)) }
                 repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+/**
+ * The speed warning: the game kept running slowly and its system has a faster core. One choice sets that core for this game
+ * only; the other stops asking for this game.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SpeedTip(req: GameMenuActivity.GameMenuRequest) {
+    val p = LocalPal.current
+    val ctx = LocalContext.current
+    val system = remember(req.game.systemId) { com.swordfish.lemuroid.lib.library.GameSystem.findById(req.game.systemId) }
+    val fastest = remember(system) { com.swordfish.lemuroid.app.flint.CoreSpeed.fastest(system) }
+    val current = req.coreConfig.coreID
+    var answer by remember { mutableIntStateOf(0) } // 1 switched, 2 not for this game
+    val show =
+        com.swordfish.lemuroid.app.flint.SpeedWatch.slow && fastest != current && answer != 2 &&
+            (answer == 1 || (!FlintPrefs.speedTipOff(ctx, req.game.id) && FlintPrefs.gameCore(ctx, req.game.id) != fastest.name))
+    if (!show) return
+    Column(
+        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(p.surface).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(FlintIcons.bolt, null, tint = p.warn(), modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(10.dp))
+            Label(
+                if (answer == 1) "This game starts with ${fastest.coreDisplayName} next time" else "This game runs slowly with ${current.coreDisplayName}",
+                size = 16,
+                weight = FontWeight.SemiBold,
+                maxLines = 2,
+            )
+        }
+        if (answer == 1) {
+            SubLabel("Go back to the library and start it again to use it now. Game settings can change it back.", size = 13, maxLines = 3)
+        } else {
+            SubLabel(
+                "${fastest.coreDisplayName} is the fastest core for ${ctx.getString(system.titleResId)}. " + (com.swordfish.lemuroid.app.flint.CoreSpeed.note(fastest) ?: ""),
+                size = 13,
+                maxLines = 3,
+            )
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HButton({
+                    FlintPrefs.setGameCore(ctx, req.game.id, fastest.name)
+                    answer = 1
+                }, label = "Use ${fastest.coreDisplayName} for this game", kind = BtnKind.Primary, size = 44.dp)
+                HButton({
+                    FlintPrefs.setSpeedTipOff(ctx, req.game.id)
+                    answer = 2
+                }, label = "Not for this game", size = 44.dp)
             }
         }
     }

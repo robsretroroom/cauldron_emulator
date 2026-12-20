@@ -1,6 +1,13 @@
 package com.swordfish.lemuroid.app.flint.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.swordfish.lemuroid.app.flint.CoreSpeed
 import com.swordfish.lemuroid.app.flint.Dlg
 import com.swordfish.lemuroid.app.flint.FlintState
 import com.swordfish.lemuroid.app.flint.Pad
@@ -103,8 +111,15 @@ fun CoresList(
             return
         }
         val cur = cores.indexOf(selected[system.id.dbname]).coerceAtLeast(0)
+        val fastest = CoreSpeed.fastest(system)
         st.dialog =
-            Dlg.Pick("Core for " + ctx.getString(system.titleResId), cores.map { it.coreDisplayName + if (it.buildbotName != null) "  (libretro)" else "" }, cur) { i ->
+            Dlg.Pick(
+                "Core for " + ctx.getString(system.titleResId),
+                cores.map { it.coreDisplayName },
+                cur,
+                subs = cores.map { CoreSpeed.note(it) },
+                tags = cores.map { listOfNotNull("Fastest".takeIf { _ -> it == fastest }, "New".takeIf { _ -> it in CoreSpeed.new }) },
+            ) { i ->
                 st.scope.launch {
                     st.coresSelection.updateCoreConfigForSystem(system, cores[i])
                     version++
@@ -118,13 +133,19 @@ fun CoresList(
     }
 
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SubLabel("One core per system, used by all of its games unless a game has its own under Game settings. Cores download by themselves the first time you start a game. X picks another core.", size = 13, maxLines = 3)
+        SubLabel("One core per system, used by all of its games unless a game has its own under Game settings. Cores download by themselves the first time you start a game. Each system names its fastest core; X picks another.", size = 13, maxLines = 3)
+        val p = LocalPal.current
+        val controller = LocalController.current
+        val found = remember(bios) { bios?.detected?.map { it.libretroFileName }?.toSet() }
         systems.forEach { system ->
             val core = selected[system.id.dbname] ?: system.systemCoreConfigs.first().coreID
+            val config = system.systemCoreConfigs.firstOrNull { it.coreID == core } ?: system.systemCoreConfigs.first()
             val ready = core in installed
             val others = system.systemCoreConfigs.size - 1
+            val fastest = CoreSpeed.fastest(system)
+            val noBios = found != null && CoreSpeed.biosMissing(config, found)
             val sub =
-                core.coreDisplayName + (if (core.buildbotName != null) " · libretro buildbot" else "") +
+                core.coreDisplayName +
                     (if (others > 0) " · $others more to choose from" else "") +
                     (if (system.id.dbname in withGames) "" else " · no games yet")
             SettingRow(
@@ -132,11 +153,30 @@ fun CoresList(
                 sub,
                 focusRequester = if (system == systems.first()) first else null,
                 onFocus = { focusedSystem = system },
+                below = {
+                    // the fastest core: green when it is the one in use, amber with the way to switch when not
+                    val inUse = core == fastest
+                    val c = if (inUse) p.good() else p.warn()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(FlintIcons.bolt, null, tint = c, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Label(
+                            if (inUse) "Fastest core, in use" else "Fastest: " + fastest.coreDisplayName + if (controller) " · X to switch" else "",
+                            size = 13,
+                            color = c,
+                            weight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
+                },
                 trailing = {
-                    when {
-                        busy == core -> Pill("Downloading")
-                        ready -> Pill("Ready", true)
-                        else -> Pill("Download", false)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (noBios) Pill("BIOS missing", false)
+                        when {
+                            busy == core -> Pill("Downloading")
+                            ready -> Pill("Ready", true)
+                            else -> Pill("Download", false)
+                        }
                     }
                 },
             ) {

@@ -122,6 +122,11 @@ enum class CoreID(
     GPSP("gpsp", "gpSP", "libgpsp_libretro_android.so", "gpsp"),
     SWANSTATION("swanstation", "SwanStation", "libswanstation_libretro_android.so", "swanstation"),
     MEDNAFEN_PSX("mednafen_psx", "Beetle PSX", "libmednafen_psx_libretro_android.so", "mednafen_psx"),
+    // Lighter cores for handhelds (0.2.1)
+    QUICKNES("quicknes", "QuickNES", "libquicknes_libretro_android.so", "quicknes"),
+    SNES9X2010("snes9x2010", "Snes9x 2010", "libsnes9x2010_libretro_android.so", "snes9x2010"),
+    YABASANSHIRO("yabasanshiro", "Yaba Sanshiro", "libyabasanshiro_libretro_android.so", "yabasanshiro"),
+    RACE("race", "RACE", "librace_libretro_android.so", "race"),
     ;
 
     companion object {

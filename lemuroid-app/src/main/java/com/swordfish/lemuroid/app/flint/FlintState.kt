@@ -45,7 +45,15 @@ sealed class Dlg {
 
     data class Text(val title: String, val value: String, val hint: String? = null, val onDone: (String) -> Unit) : Dlg()
 
-    data class Pick(val title: String, val options: List<String>, val index: Int, val onPick: (Int) -> Unit) : Dlg()
+    /** A choice from a list. [subs] adds a line under each option, [tags] small labels beside it (such as Fastest). */
+    data class Pick(
+        val title: String,
+        val options: List<String>,
+        val index: Int,
+        val subs: List<String?>? = null,
+        val tags: List<List<String>>? = null,
+        val onPick: (Int) -> Unit,
+    ) : Dlg()
 
     data class Confirm(val title: String, val body: String, val action: String, val danger: Boolean = false, val onYes: () -> Unit) : Dlg()
 

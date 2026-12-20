@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -220,6 +222,26 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 ) {
                     CauldronPad(layout.value.first, wDp, hDp)
                 }
+            }
+        }
+
+        // Cauldron: frames per second for the frame rate display and the speed warning (pause menu)
+        val ctxSpeed = androidx.compose.ui.platform.LocalContext.current
+        LaunchedEffect(Unit) {
+            val view = viewModel.retroGameView.retroGameViewFlow()
+            com.swordfish.lemuroid.app.flint.SpeedWatch.watch(ctxSpeed, view) { view.frameSpeed == 1 }
+        }
+        if (com.swordfish.lemuroid.app.flint.SpeedWatch.showFps) {
+            // over the game, so a dark tag with white text whatever the theme
+            Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.TopStart) {
+                Text(
+                    "${com.swordfish.lemuroid.app.flint.SpeedWatch.fps} fps",
+                    Modifier
+                        .background(androidx.compose.ui.graphics.Color(0xB3000000), androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    color = androidx.compose.ui.graphics.Color.White,
+                    fontSize = 13.sp,
+                )
             }
         }
 

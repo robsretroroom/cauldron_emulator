@@ -216,7 +216,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
             val cur = FlintPrefs.gameCore(ctx, game.id)
             SegRow(
                 "Core",
-                "System default follows Settings, Playing",
+                "Default follows Settings, Playing. Fastest: " + com.swordfish.lemuroid.app.flint.CoreSpeed.fastest(system).coreDisplayName,
                 listOf("Default") + cores.map { it.coreDisplayName },
                 (cores.indexOfFirst { it.name == cur } + 1).coerceAtLeast(0),
                 FlintIcons.chip,
@@ -498,8 +498,14 @@ private fun PickDialog(
         itemsIndexed(d.options) { i, o ->
             SettingRow(
                 o,
+                d.subs?.getOrNull(i),
                 focusRequester = if (i == d.index.coerceAtLeast(0)) first else null,
-                trailing = { if (i == d.index) androidx.compose.material3.Icon(FlintIcons.check, null, tint = LocalPal.current.accent) },
+                trailing = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        d.tags?.getOrNull(i)?.forEach { t -> Pill(t, color = if (t == "Fastest") LocalPal.current.accent else null) }
+                        if (i == d.index) androidx.compose.material3.Icon(FlintIcons.check, null, tint = LocalPal.current.accent)
+                    }
+                },
             ) {
                 st.dialog = null
                 d.onPick(i)

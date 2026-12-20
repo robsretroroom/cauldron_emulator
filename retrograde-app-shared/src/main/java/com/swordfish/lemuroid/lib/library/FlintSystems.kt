@@ -5,18 +5,20 @@ import com.swordfish.lemuroid.lib.controller.ControllerConfig
 
 /**
  * Flint's additions to Lemuroid's systems: alternative cores for systems Lemuroid already has,
- * and three new systems (Sega 32X, Sega Saturn, Dreamcast). All of these cores come from the libretro buildbot.
+ * and three new systems (Sega 32X, Sega Saturn, Dreamcast). Lighter cores for handhelds came in 0.2.1. All of these cores come from the libretro buildbot.
  */
 object FlintSystems {
     /** Alternative cores per system. The controller setup is copied from the system's first core. */
     private val alternatives: Map<SystemID, List<CoreID>> =
         mapOf(
-            SystemID.NES to listOf(CoreID.NESTOPIA),
-            SystemID.SNES to listOf(CoreID.BSNES),
+            SystemID.NES to listOf(CoreID.NESTOPIA, CoreID.QUICKNES),
+            SystemID.SNES to listOf(CoreID.BSNES, CoreID.SNES9X2010),
             SystemID.GBA to listOf(CoreID.GPSP),
             SystemID.PSX to listOf(CoreID.SWANSTATION, CoreID.MEDNAFEN_PSX),
             SystemID.GENESIS to listOf(CoreID.PICODRIVE),
             SystemID.SMS to listOf(CoreID.PICODRIVE),
+            SystemID.NGP to listOf(CoreID.RACE),
+            SystemID.NGC to listOf(CoreID.RACE),
         )
 
     fun extend(base: List<GameSystem>): List<GameSystem> {
@@ -92,6 +94,12 @@ object FlintSystems {
                                 "USA" to "mpr-17933.bin",
                                 "Europe" to "mpr-17933.bin",
                             ),
+                        supportedOnlyArchitectures = setOf("arm64-v8a"),
+                    ),
+                    // much lighter than Beetle Saturn, and it runs without a BIOS (its own replacement steps in)
+                    SystemCoreConfig(
+                        coreID = CoreID.YABASANSHIRO,
+                        controllerConfigs = hashMapOf(0 to arrayListOf(SATURN_PAD), 1 to arrayListOf(SATURN_PAD)),
                         supportedOnlyArchitectures = setOf("arm64-v8a"),
                     ),
                 ),

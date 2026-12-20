@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+Kindling: Hearth, Cauldron and Ember now share one look.
+- **Faster cores for handhelds:** QuickNES (NES), Snes9x 2010 (Super Nintendo), Yaba Sanshiro (Sega Saturn, also without a BIOS) and RACE (Neo Geo Pocket). They are lighter and a little less accurate, so the usual cores stay the default.
+- **Cores and BIOS** names the fastest core of every system: green when it is in use, amber with the way to switch when not. Choosing a core shows what each one trades, with Fastest and New marked. A system whose core needs a BIOS that wasn't found says BIOS missing.
+- **Speed warning:** when a game keeps running slowly, the pause menu offers the system's fastest core for that game, or stops asking for it.
+- **Frame rate:** a switch in the pause menu shows frames per second in a corner of the game.
+- **Light theme:** the pause menu lies on a light layer instead of a dark one, so its text is easy to read again. The Ready, Download and other labels use deeper colours, and Showcase puts more light behind its text over a game's picture. Dark and Black look as before.
+- The tiles on the first Settings page all have the same size, also when a description takes two lines.
+
 ## 0.2.0
 Kindling: Hearth, Cauldron and Ember now share one look.
 - **Match Hearth** (Settings, Look and sound): theme and accent come live from Hearth, also in games and the pause menu. Change them in Hearth and Cauldron follows at once, without a backup file or a connected folder. Needs Hearth 0.2.0 or newer. It replaces Use Hearth's look; if that was on, it stays on.

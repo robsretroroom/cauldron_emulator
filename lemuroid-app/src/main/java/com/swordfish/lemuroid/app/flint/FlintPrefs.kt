@@ -63,6 +63,25 @@ object FlintPrefs {
     ) = p(ctx).edit().putInt("flint_setup_step", v).apply()
 
     /** On-screen controller: auto (only without a controller), always or never. */
+    /** The frame rate in a corner while playing. */
+    fun showFps(ctx: Context) = p(ctx).getBoolean("cauldron_show_fps", false)
+
+    fun setShowFps(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("cauldron_show_fps", v).apply()
+
+    /** "Not for this game" on the speed warning. */
+    fun speedTipOff(
+        ctx: Context,
+        gameId: Int,
+    ) = p(ctx).getBoolean("cauldron_speed_tip_off_$gameId", false)
+
+    fun setSpeedTipOff(
+        ctx: Context,
+        gameId: Int,
+    ) = p(ctx).edit().putBoolean("cauldron_speed_tip_off_$gameId", true).apply()
+
     fun touchMode(ctx: Context) = p(ctx).getString("flint_touch_mode", "auto") ?: "auto"
 
     fun setTouchMode(

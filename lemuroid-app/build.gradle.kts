@@ -15,8 +15,8 @@ val updateName = "Kindling"
 android {
     defaultConfig {
         // Flint keeps its own version numbers. The cores version lives in CoreUpdaterImpl.
-        versionCode = 6
-        versionName = System.getenv("VERSION_NAME") ?: "0.2.0"
+        versionCode = 7
+        versionName = System.getenv("VERSION_NAME") ?: "0.2.1"
         buildConfigField("String", "UPDATE_NAME", "\"$updateName\"")
         applicationId = "app.hearth.cauldron"
         // Flint targets arm64 phones and handhelds only.
