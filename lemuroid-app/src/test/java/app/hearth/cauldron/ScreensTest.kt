@@ -29,6 +29,7 @@ import com.swordfish.lemuroid.app.flint.ui.FlintIcons
 import com.swordfish.lemuroid.app.flint.ui.FlintTheme
 import com.swordfish.lemuroid.app.flint.ui.HearthKeyboard
 import com.swordfish.lemuroid.app.flint.ui.HintItems
+import com.swordfish.lemuroid.app.flint.ui.hearthPalette
 import com.swordfish.lemuroid.app.flint.ui.Label
 import com.swordfish.lemuroid.app.flint.ui.LocalPal
 import com.swordfish.lemuroid.app.flint.ui.PadEditor
