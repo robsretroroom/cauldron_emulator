@@ -326,7 +326,6 @@ private fun TileRows(
     }
 }
 
-@Composable
 /**
  * The speed warning: the game kept running slowly and its system has a faster core. One choice sets that core for this game
  * only; the other stops asking for this game.
