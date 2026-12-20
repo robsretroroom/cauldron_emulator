@@ -191,6 +191,8 @@ private fun TourCard(
     val ctx = LocalContext.current
     val p = LocalPal.current
     val next = rememberAutoFocus(step)
+    // the wording follows whether a controller is in use, not the screen width (as in Hearth)
+    val pad = LocalController.current
     val (title, body, badge) =
         when (step) {
             0 ->
@@ -203,25 +205,33 @@ private fun TourCard(
             1 ->
                 Triple(
                     "Your systems",
-                    "[L1] [R1] move between All, Favorites, Recent and each system. " +
-                        (if (demo) "Your own systems appear here once you add games." else "Tap a tab to jump straight to it."),
+                    (if (pad) "[L1] [R1] move between All, Favorites, Recent and each system. " else "Tap a tab for All, Favorites, Recent or a system; swipe the row for more. ") +
+                        (if (demo) "Your own systems appear here once you add games." else if (pad) "A tap on a tab works too." else ""),
                     if (demo) "Demo" else null,
                 )
             2 ->
                 Triple(
                     "A game",
-                    if (showcase && FlintPrefs.gamePageFirst(ctx)) {
-                        "[A] opens its page: background, logo, Continue or Start fresh. [X] opens its sheet, [Y] marks a favorite. The game you played last comes first."
-                    } else {
-                        "[A] plays it. [X] opens its sheet: core, shader, pictures, hide, delete saves. [Y] marks a favorite. [L2] [R2] jump by letter."
+                    when {
+                        pad && showcase && FlintPrefs.gamePageFirst(ctx) ->
+                            "[A] opens its page: background, logo, Continue or Start fresh. [X] opens its sheet, [Y] marks a favorite. The game you played last comes first."
+                        pad -> "[A] plays it. [X] opens its sheet: core, shader, pictures, hide, delete saves. [Y] marks a favorite. [L2] [R2] jump by letter."
+                        showcase && FlintPrefs.gamePageFirst(ctx) ->
+                            "Tap a game to pick it, tap it again for its page: background, logo, Continue or Start fresh. Hold it for its sheet. The game you played last comes first."
+                        else -> "Tap a game to pick it, tap it again to play. Hold it for its sheet: core, shader, pictures, hide, delete saves."
                     },
                     if (demo) "Demo" else null,
                 )
             3 ->
                 Triple(
                     "While you play",
-                    pauseButtons(ctx).replaceFirstChar { it.uppercase() } + " pauses a game (on the touch screen, the menu button). Save to a slot or load one; " +
-                        "[Select] right after a load undoes it. Cauldron saves by itself when you leave, and Continue starts from there.",
+                    if (pad) {
+                        pauseButtons(ctx).replaceFirstChar { it.uppercase() } + " pauses a game (on the touch screen, the menu button). Save to a slot or load one; " +
+                            "[Select] right after a load undoes it. Cauldron saves by itself when you leave, and Continue starts from there."
+                    } else {
+                        "The menu button on the screen pauses a game. Save to a slot or load one; tap the note that appears right after a load to undo it. " +
+                            "Cauldron saves by itself when you leave, and Continue starts from there."
+                    },
                     "Preview",
                 )
             else ->
@@ -230,7 +240,8 @@ private fun TourCard(
                 } else {
                     Triple(
                         "You\u2019re set",
-                        "[Start] opens the menu, the magnifier searches every system, and Settings has the rest. Using Hearth? Settings, Hearth shares favorites and hidden games between the two.",
+                        (if (pad) "[Start] opens the menu, the magnifier searches every system, and Settings has the rest. " else "Menu has the view, sorting and Settings; Search looks through every system. ") +
+                            "Using Hearth? Settings, Hearth shares favorites and hidden games between the two.",
                         null,
                     )
                 }
@@ -321,7 +332,7 @@ fun DemoLibrary() {
                 FlintMark(30.dp)
                 Spacer(Modifier.width(6.dp))
                 Row(Modifier.tourTarget("tabs"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (!compact) HintKey("L1")
+                    if (showHints()) HintKey("L1")
                     listOf("All" to null, "SNES" to "4", "GBA" to "2", "PSX" to "1").forEach { (t, n) ->
                         val on = t == "SNES"
                         Row(
@@ -332,14 +343,14 @@ fun DemoLibrary() {
                             if (n != null) Label(" $n", size = 13, color = if (on) p.onAccent else p.sub)
                         }
                     }
-                    if (!compact) HintKey("R1")
+                    if (showHints()) HintKey("R1")
                 }
             }
         },
         bar = {
             // like the real library: on a phone held upright no button hints, only Search and Menu (here just for show)
-            Row(Modifier.fillMaxWidth().height(if (compact) 76.dp else 64.dp).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically) {
-                if (compact) {
+            Row(Modifier.fillMaxWidth().height(if (compact && !LocalController.current) 76.dp else 64.dp).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically) {
+                if (compact && !LocalController.current) {
                     HButton({}, icon = FlintIcons.search, label = "Search")
                     Spacer(Modifier.weight(1f))
                     HButton({}, icon = FlintIcons.more, label = "Menu")

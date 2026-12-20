@@ -90,7 +90,7 @@ fun SetupScreen(st: FlintState) {
                     label = "setupFlame",
                 )
                 Column(
-                    Modifier.width(SETUP_PANEL).fillMaxHeight()
+                    Modifier.width(setupPanelWidth()).fillMaxHeight()
                         .background(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.10f + 0.05f * step), Color.Transparent))),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,

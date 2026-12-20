@@ -5,10 +5,57 @@ import android.os.Handler
 import android.os.Looper
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /** Controller buttons that Compose does not handle by itself. */
 enum class Pad { L1, R1, L2, R2, X, Y, START, SELECT }
+
+/**
+ * Whether a controller is in use, as in Hearth: a real (not virtual) gamepad device is there, or a button press came
+ * from one. Handhelds with built-in buttons report a gamepad, so they count. A phone stays touch-style until one connects.
+ * One per process (the game menu runs in its own); started by [com.swordfish.lemuroid.app.flint.ui.HearthScale].
+ */
+object Controller {
+    var inUse by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    private var started = false
+
+    fun hasGamepad(): Boolean =
+        (android.view.InputDevice.getDeviceIds() ?: IntArray(0)).any { id: Int ->
+            val d: android.view.InputDevice? = android.view.InputDevice.getDevice(id)
+            d != null && !d.isVirtual && (d.sources and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD
+        }
+
+    fun start(ctx: android.content.Context) {
+        if (started) return
+        started = true
+        inUse = hasGamepad()
+        val im = ctx.applicationContext.getSystemService(android.content.Context.INPUT_SERVICE) as? android.hardware.input.InputManager ?: return
+        im.registerInputDeviceListener(
+            object : android.hardware.input.InputManager.InputDeviceListener {
+                override fun onInputDeviceAdded(deviceId: Int) {
+                    inUse = hasGamepad() || inUse
+                }
+
+                override fun onInputDeviceChanged(deviceId: Int) {
+                    inUse = hasGamepad() || inUse
+                }
+
+                override fun onInputDeviceRemoved(deviceId: Int) {
+                    inUse = hasGamepad()
+                }
+            },
+            Handler(Looper.getMainLooper()),
+        )
+    }
+
+    /** A key from a gamepad means one is in use, even if it wasn't seen connecting. */
+    fun onKey(e: KeyEvent) {
+        if (!inUse && (e.source and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD) inUse = true
+    }
+}
 
 object InputBus {
     val events = MutableSharedFlow<Pad>(extraBufferCapacity = 8)
@@ -53,6 +100,7 @@ class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) 
         e: KeyEvent,
         superDispatch: (KeyEvent) -> Boolean,
     ): Boolean? {
+        Controller.onKey(e)
         val nintendo = FlintPrefs.nintendoLayout(activity)
         val confirmKey = if (nintendo) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
         val backKey = if (nintendo) KeyEvent.KEYCODE_BUTTON_A else KeyEvent.KEYCODE_BUTTON_B

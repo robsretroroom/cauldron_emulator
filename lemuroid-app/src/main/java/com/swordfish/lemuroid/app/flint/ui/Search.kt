@@ -118,7 +118,8 @@ fun SearchScreen(st: FlintState) {
     val visible = remember(results, hidden) { results.filter { com.swordfish.lemuroid.app.flint.HearthLink.nameOf(it.fileUri) !in hidden } }
     var focused by remember { mutableStateOf<Game?>(null) }
     val first = rememberAutoFocus()
-    val compact = LocalCompact.current
+    // the phone's own keyboard only on a narrow screen without a controller; with a controller, Hearth's on-screen keys
+    val compact = LocalCompact.current && !LocalController.current
     // the search starts empty every time
     DisposableEffect(Unit) { onDispose { query = "" } }
 
@@ -219,7 +220,9 @@ fun SearchScreen(st: FlintState) {
             }
         } else {
             Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Column(Modifier.width(400.dp)) {
+                // the keyboard needs 360 units (ten 33-unit keys); the cover of the result only where there is room left
+                val wideSearch = LocalScreenSize.current.width >= 800.dp
+                Column(Modifier.width(if (wideSearch) 400.dp else 360.dp)) {
                     SearchField(query, "Type a title")
                     Spacer(Modifier.height(6.dp))
                     HearthKeyboard(onType = ::type, onDelete = { query = query.dropLast(1) }, onClear = { query = "" }, shift = shift, onShift = { shift = !shift }, first = first)
@@ -227,7 +230,7 @@ fun SearchScreen(st: FlintState) {
                 results2(Modifier.weight(1f).fillMaxHeight())
                 // only the cover of the highlighted result
                 val shown = focused?.takeIf { f -> visible.any { it.id == f.id } }
-                if (shown != null) {
+                if (shown != null && wideSearch) {
                     Column(Modifier.width(112.dp).fillMaxHeight().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Cover(shown, Modifier.fillMaxWidth())
                         Spacer(Modifier.height(6.dp))

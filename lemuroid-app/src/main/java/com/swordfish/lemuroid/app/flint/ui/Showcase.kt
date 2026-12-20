@@ -435,7 +435,7 @@ fun GamePageScreen(
                     Label(last, size = 14, color = p.sub)
                     if (meta.isNotEmpty()) {
                         Spacer(Modifier.height(8.dp))
-                        if (compact) {
+                        if (upright()) {
                             meta.forEach { (k, v) ->
                                 Label(k, size = 12, color = p.sub)
                                 Label(v, size = 15, maxLines = 2)
@@ -456,7 +456,7 @@ fun GamePageScreen(
                 }
             }
 
-            if (compact) {
+            if (upright()) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (hero == null) Cover(g, Modifier.height(170.dp))
                     Title()

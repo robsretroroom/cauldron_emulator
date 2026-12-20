@@ -209,31 +209,55 @@ fun FlintTheme(
     }
 }
 
+/** True while a controller is in use: built into the handheld, connected, or a button was just pressed. Phones without one stay touch-style. */
+val LocalController = staticCompositionLocalOf { false }
+
+/** The screen in layout units (the short side is about 467 on every device). */
+val LocalScreenSize = staticCompositionLocalOf { androidx.compose.ui.unit.DpSize(640.dp, 467.dp) }
+
+/** The most a list inside a dialog may take, so title, buttons and padding still fit on a short landscape screen. */
+@Composable
+fun dlgMax(wanted: Dp): Dp = minOf(wanted, (LocalScreenSize.current.height - 170.dp).coerceAtLeast(120.dp))
+
+/** A side sheet or panel: the whole width on a screen held upright, else a share of it, never so narrow that its rows break. */
+@Composable
+fun sheetWidth(wanted: Dp, least: Dp): Dp {
+    val s = LocalScreenSize.current
+    return if (s.height > s.width) s.width else minOf(wanted, maxOf(least, s.width * 0.62f), s.width)
+}
+
+/** A screen held upright (taller than wide). Layouts made for a phone held upright use this, not [LocalCompact]: a narrow handheld held sideways is compact but not upright. */
+@Composable
+fun upright(): Boolean = LocalScreenSize.current.let { it.height > it.width }
+
+/** The setup's side panel with the pot: at most 45% of the screen, as in Hearth. */
+@Composable
+fun setupPanelWidth(): Dp = minOf(SETUP_PANEL, LocalScreenSize.current.width * 0.45f)
+
 /**
- * Sizes the interface. The reference is a Retroid Pocket G2 (short side 480 dp): there, and on anything with a longer
- * short side, everything stays at Android's normal size. A screen with a shorter short side (a phone) gets smaller in
- * proportion, so the layout keeps the same room as on the G2. Never larger than Android's own size. The phone's font
- * size setting is not applied, as in Hearth, so text keeps its place in the layout.
- *
- * Also sets [LocalCompact], the upright-phone layout: only when the screen is taller than wide, or very narrow. A
- * handheld held sideways keeps the full layout whatever its shape (16:9, 4:3 or nearly square).
+ * Sizes and lays out the interface exactly as Hearth does (AppRoot): one layout unit is a fixed share of the screen's
+ * short side, so the short side is about 467 units on every device and text and buttons look the same size everywhere,
+ * in portrait and landscape. The phone's font size setting is not applied (font scale 1). Below 640 units wide the
+ * touch-style (compact) layout is used. Recalculated on rotation, split screen and folding.
  * The on-screen controls are not inside this, so their saved sizes stay as they are.
  */
-const val REFERENCE_SHORT_DP = 480f
-
 @Composable
 fun HearthScale(content: @Composable () -> Unit) {
+    val ctx = LocalContext.current
+    remember { com.swordfish.lemuroid.app.flint.Controller.start(ctx) }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val base = androidx.compose.ui.platform.LocalDensity.current
         val widthPx = constraints.maxWidth.toFloat()
         val heightPx = constraints.maxHeight.toFloat()
         val shortDp = minOf(widthPx, heightPx) / base.density
-        val factor = (shortDp / REFERENCE_SHORT_DP).coerceIn(0.75f, 1f)
-        val pxPerUnit = base.density * factor
-        val compact = heightPx > widthPx || widthPx / pxPerUnit < 420f
+        val ratio = (shortDp / 420f).coerceIn(0.9f, 1.7f)
+        val pxPerUnit = base.density * ratio * 0.9f
+        val compact = widthPx / pxPerUnit < 640f
         CompositionLocalProvider(
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(pxPerUnit, 1f),
             LocalCompact provides compact,
+            LocalController provides com.swordfish.lemuroid.app.flint.Controller.inUse,
+            LocalScreenSize provides androidx.compose.ui.unit.DpSize((widthPx / pxPerUnit).dp, (heightPx / pxPerUnit).dp),
         ) { content() }
     }
 }
@@ -553,8 +577,8 @@ fun HintItems(hints: List<Pair<String, String>>) {
 
 @Composable
 fun HintBar(hints: List<Pair<String, String>>) {
-    if (LocalCompact.current) return
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 28.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
+    if (LocalCompact.current && !LocalController.current) return
+    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
         HintItems(hints)
     }
 }
@@ -562,6 +586,10 @@ fun HintBar(hints: List<Pair<String, String>>) {
 /** Side margin of a screen: tighter on a narrow phone. */
 @Composable
 fun sidePad(): Dp = if (LocalCompact.current) 16.dp else 28.dp
+
+/** Controller hints are shown on a wide screen, and on a narrow one while a controller is in use (as in Hearth). */
+@Composable
+fun showHints(): Boolean = !LocalCompact.current || LocalController.current
 
 /** Standard screen: title row (with a back button for touch), content, hint bar. */
 @Composable

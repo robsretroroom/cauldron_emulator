@@ -128,8 +128,8 @@ private fun SettingsHome(st: FlintState) {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically) {
                 Label("Cauldron " + com.swordfish.lemuroid.BuildConfig.VERSION_NAME, size = 14, color = LocalPal.current.sub)
                 Spacer(Modifier.weight(1f))
-                // a phone held upright has no room for the hints (and no controller, usually): only the version, as on the other screens
-                if (!LocalCompact.current) HintItems(listOf("A" to "Open", "Y" to "Search settings", "B" to "Back"))
+                // the hints only with a controller or a wide screen, as on the other screens (a phone held upright: only the version)
+                if (showHints()) HintItems(listOf("A" to "Open", "Y" to "Search settings", "B" to "Back"))
             }
         },
     ) {
@@ -788,6 +788,14 @@ private fun SystemPage(st: FlintState) {
             st.tour = 0
         }
         SettingRow("Run the setup again", icon = FlintIcons.tune) { st.open(Screen.Setup) }
+        // the same diagnostic line as Hearth's: how this screen is laid out (no icon: it is information, not a setting)
+        val scr = LocalScreenSize.current
+        SettingRow(
+            "This screen",
+            "${scr.width.value.toInt()} × ${scr.height.value.toInt()} units, " +
+                (if (LocalCompact.current) "compact" else "wide") + " layout, " +
+                (if (LocalController.current) "controller in use" else "controller not detected"),
+        ) {}
     }
 }
 
@@ -879,11 +887,12 @@ private fun SettingsSearch(st: FlintState) {
     val p = LocalPal.current
     var q by remember { mutableStateOf("") }
     val results = remember(q) { if (q.isBlank()) emptyList() else entries.filter { it.title.contains(q.trim(), true) || it.where.contains(q.trim(), true) } }
-    val compact = LocalCompact.current
+    // the phone's own keyboard only on a narrow screen without a controller (as in Search)
+    val compact = LocalCompact.current && !LocalController.current
     Frame("Search settings", listOf("A" to "Type or open", "X" to "Delete", "Y" to "Space", "B" to "Back")) {
         Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             if (!compact) {
-                Column(Modifier.width(400.dp)) {
+                Column(Modifier.width(if (LocalScreenSize.current.width >= 800.dp) 400.dp else 360.dp)) {
                     SearchField(q, "Type a setting")
                     Spacer(Modifier.size(6.dp))
                     HearthKeyboard(onType = { q += it }, onDelete = { q = q.dropLast(1) }, onClear = { q = "" })

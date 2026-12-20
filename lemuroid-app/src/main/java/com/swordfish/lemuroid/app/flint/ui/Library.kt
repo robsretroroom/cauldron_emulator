@@ -239,14 +239,21 @@ fun LibraryScreen(st: FlintState) {
           androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
             val wideBar = maxWidth >= 760.dp
             Row(
-                Modifier.fillMaxWidth().height(if (compact) 76.dp else 64.dp).padding(horizontal = sidePad()),
+                Modifier.fillMaxWidth().height(if (compact && !LocalController.current) 76.dp else if (compact) 56.dp else 64.dp).padding(horizontal = sidePad()),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (compact) {
+                if (compact && !LocalController.current) {
                     HButton({ st.open(Screen.Search) }, icon = FlintIcons.search, label = "Search")
                     Spacer(Modifier.weight(1f))
                     HButton({ st.dialog = Dlg.StartMenu }, icon = FlintIcons.more, label = "Menu")
+                } else if (compact) {
+                    // narrow screen with a controller (a 4:3 handheld, the Retroid Classic): Search, then the button hints, as in Hearth
+                    HButton({ st.open(Screen.Search) }, icon = FlintIcons.search)
+                    Spacer(Modifier.weight(1f))
+                    val a = if (showcase && FlintPrefs.gamePageFirst(ctx)) "Open" else "Play"
+                    Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to a, "X" to "Game", "Y" to "Favorite")) }
+                    HintItems(listOf("Start" to "Menu"))
                 } else {
                     // on a narrow screen (4:3, Retroid Classic) only the four button hints fit: the letter-jump hint is left out
                     if (alphabetical && games.isNotEmpty() && wideBar) HintItems(listOf("L2" to "", "R2" to "Jump to a letter"))
@@ -265,7 +272,7 @@ fun LibraryScreen(st: FlintState) {
                     Tabs(tabs, tab, onPick = {
                         tabKey = it.key
                         FlintPrefs.setLastTab(ctx, it.key)
-                    }, onMove = ::moveTab, keys = false)
+                    }, onMove = ::moveTab, keys = LocalController.current)
                 }
             }
             when {
@@ -273,7 +280,7 @@ fun LibraryScreen(st: FlintState) {
                 tabs.isEmpty() && scanning -> Scanning(st)
                 tabs.isEmpty() -> EmptyLibrary(st, scanning)
                 showcase && showGames.isNotEmpty() ->
-                    if (compact) {
+                    if (upright()) {
                         ShowcasePortrait(st, showGames, at, { showAt = it }, lastGame?.id, showFr)
                     } else {
                         ShowcaseRow(st, showGames, at, { showAt = it }, lastGame?.id, showFr)
@@ -537,7 +544,7 @@ private fun ContinueRow(
                     Label(first.displayName(), size = 19, weight = FontWeight.SemiBold)
                     SubLabel(playedLine(ctx, first), size = 13, maxLines = 1)
                 }
-                if (!LocalCompact.current) {
+                if (showHints()) {
                     HintKey("A")
                     Label("Continue", Modifier.padding(start = 6.dp, end = 8.dp), 14, p.sub)
                 }
@@ -697,7 +704,7 @@ private fun GameList(
         }
         if (!compact) {
             val g = current ?: games.firstOrNull()
-            if (g != null) GameDetailPane(st, g, Modifier.width(300.dp).padding(end = sidePad()))
+            if (g != null) GameDetailPane(st, g, Modifier.width(minOf(300.dp, LocalScreenSize.current.width * 0.4f)).padding(end = sidePad()))
         }
     }
 }
@@ -764,7 +771,8 @@ private fun Scanning(st: FlintState) {
             androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = p.accent, trackColor = p.surface2)
             SubLabel(found.sumOf { it.count }.toString() + " games found", size = 13)
         }
-        if (found.isNotEmpty() && !LocalCompact.current) {
+        // the list of systems only where both columns fit beside each other
+        if (found.isNotEmpty() && LocalScreenSize.current.width >= 800.dp) {
             Column(
                 Modifier.width(320.dp).clip(RoundedCornerShape(18.dp)).background(p.surface).padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),

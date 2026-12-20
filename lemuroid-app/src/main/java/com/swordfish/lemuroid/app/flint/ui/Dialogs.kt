@@ -83,6 +83,7 @@ fun DialogHost(st: FlintState) {
             Modifier
                 .padding(if (LocalCompact.current) 12.dp else 24.dp)
                 .widthIn(max = if (d is Dlg.Covers) 760.dp else 520.dp)
+                .heightIn(max = LocalScreenSize.current.height - 16.dp)
                 .lift(12.dp, RoundedCornerShape(24.dp))
                 .clip(RoundedCornerShape(24.dp))
                 .background(p.surface)
@@ -135,8 +136,7 @@ private fun GameSheetHost(
         Column(
             Modifier
                 .fillMaxHeight()
-                .widthIn(max = 480.dp)
-                .fillMaxWidth()
+                .width(sheetWidth(480.dp, 360.dp))
                 .lift(16.dp, RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
                 .clip(RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
                 .background(p.surface)
@@ -388,7 +388,7 @@ private fun CoversDialog(
                 LaunchedEffect(focusIdx) { if (focusIdx >= 0) runCatching { gridState.animateScrollToItem(focusIdx) } }
                 LazyVerticalGrid(
                     GridCells.Adaptive(if (kind == 0) 104.dp else 200.dp),
-                    Modifier.heightIn(max = 250.dp),
+                    Modifier.heightIn(max = dlgMax(250.dp)),
                     state = gridState,
                     contentPadding = PaddingValues(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -490,7 +490,7 @@ private fun PickDialog(
 ) {
     val first = rememberAutoFocus()
     DialogTitle(d.title)
-    LazyColumn(Modifier.heightIn(max = 400.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    LazyColumn(Modifier.heightIn(max = dlgMax(400.dp)), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         itemsIndexed(d.options) { i, o ->
             SettingRow(
                 o,

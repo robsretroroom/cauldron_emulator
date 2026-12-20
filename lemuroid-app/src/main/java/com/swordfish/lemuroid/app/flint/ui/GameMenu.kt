@@ -229,7 +229,7 @@ private fun HomePage(
             }
             Spacer(Modifier.height(4.dp))
         }
-        if (!compact) {
+        if (showHints()) {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.weight(1f))
                 HintItems(
@@ -350,7 +350,7 @@ private fun SidePanel(
     val p = LocalPal.current
     Box(Modifier.fillMaxSize().background(Color(0x40000000)), contentAlignment = Alignment.CenterEnd) {
         Column(
-            Modifier.fillMaxHeight().width(if (compact) 420.dp else 560.dp)
+            Modifier.fillMaxHeight().width(sheetWidth(560.dp, 420.dp))
                 .lift(16.dp, RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
                 .clip(RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
                 .background(p.surface.copy(alpha = 0.97f))
@@ -376,9 +376,11 @@ private fun ColumnScope.SettingsPanel(
     MenuVersion.value
     Row(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (back != null) HButton(back, icon = FlintIcons.back)
-        if (!LocalCompact.current) HintKey("L1")
+        // L1/R1 only where the panel has room for them beside the back button and the three tabs (not on the Retroid Classic)
+        val roomForKeys = showHints() && sheetWidth(560.dp, 420.dp) >= 460.dp
+        if (roomForKeys) HintKey("L1")
         Segmented(settingTabs, nav.tab, Modifier.weight(1f, fill = false)) { nav.tab = it }
-        if (!LocalCompact.current) HintKey("R1")
+        if (roomForKeys) HintKey("R1")
     }
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 4.dp),

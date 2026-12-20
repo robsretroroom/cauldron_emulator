@@ -714,6 +714,6 @@ fun UndoNote(
     ) {
         Icon(FlintIcons.load, null, tint = p.accent, modifier = Modifier.size(20.dp))
         Label(text, size = 15)
-        HintItems(listOf("Select" to "Undo"))
+        if (com.swordfish.lemuroid.app.flint.Controller.inUse) HintItems(listOf("Select" to "Undo")) else Label("Tap to undo", size = 14, color = p.sub)
     }
 }
