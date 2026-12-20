@@ -29,7 +29,11 @@ object FlintPrefs {
         v: Int,
     ) = p(ctx).edit().putInt("flint_accent", v).apply()
 
-    fun nintendoLayout(ctx: Context) = p(ctx).getBoolean("flint_nintendo_layout", false)
+    /** True when the right button (KEYCODE_BUTTON_B) confirms: as Hearth says while that switch is on, else as chosen here. */
+    fun nintendoLayout(ctx: Context): Boolean = (if (hearthButtons(ctx)) HearthTheme.last(ctx)?.right else null) ?: ownNintendoLayout(ctx)
+
+    /** Cauldron's own choice. It stays saved while Hearth's is used. */
+    fun ownNintendoLayout(ctx: Context) = p(ctx).getBoolean("flint_nintendo_layout", false)
 
     fun setNintendoLayout(
         ctx: Context,
@@ -214,7 +218,7 @@ object FlintPrefs {
         v: Int,
     ) = p(ctx).edit().putInt("flint_sound_style", v).apply()
 
-    /** The Documents/Hearth folder Cauldron may read, so theme, accent, sounds, favorites and hidden games follow Hearth. */
+    /** The Documents/Hearth folder Cauldron may read, for favorites, hidden games and artwork keys. */
     fun hearthFolder(ctx: Context) = p(ctx).getString("flint_hearth_folder", null)
 
     fun setHearthFolder(
@@ -222,6 +226,7 @@ object FlintPrefs {
         v: String?,
     ) = p(ctx).edit().putString("flint_hearth_folder", v).apply()
 
+    /** Match Hearth: theme and accent come from Hearth (see [HearthTheme]). Cauldron's own stay saved. */
     fun followHearth(ctx: Context) = p(ctx).getBoolean("flint_follow_hearth", false)
 
     fun setFollowHearth(
@@ -448,7 +453,18 @@ object FlintPrefs {
     ) = p(ctx).edit().putInt(key, v).apply()
 
     /** Take Hearth's button layout (which button confirms) along with its look. */
-    fun hearthButtons(ctx: Context) = p(ctx).getBoolean("flint_hearth_buttons", true)
+    /** The confirm button comes from Hearth (see [HearthTheme]). */
+    fun hearthButtons(ctx: Context) = p(ctx).getBoolean("flint_hearth_buttons", false)
+
+    /**
+     * Once after the update to 0.2.0. The button switch used to be on for everyone but did nothing without Hearth's folder.
+     * Now it works without one, so it only stays on where the folder is connected. Elsewhere the buttons would swap unasked.
+     */
+    fun settleHearthButtons(ctx: Context) {
+        if (p(ctx).getBoolean("cauldron_hearth_buttons_settled", false)) return
+        val on = hearthFolder(ctx) != null && p(ctx).getBoolean("flint_hearth_buttons", true)
+        p(ctx).edit().putBoolean("flint_hearth_buttons", on).putBoolean("cauldron_hearth_buttons_settled", true).apply()
+    }
 
     fun setHearthButtons(
         ctx: Context,

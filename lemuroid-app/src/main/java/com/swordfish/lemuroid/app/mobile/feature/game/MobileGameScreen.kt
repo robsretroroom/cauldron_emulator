@@ -186,10 +186,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                     CompositionLocalProvider(
                         LocalLemuroidPadTheme provides
                             LemuroidPadTheme(
-                                com.swordfish.lemuroid.app.flint.ui.palette(
-                                    com.swordfish.lemuroid.app.flint.FlintPrefs.theme(androidx.compose.ui.platform.LocalContext.current),
-                                    com.swordfish.lemuroid.app.flint.FlintPrefs.accent(androidx.compose.ui.platform.LocalContext.current),
-                                ).accent,
+                                com.swordfish.lemuroid.app.flint.ui.currentPalette(androidx.compose.ui.platform.LocalContext.current).accent,
                             ),
                     ) {
                         if (!isLandscape) {
@@ -218,10 +215,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 CompositionLocalProvider(
                     LocalLemuroidPadTheme provides
                         LemuroidPadTheme(
-                            com.swordfish.lemuroid.app.flint.ui.palette(
-                                com.swordfish.lemuroid.app.flint.FlintPrefs.theme(androidx.compose.ui.platform.LocalContext.current),
-                                com.swordfish.lemuroid.app.flint.FlintPrefs.accent(androidx.compose.ui.platform.LocalContext.current),
-                            ).accent,
+                            com.swordfish.lemuroid.app.flint.ui.currentPalette(androidx.compose.ui.platform.LocalContext.current).accent,
                         ),
                 ) {
                     CauldronPad(layout.value.first, wDp, hDp)

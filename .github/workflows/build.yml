@@ -103,7 +103,10 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           VERSION=$(grep -oP 'versionName = System.getenv\("VERSION_NAME"\) \?: "\K[^"]+' lemuroid-app/build.gradle.kts)
-          echo "version $VERSION"
+          # the update's name goes into the title only, never into the tag or the file names
+          NAME=$(grep -oP '^val updateName = "\K[^"]+' lemuroid-app/build.gradle.kts || true)
+          TITLE="Cauldron $VERSION${NAME:+ \"$NAME\"}"
+          echo "version $VERSION, title $TITLE"
           if gh api "repos/$REPO/releases/tags/v$VERSION" > /dev/null 2>&1; then echo "v$VERSION already exists, left as it is"; exit 0; fi
           mkdir rel
           cp lemuroid-app/build/outputs/apk/freeDynamic/release/*.apk "rel/Cauldron-$VERSION.apk"
@@ -120,4 +123,4 @@ jobs:
           } >> notes.md
           FLAGS="--latest"
           case "$VERSION" in *rc*|*beta*|*alpha*) FLAGS="--prerelease";; esac
-          gh release create "v$VERSION" "rel/Cauldron-$VERSION.apk" "rel/Cauldron-$VERSION.apk.sha256" --target "$GITHUB_SHA" $FLAGS --title "Cauldron $VERSION" --notes-file notes.md
+          gh release create "v$VERSION" "rel/Cauldron-$VERSION.apk" "rel/Cauldron-$VERSION.apk.sha256" --target "$GITHUB_SHA" $FLAGS --title "$TITLE" --notes-file notes.md

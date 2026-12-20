@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.swordfish.lemuroid.app.flint.FlintPrefs
+import com.swordfish.lemuroid.app.flint.HearthTheme
 import com.swordfish.lemuroid.app.flint.InputBus
 import com.swordfish.lemuroid.app.flint.LongPress
 import com.swordfish.lemuroid.app.flint.Pad
@@ -182,6 +183,14 @@ fun hearthPalette(v: List<String>): Pal? {
     return Pal(bg, s1, s2, text, sub, text.copy(alpha = 0.13f), accent, onAccent, dark, s2)
 }
 
+/** Hearth's theme while Match Hearth is on (the last one received), else Cauldron's own. Every color is used as Hearth sends it. */
+fun currentPalette(ctx: Context): Pal {
+    val h = if (FlintPrefs.followHearth(ctx)) HearthTheme.last(ctx) else null
+    if (h == null) return palette(FlintPrefs.theme(ctx), FlintPrefs.accent(ctx))
+    fun c(name: String) = Color(h.color(name))
+    return Pal(c("bg"), c("surface"), c("surface2"), c("text"), c("sub"), c("line"), c("accent"), c("onAccent"), h.dark, c("btn"))
+}
+
 /**
  * Cauldron's theme. With [hearth] set and the game started by Hearth, Hearth's colors are used instead of Cauldron's own,
  * so the starting screen looks like part of Hearth from the first frame to the game.
@@ -193,10 +202,11 @@ fun FlintTheme(
 ) {
     val ctx = LocalContext.current
     val version = ThemeVersion.value
+    val match = remember(version) { FlintPrefs.followHearth(ctx) }
+    HearthTheme.Follow(match || remember(version) { FlintPrefs.hearthButtons(ctx) })
     val pal =
-        remember(version, hearth) {
-            (if (hearth && FlintPrefs.fromHearth(ctx)) hearthPalette(FlintPrefs.hearthColors(ctx)) else null)
-                ?: palette(FlintPrefs.theme(ctx), FlintPrefs.accent(ctx))
+        remember(version, hearth, HearthTheme.last(ctx)) {
+            (if (hearth && FlintPrefs.fromHearth(ctx)) hearthPalette(FlintPrefs.hearthColors(ctx)) else null) ?: currentPalette(ctx)
         }
     val scheme =
         if (pal.dark) {
@@ -551,6 +561,77 @@ fun ToggleRow(
     focusRequester: FocusRequester? = null,
     onChange: (Boolean) -> Unit,
 ) = SettingRow(title, sub, focusRequester = focusRequester, trailing = { Switch(checked) }) { onChange(!checked) }
+
+/** A setting that Hearth decides right now: greyed out and skipped by the controller. A finger on it says why. */
+@Composable
+fun SetByHearthRow(
+    title: String,
+    value: String?,
+    icon: ImageVector,
+    onClick: () -> Unit = {},
+) = SettingRow(title, "Set by Hearth", value, Modifier.alpha(0.45f).focusProperties { canFocus = false }, icon, onClick = onClick)
+
+/** Match Hearth: the colors. Shown in Look and sound, on the Hearth page and in the setup. */
+@Composable
+fun MatchHearthRow(
+    focusRequester: FocusRequester? = null,
+    changed: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    ThemeVersion.value // read here: the parameters stay the same when the switch changes
+    val on = FlintPrefs.followHearth(ctx)
+    ToggleRow("Match Hearth", if (on && HearthTheme.answer == HearthTheme.Answer.MISSING) HEARTH_MISSING else "Theme and accent colour come from Hearth", on, focusRequester) {
+        FlintPrefs.setFollowHearth(ctx, it)
+        if (it) HearthTheme.refresh(ctx)
+        ThemeVersion.value++
+        changed()
+    }
+}
+
+/** The confirm button from Hearth. Shown in Controls, on the Hearth page and in the setup. */
+@Composable
+fun HearthButtonsRow(
+    focusRequester: FocusRequester? = null,
+    changed: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    ThemeVersion.value
+    val on = FlintPrefs.hearthButtons(ctx)
+    ToggleRow("Use Hearth's button layout", if (on && HearthTheme.answer == HearthTheme.Answer.MISSING) HEARTH_MISSING else "The same button confirms in both apps", on, focusRequester) {
+        FlintPrefs.setHearthButtons(ctx, it)
+        if (it) HearthTheme.refresh(ctx)
+        ThemeVersion.value++
+        changed()
+    }
+}
+
+private const val HEARTH_MISSING = "Hearth not found. This needs Hearth 0.2.0 or newer"
+
+/** Hearth decides the theme right now. False when it doesn't answer, so the choices here open up again. */
+fun hearthSetsTheme(ctx: Context) = FlintPrefs.followHearth(ctx) && HearthTheme.answer != HearthTheme.Answer.MISSING
+
+/** Hearth decides the confirm button right now. */
+fun hearthSetsButtons(ctx: Context) = FlintPrefs.hearthButtons(ctx) && HearthTheme.answer != HearthTheme.Answer.MISSING && HearthTheme.last(ctx)?.right != null
+
+/** A theme or accent was chosen here: Match Hearth goes off, in case it was still on without an answer. */
+fun choseOwnTheme(ctx: Context) {
+    FlintPrefs.setFollowHearth(ctx, false)
+    ThemeVersion.value++
+}
+
+/** The confirm button was chosen here: the right one ([right]) or the bottom one. */
+fun chooseConfirm(
+    ctx: Context,
+    right: Boolean,
+) {
+    FlintPrefs.setNintendoLayout(ctx, right)
+    // on without an answer: the choice here wins. With an answer that has no button in it, the switch can stay on
+    if (HearthTheme.answer != HearthTheme.Answer.FOUND || HearthTheme.last(ctx)?.right != null) FlintPrefs.setHearthButtons(ctx, false)
+    ThemeVersion.value++
+}
+
+/** "The bottom button confirms": by place, since the letters differ between controllers. */
+fun confirmText(ctx: Context) = if (FlintPrefs.nintendoLayout(ctx)) "The right button confirms" else "The bottom button confirms"
 
 @Composable
 fun SectionTitle(text: String) {

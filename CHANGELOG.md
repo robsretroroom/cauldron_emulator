@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0
+Kindling: Hearth, Cauldron and Ember now share one look.
+- **Match Hearth** (Settings, Look and sound): theme and accent come live from Hearth, also in games and the pause menu. Change them in Hearth and Cauldron follows at once, without a backup file or a connected folder. Needs Hearth 0.2.0 or newer. It replaces Use Hearth's look; if that was on, it stays on.
+- **Use Hearth's button layout** (Settings, Controls) follows Hearth live too. It stays on only where Hearth's folder is connected.
+- Your own theme, accent and button layout stay saved and come back when you turn the switches off.
+- Sound pack, interface sounds and animations no longer come from Hearth. You choose them in Cauldron.
+- The setup finds Hearth right after installing it, offers both switches, and makes connecting Hearth's folder optional.
+- The settings name the confirm button by its place (bottom or right), because the letters differ between controllers.
+
 ## 0.0.5
 - Entering a SteamGridDB key gets the missing covers of all systems, with backgrounds, logos and wide pictures, by itself, also when the key is taken over from Hearth. A key that does not work is reported right away.
 - Get missing artwork and Get artwork after a scan also fetch the backgrounds, logos and wide pictures in Classic style, so Showcase is ready when you switch to it.

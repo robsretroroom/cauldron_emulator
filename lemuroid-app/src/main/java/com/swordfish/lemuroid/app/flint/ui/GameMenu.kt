@@ -485,9 +485,13 @@ private fun ControlsPage(
     SettingRow("Edit on-screen layout", "Move, resize and link single buttons", icon = FlintIcons.edit) {
         onResult { putExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, true) }
     }
-    SegRow("Button layout", if (FlintPrefs.nintendoLayout(ctx)) "The button labeled B confirms in menus" else "The button labeled A confirms in menus", listOf("Standard", "Swapped"), if (FlintPrefs.nintendoLayout(ctx)) 1 else 0, FlintIcons.confirm) {
-        FlintPrefs.setNintendoLayout(ctx, it == 1)
-        MenuVersion.value++
+    if (hearthSetsButtons(ctx)) {
+        SetByHearthRow("Button layout", confirmText(ctx), FlintIcons.confirm)
+    } else {
+        SegRow("Button layout", confirmText(ctx) + " in menus", listOf("Standard", "Swapped"), if (FlintPrefs.nintendoLayout(ctx)) 1 else 0, FlintIcons.confirm) {
+            chooseConfirm(ctx, it == 1)
+            MenuVersion.value++
+        }
     }
     val rumble = ctx.getString(R.string.pref_key_enable_rumble)
     ToggleRow("Rumble", null, FlintPrefs.bool(ctx, rumble, false)) {

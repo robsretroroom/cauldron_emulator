@@ -73,6 +73,10 @@ class FlintState(
 ) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    init {
+        FlintPrefs.settleHearthButtons(context)
+    }
+
     private val stack = mutableStateListOf<Screen>(if (FlintPrefs.setupDone(context)) Screen.Library else Screen.Setup)
     val current: Screen get() = stack.last()
 
@@ -406,7 +410,6 @@ class FlintState(
         }
     }
 
-    /** Takes theme, accent, sounds, favorites and hidden games from Hearth's newest backup, as far as they are switched on. */
     /** One round of sharing favorites and hidden games with Hearth through the exchange files in Documents/Hearth. */
     fun syncShared() {
         if (FlintPrefs.hearthFolder(context) == null || !FlintPrefs.shareWithHearth(context)) return
@@ -416,20 +419,11 @@ class FlintState(
         }
     }
 
+    /** Takes favorites, hidden games and (when there are none here) the keys from Hearth's newest backup. */
     fun applyHearth(announce: Boolean = false) {
         scope.launch {
             val file = kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.newestBackup(context) } ?: return@launch
             val look = kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.readLook(context, file) } ?: return@launch
-            if (FlintPrefs.followHearth(context)) {
-                look.theme?.let { FlintPrefs.setTheme(context, it) }
-                look.accent?.let { FlintPrefs.setAccent(context, it) }
-                look.animations?.let { FlintPrefs.setAnimations(context, it) }
-                look.uiSounds?.let { FlintPrefs.setUiSounds(context, it) }
-                look.soundStyle?.let { FlintPrefs.setSoundStyle(context, it) }
-                Sounds.reload(context)
-                com.swordfish.lemuroid.app.flint.ui.ThemeVersion.value++
-            }
-            if (FlintPrefs.hearthButtons(context)) look.nintendoLayout?.let { FlintPrefs.setNintendoLayout(context, it) }
             var marked = 0
             // a Hearth that writes the exchange file shares favorites and hidden games through it (both ways, with times);
             // only an older Hearth's backup is read for them
@@ -449,7 +443,7 @@ class FlintState(
             if (look.keys.isNotEmpty() && Scrapers.all.filter { it.needsKey() }.all { FlintPrefs.key(context, it.name).isBlank() }) {
                 takeOverKeys(look.keys)
             }
-            if (announce) say("Took over Hearth's settings" + if (marked > 0) ", $marked favorites" else "")
+            if (announce) say("Read Hearth's backup" + if (marked > 0) ", $marked favorites" else "")
         }
     }
 

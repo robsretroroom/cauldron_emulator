@@ -13,6 +13,7 @@ Cauldron is based on [Lemuroid](https://github.com/Swordfish90/Lemuroid) and the
 ## Features
 
 - **Made for Hearth.** Hearth starts a game in Cauldron without a break: Hearth's Starting screen turns into Cauldron's, in Hearth's colours.
+- **One look.** With Match Hearth on, Cauldron follows Hearth's theme and accent live.
 - **Shared favorites and hidden games.** Mark a game in either app and the other one follows, through small files in `Documents/Hearth`.
 - **Hearth's design.** A controller-first library with system tabs, grid, list and a Showcase view with background art, Hearth's search keyboard, sounds and themes, a game page with logo and details.
 - **Artwork.** Covers, backgrounds, logos and wide capsules from SteamGridDB, TheGamesDB, IGDB, ScreenScraper and libretro, or your own pictures.
@@ -58,7 +59,7 @@ With Hearth installed, Hearth can install and update Cauldron for you. Coming fr
 
 1. Pick your games folder, or let Cauldron create Hearth's layout (`Hearth/Roms` with one folder per system).
 2. Settings, Library: add a free API key for SteamGridDB or TheGamesDB for covers, backgrounds and logos.
-3. Using Hearth? Settings, Hearth: connect the `Documents/Hearth` folder, so favorites, hidden games, theme and button layout are shared.
+3. Using Hearth? Settings, Hearth: Match Hearth takes over its theme and accent, and Use Hearth's button layout its confirm button (both live, with Hearth 0.2.0 or newer). Connect the `Documents/Hearth` folder to share favorites and hidden games too.
 
 ## BIOS files
 

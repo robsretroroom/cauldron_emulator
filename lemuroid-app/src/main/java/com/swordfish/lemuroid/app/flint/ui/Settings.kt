@@ -118,8 +118,8 @@ private fun SettingsHome(st: FlintState) {
     val tiles =
         listOf(
             Tile(FlintIcons.folder, "Library", "Games folder, covers, hidden games", SettingsPage.LIBRARY),
-            Tile(FlintIcons.hearth, "Hearth", if (hearth) "Connected" + (if (FlintPrefs.followHearth(ctx)) " · look follows Hearth" else "") else "Not connected", SettingsPage.HEARTH),
-            Tile(FlintIcons.theme, "Look and sound", (if (FlintPrefs.followHearth(ctx)) "From Hearth · " else "") + soundNames[FlintPrefs.soundStyle(ctx)], SettingsPage.LOOK),
+            Tile(FlintIcons.hearth, "Hearth", if (hearth) "Folder connected" else "Theme, buttons, favorites, folders", SettingsPage.HEARTH),
+            Tile(FlintIcons.theme, "Look and sound", (if (FlintPrefs.followHearth(ctx)) "Matches Hearth · " else "") + soundNames[FlintPrefs.soundStyle(ctx)], SettingsPage.LOOK),
             Tile(FlintIcons.chip, "Playing", "Cores, shaders, saves, speed", SettingsPage.PLAYING),
             Tile(FlintIcons.pad, "Controls", "Buttons, controllers, on-screen controls", SettingsPage.CONTROLS),
             Tile(FlintIcons.flint, "System", "Backup, updates, about", SettingsPage.SYSTEM, if (st.update != null) "Update" else null),
@@ -129,7 +129,7 @@ private fun SettingsHome(st: FlintState) {
         emptyList(),
         bar = {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically) {
-                Label("Cauldron " + com.swordfish.lemuroid.BuildConfig.VERSION_NAME, size = 14, color = LocalPal.current.sub)
+                Label("Cauldron " + com.swordfish.lemuroid.app.flint.Updates.NAMED_VERSION, size = 14, color = LocalPal.current.sub)
                 Spacer(Modifier.weight(1f))
                 // the hints only with a controller or a wide screen, as on the other screens (a phone held upright: only the version)
                 if (showHints()) HintItems(listOf("A" to "Open", "Y" to "Search settings", "B" to "Back"))
@@ -378,34 +378,23 @@ private fun HearthPage(st: FlintState) {
     val first = rememberAutoFocus()
     val connected = FlintPrefs.hearthFolder(ctx) != null
     Page(st, "Hearth") {
+        MatchHearthRow(first) { changed() }
+        HearthButtonsRow { changed() }
+        SectionTitle("Hearth's folder")
         if (connected) {
-            SettingRow("Connected to Hearth", "Reads Hearth's newest backup in Documents/Hearth", "Read again", icon = FlintIcons.hearth, focusRequester = first) {
+            SettingRow("Connected to Hearth", "Reads Hearth's newest backup in Documents/Hearth", "Read again", icon = FlintIcons.hearth) {
                 st.applyHearth(announce = true)
                 changed()
             }
         } else {
-            SettingRow("Connect Hearth", "Opens the picker at Documents/Hearth. Tap Use this folder, then Allow", icon = FlintIcons.hearth, focusRequester = first) {
+            SettingRow("Connect Hearth's folder", "For favorites, hidden games and artwork keys. Tap Use this folder, then Allow", icon = FlintIcons.hearth) {
                 st.connectHearth { changed() }
             }
-        }
-        ToggleRow("Use Hearth's look", "Theme, accent colour and sound pack", FlintPrefs.followHearth(ctx)) {
-            FlintPrefs.setFollowHearth(ctx, it)
-            if (it && !connected) st.connectHearth { changed() } else if (it) st.applyHearth(announce = true)
-            changed()
         }
         ToggleRow("Share favorites and hidden games", "A star or a hidden game in Hearth shows here too", FlintPrefs.shareWithHearth(ctx)) {
             FlintPrefs.setShareWithHearth(ctx, it)
             if (it && !connected) st.connectHearth { changed() } else if (it) st.applyHearth(announce = true)
             st.hiddenVersion++
-            changed()
-        }
-        ToggleRow(
-            "Use Hearth's button layout",
-            if (FlintPrefs.nintendoLayout(ctx)) "Swapped: the button labeled B confirms" else "Standard: the button labeled A confirms",
-            FlintPrefs.hearthButtons(ctx),
-        ) {
-            FlintPrefs.setHearthButtons(ctx, it)
-            if (it && connected) st.applyHearth()
             changed()
         }
         SettingRow("Import Hearth's folders", "Use the games folder Hearth uses", icon = FlintIcons.folder) { st.open(Screen.Settings(SettingsPage.IMPORT)) }
@@ -419,32 +408,27 @@ private fun LookPage(st: FlintState) {
     val ctx = LocalContext.current
     SettingsVersion.value
     val first = rememberAutoFocus()
-    val follow = FlintPrefs.followHearth(ctx)
-    val locked: () -> Unit = { st.say("This comes from Hearth. Turn off Use Hearth's look in Settings, Hearth") }
+    val follow = hearthSetsTheme(ctx)
+    val locked: () -> Unit = { st.say("Set by Hearth. Turn off Match Hearth to choose it here") }
+    val hearthRow = com.swordfish.lemuroid.app.flint.HearthTheme.last(ctx)
     Page(st, "Look and sound") {
-        if (follow) {
-            SettingRow("Theme, accent and sounds come from Hearth", "Turn off Use Hearth's look to choose them here", icon = FlintIcons.hearth, focusRequester = first) {
-                st.open(Screen.Settings(SettingsPage.HEARTH))
-            }
-        }
+        MatchHearthRow(first) { changed() }
         val themes = listOf("Dark", "Light", "Black")
         if (follow) {
-            SettingRow("Theme", "From Hearth", themes[FlintPrefs.theme(ctx).coerceIn(0, 2)], icon = FlintIcons.theme, onClick = locked)
+            val mode = mapOf("light" to "Light", "dark" to "Dark", "amoled" to "Black", "system" to "Follow system")[hearthRow?.mode.orEmpty()]
+            SetByHearthRow("Theme", mode, FlintIcons.theme, locked)
+            SetByHearthRow("Accent", hearthRow?.accentName?.ifBlank { null }, FlintIcons.drop, locked)
         } else {
-            SegRow("Theme", null, themes, FlintPrefs.theme(ctx), FlintIcons.theme, focusRequester = first) {
+            SegRow("Theme", null, themes, FlintPrefs.theme(ctx), FlintIcons.theme) {
                 FlintPrefs.setTheme(ctx, it)
-                ThemeVersion.value++
+                choseOwnTheme(ctx)
                 changed()
             }
-        }
-        SettingRow("Accent", if (follow) "From Hearth" else null, accentNames[FlintPrefs.accent(ctx).coerceIn(0, accentNames.size - 1)], icon = FlintIcons.drop) {
-            if (follow) {
-                locked()
-            } else {
+            SettingRow("Accent", null, accentNames[FlintPrefs.accent(ctx).coerceIn(0, accentNames.size - 1)], icon = FlintIcons.drop) {
                 st.dialog =
                     Dlg.Pick("Accent", accentNames, FlintPrefs.accent(ctx)) {
                         FlintPrefs.setAccent(ctx, it)
-                        ThemeVersion.value++
+                        choseOwnTheme(ctx)
                         changed()
                     }
             }
@@ -488,15 +472,11 @@ private fun LookPage(st: FlintState) {
             changed()
         }
         val packs = listOf("Ember wood", "Hearth glow", "Chime")
-        if (follow) {
-            SettingRow("Sound pack", "From Hearth", packs[FlintPrefs.soundStyle(ctx)], icon = FlintIcons.soundStyle, onClick = locked)
-        } else {
-            SegRow("Sound pack", null, packs, FlintPrefs.soundStyle(ctx), FlintIcons.soundStyle) {
-                FlintPrefs.setSoundStyle(ctx, it)
-                com.swordfish.lemuroid.app.flint.Sounds.reload(ctx)
-                com.swordfish.lemuroid.app.flint.Sounds.select()
-                changed()
-            }
+        SegRow("Sound pack", null, packs, FlintPrefs.soundStyle(ctx), FlintIcons.soundStyle) {
+            FlintPrefs.setSoundStyle(ctx, it)
+            com.swordfish.lemuroid.app.flint.Sounds.reload(ctx)
+            com.swordfish.lemuroid.app.flint.Sounds.select()
+            changed()
         }
     }
 }
@@ -599,26 +579,25 @@ private fun ControlsPage(st: FlintState) {
             FlintPrefs.setControllerMode(ctx, it)
             SettingsVersion.value++
         }
+        HearthButtonsRow(first) { changed() }
         // two rows, like Hearth: the layout, and learning it from a button press
-        val fromHearth = FlintPrefs.hearthButtons(ctx) && FlintPrefs.hearthFolder(ctx) != null
-        SegRow(
-            "Button layout",
-            (if (fromHearth) "From Hearth · " else "") + if (FlintPrefs.nintendoLayout(ctx)) "the button labeled B confirms" else "the button labeled A confirms",
-            listOf("Standard", "Swapped"),
-            if (FlintPrefs.nintendoLayout(ctx)) 1 else 0,
-            FlintIcons.confirm,
-            focusRequester = first,
-        ) {
-            FlintPrefs.setNintendoLayout(ctx, it == 1)
-            changed()
-        }
-        SettingRow("Learn the confirm button", "Press the button you use to confirm", icon = FlintIcons.learn) {
-            st.dialog = Dlg.Info("Press the confirm button", "Press the button you want to confirm with in Cauldron's menus.")
-            com.swordfish.lemuroid.app.flint.ConfirmLearn.onKey = { code ->
-                FlintPrefs.setNintendoLayout(ctx, code == KeyEvent.KEYCODE_BUTTON_B)
-                st.dialog = null
-                st.say(if (code == KeyEvent.KEYCODE_BUTTON_B) "The button labeled B confirms now" else "The button labeled A confirms now")
+        if (hearthSetsButtons(ctx)) {
+            val locked: () -> Unit = { st.say("Set by Hearth. Turn off Use Hearth's button layout to choose it here") }
+            SetByHearthRow("Button layout", confirmText(ctx), FlintIcons.confirm, locked)
+            SetByHearthRow("Learn the confirm button", null, FlintIcons.learn, locked)
+        } else {
+            SegRow("Button layout", confirmText(ctx), listOf("Standard", "Swapped"), if (FlintPrefs.nintendoLayout(ctx)) 1 else 0, FlintIcons.confirm) {
+                chooseConfirm(ctx, it == 1)
                 changed()
+            }
+            SettingRow("Learn the confirm button", "Press the button you use to confirm", icon = FlintIcons.learn) {
+                st.dialog = Dlg.Info("Press the confirm button", "Press the button you want to confirm with in Cauldron's menus.")
+                com.swordfish.lemuroid.app.flint.ConfirmLearn.onKey = { code ->
+                    chooseConfirm(ctx, code == KeyEvent.KEYCODE_BUTTON_B)
+                    st.dialog = null
+                    st.say(confirmText(ctx) + " now")
+                    changed()
+                }
             }
         }
         SettingRow("Controllers and shortcuts", "What is connected, a button test, the mapping and shortcuts", icon = FlintIcons.pad) { st.open(Screen.Settings(SettingsPage.CONTROLLERS)) }
@@ -781,7 +760,7 @@ private fun SystemPage(st: FlintState) {
                 com.swordfish.lemuroid.app.flint.Updates.open(ctx, u)
             }
         } else {
-            SettingRow("Check for updates", "This is Cauldron " + com.swordfish.lemuroid.BuildConfig.VERSION_NAME, "Check now", icon = FlintIcons.sync, focusRequester = first) { st.checkUpdate(true) }
+            SettingRow("Check for updates", "This is Cauldron " + com.swordfish.lemuroid.app.flint.Updates.NAMED_VERSION, "Check now", icon = FlintIcons.sync, focusRequester = first) { st.checkUpdate(true) }
         }
         ToggleRow("Check once a day", "A note appears when a new Cauldron is out", FlintPrefs.autoUpdateCheck(ctx)) {
             FlintPrefs.setAutoUpdateCheck(ctx, it)
@@ -793,7 +772,7 @@ private fun SystemPage(st: FlintState) {
         SettingRow("About Cauldron", "Based on Lemuroid · GPLv3 · licenses", icon = FlintIcons.flint) {
             st.dialog =
                 Dlg.Info(
-                    "Cauldron " + com.swordfish.lemuroid.BuildConfig.VERSION_NAME,
+                    "Cauldron " + com.swordfish.lemuroid.app.flint.Updates.NAMED_VERSION,
                     "The emulator for Hearth. Copyright (C) 2026 Paul Ghimboasa (Rob's Retro Room). " +
                         "Based on Lemuroid (github.com/Swordfish90/Lemuroid), copyright Filippo Scognamiglio and contributors, and Retrograde, " +
                         "with LibretroDroid and the libretro cores.\n\nCauldron is free software under the GNU General Public License v3: you may share and change it under its terms. " +
@@ -912,6 +891,8 @@ private val entries =
         Entry("HD mode", "Playing, Advanced", SettingsPage.ADVANCED),
         Entry("Low-latency audio", "Playing, Advanced", SettingsPage.ADVANCED),
         Entry("Open games directly", "Playing, Advanced", SettingsPage.ADVANCED),
+        Entry("Match Hearth", "Look and sound", SettingsPage.LOOK),
+        Entry("Use Hearth's button layout", "Controls", SettingsPage.CONTROLS),
         Entry("Button layout", "Controls", SettingsPage.CONTROLS),
         Entry("Learn the confirm button", "Controls", SettingsPage.CONTROLS),
         Entry("Controllers and shortcuts", "Controls", SettingsPage.CONTROLLERS),

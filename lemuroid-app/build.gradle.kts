@@ -8,11 +8,16 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// The name of this update, shared with Hearth and Ember until 0.3. Shown in Settings and in the release title (the workflow
+// reads this line). Never part of versionName, tags or file names.
+val updateName = "Kindling"
+
 android {
     defaultConfig {
         // Flint keeps its own version numbers. The cores version lives in CoreUpdaterImpl.
-        versionCode = 5
-        versionName = System.getenv("VERSION_NAME") ?: "0.0.5"
+        versionCode = 6
+        versionName = System.getenv("VERSION_NAME") ?: "0.2.0"
+        buildConfigField("String", "UPDATE_NAME", "\"$updateName\"")
         applicationId = "app.hearth.cauldron"
         // Flint targets arm64 phones and handhelds only.
         ndk {

@@ -50,17 +50,11 @@ object HearthLink {
             out
         }.getOrNull()
 
-    /** What Cauldron takes from Hearth's newest backup when it follows Hearth. */
+    /** What Cauldron takes from Hearth's newest backup. The theme and the confirm button come live, see [HearthTheme]. */
     class Look(
-        val theme: Int?,
-        val accent: Int?,
-        val animations: Boolean?,
-        val uiSounds: Boolean?,
-        val soundStyle: Int?,
         val favorites: Set<String>,
         val hidden: Set<String>,
         val keys: Map<String, String>,
-        val nintendoLayout: Boolean? = null,
     )
 
     /** The newest hearth-backup-*.json in the Documents/Hearth folder the person allowed Cauldron to read. */
@@ -86,14 +80,6 @@ object HearthLink {
         runCatching {
             val text = ctx.contentResolver.openInputStream(file)?.use { it.bufferedReader().readText() } ?: return null
             val root = org.json.JSONObject(text)
-            val s = root.getJSONObject("settings")
-            val theme =
-                when (s.optString("theme", "")) {
-                    "LIGHT" -> FlintPrefs.THEME_LIGHT
-                    "AMOLED" -> FlintPrefs.THEME_AMOLED
-                    "DARK", "SYSTEM" -> FlintPrefs.THEME_DARK
-                    else -> null
-                }
             // Hearth keeps games per system ("games": {"snes": [...], ...}); older backups had one list
             val pathById = HashMap<String, String>()
             fun take(arr: org.json.JSONArray?) {
@@ -117,15 +103,9 @@ object HearthLink {
                 }
             }
             Look(
-                theme,
-                if (s.has("accent")) s.optInt("accent", 0) else null,
-                if (s.has("animations")) s.optBoolean("animations", true) else null,
-                if (s.has("uiSounds")) s.optBoolean("uiSounds", true) else null,
-                if (s.has("uiSoundStyle")) s.optInt("uiSoundStyle", 0) else null,
                 fav,
                 hid,
                 readBackup(ctx, file).orEmpty(),
-                if (s.has("nintendoLayout")) s.optBoolean("nintendoLayout", false) else null,
             )
         }.getOrNull()
 

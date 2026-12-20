@@ -10,6 +10,12 @@ object Updates {
 
     /** Cauldron's GitHub repository. Hearth's installer reads the same one. */
     const val REPO = "robsretroroom/cauldron_emulator"
+
+    /** For people to read: 0.2.0 "Kindling". The update check and file names only use the number. */
+    val NAMED_VERSION =
+        com.swordfish.lemuroid.BuildConfig.VERSION_NAME +
+            com.swordfish.lemuroid.BuildConfig.UPDATE_NAME.let { if (it.isBlank()) "" else " \"$it\"" }
+
     private const val API = "https://api.github.com/repos/$REPO/releases?per_page=20"
 
     fun latest(): Release? =
