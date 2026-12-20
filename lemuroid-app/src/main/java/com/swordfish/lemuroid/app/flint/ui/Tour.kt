@@ -275,7 +275,13 @@ private fun TourCard(
                 else -> {
                     HButton({ st.tour = step - 1 }, label = "Back")
                     Spacer(Modifier.weight(1f))
-                    HButton({ if (step == TOUR_STEPS - 1) onClose() else st.tour = step + 1 }, focusRequester = next, label = if (step == TOUR_STEPS - 1) "Start playing" else "Next", kind = BtnKind.Primary)
+                    HButton({
+                        if (step == TOUR_STEPS - 1) {
+                            onClose()
+                        } else {
+                            st.tour = step + 1
+                        }
+                    }, focusRequester = next, label = if (step == TOUR_STEPS - 1) "Start playing" else "Next", kind = BtnKind.Primary)
                 }
             }
         }
