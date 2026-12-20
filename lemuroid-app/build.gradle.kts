@@ -11,8 +11,8 @@ plugins {
 android {
     defaultConfig {
         // Flint keeps its own version numbers. The cores version lives in CoreUpdaterImpl.
-        versionCode = 3
-        versionName = System.getenv("VERSION_NAME") ?: "0.0.3"
+        versionCode = 4
+        versionName = System.getenv("VERSION_NAME") ?: "0.0.4"
         applicationId = "app.hearth.cauldron"
         // Flint targets arm64 phones and handhelds only.
         ndk {

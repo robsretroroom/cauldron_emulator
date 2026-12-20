@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.4
+Phones and screens of every shape. **The new screen scaling is experimental:** if something looks wrong on your device, report it with the line from Settings, System, Screen.
+- Cauldron sizes its interface like Hearth (scale spec 1, shared with Hearth): the same size in portrait and landscape and on phones and handhelds, and the phone's font size setting no longer enlarges it. On the Retroid Pocket G2 it is about 3% larger than before, the same as Hearth.
+- Narrow screens (4:3 handhelds, Retroid Pocket Classic, phones held upright) get the touch layout. With a controller the button hints stay, and Search keeps its on-screen keys.
+- Settings, Controls, Controller: Auto, On or Off decides the button hints and the wording. Auto finds built-in buttons and connected controllers.
+- Settings, System: a Screen line (size, layout, controller) and Simulate screen (experimental) to try the layouts of other screens.
+- The tour no longer crashes on a phone held upright.
+- Windows and menus never go past the screen; what doesn't fit scrolls.
+- Rows with a three-way switch put it under the title when the row is narrow; the pause menu's buttons and tiles wrap to fit.
+- Search on narrow screens: smaller keys, and results under the keys on a screen held upright.
+
 ## 0.0.3
 First build signed with Cauldron's permanent release key.
 - **Uninstall the old Cauldron once before installing this one.** Earlier builds used temporary keys, and Android refuses to update an app signed with a different key. Uninstalling also removes the save states and settings of the old build. From this version on, updates install normally.

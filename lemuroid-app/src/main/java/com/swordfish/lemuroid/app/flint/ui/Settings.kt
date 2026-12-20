@@ -820,7 +820,7 @@ private fun SystemPage(st: FlintState) {
         ) {}
         // for testing every layout on one device: draws the app in a box of that many units
         val sim = FlintPrefs.simScreen(ctx)
-        SettingRow("Simulate screen", "For testing layouts. The game picture and on-screen controls are not simulated", SIM_SCREENS.getOrNull(sim)?.first ?: "Real screen") {
+        SettingRow("Simulate screen", "Experimental, for testing layouts. The game picture and on-screen controls are not simulated", SIM_SCREENS.getOrNull(sim)?.first ?: "Real screen") {
             st.dialog =
                 Dlg.Pick("Simulate screen", SIM_SCREENS.map { it.first }, sim) { i ->
                     FlintPrefs.setSimScreen(ctx, i)
