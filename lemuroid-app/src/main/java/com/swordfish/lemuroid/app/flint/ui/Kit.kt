@@ -210,11 +210,17 @@ fun FlintTheme(
 }
 
 /**
- * Sizes the interface the way Hearth does: one layout unit is a fixed share of the screen's short side (about 1/420,
- * times 0.9), so text and buttons have the same size in portrait and landscape and on phones as on handhelds. The
- * phone's own font size setting is not applied, as in Hearth. Also sets [LocalCompact] (narrower than 640 units).
+ * Sizes the interface. The reference is a Retroid Pocket G2 (short side 480 dp): there, and on anything with a longer
+ * short side, everything stays at Android's normal size. A screen with a shorter short side (a phone) gets smaller in
+ * proportion, so the layout keeps the same room as on the G2. Never larger than Android's own size. The phone's font
+ * size setting is not applied, as in Hearth, so text keeps its place in the layout.
+ *
+ * Also sets [LocalCompact], the upright-phone layout: only when the screen is taller than wide, or very narrow. A
+ * handheld held sideways keeps the full layout whatever its shape (16:9, 4:3 or nearly square).
  * The on-screen controls are not inside this, so their saved sizes stay as they are.
  */
+const val REFERENCE_SHORT_DP = 480f
+
 @Composable
 fun HearthScale(content: @Composable () -> Unit) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -222,9 +228,9 @@ fun HearthScale(content: @Composable () -> Unit) {
         val widthPx = constraints.maxWidth.toFloat()
         val heightPx = constraints.maxHeight.toFloat()
         val shortDp = minOf(widthPx, heightPx) / base.density
-        val ratio = (shortDp / 420f).coerceIn(0.9f, 1.7f)
-        val pxPerUnit = base.density * ratio * 0.9f
-        val compact = widthPx / pxPerUnit < 640f
+        val factor = (shortDp / REFERENCE_SHORT_DP).coerceIn(0.75f, 1f)
+        val pxPerUnit = base.density * factor
+        val compact = heightPx > widthPx || widthPx / pxPerUnit < 420f
         CompositionLocalProvider(
             androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(pxPerUnit, 1f),
             LocalCompact provides compact,
