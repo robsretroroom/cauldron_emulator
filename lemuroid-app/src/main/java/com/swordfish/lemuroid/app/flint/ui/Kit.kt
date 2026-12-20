@@ -238,7 +238,7 @@ fun setupPanelWidth(): Dp = minOf(SETUP_PANEL, LocalScreenSize.current.width * 0
 /** Screens to simulate for testing (Settings, System): name and size in units. Index 0 is the real screen. */
 val SIM_SCREENS: List<Pair<String, Pair<Float, Float>?>> =
     listOf(
-        "Auto" to null,
+        "Real screen" to null,
         "16:9 (830 × 467)" to (830f to 467f),
         "4:3 (623 × 467)" to (623f to 467f),
         "Classic (536 × 467)" to (536f to 467f),

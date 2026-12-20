@@ -808,8 +808,8 @@ private fun SystemPage(st: FlintState) {
         val mode = FlintPrefs.controllerMode(ctx)
         val pad = com.swordfish.lemuroid.app.flint.Controller
         SettingRow(
-            "This screen",
-            "${scr.width.value.toInt()} × ${scr.height.value.toInt()} units, " +
+            "Screen",
+            "${scr.width.value.toInt()} x ${scr.height.value.toInt()} units, " +
                 (if (LocalCompact.current) "compact" else "wide") + " layout" + (if (upright()) ", upright" else "") + " · " +
                 when {
                     mode == 1 -> "controller set to On"
@@ -820,7 +820,7 @@ private fun SystemPage(st: FlintState) {
         ) {}
         // for testing every layout on one device: draws the app in a box of that many units
         val sim = FlintPrefs.simScreen(ctx)
-        SettingRow("Simulate screen", "For testing layouts. The game picture and on-screen controls are not simulated", SIM_SCREENS.getOrNull(sim)?.first ?: "Auto") {
+        SettingRow("Simulate screen", "For testing layouts. The game picture and on-screen controls are not simulated", SIM_SCREENS.getOrNull(sim)?.first ?: "Real screen") {
             st.dialog =
                 Dlg.Pick("Simulate screen", SIM_SCREENS.map { it.first }, sim) { i ->
                     FlintPrefs.setSimScreen(ctx, i)
@@ -911,7 +911,7 @@ private val entries =
         Entry("About Cauldron", "System", SettingsPage.SYSTEM),
         Entry("Show the tour", "System", SettingsPage.SYSTEM),
         Entry("Simulate screen", "System", SettingsPage.SYSTEM),
-        Entry("This screen", "System", SettingsPage.SYSTEM),
+        Entry("Screen", "System", SettingsPage.SYSTEM),
         Entry("Controller", "Controls", SettingsPage.CONTROLS),
         Entry("Run the setup again", "System", SettingsPage.SYSTEM),
     )
