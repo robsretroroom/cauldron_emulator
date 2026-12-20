@@ -62,7 +62,18 @@ With Hearth installed, Hearth can install and update Cauldron for you. Coming fr
 
 ## BIOS files
 
-Some systems need BIOS files (PlayStation, Mega-CD, Saturn, Dreamcast, Nintendo DS and others). Copy them into `Roms/bios` inside your games folder and scan again. Cauldron recognises the files it knows and lists them under Settings, Playing, Cores and BIOS.
+A few systems need BIOS files from the original console. Copy them into `Roms/bios` inside your games folder and look for games again (Settings, Library). Cauldron recognises each file by its content and lists the ones it found under Settings, Playing, Cores and BIOS. Cauldron contains no BIOS files.
+
+| System | Files | Needed? |
+| --- | --- | --- |
+| Sega Mega-CD / Sega CD | `bios_CD_U.bin` (USA), `bios_CD_E.bin` (Europe), `bios_CD_J.bin` (Japan) | Yes, the one for the game's region |
+| Sega Saturn | `mpr-17933.bin` (USA and Europe), `sega_101.bin` (Japan) | Yes, the one for the game's region |
+| Atari Lynx | `lynxboot.img` | Yes |
+| PlayStation | `scph5501.bin`, `scph1001.bin`, `scph7001.bin` or `scph101.bin` | No, but games are more compatible with one |
+| Nintendo DS | `bios7.bin`, `bios9.bin`, `firmware.bin` | No |
+| Dreamcast and all other systems | none | No |
+
+When a game's file name has no region in brackets, like `(USA)`, Cauldron asks for every regional file of that system.
 
 ## Privacy and permissions
 

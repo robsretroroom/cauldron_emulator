@@ -1,0 +1,9 @@
+# Opens a pull request when one of the GitHub Actions in the build workflow has a new version.
+# Only the workflow, not the app's libraries.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    labels: [dependencies]
