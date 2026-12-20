@@ -239,10 +239,10 @@ fun setupPanelWidth(): Dp = minOf(SETUP_PANEL, LocalScreenSize.current.width * 0
 val SIM_SCREENS: List<Pair<String, Pair<Float, Float>?>> =
     listOf(
         "Real screen" to null,
-        "16:9 (830 × 467)" to (830f to 467f),
-        "4:3 (623 × 467)" to (623f to 467f),
-        "Classic (536 × 467)" to (536f to 467f),
-        "Phone upright (467 × 1012)" to (467f to 1012f),
+        "16:9 handheld, 830 x 467" to (830f to 467f),
+        "4:3 handheld, 623 x 467" to (623f to 467f),
+        "Retroid Classic, 536 x 467" to (536f to 467f),
+        "Phone upright, 467 x 1012" to (467f to 1012f),
     )
 
 /** Set by the game menu from its launch extras (it runs in its own process), so it follows the same simulation and controller setting. */
