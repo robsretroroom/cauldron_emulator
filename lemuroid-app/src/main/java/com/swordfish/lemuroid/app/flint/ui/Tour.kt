@@ -82,8 +82,8 @@ fun pauseButtons(ctx: android.content.Context): String {
         val d: InputDevice = InputDevice.getDevice(id) ?: continue
         if ((d.sources and InputDevice.SOURCE_GAMEPAD) != InputDevice.SOURCE_GAMEPAD) continue
         pads++
-        val has: BooleanArray = d.hasKeys(KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR)
-        if (has.all { b -> b }) sticks = true
+        val has: BooleanArray? = d.hasKeys(KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR)
+        if (has != null && has.all { b -> b }) sticks = true
     }
     if (pads == 0) return "the menu button on the screen"
     return if (sticks) "[L3] + [R3]" else "[Select] + [Start]"
