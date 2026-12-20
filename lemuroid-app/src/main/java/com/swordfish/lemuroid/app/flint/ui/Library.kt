@@ -236,6 +236,8 @@ fun LibraryScreen(st: FlintState) {
             if (!compact) HButton({ st.open(Screen.Search) }, icon = FlintIcons.search)
         },
         bar = {
+          androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val wideBar = maxWidth >= 760.dp
             Row(
                 Modifier.fillMaxWidth().height(if (compact) 76.dp else 64.dp).padding(horizontal = sidePad()),
                 verticalAlignment = Alignment.CenterVertically,
@@ -246,13 +248,15 @@ fun LibraryScreen(st: FlintState) {
                     Spacer(Modifier.weight(1f))
                     HButton({ st.dialog = Dlg.StartMenu }, icon = FlintIcons.more, label = "Menu")
                 } else {
-                    if (alphabetical && games.isNotEmpty()) HintItems(listOf("L2" to "", "R2" to "Jump to a letter"))
+                    // on a narrow screen (4:3, Retroid Classic) only the four button hints fit: the letter-jump hint is left out
+                    if (alphabetical && games.isNotEmpty() && wideBar) HintItems(listOf("L2" to "", "R2" to "Jump to a letter"))
                     Spacer(Modifier.weight(1f))
                     val a = if (showcase && FlintPrefs.gamePageFirst(ctx)) "Open" else "Play"
                     Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to a, "X" to "Game", "Y" to "Favorite")) }
                     HintItems(listOf("Start" to "Menu"))
                 }
             }
+          }
         },
     ) {
         Column(Modifier.fillMaxSize()) {
