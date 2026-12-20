@@ -2,7 +2,6 @@ package com.swordfish.lemuroid.app.flint.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.runtime.Composable
@@ -12,7 +11,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.app.flint.FlintPrefs
 import com.swordfish.lemuroid.app.flint.FlintState
 import com.swordfish.lemuroid.app.flint.Meta
@@ -46,10 +44,13 @@ fun FlintApp(st: FlintState) {
             owner.lifecycle.addObserver(obs)
             onDispose { owner.lifecycle.removeObserver(obs) }
         }
-        BoxWithConstraints(Modifier.fillMaxSize().background(p.bg).displayCutoutPadding()) {
-            val compact = maxWidth < 600.dp
+        Box(Modifier.fillMaxSize().background(p.bg).displayCutoutPadding()) {
+          HearthScale {
+            // a turned phone lays the screen out again: forget where the tour's parts were before (they are set again while drawing)
+            val compactNow = LocalCompact.current
+            remember(compactNow) { TourTargets.map.clear() }
             val back: (() -> Unit)? = if (st.canGoBack()) ({ st.back(); Unit }) else null
-            CompositionLocalProvider(LocalCompact provides compact, LocalBack provides back) {
+            CompositionLocalProvider(LocalBack provides back) {
                 Box(Modifier.fillMaxSize()) {
                     when (val s = st.current) {
                         Screen.Library -> LibraryScreen(st)
@@ -77,6 +78,7 @@ fun FlintApp(st: FlintState) {
                 if (st.setupAnimation) SetupAnimation { st.setupAnimation = false }
                 if (st.splash && !st.setupAnimation) LaunchSplash { st.splash = false }
             }
+          }
         }
     }
 }

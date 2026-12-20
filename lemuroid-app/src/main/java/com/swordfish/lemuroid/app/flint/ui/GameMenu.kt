@@ -7,7 +7,6 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -100,15 +99,17 @@ fun FlintGameMenu(
                 else -> {}
             }
         }
-        BoxWithConstraints(Modifier.fillMaxSize().displayCutoutPadding()) {
-            val compact = maxWidth < 600.dp
-            CompositionLocalProvider(LocalCompact provides compact, LocalBack provides { if (!nav.back()) onClose() }) {
+        Box(Modifier.fillMaxSize().displayCutoutPadding()) {
+          HearthScale {
+            val compact = LocalCompact.current
+            CompositionLocalProvider(LocalBack provides { if (!nav.back()) onClose() }) {
                 when (nav.page) {
                     "settings" -> SidePanel(compact) { SettingsPanel(req, nav, onResult) }
                     "disk" -> SidePanel(compact) { DiskPanel(req, onResult) }
                     else -> HomePage(req, nav, loadStates, onResult, onClose, onDeleteSlot)
                 }
             }
+          }
         }
         ctx.hashCode()
     }

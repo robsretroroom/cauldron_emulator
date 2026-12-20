@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -151,17 +152,21 @@ fun TourOverlay(
             }
         }
         // the card: under the first outlined part when it fits, otherwise above it; in the middle without one
-        val cardW = if (compact) maxWidth - 32.dp else 380.dp
+        val cardW = if (compact) maxWidth - 32.dp else minOf(380.dp, maxWidth - 32.dp)
         val cardWPx = with(density) { cardW.toPx() }
+        val edge = with(density) { 16.dp.toPx() }
         val gap = with(density) { 20.dp.toPx() }
         val anchor = targets.firstOrNull()
         val x =
-            if (anchor == null) (wPx - cardWPx) / 2 else (anchor.left).coerceIn(with(density) { 16.dp.toPx() }, wPx - cardWPx - with(density) { 16.dp.toPx() })
+            // max before min: on a narrow screen the card fills the width and the range is empty (or, by rounding, below zero)
+            if (anchor == null) (wPx - cardWPx) / 2 else anchor.left.coerceAtMost(wPx - cardWPx - edge).coerceAtLeast(edge)
         val y =
             when {
                 anchor == null -> (hPx - cardH) / 2
                 anchor.bottom + gap + cardH < hPx - 8 -> anchor.bottom + gap
-                else -> (anchor.top - gap - cardH).coerceAtLeast(8f)
+                anchor.top - gap - cardH >= 8 -> anchor.top - gap - cardH
+                // fits neither under nor over the part (a phone held upright): at the bottom of the screen
+                else -> (hPx - cardH - with(density) { 16.dp.toPx() }).coerceAtLeast(8f)
             }
         Box(
             Modifier.offset { IntOffset(x.toInt(), y.toInt()) }.width(cardW)
@@ -332,10 +337,17 @@ fun DemoLibrary() {
             }
         },
         bar = {
-            Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to "Play", "X" to "Game", "Y" to "Favorite")) }
-                HintItems(listOf("Start" to "Menu"))
+            // like the real library: on a phone held upright no button hints, only Search and Menu (here just for show)
+            Row(Modifier.fillMaxWidth().height(if (compact) 76.dp else 64.dp).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically) {
+                if (compact) {
+                    HButton({}, icon = FlintIcons.search, label = "Search")
+                    Spacer(Modifier.weight(1f))
+                    HButton({}, icon = FlintIcons.more, label = "Menu")
+                } else {
+                    Spacer(Modifier.weight(1f))
+                    Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to "Play", "X" to "Game", "Y" to "Favorite")) }
+                    HintItems(listOf("Start" to "Menu"))
+                }
             }
         },
     ) {
@@ -374,20 +386,29 @@ fun TipBar(
 ) {
     val p = LocalPal.current
     val compact = LocalCompact.current
-    Box(Modifier.fillMaxSize().padding(bottom = 76.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
-        Row(
-            Modifier.then(if (compact) Modifier.fillMaxWidth() else Modifier.width(600.dp))
-                .lift(12.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(p.surface)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Column(Modifier.weight(1f)) {
+    Box(Modifier.fillMaxSize().padding(bottom = if (compact) 16.dp else 76.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
+        val card = Modifier.widthIn(max = 600.dp).fillMaxWidth()
+            .lift(12.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(p.surface)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+        if (compact) {
+            // a narrow phone: the text gets the whole width, the buttons go underneath
+            Column(card, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Label(title, size = 16, weight = FontWeight.SemiBold, maxLines = 2)
-                SubLabel(body, size = 14, maxLines = 3)
+                SubLabel(body, size = 14, maxLines = 4)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                    HButton(onLater, label = "Later")
+                    HButton(onAction, label = action, kind = BtnKind.Primary)
+                }
             }
-            HButton(onLater, label = "Later")
-            HButton(onAction, label = action, kind = BtnKind.Primary)
+        } else {
+            Row(card, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Label(title, size = 16, weight = FontWeight.SemiBold, maxLines = 2)
+                    SubLabel(body, size = 14, maxLines = 3)
+                }
+                HButton(onLater, label = "Later")
+                HButton(onAction, label = action, kind = BtnKind.Primary)
+            }
         }
     }
 }

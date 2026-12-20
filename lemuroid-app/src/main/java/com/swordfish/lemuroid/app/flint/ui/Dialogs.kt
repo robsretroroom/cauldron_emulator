@@ -78,9 +78,10 @@ fun DialogHost(st: FlintState) {
         ) { st.dialog = null },
         contentAlignment = Alignment.Center,
     ) {
+        // never taller than the screen: what doesn't fit scrolls (by finger, and with the controller as the focus moves)
         Column(
             Modifier
-                .padding(24.dp)
+                .padding(if (LocalCompact.current) 12.dp else 24.dp)
                 .widthIn(max = if (d is Dlg.Covers) 760.dp else 520.dp)
                 .lift(12.dp, RoundedCornerShape(24.dp))
                 .clip(RoundedCornerShape(24.dp))
@@ -88,7 +89,8 @@ fun DialogHost(st: FlintState) {
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .holdFocus(d)
                 .focusGroup()
-                .padding(22.dp),
+                .verticalScroll(androidx.compose.foundation.rememberScrollState())
+                .padding(if (LocalCompact.current) 18.dp else 22.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (d) {

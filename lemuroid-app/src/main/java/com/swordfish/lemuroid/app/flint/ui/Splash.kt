@@ -134,7 +134,7 @@ fun SetupAnimation(onDone: () -> Unit) {
     val fade = 1f - seg(t, 4.6f, 5.2f)
     val word = seg(t, 1.8f, 2.4f)
     BoxWithConstraints(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { detectTapGestures { onDone() } }) {
-        val compact = maxWidth < 600.dp
+        val compact = LocalCompact.current
         // where the Done step leaves the pot: the middle of the setup's side panel
         val startX: Dp = if (compact) maxWidth / 2 else SETUP_PANEL / 2
         val startY: Dp = if (compact) 120.dp else maxHeight / 2 - 15.dp

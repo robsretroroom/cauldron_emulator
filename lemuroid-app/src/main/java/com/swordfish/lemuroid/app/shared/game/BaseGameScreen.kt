@@ -47,7 +47,7 @@ fun BaseGameScreen(
                 }
             }
         com.swordfish.lemuroid.app.flint.ui.FlintTheme(hearth = true) {
-            com.swordfish.lemuroid.app.flint.ui.StartingScreen(shown, message, fromHearth = false, showBar = true)
+            com.swordfish.lemuroid.app.flint.ui.HearthScale { com.swordfish.lemuroid.app.flint.ui.StartingScreen(shown, message, fromHearth = false, showBar = true) }
         }
     }
 }

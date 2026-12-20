@@ -209,6 +209,29 @@ fun FlintTheme(
     }
 }
 
+/**
+ * Sizes the interface the way Hearth does: one layout unit is a fixed share of the screen's short side (about 1/420,
+ * times 0.9), so text and buttons have the same size in portrait and landscape and on phones as on handhelds. The
+ * phone's own font size setting is not applied, as in Hearth. Also sets [LocalCompact] (narrower than 640 units).
+ * The on-screen controls are not inside this, so their saved sizes stay as they are.
+ */
+@Composable
+fun HearthScale(content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val base = androidx.compose.ui.platform.LocalDensity.current
+        val widthPx = constraints.maxWidth.toFloat()
+        val heightPx = constraints.maxHeight.toFloat()
+        val shortDp = minOf(widthPx, heightPx) / base.density
+        val ratio = (shortDp / 420f).coerceIn(0.9f, 1.7f)
+        val pxPerUnit = base.density * ratio * 0.9f
+        val compact = widthPx / pxPerUnit < 640f
+        CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(pxPerUnit, 1f),
+            LocalCompact provides compact,
+        ) { content() }
+    }
+}
+
 private val tightStyle =
     TextStyle(
         platformStyle = PlatformTextStyle(includeFontPadding = false),

@@ -128,7 +128,8 @@ private fun SettingsHome(st: FlintState) {
             Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically) {
                 Label("Cauldron " + com.swordfish.lemuroid.BuildConfig.VERSION_NAME, size = 14, color = LocalPal.current.sub)
                 Spacer(Modifier.weight(1f))
-                HintItems(listOf("A" to "Open", "Y" to "Search settings", "B" to "Back"))
+                // a phone held upright has no room for the hints (and no controller, usually): only the version, as on the other screens
+                if (!LocalCompact.current) HintItems(listOf("A" to "Open", "Y" to "Search settings", "B" to "Back"))
             }
         },
     ) {

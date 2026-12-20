@@ -82,7 +82,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         if (hearthPath != null) com.swordfish.lemuroid.app.flint.FlintPrefs.p(applicationContext).edit().putString("cauldron_hearth_title", startTitle.value).commit()
         setContent {
             com.swordfish.lemuroid.app.flint.ui.FlintTheme(hearth = true) {
-                com.swordfish.lemuroid.app.flint.ui.StartingScreen(startTitle.value, null, fromHearth = hearthPath != null, showBar = true)
+                com.swordfish.lemuroid.app.flint.ui.HearthScale { com.swordfish.lemuroid.app.flint.ui.StartingScreen(startTitle.value, null, fromHearth = hearthPath != null, showBar = true) }
             }
         }
         if (savedInstanceState == null) {
