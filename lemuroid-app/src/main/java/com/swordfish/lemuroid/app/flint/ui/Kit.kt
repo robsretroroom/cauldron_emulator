@@ -617,7 +617,8 @@ fun Frame(
                 Label(title, Modifier.weight(1f), 24, weight = FontWeight.SemiBold)
             }
             trailing()
-            if (status && !compact) {
+            // the clock and battery on every screen held sideways (a narrow handheld too), not on a phone held upright
+            if (status && !upright()) {
                 Spacer(Modifier.width(16.dp))
                 StatusBar()
             }

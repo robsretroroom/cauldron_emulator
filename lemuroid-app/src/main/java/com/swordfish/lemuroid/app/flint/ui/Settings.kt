@@ -134,7 +134,8 @@ private fun SettingsHome(st: FlintState) {
         },
     ) {
         val compact = LocalCompact.current
-        val cols = if (compact) 2 else 3
+        // three tiles a row on any screen held sideways (two rows fit in 467 units), two on a phone held upright
+        val cols = if (upright()) 2 else 3
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = sidePad(), vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
