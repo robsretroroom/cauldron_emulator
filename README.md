@@ -54,6 +54,12 @@ Cores are downloaded when a system needs one. Cauldron runs on arm64 devices onl
 
 With Hearth installed, Hearth can install and update Cauldron for you. Coming from a build older than 0.0.3? Uninstall it once first; see the [changelog](CHANGELOG.md).
 
+## First steps
+
+1. Pick your games folder, or let Cauldron create Hearth's layout (`Hearth/Roms` with one folder per system).
+2. Settings, Library: add a free API key for SteamGridDB or TheGamesDB for covers, backgrounds and logos.
+3. Using Hearth? Settings, Hearth: connect the `Documents/Hearth` folder, so favorites, hidden games, theme and button layout are shared.
+
 ## BIOS files
 
 Some systems need BIOS files (PlayStation, Mega-CD, Saturn, Dreamcast, Nintendo DS and others). Copy them into `Roms/bios` inside your games folder and scan again. Cauldron recognises the files it knows and lists them under Settings, Playing, Cores and BIOS.
@@ -69,10 +75,13 @@ Some systems need BIOS files (PlayStation, Mega-CD, Saturn, Dreamcast, Nintendo 
 
 Cauldron is a fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) by Filippo Scognamiglio and its contributors, built on [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) and the [libretro](https://www.libretro.com/) cores. Thank you to everyone who made them.
 
+## Contributing
+
+Bug reports, compatibility reports and feature requests are welcome; please use the [issue templates](../../issues/new/choose). See [CONTRIBUTING.md](CONTRIBUTING.md) before sending code, and [SECURITY.md](SECURITY.md) for security problems.
+
 ## Build
 
 `./gradlew assembleFreeDynamicDebug` with JDK 17 and Android SDK 35.
-See [CONTRIBUTING.md](CONTRIBUTING.md) before sending changes, and [SECURITY.md](SECURITY.md) for security problems.
 
 ## License
 
