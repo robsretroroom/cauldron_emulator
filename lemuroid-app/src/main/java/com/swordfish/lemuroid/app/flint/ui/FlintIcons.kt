@@ -118,6 +118,9 @@ object FlintIcons {
     /** The first-time tour: a signpost. */
     val tour = icon("tour", "M12 3v18", "M12 5h6.5l2 2.25-2 2.25H12", "M12 11H5.5l-2 2.25 2 2.25H12", "M9 21h6")
 
+    /** Licences: a pair of scales. */
+    val licences = icon("licences", "M12 4v16", "M8 20h8", "M5 7h14", "M5 7l-2.5 6.5a2.8 2.8 0 0 0 5 0z", "M19 7l-2.5 6.5a2.8 2.8 0 0 0 5 0z")
+
     /** Background blur: a grid of soft dots. */
     val blur = icon("blur", "M6 6h.01M12 6h.01M18 6h.01", "M6 12h.01M12 12h.01M18 12h.01", "M6 18h.01M12 18h.01M18 18h.01", "M9 9h.01M15 9h.01M9 15h.01M15 15h.01")
 }

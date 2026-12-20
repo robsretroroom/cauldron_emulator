@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.5
+- Entering a SteamGridDB key gets the missing covers of all systems, with backgrounds, logos and wide pictures, by itself, also when the key is taken over from Hearth. A key that does not work is reported right away.
+- Get missing artwork and Get artwork after a scan also fetch the backgrounds, logos and wide pictures in Classic style, so Showcase is ready when you switch to it.
+- Settings, System, Licences: the notices and the full licence text in a popup, also without internet. It scrolls by touch or with the d-pad.
+- The notices name every library Cauldron contains and the game database, with their licences.
+- The Screen line in Settings, System rounds the size instead of cutting off the decimals, the same as Hearth.
+
 ## 0.0.4
 Phones and screens of every shape. **The new screen scaling is experimental:** if something looks wrong on your device, report it with the line from Settings, System, Screen.
 - Cauldron sizes its interface like Hearth (scale spec 1, shared with Hearth): the same size in portrait and landscape and on phones and handhelds, and the phone's font size setting no longer enlarges it. On the Retroid Pocket G2 it is about 3% larger than before, the same as Hearth.

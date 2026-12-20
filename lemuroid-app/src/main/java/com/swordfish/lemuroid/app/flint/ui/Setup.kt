@@ -77,7 +77,7 @@ fun SetupScreen(st: FlintState) {
         // the setup animation picks up the stone where the Done step leaves it, then fades into the library
         if (firstTime && FlintPrefs.animations(ctx)) st.setupAnimation = true
         st.replace(Screen.Library)
-        if (FlintPrefs.autoScrape(ctx)) st.scrape(quiet = true)
+        st.setupFinished()
     }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalBack provides back) {
@@ -233,7 +233,7 @@ private fun Artwork(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (shared != null) {
             SettingRow("Use Hearth's keys and order", "Found in Hearth's settings", focusRequester = fr, trailing = { Pill("Found", true) }) {
-                val n = HearthLink.importInto(ctx, shared)
+                val n = st.takeOverKeys(shared)
                 st.say("Took over $n key" + (if (n == 1) "" else "s") + " from Hearth")
                 changed()
             }
@@ -260,7 +260,7 @@ private fun Artwork(
             ) {
                 st.dialog =
                     Dlg.Text(s.name + " key", FlintPrefs.key(ctx, s.name)) {
-                        FlintPrefs.setKey(ctx, s.name, it)
+                        st.saveKey(s.name, it)
                         changed()
                     }
             }

@@ -17,6 +17,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -31,6 +34,7 @@ import com.swordfish.lemuroid.app.flint.ui.HearthKeyboard
 import com.swordfish.lemuroid.app.flint.ui.HintItems
 import com.swordfish.lemuroid.app.flint.ui.hearthPalette
 import com.swordfish.lemuroid.app.flint.ui.Label
+import com.swordfish.lemuroid.app.flint.ui.LicencesPopup
 import com.swordfish.lemuroid.app.flint.ui.LocalPal
 import com.swordfish.lemuroid.app.flint.ui.PadEditor
 import com.swordfish.lemuroid.app.flint.ui.SearchField
@@ -55,6 +59,7 @@ import org.robolectric.annotation.GraphicsMode
  * Draws Cauldron's building blocks at a handheld's size (960 by 540 dp) and saves each as a picture in build/screens,
  * so a build can be checked by eye before it goes out: focus rings, spacing, switches that change, the pad and its editor.
  */
+@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-mdpi", application = android.app.Application::class)
@@ -118,6 +123,19 @@ class ScreensTest {
             }
         }
         shot("03_search_keyboard")
+    }
+
+    @Test fun licences() {
+        screen { LicencesPopup {} }
+        // the text is read from the app's files in the background
+        rule.waitUntil(5000) { rule.onAllNodesWithText("Notices").fetchSemanticsNodes().isNotEmpty() }
+        rule.mainClock.advanceTimeBy(600)
+        shot("08_licences_top")
+        // the buttons alone must reach the very last paragraph
+        rule.onRoot().performKeyInput { repeat(1200) { pressKey(androidx.compose.ui.input.key.Key.DirectionDown) } }
+        rule.waitForIdle()
+        rule.onNodeWithText("why-not-lgpl.html", substring = true).assertExists()
+        shot("08_licences_end")
     }
 
     @Test fun marks() {

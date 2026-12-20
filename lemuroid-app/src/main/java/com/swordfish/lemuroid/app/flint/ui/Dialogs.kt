@@ -71,6 +71,10 @@ fun DialogHost(st: FlintState) {
         GameSheetHost(st, d.game)
         return
     }
+    if (d == Dlg.Licences) {
+        LicencesPopup { st.dialog = null }
+        return
+    }
     Box(
         Modifier.fillMaxSize().background(Color(0x99000000)).clickable(
             interactionSource = remember { MutableInteractionSource() },
@@ -95,7 +99,7 @@ fun DialogHost(st: FlintState) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (d) {
-                is Dlg.Options -> {}
+                is Dlg.Options, Dlg.Licences -> {}
                 is Dlg.Covers -> CoversDialog(st, d.game)
                 is Dlg.Text -> TextDialog(st, d)
                 is Dlg.Pick -> PickDialog(st, d)

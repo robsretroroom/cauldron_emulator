@@ -56,6 +56,16 @@ object Scrapers {
     object SteamGridDb : Scraper {
         override val name = "SteamGridDB"
         override fun needsKey() = true
+
+        /** Tries [key] with one search. Returns null when it works, else what to tell the player. */
+        fun check(key: String): String? =
+            try {
+                Net.get("https://www.steamgriddb.com/api/v2/search/autocomplete/mario", mapOf("Authorization" to "Bearer $key"))
+                null
+            } catch (e: Exception) { // also a key with characters that can't be sent
+                if (e.message == "HTTP 401" || e.message == "HTTP 403") "SteamGridDB did not accept this key" else "Key saved, but SteamGridDB could not be reached"
+            }
+
         override fun search(title: String, ratio: String, key: String): List<CoverCandidate> {
             if (key.isBlank()) throw IOException("No API key")
             val h = mapOf("Authorization" to "Bearer $key")

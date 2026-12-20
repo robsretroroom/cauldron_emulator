@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,7 +57,9 @@ import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.input.InputKey
 import com.swordfish.lemuroid.app.shared.input.lemuroiddevice.getLemuroidInputDevice
 import com.swordfish.lemuroid.app.shared.input.ShortcutBindingUpdater
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /** Settings pages. HOME shows six tiles; each tile opens a page. B goes back one level. */
 object SettingsPage {
@@ -221,7 +224,7 @@ private fun LibraryPage(st: FlintState) {
         if (st.scraping()) {
             SettingRow("Stop getting artwork", st.activity, icon = FlintIcons.stop) { st.stopScrape() }
         } else {
-            SettingRow("Get missing artwork", "Covers and details for games that have none", icon = FlintIcons.art) { st.scrape() }
+            SettingRow("Get missing artwork", "Covers, backgrounds, logos and details for games that have none", icon = FlintIcons.art) { st.scrape() }
         }
         val order = FlintPrefs.scraperOrder(ctx)
         SettingRow("Preferred source", "Covers come from here first", order.first(), icon = FlintIcons.order) {
@@ -249,13 +252,13 @@ private fun LibraryPage(st: FlintState) {
             val set = FlintPrefs.key(ctx, s.name).isNotBlank()
             SettingRow(s.name + " key", keyHelp(s.name), icon = FlintIcons.key, trailing = { Pill(if (set) "Set" else "Not set", set) }) {
                 st.dialog =
-                    Dlg.Text(s.name + " key", FlintPrefs.key(ctx, s.name), keyHelp(s.name)) {
-                        FlintPrefs.setKey(ctx, s.name, it)
+                    Dlg.Text(s.name + " key", FlintPrefs.key(ctx, s.name), keyHelp(s.name) + (if (s === Scrapers.SteamGridDb) ". Once it is saved, Cauldron gets the missing covers, backgrounds and logos of all systems" else "")) {
+                        st.saveKey(s.name, it)
                         changed()
                     }
             }
         }
-        ToggleRow("Get artwork after a scan", "New games get a cover and details by themselves", FlintPrefs.autoScrape(ctx)) {
+        ToggleRow("Get artwork after a scan", "New games get covers, backgrounds, logos and details by themselves", FlintPrefs.autoScrape(ctx)) {
             FlintPrefs.setAutoScrape(ctx, it)
             changed()
         }
@@ -798,6 +801,19 @@ private fun SystemPage(st: FlintState) {
                         "Source code: github.com/" + com.swordfish.lemuroid.app.flint.Updates.REPO,
                 )
         }
+        // closing the popup puts the focus back on this row
+        val licences = remember { FocusRequester() }
+        val wasOpen = remember { booleanArrayOf(false) }
+        LaunchedEffect(st.dialog) {
+            if (st.dialog == Dlg.Licences) {
+                wasOpen[0] = true
+            } else if (wasOpen[0]) {
+                wasOpen[0] = false
+                delay(80)
+                runCatching { licences.requestFocus() }
+            }
+        }
+        SettingRow("Licences", "The full licence text and notices", icon = FlintIcons.licences, focusRequester = licences) { st.dialog = Dlg.Licences }
         SettingRow("Show the tour", "The short tour from after the setup: systems, games, playing", icon = FlintIcons.tour) {
             st.replace(Screen.Library)
             st.tour = 0
@@ -809,7 +825,7 @@ private fun SystemPage(st: FlintState) {
         val pad = com.swordfish.lemuroid.app.flint.Controller
         SettingRow(
             "Screen",
-            "${scr.width.value.toInt()} x ${scr.height.value.toInt()} units, " +
+            "${scr.width.value.roundToInt()} x ${scr.height.value.roundToInt()} units, " +
                 (if (LocalCompact.current) "compact" else "wide") + " layout" + (if (upright()) ", upright" else "") + " · " +
                 when {
                     mode == 1 -> "controller set to On"
@@ -909,6 +925,7 @@ private val entries =
         Entry("Back up", "System", SettingsPage.SYSTEM),
         Entry("Restore", "System", SettingsPage.SYSTEM),
         Entry("About Cauldron", "System", SettingsPage.SYSTEM),
+        Entry("Licences", "System", SettingsPage.SYSTEM),
         Entry("Show the tour", "System", SettingsPage.SYSTEM),
         Entry("Simulate screen", "System", SettingsPage.SYSTEM),
         Entry("Screen", "System", SettingsPage.SYSTEM),

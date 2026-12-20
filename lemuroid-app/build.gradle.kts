@@ -11,8 +11,8 @@ plugins {
 android {
     defaultConfig {
         // Flint keeps its own version numbers. The cores version lives in CoreUpdaterImpl.
-        versionCode = 4
-        versionName = System.getenv("VERSION_NAME") ?: "0.0.4"
+        versionCode = 5
+        versionName = System.getenv("VERSION_NAME") ?: "0.0.5"
         applicationId = "app.hearth.cauldron"
         // Flint targets arm64 phones and handhelds only.
         ndk {
@@ -134,6 +134,33 @@ android {
             it.systemProperty("roborazzi.test.record", "true")
             it.maxHeapSize = "2g"
         }
+    }
+}
+
+// The licences and the notices go into the app from the repository's own files, for Settings, System, Licences.
+abstract class CopyLicences : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val texts: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val assets: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val dir = assets.get().asFile.resolve("licences")
+        dir.mkdirs()
+        texts.files.forEach { it.copyTo(dir.resolve(it.name), overwrite = true) }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val copy =
+            tasks.register<CopyLicences>("copy${variant.name.replaceFirstChar { it.uppercase() }}Licences") {
+                texts.from(rootProject.file("COPYING"), rootProject.file("NOTICE.md"), rootProject.file("licences/Apache-2.0.txt"), rootProject.file("licences/MIT.txt"))
+            }
+        variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyLicences::assets)
     }
 }
 

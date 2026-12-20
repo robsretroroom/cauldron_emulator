@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 sealed class Screen {
@@ -51,6 +52,9 @@ sealed class Dlg {
     data class Info(val title: String, val body: String) : Dlg()
 
     data object StartMenu : Dlg()
+
+    /** The notices and the full licence text (Settings, System). */
+    data object Licences : Dlg()
 
     data class Resume(val game: Game, val savedAt: Long) : Dlg()
 }
@@ -100,7 +104,7 @@ class FlintState(
                             "Hearth only saves the API keys in a backup when Include API keys is on. In Hearth, turn on Include API keys in the Back up section of Settings, tap Back up now, then pick that new file here.",
                         )
                 else -> {
-                    val n = HearthLink.importInto(context, shared)
+                    val n = takeOverKeys(shared)
                     say("Took over $n key" + (if (n == 1) "" else "s") + " from Hearth")
                 }
             }
@@ -205,12 +209,16 @@ class FlintState(
 
     fun scraping() = scrapeJob?.isActive == true
 
-    /** Scrapes covers and details for [list] (all games when null) in the background. */
+    /**
+     * Scrapes covers, details and the Showcase pictures (background, logo, wide capsule) for [list] (all games when null)
+     * in the background. As in Hearth, the pictures come in Classic style too, so Showcase is ready when it is switched on.
+     */
     fun scrape(
         list: List<Game>? = null,
         replace: Boolean = FlintPrefs.replaceExisting(context),
         quiet: Boolean = false,
         onlyShowcase: Boolean = false,
+        details: Boolean = true,
     ) {
         if (scraping()) return
         if (Meta.usableScrapers(context).isEmpty()) {
@@ -221,18 +229,88 @@ class FlintState(
             if (!quiet) say("Pictures for Showcase come from SteamGridDB first. Add its key under Settings, Library")
             return
         }
-        // Showcase needs hero, logo and wide capsule too, so they are fetched with the rest while it is the library style
-        val art = onlyShowcase || FlintPrefs.libraryStyle(context) == 1
         scrapeJob =
             scope.launch {
                 val games = list ?: db.gameDao().flintAll()
                 val n =
-                    Meta.scrapeAll(context, db, games, replace, art = art, covers = !onlyShowcase, details = !onlyShowcase) { i, total ->
+                    Meta.scrapeAll(context, db, games, replace, art = true, covers = !onlyShowcase, details = details && !onlyShowcase) { i, total ->
                         activity = (if (onlyShowcase) "Showcase pictures " else "Artwork ") + "$i of $total"
                     }
                 activity = null
                 detailsVersion++
                 if (!quiet || n > 0) say(if (n == 0) "Nothing new found" else "Updated $n game" + if (n == 1) "" else "s")
+            }
+    }
+
+    /** Saves a source's key. A new SteamGridDB key gets the missing covers and Showcase pictures of every system right away. */
+    fun saveKey(
+        source: String,
+        key: String,
+    ) = watchCoverKey { FlintPrefs.setKey(context, source, key) }
+
+    /** Copies Hearth's keys and source order. Returns how many keys were taken over. A new SteamGridDB key counts as entered here. */
+    fun takeOverKeys(shared: Map<String, String>): Int = watchCoverKey { HearthLink.importInto(context, shared) }
+
+    private fun <T> watchCoverKey(change: () -> T): T {
+        val name = Scrapers.SteamGridDb.name
+        val before = FlintPrefs.key(context, name)
+        val result = change()
+        val now = FlintPrefs.key(context, name)
+        if (now.isNotBlank() && now != before) getMissingCovers()
+        return result
+    }
+
+    private var keyJob: Job? = null
+
+    /** A key was entered during the first setup: the covers follow once the setup is done. */
+    private var coversAfterSetup = false
+
+    /** Called when the setup closes. */
+    fun setupFinished() {
+        if (FlintPrefs.autoScrape(context)) scrape(quiet = true)
+        // waits for the line above, then adds what it left out
+        if (coversAfterSetup) getMissingCovers()
+        coversAfterSetup = false
+    }
+
+    /**
+     * Gets the covers and the Showcase pictures (background, logo, wide capsule) that games of any system have none of,
+     * after checking the new SteamGridDB key.
+     * What is there stays, also with Replace existing on. Waits for a running scan or artwork job first.
+     */
+    private fun getMissingCovers() {
+        keyJob?.cancel()
+        keyJob =
+            scope.launch {
+                val source = Scrapers.SteamGridDb
+                val error = kotlinx.coroutines.withContext(Dispatchers.IO) { source.check(FlintPrefs.key(context, source.name)) }
+                if (error != null) {
+                    say(error)
+                    return@launch
+                }
+                if (!FlintPrefs.setupDone(context)) {
+                    coversAfterSetup = true
+                    return@launch
+                }
+                if (source !in Meta.chain(context)) {
+                    say("Key saved. Make SteamGridDB the preferred source to get covers from it")
+                    return@launch
+                }
+                com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor(context).isDirectoryScanInProgress().first { !it }
+                // "Get artwork after a scan" starts at the same moment and goes first, since it also gets the details
+                delay(500)
+                while (scraping()) scrapeJob?.join()
+                val games = db.gameDao().flintAll()
+                val missing =
+                    kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        games.filter { g -> g.customCoverUri == null || Meta.art(context, g).let { it.hero == null && !it.picked } }
+                    }
+                if (missing.isEmpty()) {
+                    say("Key saved. No artwork is missing")
+                    return@launch
+                }
+                say("Key saved. Getting missing artwork")
+                scrape(missing, replace = false, details = false)
             }
     }
 
@@ -369,7 +447,7 @@ class FlintState(
                     }
             }
             if (look.keys.isNotEmpty() && Scrapers.all.filter { it.needsKey() }.all { FlintPrefs.key(context, it.name).isBlank() }) {
-                HearthLink.importInto(context, look.keys)
+                takeOverKeys(look.keys)
             }
             if (announce) say("Took over Hearth's settings" + if (marked > 0) ", $marked favorites" else "")
         }
@@ -387,7 +465,7 @@ class FlintState(
                 shared.keys.none { it in Scrapers.all.map { s -> s.name } } ->
                     dialog = Dlg.Info("No keys in this backup", "Hearth only saves the API keys in a backup when Include API keys is on. Turn it on in Hearth, back up again, then try here.")
                 else -> {
-                    val n = HearthLink.importInto(context, shared)
+                    val n = takeOverKeys(shared)
                     say("Took over $n key" + (if (n == 1) "" else "s") + " from Hearth")
                 }
             }
@@ -425,6 +503,7 @@ class FlintState(
     }
 
     fun stopScrape() {
+        keyJob?.cancel()
         scrapeJob?.cancel()
         activity = null
     }
