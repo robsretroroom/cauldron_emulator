@@ -36,8 +36,18 @@ fun BaseGameScreen(
     } else {
         // Cauldron: the same Starting screen as when Hearth hands a game over, with a bar while the core and game load
         val message = if (gameState is GameViewModelRetroGameView.GameState.Loading) gameState.message.ifBlank { null } else null
-        com.swordfish.lemuroid.app.flint.ui.FlintTheme {
-            com.swordfish.lemuroid.app.flint.ui.StartingScreen(title, message, fromHearth = false, showBar = true)
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        // started by Hearth: keep the title Hearth showed, so the words don't change between the two screens
+        val shown =
+            androidx.compose.runtime.remember {
+                if (com.swordfish.lemuroid.app.flint.FlintPrefs.fromHearth(ctx)) {
+                    com.swordfish.lemuroid.app.flint.FlintPrefs.p(ctx).getString("cauldron_hearth_title", null)?.ifBlank { null } ?: title
+                } else {
+                    title
+                }
+            }
+        com.swordfish.lemuroid.app.flint.ui.FlintTheme(hearth = true) {
+            com.swordfish.lemuroid.app.flint.ui.StartingScreen(shown, message, fromHearth = false, showBar = true)
         }
     }
 }

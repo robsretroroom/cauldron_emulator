@@ -6,7 +6,10 @@ import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import org.json.JSONObject
 import java.io.File
 
@@ -120,26 +123,60 @@ object Meta {
 
     fun coversDir(ctx: Context) = File(ctx.filesDir, "flint_covers").apply { mkdirs() }
 
-    /** Keys of the scrapers that can be used now (Libretro needs none). */
+    /** Keys of the scrapers that can be used now (Libretro needs none), in the chosen order. */
     fun usableScrapers(ctx: Context): List<Scraper> =
         FlintPrefs.scraperOrder(ctx)
             .mapNotNull { n -> Scrapers.all.firstOrNull { it.name == n } }
-            .filter { !it.needsKey() || FlintPrefs.key(ctx, it.name).isNotBlank() }
+            .filter { usable(ctx, it) }
+
+    fun usable(
+        ctx: Context,
+        s: Scraper,
+    ) = !s.needsKey() || FlintPrefs.key(ctx, s.name).isNotBlank()
+
+    /** As in Hearth: the preferred source first, then (with "Try the other sources" on) every other one that can be tried. */
+    fun chain(ctx: Context): List<Scraper> {
+        val order = FlintPrefs.scraperOrder(ctx).mapNotNull { n -> Scrapers.all.firstOrNull { it.name == n } }
+        if (!FlintPrefs.scraperFallback(ctx)) return order.take(1).filter { usable(ctx, it) }
+        return order.filter { usable(ctx, it) }
+    }
+
+    /** Hero, logo and wide capsule: SteamGridDB first (it has all three), then the rest of the chain, as in Hearth. */
+    fun artChain(ctx: Context): List<Scraper> {
+        val first = Scrapers.SteamGridDb
+        return (if (usable(ctx, first)) listOf(first) else emptyList()) + chain(ctx).filter { it !== first }
+    }
+
+    fun canFetchArt(ctx: Context) = artChain(ctx).isNotEmpty()
 
     fun scrapeGame(game: Game): ScrapeGame = ScrapeGame(cleanTitle(game.displayName()), Uri.decode(game.fileName))
 
-    /** Cover candidates from every usable scraper, in the chosen order. Errors of single sources are skipped. */
+    /** Covers of one source, for the picker's tab of that source. */
+    suspend fun coversFrom(
+        ctx: Context,
+        game: Game,
+        s: Scraper,
+    ): Result<List<CoverCandidate>> =
+        withContext(Dispatchers.IO) {
+            runCatching { s.searchFor(scrapeGame(game), scraperSystem(game.systemId), FlintPrefs.coverRatio(ctx), FlintPrefs.key(ctx, s.name)) }
+        }
+
+    /** Wide capsules, backgrounds or logos ([kind] "wide", "hero", "logo") of one source. */
+    suspend fun artFrom(
+        ctx: Context,
+        game: Game,
+        s: Scraper,
+        kind: String,
+    ): Result<List<CoverCandidate>> =
+        withContext(Dispatchers.IO) {
+            runCatching { s.artCandidates(scrapeGame(game), scraperSystem(game.systemId), FlintPrefs.key(ctx, s.name), kind) }
+        }
+
+    /** Cover candidates from every source of the chain. Errors of single sources are skipped. */
     suspend fun coverCandidates(
         ctx: Context,
         game: Game,
-    ): List<CoverCandidate> =
-        withContext(Dispatchers.IO) {
-            val g = scrapeGame(game)
-            val sys = scraperSystem(game.systemId)
-            usableScrapers(ctx).flatMap { s ->
-                runCatching { s.searchFor(g, sys, FlintPrefs.coverRatio(ctx), FlintPrefs.key(ctx, s.name)).take(10) }.getOrDefault(emptyList())
-            }
-        }
+    ): List<CoverCandidate> = chain(ctx).flatMap { coversFrom(ctx, game, it).getOrDefault(emptyList()).take(10) }
 
     /** Downloads [url] as the game's cover and stores it in Lemuroid's database as its custom cover. */
     suspend fun setCover(
@@ -151,14 +188,230 @@ object Meta {
         withContext(Dispatchers.IO) {
             val dest = File(coversDir(ctx), "${game.id}_${System.currentTimeMillis()}.img")
             Net.download(url, dest)
-            // drop older covers of the same game
-            coversDir(ctx).listFiles()?.filter { it.name.startsWith("${game.id}_") && it != dest }?.forEach { it.delete() }
-            val updated = game.copy(customCoverUri = Uri.fromFile(dest).toString())
+            useCover(ctx, db, game, dest)
+        }
+
+    /** Copies a picture the player picked into Cauldron's own folder and makes it the cover, so it stays readable. */
+    suspend fun setCoverFromUri(
+        ctx: Context,
+        db: RetrogradeDatabase,
+        game: Game,
+        uri: Uri,
+    ): Game =
+        withContext(Dispatchers.IO) {
+            val dest = File(coversDir(ctx), "${game.id}_${System.currentTimeMillis()}.img")
+            ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
+            useCover(ctx, db, game, dest)
+        }
+
+    private suspend fun useCover(
+        ctx: Context,
+        db: RetrogradeDatabase,
+        game: Game,
+        dest: File,
+    ): Game {
+        // drop older covers of the same game
+        coversDir(ctx).listFiles()?.filter { it.name.startsWith("${game.id}_") && it != dest }?.forEach { it.delete() }
+        val updated = game.copy(customCoverUri = Uri.fromFile(dest).toString())
+        db.gameDao().update(updated)
+        return updated
+    }
+
+    /** Goes back to the cover Lemuroid found by itself. */
+    suspend fun clearCover(
+        ctx: Context,
+        db: RetrogradeDatabase,
+        game: Game,
+    ): Game =
+        withContext(Dispatchers.IO) {
+            coversDir(ctx).listFiles()?.filter { it.name.startsWith("${game.id}_") }?.forEach { it.delete() }
+            val updated = game.copy(customCoverUri = null)
             db.gameDao().update(updated)
             updated
         }
 
-    /** The first details any usable source has, in the chosen order. */
+    /** Tries each source of the chain until one gives a cover that downloads (its first three). An error means "try the next one". */
+    suspend fun findAndSaveCover(
+        ctx: Context,
+        db: RetrogradeDatabase,
+        game: Game,
+    ): Boolean {
+        for (s in chain(ctx)) {
+            val r = coversFrom(ctx, game, s)
+            for (c in r.getOrNull().orEmpty().take(3)) {
+                if (runCatching { setCover(ctx, db, game, c.url) }.isSuccess) return true
+            }
+        }
+        return false
+    }
+
+    // ---------- hero, logo and wide capsule ----------
+
+    private var artCache: MutableMap<String, ArtFiles>? = null
+
+    private fun artFile(ctx: Context) = File(ctx.filesDir, "cauldron_art.json")
+
+    fun artDir(ctx: Context) = File(ctx.filesDir, "cauldron_art").apply { mkdirs() }
+
+    @Synchronized
+    private fun loadArt(ctx: Context): MutableMap<String, ArtFiles> {
+        artCache?.let { return it }
+        val map = HashMap<String, ArtFiles>()
+        runCatching {
+            val f = artFile(ctx)
+            if (f.exists()) {
+                val root = JSONObject(f.readText())
+                root.keys().forEach { k ->
+                    val o = root.getJSONObject(k)
+                    fun s(n: String) = o.optString(n, "").ifBlank { null }
+                    map[k] = ArtFiles(s("hero"), s("logo"), s("wide"), o.optBoolean("tried", false), o.optBoolean("picked", false))
+                }
+            }
+        }
+        artCache = map
+        return map
+    }
+
+    @Synchronized
+    private fun storeArt(ctx: Context) {
+        val map = artCache ?: return
+        val root = JSONObject()
+        map.forEach { (k, a) ->
+            root.put(
+                k,
+                JSONObject().apply {
+                    a.hero?.let { put("hero", it) }
+                    a.logo?.let { put("logo", it) }
+                    a.wide?.let { put("wide", it) }
+                    put("tried", a.tried)
+                    put("picked", a.picked)
+                },
+            )
+        }
+        runCatching { artFile(ctx).writeText(root.toString()) }
+    }
+
+    /** Bumped when a hero, logo or capsule changes, so the screens show the new one. */
+    var artVersion by androidx.compose.runtime.mutableIntStateOf(0)
+
+    fun art(
+        ctx: Context,
+        game: Game,
+    ): ArtFiles = loadArt(ctx)[keyOf(game)]?.let { a -> a.copy(hero = a.hero.existing(), logo = a.logo.existing(), wide = a.wide.existing()) } ?: ArtFiles()
+
+    private fun String?.existing(): String? = this?.takeIf { File(it).exists() }
+
+    private fun editArt(
+        ctx: Context,
+        game: Game,
+        f: (ArtFiles) -> ArtFiles,
+    ) {
+        val map = loadArt(ctx)
+        map[keyOf(game)] = f(map[keyOf(game)] ?: ArtFiles())
+        storeArt(ctx)
+        artVersion++
+    }
+
+    private fun ArtFiles.of(kind: String) = when (kind) { "wide" -> wide; "logo" -> logo; else -> hero }
+
+    private fun ArtFiles.with(
+        kind: String,
+        path: String?,
+    ) = when (kind) { "wide" -> copy(wide = path); "logo" -> copy(logo = path); else -> copy(hero = path) }
+
+    private fun newArtFile(
+        ctx: Context,
+        game: Game,
+        kind: String,
+    ) = File(artDir(ctx), "${game.id}-$kind-${System.currentTimeMillis()}.img")
+
+    /** Downloads [url] as the game's [kind] picture. The old file goes once the new one is saved. */
+    suspend fun setArtFromUrl(
+        ctx: Context,
+        game: Game,
+        kind: String,
+        url: String,
+        picked: Boolean = true,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            val dest = newArtFile(ctx, game, kind)
+            if (runCatching { Net.download(url, dest) }.isFailure) {
+                dest.delete()
+                return@withContext false
+            }
+            val old = art(ctx, game).of(kind)
+            withContext(Dispatchers.Main) { editArt(ctx, game) { it.with(kind, dest.path).copy(tried = true, picked = it.picked || picked) } }
+            if (old != null && old != dest.path) File(old).delete()
+            true
+        }
+
+    suspend fun setArtFromUri(
+        ctx: Context,
+        game: Game,
+        kind: String,
+        uri: Uri,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            val dest = newArtFile(ctx, game, kind)
+            val ok = runCatching { ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } } }.isSuccess
+            if (!ok) {
+                dest.delete()
+                return@withContext false
+            }
+            val old = art(ctx, game).of(kind)
+            withContext(Dispatchers.Main) { editArt(ctx, game) { it.with(kind, dest.path).copy(tried = true, picked = true) } }
+            if (old != null && old != dest.path) File(old).delete()
+            true
+        }
+
+    fun clearArt(
+        ctx: Context,
+        game: Game,
+        kind: String,
+    ) {
+        art(ctx, game).of(kind)?.let { File(it).delete() }
+        editArt(ctx, game) { it.with(kind, null) }
+    }
+
+    /** Looks up hero, logo and wide capsule of one game along the art chain and keeps what it finds. True when something was found. */
+    suspend fun fetchArt(
+        ctx: Context,
+        game: Game,
+    ): Boolean {
+        var got = GameArt(null, null, null)
+        val g = scrapeGame(game)
+        for (s in artChain(ctx)) {
+            if (got.hero != null && got.logo != null && got.wide != null) break
+            val r = withContext(Dispatchers.IO) { runCatching { s.art(g, scraperSystem(game.systemId), FlintPrefs.key(ctx, s.name)) } }
+            r.getOrNull()?.let { got = got.or(it) }
+        }
+        var found = false
+        got.hero?.let { if (setArtFromUrl(ctx, game, "hero", it, picked = false)) found = true }
+        got.logo?.let { if (setArtFromUrl(ctx, game, "logo", it, picked = false)) found = true }
+        got.wide?.let { if (setArtFromUrl(ctx, game, "wide", it, picked = false)) found = true }
+        withContext(Dispatchers.Main) { editArt(ctx, game) { it.copy(tried = true) } }
+        return found
+    }
+
+    private val artLooked = HashSet<String>()
+
+    /** Showcase and the game page call this for the game on screen: it looks once per game and session, in the background. */
+    fun ensureArt(
+        ctx: Context,
+        scope: kotlinx.coroutines.CoroutineScope,
+        game: Game,
+    ) {
+        if (art(ctx, game).hero != null || keyOf(game) in artLooked || !canFetchArt(ctx)) return
+        artLooked.add(keyOf(game))
+        scope.launch { runCatching { fetchArt(ctx, game) } }
+    }
+
+    // ---------- details ----------
+
+    /** Sources that can give game details, in Hearth's order: TheGamesDB, IGDB, ScreenScraper. Only those with a key. */
+    fun detailSources(ctx: Context): List<Scraper> = listOf(Scrapers.TheGamesDb, Scrapers.Igdb, Scrapers.ScreenScraper).filter { FlintPrefs.key(ctx, it.name).isNotBlank() }
+
+    /** One game's details: the first source that has something wins, and later sources fill what it left empty. */
     suspend fun fetchDetails(
         ctx: Context,
         game: Game,
@@ -166,51 +419,68 @@ object Meta {
         withContext(Dispatchers.IO) {
             val g = scrapeGame(game)
             val sys = scraperSystem(game.systemId)
-            for (s in usableScrapers(ctx)) {
+            var got: GameInfo? = null
+            for (s in detailSources(ctx)) {
                 val key = FlintPrefs.key(ctx, s.name)
                 val info =
                     runCatching {
                         when (s) {
                             Scrapers.TheGamesDb -> Scrapers.TheGamesDb.details(g.title, key)
                             Scrapers.Igdb -> Scrapers.Igdb.details(g.title, key)
-                            Scrapers.ScreenScraper -> Scrapers.ScreenScraper.details(g, sys, key)
-                            else -> null
+                            else -> Scrapers.ScreenScraper.details(g, sys, key)
                         }
                     }.getOrNull() ?: continue
-                return@withContext GameDetails(info.released, info.genre, info.developer, info.publisher, info.summary)
+                val cur = got
+                got = if (cur == null) info else GameInfo(cur.released ?: info.released, cur.genre ?: info.genre, cur.developer ?: info.developer, cur.publisher ?: info.publisher, cur.summary ?: info.summary)
+                val c = got
+                if (c.released != null && c.genre != null && c.developer != null && c.publisher != null && c.summary != null) break
             }
-            null
+            got?.let { GameDetails(it.released, it.genre, it.developer, it.publisher, it.summary) }
         }
 
     /**
-     * Fills in covers and details. With [replace] off, games that already have a Cauldron cover or details keep them.
-     * Returns how many games got something new.
+     * Fills in covers, details and (with [art]) hero, logo and wide capsule. With [replace] off, games that already have
+     * them keep them; pictures the player picked stay either way. Returns how many games got something new.
      */
     suspend fun scrapeAll(
         ctx: Context,
         db: RetrogradeDatabase,
         games: List<Game>,
         replace: Boolean,
+        art: Boolean = false,
+        covers: Boolean = true,
+        details: Boolean = true,
         progress: (Int, Int) -> Unit,
     ): Int {
         var changed = 0
+        val chainOk = chain(ctx).isNotEmpty()
         games.forEachIndexed { i, game ->
             progress(i + 1, games.size)
             var got = false
-            if (replace || game.customCoverUri == null) {
-                val first = coverCandidates(ctx, game).firstOrNull()
-                if (first != null) {
-                    runCatching { setCover(ctx, db, game, first.url) }.onSuccess { got = true }
-                }
+            if (covers && chainOk && (replace || game.customCoverUri == null)) {
+                if (findAndSaveCover(ctx, db, game)) got = true
             }
-            if (replace || details(ctx, game) == null) {
+            if (details && (replace || details(ctx, game) == null)) {
                 fetchDetails(ctx, game)?.let {
                     setDetails(ctx, game, it)
                     got = true
                 }
+            }
+            val a = art(ctx, game)
+            if (art && canFetchArt(ctx) && !a.picked && (replace || a.hero == null)) {
+                if (fetchArt(ctx, game)) got = true
             }
             if (got) changed++
         }
         return changed
     }
 }
+
+/** Hero, logo and wide capsule of a game, as files Cauldron keeps. [picked]: the player chose or uploaded one, so automatic passes leave them. */
+data class ArtFiles(
+    val hero: String? = null,
+    val logo: String? = null,
+    val wide: String? = null,
+    val tried: Boolean = false,
+    val picked: Boolean = false,
+)

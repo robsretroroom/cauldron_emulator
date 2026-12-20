@@ -32,6 +32,20 @@ fun FlintApp(st: FlintState) {
             }
             wasScanning[0] = scanning
         }
+        // favorites or hidden games changed here: share them with Hearth a moment later
+        val favs by remember { st.db.gameDao().flintFavorites() }.collectAsState(initial = null)
+        LaunchedEffect(favs?.map { it.id }?.toSet(), st.hiddenVersion) {
+            if (favs == null) return@LaunchedEffect
+            kotlinx.coroutines.delay(1200)
+            st.syncShared()
+        }
+        // and when Cauldron comes back to the front, Hearth's changes are read
+        val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+        androidx.compose.runtime.DisposableEffect(owner) {
+            val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) st.syncShared() }
+            owner.lifecycle.addObserver(obs)
+            onDispose { owner.lifecycle.removeObserver(obs) }
+        }
         BoxWithConstraints(Modifier.fillMaxSize().background(p.bg).displayCutoutPadding()) {
             val compact = maxWidth < 600.dp
             val back: (() -> Unit)? = if (st.canGoBack()) ({ st.back(); Unit }) else null
@@ -44,6 +58,7 @@ fun FlintApp(st: FlintState) {
                         Screen.Cores -> CoresScreen(st)
                         Screen.Setup -> SetupScreen(st)
                         is Screen.GameSettings -> GameSettingsScreen(st, s.game)
+                        is Screen.GamePage -> GamePageScreen(st, s.gameId)
                     }
                 }
                 DialogHost(st)

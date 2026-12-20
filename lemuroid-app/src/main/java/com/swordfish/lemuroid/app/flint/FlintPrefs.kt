@@ -9,7 +9,7 @@ import com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper
  * so the in-game menu (which runs in the game's process) sees the same theme.
  */
 object FlintPrefs {
-    private fun p(ctx: Context): SharedPreferences = FreshPrefs.of(SharedPreferencesHelper.getSharedPreferences(ctx.applicationContext))
+    fun p(ctx: Context): SharedPreferences = FreshPrefs.of(SharedPreferencesHelper.getSharedPreferences(ctx.applicationContext))
 
     const val THEME_DARK = 0
     const val THEME_LIGHT = 1
@@ -106,6 +106,38 @@ object FlintPrefs {
         ctx: Context,
         v: List<String>,
     ) = p(ctx).edit().putString("flint_scraper_order", v.joinToString(",")).apply()
+
+    /** As in Hearth: when the preferred source has nothing, try the others one by one. On by default. */
+    fun scraperFallback(ctx: Context) = p(ctx).getBoolean("cauldron_scraper_fallback", true)
+
+    fun setScraperFallback(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("cauldron_scraper_fallback", v).apply()
+
+    /** Library style: 0 Classic (grid or list), 1 Showcase. */
+    fun libraryStyle(ctx: Context) = p(ctx).getInt("cauldron_library_style", 0)
+
+    fun setLibraryStyle(
+        ctx: Context,
+        v: Int,
+    ) = p(ctx).edit().putInt("cauldron_library_style", v).apply()
+
+    /** Showcase only: A opens the game page first. Off: A starts the game. */
+    fun gamePageFirst(ctx: Context) = p(ctx).getBoolean("cauldron_game_page_first", true)
+
+    fun setGamePageFirst(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("cauldron_game_page_first", v).apply()
+
+    /** Blur behind the Showcase row, 0 (off) to 30, as Hearth's Background blur. */
+    fun showcaseBlur(ctx: Context) = p(ctx).getInt("cauldron_showcase_blur", 12)
+
+    fun setShowcaseBlur(
+        ctx: Context,
+        v: Int,
+    ) = p(ctx).edit().putInt("cauldron_showcase_blur", v).apply()
 
     fun replaceExisting(ctx: Context) = p(ctx).getBoolean("flint_replace_existing", false)
 
@@ -249,6 +281,14 @@ object FlintPrefs {
         ctx: Context,
         v: Boolean,
     ) = p(ctx).edit().putBoolean("flint_from_hearth", v).commit()
+
+    /** Hearth's colors from the last start by Hearth: bg, text, sub, accent as #AARRGGBB, and dark. Empty when not known. */
+    fun hearthColors(ctx: Context): List<String> = p(ctx).getString("cauldron_hearth_colors", "")!!.split('|').filter { it.isNotBlank() }
+
+    fun setHearthColors(
+        ctx: Context,
+        v: List<String>,
+    ) = p(ctx).edit().putString("cauldron_hearth_colors", v.joinToString("|")).commit()
 
     /** Per-game choices; empty means the system's default from the Emulation tab. */
     fun gameCore(

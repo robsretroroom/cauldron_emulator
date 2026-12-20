@@ -32,6 +32,9 @@ sealed class Screen {
     data object Setup : Screen()
 
     data class GameSettings(val game: Game) : Screen()
+
+    /** Showcase's page of one game: hero, logo, Continue, details. */
+    data class GamePage(val gameId: Int) : Screen()
 }
 
 sealed class Dlg {
@@ -191,18 +194,25 @@ class FlintState(
         list: List<Game>? = null,
         replace: Boolean = FlintPrefs.replaceExisting(context),
         quiet: Boolean = false,
+        onlyShowcase: Boolean = false,
     ) {
         if (scraping()) return
         if (Meta.usableScrapers(context).isEmpty()) {
-            if (!quiet) say("Add a scraper key under Settings, Artwork & details first")
+            if (!quiet) say("Add a scraper key under Settings, Library first")
             return
         }
+        if (onlyShowcase && !Meta.canFetchArt(context)) {
+            if (!quiet) say("Pictures for Showcase come from SteamGridDB first. Add its key under Settings, Library")
+            return
+        }
+        // Showcase needs hero, logo and wide capsule too, so they are fetched with the rest while it is the library style
+        val art = onlyShowcase || FlintPrefs.libraryStyle(context) == 1
         scrapeJob =
             scope.launch {
                 val games = list ?: db.gameDao().flintAll()
                 val n =
-                    Meta.scrapeAll(context, db, games, replace) { i, total ->
-                        activity = "Artwork $i of $total"
+                    Meta.scrapeAll(context, db, games, replace, art = art, covers = !onlyShowcase, details = !onlyShowcase) { i, total ->
+                        activity = (if (onlyShowcase) "Showcase pictures " else "Artwork ") + "$i of $total"
                     }
                 activity = null
                 detailsVersion++
@@ -232,7 +242,7 @@ class FlintState(
     var splash by mutableStateOf(FlintPrefs.animations(context) && FlintPrefs.setupDone(context))
     var setupAnimation by mutableStateOf(false)
 
-    private suspend fun coreOf(game: Game): com.swordfish.lemuroid.lib.library.SystemCoreConfig {
+    suspend fun coreOf(game: Game): com.swordfish.lemuroid.lib.library.SystemCoreConfig {
         val system = com.swordfish.lemuroid.lib.library.GameSystem.findById(game.systemId)
         val override = FlintPrefs.gameCore(context, game.id)
         return system.systemCoreConfigs.firstOrNull { it.coreID.name == override } ?: coresSelection.getCoreConfigForSystem(system)
@@ -253,6 +263,24 @@ class FlintState(
                 }
         }
     }
+
+    /** A on a game in Showcase: its page first (when that is on), otherwise the game starts as with A in Classic. */
+    fun openGame(game: Game) {
+        if (FlintPrefs.libraryStyle(context) == 1 && FlintPrefs.gamePageFirst(context)) open(Screen.GamePage(game.id)) else play(game)
+    }
+
+    /** From the game page: Continue (from the auto save) or Start fresh, without asking again. */
+    fun playNow(
+        game: Game,
+        fresh: Boolean,
+    ) {
+        FlintPrefs.setFromHearth(context, false)
+        if (fresh) games.onGameRestart(game) else games.onGamePlay(game)
+    }
+
+    /** When the game's auto save was made, or null without one. */
+    suspend fun autoSaveAt(game: Game): Long? =
+        runCatching { statesManager.getAutoSaveInfo(game, coreOf(game).coreID) }.getOrNull()?.takeIf { it.exists }?.date
 
     /** Deletes the auto save and the four slots of a game. */
     fun deleteSaves(game: Game) {
@@ -285,6 +313,15 @@ class FlintState(
     }
 
     /** Takes theme, accent, sounds, favorites and hidden games from Hearth's newest backup, as far as they are switched on. */
+    /** One round of sharing favorites and hidden games with Hearth through the exchange files in Documents/Hearth. */
+    fun syncShared() {
+        if (FlintPrefs.hearthFolder(context) == null || !FlintPrefs.shareWithHearth(context)) return
+        scope.launch {
+            val n = runCatching { SharedFavorites.sync(context, db) }.getOrDefault(0)
+            if (n > 0) hiddenVersion++
+        }
+    }
+
     fun applyHearth(announce: Boolean = false) {
         scope.launch {
             val file = kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.newestBackup(context) } ?: return@launch
@@ -300,7 +337,13 @@ class FlintState(
             }
             if (FlintPrefs.hearthButtons(context)) look.nintendoLayout?.let { FlintPrefs.setNintendoLayout(context, it) }
             var marked = 0
-            if (FlintPrefs.shareWithHearth(context)) {
+            // a Hearth that writes the exchange file shares favorites and hidden games through it (both ways, with times);
+            // only an older Hearth's backup is read for them
+            val viaFile = kotlinx.coroutines.withContext(Dispatchers.IO) { SharedFavorites.hearthWrites(context) }
+            if (viaFile) {
+                FlintPrefs.setHearthHidden(context, emptySet())
+                syncShared()
+            } else if (FlintPrefs.shareWithHearth(context)) {
                 FlintPrefs.setHearthHidden(context, look.hidden)
                 hiddenVersion++
                 marked =

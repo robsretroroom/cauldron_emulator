@@ -86,7 +86,7 @@ fun DialogHost(st: FlintState) {
                 .clip(RoundedCornerShape(24.dp))
                 .background(p.surface)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .focusProperties { exit = { FocusRequester.Cancel } }
+                .holdFocus(d)
                 .focusGroup()
                 .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -139,7 +139,7 @@ private fun GameSheetHost(
                 .clip(RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
                 .background(p.surface)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .focusProperties { exit = { FocusRequester.Cancel } }
+                .holdFocus(game.id)
                 .focusGroup(),
         ) { GameSheet(st, game) }
     }
@@ -305,78 +305,140 @@ private fun ResumeDialog(
     SubLabel("Settings, System, Continue where you left off: Ask", size = 12)
 }
 
+/**
+ * Hearth's picture window: the kind of picture (cover, wide capsule, background, logo), one tab per source,
+ * ten pictures at a time with "Load more", your own picture from a file, and Remove.
+ */
 @Composable
 private fun CoversDialog(
     st: FlintState,
     game: Game,
 ) {
     val ctx = LocalContext.current
-    var loading by remember { mutableStateOf(true) }
-    var list by remember { mutableStateOf<List<CoverCandidate>>(emptyList()) }
-    val first = remember { FocusRequester() }
-    LaunchedEffect(game.id) {
-        list = Meta.coverCandidates(ctx, game)
-        loading = false
-        delay(80)
-        runCatching { first.requestFocus() }
+    val p = LocalPal.current
+    val sources = remember { com.swordfish.lemuroid.app.flint.Scrapers.all }
+    val order = remember { FlintPrefs.scraperOrder(ctx) }
+    // 0 cover, 1 wide capsule, 2 background, 3 logo
+    var kind by remember { mutableStateOf(0) }
+    var tab by remember { mutableStateOf(sources.indexOfFirst { it.name == order.firstOrNull() }.coerceAtLeast(0)) }
+    var results by remember { mutableStateOf<Map<Int, Result<List<CoverCandidate>>>>(emptyMap()) }
+    var shown by remember(tab, kind) { mutableStateOf(10) }
+    var focusIdx by remember(tab, kind) { mutableStateOf(-1) }
+    val first = rememberAutoFocus()
+    val artKind = when (kind) { 1 -> "wide"; 3 -> "logo"; else -> "hero" }
+    val key = tab * 4 + kind
+    val coverRatio = LocalCoverRatio.current
+    val ratio = when (kind) { 0 -> coverRatio; 1 -> 460f / 215f; 2 -> 16f / 9f; else -> 2f }
+    LaunchedEffect(key) {
+        if (!results.containsKey(key)) {
+            val s = sources[tab]
+            val r = if (kind == 0) Meta.coversFrom(ctx, game, s) else Meta.artFrom(ctx, game, s, artKind)
+            results = results + (key to r)
+        }
     }
-    DialogTitle(
-        "Cover for " + game.displayName(),
-        when {
-            loading -> "Looking in " + Meta.usableScrapers(ctx).joinToString(", ") { it.name }
-            list.isEmpty() -> "No covers found. Add scraper keys under Settings, or pick a picture from your files."
-            else -> "Pick one. They are in the order of your sources."
-        },
-    )
-    if (list.isNotEmpty()) {
-        LazyVerticalGrid(
-            GridCells.Adaptive(104.dp),
-            Modifier.heightIn(max = 380.dp),
-            contentPadding = PaddingValues(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            itemsIndexed(list) { i, c ->
-                FocusBox(
-                    {
-                        st.dialog = null
-                        st.scope.launch {
-                            runCatching { Meta.setCover(ctx, st.db, game, c.url) }
-                                .onSuccess { st.say("Cover changed") }
-                                .onFailure { st.say("Could not download that cover") }
+    Meta.artVersion
+    val art = Meta.art(ctx, game)
+    val hasCurrent = when (kind) { 0 -> game.customCoverUri != null; 1 -> art.wide != null; 3 -> art.logo != null; else -> art.hero != null }
+
+    DialogTitle("Pictures for " + game.displayName())
+    Segmented(listOf("Cover", "Wide capsule", "Background", "Logo"), kind, Modifier.focusRequester(first)) { kind = it }
+    Segmented(sources.map { it.name }, tab) { tab = it }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        HButton({
+            st.dialog = null
+            st.pickImage { uri ->
+                st.scope.launch {
+                    val ok =
+                        if (kind == 0) {
+                            runCatching { Meta.setCoverFromUri(ctx, st.db, game, uri) }.isSuccess
+                        } else {
+                            Meta.setArtFromUri(ctx, game, artKind, uri)
                         }
-                    },
-                    Modifier.fillMaxWidth(),
-                    RoundedCornerShape(10.dp),
-                    elevate = false,
-                    focusRequester = if (i == 0) first else null,
+                    st.say(if (ok) "Picture changed" else "Could not read that picture")
+                }
+            }
+        }, label = "Upload my own")
+        if (hasCurrent) {
+            HButton({
+                st.dialog = null
+                if (kind == 0) st.scope.launch { Meta.clearCover(ctx, st.db, game) } else Meta.clearArt(ctx, game, artKind)
+            }, label = "Remove", kind = BtnKind.Danger)
+        }
+        Spacer(Modifier.weight(1f))
+        HButton({ st.dialog = null }, label = "Close")
+    }
+    val r = results[key]
+    val s = sources[tab]
+    when {
+        r == null -> SubLabel("Searching " + s.name + "…", size = 15)
+        r.isFailure -> {
+            val msg = r.exceptionOrNull()?.message ?: "Something went wrong"
+            SubLabel(if (msg == "No API key" || (s.needsKey() && FlintPrefs.key(ctx, s.name).isBlank())) "Add your " + s.name + " key under Settings, Library." else msg, size = 15, maxLines = 3)
+        }
+        else -> {
+            val all = r.getOrNull().orEmpty()
+            if (all.isEmpty()) {
+                SubLabel(if (kind == 0) "No covers found for this title." else "Nothing found here. SteamGridDB has the most wide capsules, backgrounds and logos.", size = 15, maxLines = 2)
+            } else {
+                val visible = all.take(shown)
+                val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+                // new pictures start below the old ones, out of view: scroll there so the first new one is built and takes the focus
+                LaunchedEffect(focusIdx) { if (focusIdx >= 0) runCatching { gridState.animateScrollToItem(focusIdx) } }
+                LazyVerticalGrid(
+                    GridCells.Adaptive(if (kind == 0) 104.dp else 200.dp),
+                    Modifier.heightIn(max = 250.dp),
+                    state = gridState,
+                    contentPadding = PaddingValues(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Column {
-                        AsyncImage(
-                            model = c.thumb,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().aspectRatio(LocalCoverRatio.current).clip(RoundedCornerShape(10.dp)),
-                        )
-                        SubLabel(c.source, Modifier.padding(4.dp), 11, 1)
+                    itemsIndexed(visible, key = { i, c -> i.toString() + c.url }) { i, c ->
+                        val itemFr = remember { FocusRequester() }
+                        if (i == focusIdx) {
+                            LaunchedEffect(focusIdx, shown) {
+                                delay(60)
+                                if (runCatching { itemFr.requestFocus() }.isSuccess) focusIdx = -1
+                            }
+                        }
+                        FocusBox(
+                            {
+                                st.dialog = null
+                                st.scope.launch {
+                                    val ok =
+                                        if (kind == 0) {
+                                            runCatching { Meta.setCover(ctx, st.db, game, c.url) }.isSuccess
+                                        } else {
+                                            Meta.setArtFromUrl(ctx, game, artKind, c.url)
+                                        }
+                                    st.say(if (ok) "Picture changed" else "Could not download that picture")
+                                }
+                            },
+                            Modifier.fillMaxWidth(),
+                            RoundedCornerShape(10.dp),
+                            elevate = false,
+                            focusRequester = itemFr,
+                        ) {
+                            Box(Modifier.padding(4.dp)) {
+                                AsyncImage(
+                                    model = c.thumb,
+                                    contentDescription = "Picture " + (i + 1),
+                                    contentScale = if (kind == 3) ContentScale.Fit else ContentScale.Crop,
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(8.dp)).background(p.surface2),
+                                )
+                            }
+                        }
+                    }
+                    if (shown < all.size) {
+                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                            HButton({
+                                focusIdx = shown
+                                shown += 10
+                            }, label = "Load more")
+                        }
                     }
                 }
             }
         }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        HButton({
-            st.dialog = null
-            st.pickImage { uri -> st.games.onSetCustomCoverUri(game, uri.toString()) }
-        }, label = "From a file", focusRequester = if (list.isEmpty() && !loading) first else null)
-        if (game.customCoverUri != null) {
-            HButton({
-                st.dialog = null
-                st.games.onClearCustomCoverUri(game)
-            }, label = "Use the default cover")
-        }
-        Spacer(Modifier.weight(1f))
-        HButton({ st.dialog = null }, label = "Cancel")
     }
 }
 

@@ -59,6 +59,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.scale
@@ -162,11 +163,40 @@ object ThemeVersion {
     var value by mutableIntStateOf(0)
 }
 
+/**
+ * Hearth's own colors, as Hearth sent them when it started a game: background, text, secondary text, accent ("#AARRGGBB")
+ * and "true"/"false" for dark. The surfaces are mixed from background and text the way Hearth's palettes are. Null if a value is missing.
+ */
+fun hearthPalette(v: List<String>): Pal? {
+    if (v.size < 5) return null
+    fun c(s: String) = runCatching { Color(android.graphics.Color.parseColor(s.trim())) }.getOrNull()
+    val bg = c(v[0]) ?: return null
+    val text = c(v[1]) ?: return null
+    val sub = c(v[2]) ?: return null
+    val accent = c(v[3]) ?: return null
+    val dark = v[4].trim().equals("true", true)
+    val s1 = lerp(bg, text, 0.06f)
+    val s2 = lerp(bg, text, 0.12f)
+    val onAccent = if (accent.luminance() > 0.45f) Color(0xFF14161B) else Color.White
+    return Pal(bg, s1, s2, text, sub, text.copy(alpha = 0.13f), accent, onAccent, dark, s2)
+}
+
+/**
+ * Cauldron's theme. With [hearth] set and the game started by Hearth, Hearth's colors are used instead of Cauldron's own,
+ * so the starting screen looks like part of Hearth from the first frame to the game.
+ */
 @Composable
-fun FlintTheme(content: @Composable () -> Unit) {
+fun FlintTheme(
+    hearth: Boolean = false,
+    content: @Composable () -> Unit,
+) {
     val ctx = LocalContext.current
     val version = ThemeVersion.value
-    val pal = remember(version) { palette(FlintPrefs.theme(ctx), FlintPrefs.accent(ctx)) }
+    val pal =
+        remember(version, hearth) {
+            (if (hearth && FlintPrefs.fromHearth(ctx)) hearthPalette(FlintPrefs.hearthColors(ctx)) else null)
+                ?: palette(FlintPrefs.theme(ctx), FlintPrefs.accent(ctx))
+        }
     val scheme =
         if (pal.dark) {
             darkColorScheme(primary = pal.accent, onPrimary = pal.onAccent, background = pal.bg, surface = pal.surface, onSurface = pal.text, onBackground = pal.text)
@@ -549,6 +579,35 @@ fun rememberAutoFocus(key: Any? = Unit): FocusRequester {
         runCatching { fr.requestFocus() }
     }
     return fr
+}
+
+/**
+ * For popups and side sheets, as in Hearth: when [key] changes (a popup opens), whatever had the focus is let go and the
+ * popup asks for the focus again and again (for about four seconds) until it really has it. The controller can't leave it.
+ * Put it before focusGroup() on the popup's outer column.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+fun Modifier.holdFocus(key: Any?): Modifier {
+    val fr = remember { FocusRequester() }
+    var has by remember { mutableStateOf(false) }
+    val fm = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(key) {
+        // the popup's own first item asks first (rememberAutoFocus, 80 ms); only if that fails does this step in
+        delay(140)
+        var tries = 0
+        while (tries < 30) {
+            if (!has) {
+                runCatching { fm.clearFocus(true) }
+                runCatching { fr.requestFocus() }
+            }
+            tries++
+            delay(if (tries < 8) 80 else 200)
+        }
+    }
+    return this.focusProperties { exit = { FocusRequester.Cancel } }
+        .focusRequester(fr)
+        .onFocusChanged { has = it.hasFocus }
 }
 
 /** Listens for the controller buttons that Compose does not handle (L1, R1, X, Y and so on). */

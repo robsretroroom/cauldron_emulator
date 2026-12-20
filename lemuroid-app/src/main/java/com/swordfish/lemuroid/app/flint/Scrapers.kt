@@ -38,10 +38,10 @@ interface Scraper {
     fun searchFor(g: ScrapeGame, systemId: String?, ratio: String, key: String): List<CoverCandidate> = search(g.title, ratio, key)
     /** Hero, logo and landscape art. Sources without any return nothing. Throws [IOException] when offline or when the key is rejected. */
     fun art(g: ScrapeGame, systemId: String?, key: String): GameArt = GameArt(null, null, null)
-    /** Several wide capsules ([wide] true) or backgrounds to pick from. Sources that only know one give that one. */
-    fun artCandidates(g: ScrapeGame, systemId: String?, key: String, wide: Boolean): List<CoverCandidate> {
+    /** Several wide capsules, backgrounds or logos ([kind] "wide", "hero" or "logo") to pick from. Sources that only know one give that one. */
+    fun artCandidates(g: ScrapeGame, systemId: String?, key: String, kind: String): List<CoverCandidate> {
         val a = art(g, systemId, key)
-        val u = (if (wide) a.wide else a.hero) ?: return emptyList()
+        val u = (when (kind) { "wide" -> a.wide; "logo" -> a.logo; else -> a.hero }) ?: return emptyList()
         return listOf(CoverCandidate(u, u, name))
     }
 }
@@ -83,12 +83,16 @@ object Scrapers {
             (o["score"]?.jsonPrimitive?.doubleOrNull ?: 0.0) to url
         }?.maxByOrNull { it.first }?.second
 
-        override fun artCandidates(g: ScrapeGame, systemId: String?, key: String, wide: Boolean): List<CoverCandidate> {
+        override fun artCandidates(g: ScrapeGame, systemId: String?, key: String, kind: String): List<CoverCandidate> {
             if (key.isBlank()) throw IOException("No API key")
             val h = mapOf("Authorization" to "Bearer $key")
             val found = parse(Net.get("https://www.steamgriddb.com/api/v2/search/autocomplete/" + enc(g.title), h)).jsonObject
             val id = found["data"]?.jsonArray?.firstOrNull()?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull ?: return emptyList()
-            val path = if (wide) "grids/game/$id?dimensions=460x215,920x430&types=static" else "heroes/game/$id?types=static"
+            val path = when (kind) {
+                "wide" -> "grids/game/$id?dimensions=460x215,920x430&types=static"
+                "logo" -> "logos/game/$id?types=static"
+                else -> "heroes/game/$id?types=static"
+            }
             val arr: JsonArray = parse(Net.get("https://www.steamgriddb.com/api/v2/$path", h)).jsonObject["data"]?.jsonArray ?: return emptyList()
             return arr.mapNotNull { e ->
                 val o: JsonObject = e.jsonObject

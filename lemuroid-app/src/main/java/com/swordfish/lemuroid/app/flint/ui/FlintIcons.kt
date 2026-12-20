@@ -107,4 +107,14 @@ object FlintIcons {
     val undo = icon("undo", "M9 14L4 9l5-5", "M4 9h10a6 6 0 0 1 0 12h-3")
     val layers = icon("layers", "M12 4l8 4-8 4-8-4z", "M4 12l8 4 8-4", "M4 16l8 4 8-4")
     val test = icon("test", "M3 12h4l2.5-6 5 12 2.5-6h4")
+
+    // ---- Showcase and details, each with its own meaning ----
+    /** Game details (release date, genre, description): an "i" on a card. */
+    val details = icon("details", "M5.5 4h13a1.5 1.5 0 0 1 1.5 1.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4z", "M12 11v5.5", "M12 7.8h.01")
+
+    /** The game page: a picture band over a play mark. */
+    val page = icon("page", "M4 4.5h16v15H4z", "M4 11h16", "M10 13.8v3.4l3-1.7z")
+
+    /** Background blur: a grid of soft dots. */
+    val blur = icon("blur", "M6 6h.01M12 6h.01M18 6h.01", "M6 12h.01M12 12h.01M18 12h.01", "M6 18h.01M12 18h.01M18 18h.01", "M9 9h.01M15 9h.01M9 15h.01M15 15h.01")
 }

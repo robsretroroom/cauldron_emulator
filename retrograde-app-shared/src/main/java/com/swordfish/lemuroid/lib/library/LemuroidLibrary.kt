@@ -94,7 +94,10 @@ class LemuroidLibrary(
         startedAtMs: Long,
         gameMetadata: GameMetadataProvider,
     ) = flow<Unit> {
-        val entries = batch.map { fetchEntriesFromDatabase(it) }
+        // Cauldron: everything in a folder named "bios" (like Hearth's Roms/bios) is a BIOS candidate, never a game
+        val (biosGroups, gameGroups) = batch.partition { inBiosFolder(it) }
+        if (biosGroups.isNotEmpty()) handleUnknownFiles(provider, biosGroups.flatMap { it.allFiles() }, startedAtMs)
+        val entries = gameGroups.map { fetchEntriesFromDatabase(it) }
 
         val existingEntries = entries.filterIsInstance<ScanEntry.GameFile>()
         handleExistingEntries(existingEntries, startedAtMs)
@@ -104,6 +107,12 @@ class LemuroidLibrary(
                 .map { buildEntryFromMetadata(it.file, provider, gameMetadata, startedAtMs) }
 
         handleNewEntries(newEntries, startedAtMs, provider)
+    }
+
+    private fun inBiosFolder(group: GroupedStorageFiles): Boolean {
+        val f = group.primaryFile
+        val where = android.net.Uri.decode(f.uri.toString()) + "|" + (f.path ?: "")
+        return BIOS_FOLDER.containsMatchIn(where)
     }
 
     private fun fetchEntriesFromDatabase(storageFile: GroupedStorageFiles): ScanEntry {
@@ -343,5 +352,8 @@ class LemuroidLibrary(
         // We batch database updates to avoid unnecessary UI updates.
         const val MAX_BUFFER_SIZE = 200
         const val MAX_TIME = 5000
+
+        /** A path through a folder named "bios" (any case), as in Hearth's Roms/bios. */
+        private val BIOS_FOLDER = Regex("(?i)[/:]bios/")
     }
 }

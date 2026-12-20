@@ -214,21 +214,34 @@ private fun LibraryPage(st: FlintState) {
         SettingRow("Make Hearth's folder layout", "Hearth/Roms with one folder per system and Roms/bios, on the SD card or internal storage", icon = FlintIcons.newFolder) {
             FolderActions.createHearthFolders(st) { changed() }
         }
-        SectionTitle("Covers and details")
+        SectionTitle("Artwork")
         if (st.scraping()) {
             SettingRow("Stop getting artwork", st.activity, icon = FlintIcons.stop) { st.stopScrape() }
         } else {
             SettingRow("Get missing artwork", "Covers and details for games that have none", icon = FlintIcons.art) { st.scrape() }
         }
         val order = FlintPrefs.scraperOrder(ctx)
-        SettingRow("Sources and order", order.joinToString(", "), order.first() + " first", icon = FlintIcons.order) {
+        SettingRow("Preferred source", "Covers come from here first", order.first(), icon = FlintIcons.order) {
             st.dialog =
-                Dlg.Pick("Which source goes first?", order, 0) { i ->
+                Dlg.Pick("Preferred source", order, 0) { i ->
                     val picked = order[i]
                     FlintPrefs.setScraperOrder(ctx, listOf(picked) + order.filter { it != picked })
                     changed()
                 }
         }
+        ToggleRow("Try the other sources", "When the preferred source has nothing, the others are tried one by one", FlintPrefs.scraperFallback(ctx)) {
+            FlintPrefs.setScraperFallback(ctx, it)
+            changed()
+        }
+        SectionTitle("Details")
+        val detailSrc = Meta.detailSources(ctx).map { it.name }
+        SettingRow(
+            "Where details come from",
+            "TheGamesDB, then IGDB, then ScreenScraper. Later ones fill in what the first left empty",
+            if (detailSrc.isEmpty()) "No key yet" else detailSrc.joinToString(", "),
+            icon = FlintIcons.details,
+        ) {}
+        SectionTitle("Keys")
         Scrapers.all.filter { it.needsKey() }.forEach { s ->
             val set = FlintPrefs.key(ctx, s.name).isNotBlank()
             SettingRow(s.name + " key", keyHelp(s.name), icon = FlintIcons.key, trailing = { Pill(if (set) "Set" else "Not set", set) }) {
@@ -243,7 +256,7 @@ private fun LibraryPage(st: FlintState) {
             FlintPrefs.setAutoScrape(ctx, it)
             changed()
         }
-        ToggleRow("Replace existing", "Also replace covers and details that are already there", FlintPrefs.replaceExisting(ctx)) {
+        ToggleRow("Replace existing", "Also replace artwork and details that are already there. Pictures you picked stay", FlintPrefs.replaceExisting(ctx)) {
             FlintPrefs.setReplaceExisting(ctx, it)
             changed()
         }
@@ -280,7 +293,7 @@ private fun LibraryPage(st: FlintState) {
 
 private fun keyHelp(name: String) =
     when (name) {
-        "SteamGridDB" -> "Covers in 2:3. Free key at steamgriddb.com, Preferences, API"
+        "SteamGridDB" -> "Covers in 2:3, backgrounds, logos and wide capsules. Free key at steamgriddb.com, Preferences, API"
         "TheGamesDB" -> "Covers, descriptions and details"
         "IGDB" -> "Covers and details. Enter clientId:clientSecret of a free Twitch app"
         "ScreenScraper" -> "Covers and details. Enter devid|devpassword|user|password"
@@ -430,6 +443,35 @@ private fun LookPage(st: FlintState) {
                     }
             }
         }
+        SectionTitle("Library")
+        SegRow("Library style", "Classic: grid or list. Showcase: one row over the game's picture", listOf("Classic", "Showcase"), FlintPrefs.libraryStyle(ctx).coerceIn(0, 1), FlintIcons.grid) {
+            FlintPrefs.setLibraryStyle(ctx, it)
+            changed()
+        }
+        if (FlintPrefs.libraryStyle(ctx) == 1) {
+            ToggleRow("Open the game page first", "A on a game opens its page. Off: A starts the game right away", FlintPrefs.gamePageFirst(ctx)) {
+                FlintPrefs.setGamePageFirst(ctx, it)
+                changed()
+            }
+            val levels = listOf(0, 6, 12, 18, 24, 30)
+            val names = listOf("Off", "Light", "Medium", "Soft", "Strong", "Strongest")
+            val cur = levels.indexOf(FlintPrefs.showcaseBlur(ctx)).let { if (it < 0) 2 else it }
+            SettingRow("Background blur", "Only behind the Showcase row; the game page stays sharp", names[cur], icon = FlintIcons.blur) {
+                st.dialog =
+                    Dlg.Pick("Background blur", names, cur) {
+                        FlintPrefs.setShowcaseBlur(ctx, levels[it])
+                        changed()
+                    }
+            }
+            if (st.scraping()) {
+                SettingRow("Stop getting pictures", st.activity, icon = FlintIcons.stop) { st.stopScrape() }
+            } else {
+                SettingRow("Pictures for Showcase", "Background, logo and wide capsule from SteamGridDB, then the other sources", "Get missing", icon = FlintIcons.image) {
+                    st.scrape(replace = false, onlyShowcase = true)
+                }
+            }
+        }
+        SectionTitle("Look")
         SegRow("Animations", "Off: instant changes, no splash and no setup animation", listOf("On", "Off"), if (FlintPrefs.animations(ctx)) 0 else 1, FlintIcons.motion) {
             FlintPrefs.setAnimations(ctx, it == 0)
             changed()
@@ -777,7 +819,10 @@ private val entries =
         Entry("Make Hearth's folder layout", "Library", SettingsPage.LIBRARY),
         Entry("Get missing artwork", "Library", SettingsPage.LIBRARY),
         Entry("Scraper keys", "Library", SettingsPage.LIBRARY),
-        Entry("Sources and order", "Library", SettingsPage.LIBRARY),
+        Entry("Preferred source", "Library, Artwork", SettingsPage.LIBRARY),
+        Entry("Try the other sources", "Library, Artwork", SettingsPage.LIBRARY),
+        Entry("Where details come from", "Library, Details", SettingsPage.LIBRARY),
+        Entry("Replace existing", "Library", SettingsPage.LIBRARY),
         Entry("Cover shape", "Library", SettingsPage.LIBRARY),
         Entry("Titles on covers", "Library", SettingsPage.LIBRARY),
         Entry("Hidden games", "Library", SettingsPage.LIBRARY),
@@ -787,6 +832,11 @@ private val entries =
         Entry("Use Hearth's button layout", "Hearth", SettingsPage.HEARTH),
         Entry("Theme", "Look and sound", SettingsPage.LOOK),
         Entry("Accent", "Look and sound", SettingsPage.LOOK),
+        Entry("Library style", "Look and sound", SettingsPage.LOOK),
+        Entry("Showcase", "Look and sound, Library style", SettingsPage.LOOK),
+        Entry("Open the game page first", "Look and sound", SettingsPage.LOOK),
+        Entry("Background blur", "Look and sound", SettingsPage.LOOK),
+        Entry("Pictures for Showcase", "Look and sound", SettingsPage.LOOK),
         Entry("Animations", "Look and sound", SettingsPage.LOOK),
         Entry("Interface sounds", "Look and sound", SettingsPage.LOOK),
         Entry("Sound pack", "Look and sound", SettingsPage.LOOK),

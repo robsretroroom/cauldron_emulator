@@ -64,13 +64,24 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Cauldron: Hearth starts a game with action app.hearth.flint.PLAY and the file's path in "path".
+        // Cauldron: Hearth starts a game with action app.hearth.cauldron.PLAY and the file's path in "path".
         // The screen opens on Hearth's own Starting picture and hands over to Cauldron's.
         val hearthPath = if (intent.action == HEARTH_PLAY || intent.action == HEARTH_PLAY_OLD) intent.getStringExtra("path") else null
         com.swordfish.lemuroid.app.flint.FlintPrefs.setFromHearth(applicationContext, hearthPath != null)
-        if (hearthPath != null) startTitle.value = android.net.Uri.decode(hearthPath).substringAfterLast('/').substringBeforeLast('.')
+        if (hearthPath != null) {
+            // Hearth's colors for the starting screen, here and in the game's own loading screen (another process, so saved)
+            val colors = listOf("hearthBg", "hearthText", "hearthSub", "hearthAccent", "hearthDark").map { intent.getStringExtra(it) ?: "" }
+            com.swordfish.lemuroid.app.flint.FlintPrefs.setHearthColors(applicationContext, if (colors.all { it.isNotBlank() }) colors else emptyList())
+        }
+        // the first frame must look exactly like Hearth's Starting screen, so the title is Hearth's when it sends one,
+        // otherwise the file name without its tags, and it does not change afterwards
+        if (hearthPath != null) {
+            startTitle.value = intent.getStringExtra("title")?.takeIf { it.isNotBlank() }
+                ?: com.swordfish.lemuroid.app.flint.Meta.cleanTitle(android.net.Uri.decode(hearthPath).substringAfterLast('/').substringBeforeLast('.'))
+        }
+        if (hearthPath != null) com.swordfish.lemuroid.app.flint.FlintPrefs.p(applicationContext).edit().putString("cauldron_hearth_title", startTitle.value).commit()
         setContent {
-            com.swordfish.lemuroid.app.flint.ui.FlintTheme {
+            com.swordfish.lemuroid.app.flint.ui.FlintTheme(hearth = true) {
                 com.swordfish.lemuroid.app.flint.ui.StartingScreen(startTitle.value, null, fromHearth = hearthPath != null, showBar = true)
             }
         }
@@ -132,7 +143,6 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
             ) { finish() }
             return
         }
-        startTitle.value = game.customName ?: game.title
         val wait = 1300L - (System.currentTimeMillis() - startedAt)
         if (wait > 0) delay(wait)
         val ok = gameLauncher.launchGameAsync(this, game, true, false)

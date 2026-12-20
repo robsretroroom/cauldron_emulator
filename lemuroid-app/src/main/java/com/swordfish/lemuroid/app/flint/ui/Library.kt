@@ -138,10 +138,12 @@ fun LibraryScreen(st: FlintState) {
     val tab = tabs.firstOrNull { it.key == tabKey } ?: tabs.firstOrNull { it.meta != null } ?: tabs.firstOrNull()
     var grid by remember { mutableStateOf(FlintPrefs.gridView(ctx)) }
     var sort by remember { mutableIntStateOf(FlintPrefs.sort(ctx)) }
+    var showcase by remember { mutableStateOf(FlintPrefs.libraryStyle(ctx) == 1) }
     LaunchedEffect(st.dialog, SettingsVersion.value) {
         // the Start menu changes view and sort in place; read them again at once
         grid = FlintPrefs.gridView(ctx)
         sort = FlintPrefs.sort(ctx)
+        showcase = FlintPrefs.libraryStyle(ctx) == 1
     }
 
     fun moveTab(d: Int) {
@@ -177,6 +179,17 @@ fun LibraryScreen(st: FlintState) {
     val jump = remember { JumpState() }
     val alphabetical = sort == 0 && tab?.key != "recent"
 
+    // Showcase: the game played last comes first (as the wide capsule) when it belongs to this tab
+    val lastGame = remember(continueList, games) { continueList.firstOrNull()?.let { l -> games.firstOrNull { it.id == l.id } } }
+    val showGames = remember(games, lastGame?.id) { if (lastGame != null) listOf(lastGame) + games.filter { it.id != lastGame.id } else games }
+    var showAt by remember(tab?.key) { mutableIntStateOf(0) }
+    val at = showAt.coerceIn(0, (showGames.size - 1).coerceAtLeast(0))
+    val showFr = rememberAutoFocus(tab?.key to showcase)
+    if (showcase) {
+        LaunchedEffect(at, showGames) { focused = showGames.getOrNull(at) }
+        LaunchedEffect(jump.shownAt) { jump.target?.let { t -> games.getOrNull(t)?.let { g -> showAt = showGames.indexOfFirst { it.id == g.id }.coerceAtLeast(0) } } }
+    }
+
     PadEffect(enabled = st.dialog == null) { pad ->
         when (pad) {
             Pad.L1 -> moveTab(-1)
@@ -190,6 +203,7 @@ fun LibraryScreen(st: FlintState) {
     }
 
     val compact = LocalCompact.current
+    if (showcase && showGames.isNotEmpty()) ShowcaseBackground(focused)
     Frame(
         title = "Cauldron",
         hints = emptyList(),
@@ -228,7 +242,8 @@ fun LibraryScreen(st: FlintState) {
                 } else {
                     if (alphabetical && games.isNotEmpty()) HintItems(listOf("L2" to "", "R2" to "Jump to a letter"))
                     Spacer(Modifier.weight(1f))
-                    HintItems(listOf("A" to "Play", "X" to "Game", "Y" to "Favorite", "Start" to "Menu"))
+                    val a = if (showcase && FlintPrefs.gamePageFirst(ctx)) "Open" else "Play"
+                    HintItems(listOf("A" to a, "X" to "Game", "Y" to "Favorite", "Start" to "Menu"))
                 }
             }
         },
@@ -246,6 +261,12 @@ fun LibraryScreen(st: FlintState) {
                 counts == null -> Box(Modifier.fillMaxSize())
                 tabs.isEmpty() && scanning -> Scanning(st)
                 tabs.isEmpty() -> EmptyLibrary(st, scanning)
+                showcase && showGames.isNotEmpty() ->
+                    if (compact) {
+                        ShowcasePortrait(st, showGames, at, { showAt = it }, lastGame?.id, showFr)
+                    } else {
+                        ShowcaseRow(st, showGames, at, { showAt = it }, lastGame?.id, showFr)
+                    }
                 grid ->
                     Row(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f)) {

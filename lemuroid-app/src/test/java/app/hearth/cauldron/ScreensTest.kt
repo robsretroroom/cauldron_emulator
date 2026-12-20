@@ -143,6 +143,21 @@ class ScreensTest {
         shot("05_starting_2.4s")
     }
 
+    @Test fun startingInHearthLight() {
+        // Hearth's light theme, sent with the start: the screen takes it from the first frame
+        val pal = hearthPalette(listOf("#FFF4F1EA", "#FF1B1C1F", "#FF6A6D74", "#FFC98A2E", "false"))!!
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(LocalPal provides pal) {
+                StartingScreen("Chrono Trigger", null, fromHearth = true, showBar = true)
+            }
+        }
+        rule.mainClock.advanceTimeBy(16)
+        shot("05_starting_hearth_light_first_frame")
+        rule.mainClock.advanceTimeBy(2200)
+        shot("05_starting_hearth_light_2.2s")
+    }
+
     private fun pad(
         id: TouchControllerID,
         name: String,

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="LemuroidMaterialTheme.Launch" parent="LemuroidMaterialTheme.Game">
+        <item name="android:windowBackground">@color/cauldron_launch_bg</item>
+        <item name="android:navigationBarColor">@color/cauldron_launch_bg</item>
+        <item name="android:statusBarColor">@color/cauldron_launch_bg</item>
+        <item name="android:windowSplashScreenBackground">@color/cauldron_launch_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/cauldron_launch_bg</item>
+    </style>
+</resources>

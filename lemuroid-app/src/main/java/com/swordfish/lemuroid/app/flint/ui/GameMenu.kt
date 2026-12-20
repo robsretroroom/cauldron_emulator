@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.flint.ui
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -351,7 +352,9 @@ private fun SidePanel(
             Modifier.fillMaxHeight().width(if (compact) 420.dp else 560.dp)
                 .lift(16.dp, RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
                 .clip(RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
-                .background(p.surface.copy(alpha = 0.97f)),
+                .background(p.surface.copy(alpha = 0.97f))
+                .holdFocus(Unit)
+                .focusGroup(),
         ) { content() }
     }
 }
