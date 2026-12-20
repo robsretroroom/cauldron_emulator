@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
@@ -73,13 +74,16 @@ fun HearthKeyboard(
     shift: Boolean = false,
     onShift: () -> Unit = {},
     first: FocusRequester? = null,
+    /** 30-unit keys with 2-unit gaps (318 units wide instead of 357), for screens under 800 units wide. */
+    small: Boolean = false,
 ) {
     val rows = if (shift) shiftedRows else plainRows
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    val gap = if (small) 2.dp else 3.dp
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
         rows.forEachIndexed { r, row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                 row.forEachIndexed { c, ch ->
-                    KeyButton(ch.toString(), if (r == 0 && c == 0) first else null) { onType(ch.toString()) }
+                    KeyButton(ch.toString(), if (r == 0 && c == 0) first else null, if (small) 30.dp else 33.dp) { onType(ch.toString()) }
                 }
             }
         }
@@ -97,10 +101,11 @@ fun HearthKeyboard(
 private fun KeyButton(
     glyph: String,
     fr: FocusRequester?,
+    size: Dp,
     onClick: () -> Unit,
 ) {
     val p = LocalPal.current
-    FocusBox(onClick, Modifier.size(33.dp), RoundedCornerShape(50), background = p.btn, focusRequester = fr) {
+    FocusBox(onClick, Modifier.size(size), RoundedCornerShape(50), background = p.btn, focusRequester = fr) {
         Label(glyph, Modifier.align(Alignment.Center), 15, weight = FontWeight.Medium)
     }
 }
@@ -161,7 +166,32 @@ fun SearchScreen(st: FlintState) {
                     }
                 }
             else ->
-                LazyColumn(mod, contentPadding = PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              androidx.compose.foundation.layout.BoxWithConstraints(mod) {
+                if (maxWidth < 200.dp) {
+                    // very narrow results (Retroid Classic): no system headings; the system of the focused result in one line under the list
+                    Column(Modifier.fillMaxSize()) {
+                        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            items(groups.flatMap { it.second }, key = { it.id }) { g ->
+                                FocusBox(
+                                    { st.play(g) },
+                                    Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                    RoundedCornerShape(14.dp),
+                                    background = p.surface,
+                                    elevate = false,
+                                    onFocus = { focused = g },
+                                    onLongClick = { st.dialog = Dlg.Options(g) },
+                                ) {
+                                    Label(g.displayName(), Modifier.align(Alignment.CenterStart).padding(horizontal = 12.dp), 16)
+                                }
+                            }
+                        }
+                        val ctx = androidx.compose.ui.platform.LocalContext.current
+                        val f = focused?.takeIf { x -> visible.any { it.id == x.id } }
+                        val sys = f?.let { g -> runCatching { ctx.getString(GameSystem.findById(g.systemId).titleResId) }.getOrNull() }
+                        Label(sys ?: "${visible.size} games", Modifier.padding(top = 6.dp, start = 4.dp), 13, p.sub)
+                    }
+                } else {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     groups.forEach { (sid, list) ->
                         item(key = "h-$sid") {
                             val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -189,6 +219,8 @@ fun SearchScreen(st: FlintState) {
                         }
                     }
                 }
+                }
+              }
         }
     }
 
@@ -220,12 +252,12 @@ fun SearchScreen(st: FlintState) {
             }
         } else {
             Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                // the keyboard needs 360 units (ten 33-unit keys); the cover of the result only where there is room left
+                // from 800 units: 33-unit keys and the cover of the result; below: 30-unit keys, no cover, more room for the results
                 val wideSearch = LocalScreenSize.current.width >= 800.dp
-                Column(Modifier.width(if (wideSearch) 400.dp else 360.dp)) {
+                Column(Modifier.width(if (wideSearch) 400.dp else 318.dp)) {
                     SearchField(query, "Type a title")
                     Spacer(Modifier.height(6.dp))
-                    HearthKeyboard(onType = ::type, onDelete = { query = query.dropLast(1) }, onClear = { query = "" }, shift = shift, onShift = { shift = !shift }, first = first)
+                    HearthKeyboard(onType = ::type, onDelete = { query = query.dropLast(1) }, onClear = { query = "" }, shift = shift, onShift = { shift = !shift }, first = first, small = !wideSearch)
                 }
                 results2(Modifier.weight(1f).fillMaxHeight())
                 // only the cover of the highlighted result

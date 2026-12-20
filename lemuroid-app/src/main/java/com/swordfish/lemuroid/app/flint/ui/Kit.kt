@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -228,37 +229,93 @@ fun sheetWidth(wanted: Dp, least: Dp): Dp {
 
 /** A screen held upright (taller than wide). Layouts made for a phone held upright use this, not [LocalCompact]: a narrow handheld held sideways is compact but not upright. */
 @Composable
-fun upright(): Boolean = LocalScreenSize.current.let { it.height > it.width }
+fun upright(): Boolean = LocalScreenSize.current.let { it.height > it.width * ScaleSpec.UPRIGHT_RATIO }
 
 /** The setup's side panel with the pot: at most 45% of the screen, as in Hearth. */
 @Composable
 fun setupPanelWidth(): Dp = minOf(SETUP_PANEL, LocalScreenSize.current.width * 0.45f)
 
+/** Screens to simulate for testing (Settings, System): name and size in units. Index 0 is the real screen. */
+val SIM_SCREENS: List<Pair<String, Pair<Float, Float>?>> =
+    listOf(
+        "Auto" to null,
+        "16:9 (830 × 467)" to (830f to 467f),
+        "4:3 (623 × 467)" to (623f to 467f),
+        "Classic (536 × 467)" to (536f to 467f),
+        "Phone upright (467 × 1012)" to (467f to 1012f),
+    )
+
+/** Set by the game menu from its launch extras (it runs in its own process), so it follows the same simulation and controller setting. */
+object ScaleOverride {
+    var sim: Int? = null
+    var controller: Int? = null
+}
+
 /**
- * Sizes and lays out the interface exactly as Hearth does (AppRoot): one layout unit is a fixed share of the screen's
- * short side, so the short side is about 467 units on every device and text and buttons look the same size everywhere,
- * in portrait and landscape. The phone's font size setting is not applied (font scale 1). Below 640 units wide the
- * touch-style (compact) layout is used. Recalculated on rotation, split screen and folding.
+ * Sizes and lays out the interface exactly as Hearth does (AppRoot), with the numbers from [ScaleSpec]: one layout unit
+ * is a fixed share of the screen's short side, so the short side is about 467 units on every device and text and
+ * buttons look the same size everywhere, in portrait and landscape. The phone's font size setting is not applied (font
+ * scale 1). Narrower than [ScaleSpec.COMPACT_BELOW] units: the touch-style (compact) layout. Recalculated on rotation,
+ * split screen and folding.
+ *
+ * With a simulated screen (Settings, System) the app is drawn in a box of exactly that many units, as large as fits.
  * The on-screen controls are not inside this, so their saved sizes stay as they are.
  */
 @Composable
 fun HearthScale(content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     remember { com.swordfish.lemuroid.app.flint.Controller.start(ctx) }
+    SettingsVersion.value
+    val sim = ScaleOverride.sim ?: FlintPrefs.simScreen(ctx)
+    val mode = ScaleOverride.controller ?: FlintPrefs.controllerMode(ctx)
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val base = androidx.compose.ui.platform.LocalDensity.current
         val widthPx = constraints.maxWidth.toFloat()
         val heightPx = constraints.maxHeight.toFloat()
-        val shortDp = minOf(widthPx, heightPx) / base.density
-        val ratio = (shortDp / 420f).coerceIn(0.9f, 1.7f)
-        val pxPerUnit = base.density * ratio * 0.9f
-        val compact = widthPx / pxPerUnit < 640f
-        CompositionLocalProvider(
-            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(pxPerUnit, 1f),
-            LocalCompact provides compact,
-            LocalController provides com.swordfish.lemuroid.app.flint.Controller.inUse,
-            LocalScreenSize provides androidx.compose.ui.unit.DpSize((widthPx / pxPerUnit).dp, (heightPx / pxPerUnit).dp),
-        ) { content() }
+        val simSize = SIM_SCREENS.getOrNull(sim)?.second
+        val pxPerUnit: Float
+        val unitsW: Float
+        val unitsH: Float
+        if (simSize == null) {
+            val shortDp = minOf(widthPx, heightPx) / base.density
+            val ratio = (shortDp / ScaleSpec.REF_SHORT_DP).coerceIn(ScaleSpec.RATIO_MIN, ScaleSpec.RATIO_MAX)
+            pxPerUnit = base.density * ratio * ScaleSpec.FACTOR
+            unitsW = widthPx / pxPerUnit
+            unitsH = heightPx / pxPerUnit
+        } else {
+            // exactly the simulated units, drawn as large as the real screen allows
+            unitsW = simSize.first
+            unitsH = simSize.second
+            pxPerUnit = minOf(widthPx / unitsW, heightPx / unitsH)
+        }
+        val controller =
+            when (mode) {
+                1 -> true
+                2 -> false
+                else -> com.swordfish.lemuroid.app.flint.Controller.inUse
+            }
+        val inner =
+            @Composable {
+                CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(pxPerUnit, 1f),
+                    LocalCompact provides (unitsW < ScaleSpec.COMPACT_BELOW),
+                    LocalController provides controller,
+                    LocalScreenSize provides androidx.compose.ui.unit.DpSize(unitsW.dp, unitsH.dp),
+                ) { content() }
+            }
+        if (simSize == null) {
+            inner()
+        } else {
+            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(with(base) { (unitsW * pxPerUnit).toDp() }, with(base) { (unitsH * pxPerUnit).toDp() }).clipToBounds()) {
+                    inner()
+                    // a reminder that this is not the real screen
+                    Box(Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xCC000000)).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                        Text("Simulating " + SIM_SCREENS[sim].first, color = Color.White, fontSize = 11.sp)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -425,26 +482,51 @@ fun SettingRow(
     focusRequester: FocusRequester? = null,
     onFocus: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    /** The trailing part is wide (a 3-way switch): on a narrow row it goes under the title instead of squeezing it. */
+    wide: Boolean = false,
     onClick: () -> Unit,
 ) {
     val p = LocalPal.current
     FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), background = p.surface, elevate = false, focusRequester = focusRequester, onFocus = onFocus) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) {
-                Icon(icon, null, tint = p.accent, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(14.dp))
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // measured on this row's own width: the same row stacks in a narrow sheet but not on a wide settings page
+            val stack = (wide || value != null) && maxWidth < ScaleSpec.STACK_ROW_BELOW.dp
+            val head = @Composable {
+                if (icon != null) {
+                    Icon(icon, null, tint = p.accent, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(14.dp))
+                }
             }
-            Column(Modifier.weight(1f)) {
-                Label(title, size = 16, weight = FontWeight.Medium)
-                if (sub != null) SubLabel(sub, size = 13)
-            }
-            if (value != null) {
-                Spacer(Modifier.width(12.dp))
-                Label(value, size = 15, color = p.accent, maxLines = 1)
-            }
-            if (trailing != null) {
-                Spacer(Modifier.width(12.dp))
-                trailing()
+            if (stack) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        head()
+                        Column(Modifier.weight(1f)) {
+                            Label(title, size = 16, weight = FontWeight.Medium, maxLines = 2)
+                            if (sub != null) SubLabel(sub, size = 13)
+                        }
+                    }
+                    Row(Modifier.padding(start = if (icon != null) 36.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (value != null) Label(value, size = 15, color = p.accent, maxLines = 1)
+                        if (trailing != null) trailing()
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    head()
+                    Column(Modifier.weight(1f)) {
+                        Label(title, size = 16, weight = FontWeight.Medium)
+                        if (sub != null) SubLabel(sub, size = 13)
+                    }
+                    if (value != null) {
+                        Spacer(Modifier.width(12.dp))
+                        Label(value, size = 15, color = p.accent, maxLines = 1)
+                    }
+                    if (trailing != null) {
+                        Spacer(Modifier.width(12.dp))
+                        trailing()
+                    }
+                }
             }
         }
     }
@@ -828,6 +910,7 @@ fun SegRow(
             },
         icon = icon,
         focusRequester = focusRequester,
+        wide = true,
         trailing = {
             Row(Modifier.clip(RoundedCornerShape(50)).background(p.bg).padding(3.dp)) {
                 options.forEachIndexed { i, o ->

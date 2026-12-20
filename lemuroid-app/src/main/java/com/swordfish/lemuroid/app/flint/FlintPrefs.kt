@@ -140,6 +140,22 @@ object FlintPrefs {
     ) = p(ctx).edit().putInt("cauldron_showcase_blur", v).apply()
 
     /** The first-time tour has run (or was skipped). */
+    /** Controller: 0 Auto (detected), 1 On, 2 Off. Decides the button hints and the wording. */
+    fun controllerMode(ctx: Context) = p(ctx).getInt("cauldron_controller_mode", 0)
+
+    fun setControllerMode(
+        ctx: Context,
+        v: Int,
+    ) = p(ctx).edit().putInt("cauldron_controller_mode", v).apply()
+
+    /** For testing layouts: 0 the real screen, else one of [com.swordfish.lemuroid.app.flint.ui.SIM_SCREENS]. */
+    fun simScreen(ctx: Context) = p(ctx).getInt("cauldron_sim_screen", 0)
+
+    fun setSimScreen(
+        ctx: Context,
+        v: Int,
+    ) = p(ctx).edit().putInt("cauldron_sim_screen", v).apply()
+
     fun tourDone(ctx: Context) = p(ctx).getBoolean("cauldron_tour_done", false)
 
     fun setTourDone(

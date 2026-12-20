@@ -582,6 +582,20 @@ private fun ControlsPage(st: FlintState) {
     SettingsVersion.value
     val first = rememberAutoFocus()
     Page(st, "Controls") {
+        // Auto: hints and wording follow whether a controller is found (built in, connected, or a button pressed)
+        SegRow(
+            "Controller",
+            when (FlintPrefs.controllerMode(ctx)) {
+                1 -> "Always show button hints and button names"
+                2 -> "Touch only: no button hints"
+                else -> "Auto: button hints when a controller is found"
+            },
+            listOf("Auto", "On", "Off"),
+            FlintPrefs.controllerMode(ctx),
+        ) {
+            FlintPrefs.setControllerMode(ctx, it)
+            SettingsVersion.value++
+        }
         // two rows, like Hearth: the layout, and learning it from a button press
         val fromHearth = FlintPrefs.hearthButtons(ctx) && FlintPrefs.hearthFolder(ctx) != null
         SegRow(
@@ -791,12 +805,28 @@ private fun SystemPage(st: FlintState) {
         SettingRow("Run the setup again", icon = FlintIcons.tune) { st.open(Screen.Setup) }
         // the same diagnostic line as Hearth's: how this screen is laid out (no icon: it is information, not a setting)
         val scr = LocalScreenSize.current
+        val mode = FlintPrefs.controllerMode(ctx)
+        val pad = com.swordfish.lemuroid.app.flint.Controller
         SettingRow(
             "This screen",
             "${scr.width.value.toInt()} × ${scr.height.value.toInt()} units, " +
-                (if (LocalCompact.current) "compact" else "wide") + " layout, " +
-                (if (LocalController.current) "controller in use" else "controller not detected"),
+                (if (LocalCompact.current) "compact" else "wide") + " layout" + (if (upright()) ", upright" else "") + " · " +
+                when {
+                    mode == 1 -> "controller set to On"
+                    mode == 2 -> "controller set to Off"
+                    pad.inUse -> "controller in use (" + (pad.source ?: "unknown device") + ")"
+                    else -> "controller not detected"
+                } + " · spec " + ScaleSpec.VERSION,
         ) {}
+        // for testing every layout on one device: draws the app in a box of that many units
+        val sim = FlintPrefs.simScreen(ctx)
+        SettingRow("Simulate screen", "For testing layouts. The game picture and on-screen controls are not simulated", SIM_SCREENS.getOrNull(sim)?.first ?: "Auto") {
+            st.dialog =
+                Dlg.Pick("Simulate screen", SIM_SCREENS.map { it.first }, sim) { i ->
+                    FlintPrefs.setSimScreen(ctx, i)
+                    SettingsVersion.value++
+                }
+        }
     }
 }
 
@@ -880,6 +910,9 @@ private val entries =
         Entry("Restore", "System", SettingsPage.SYSTEM),
         Entry("About Cauldron", "System", SettingsPage.SYSTEM),
         Entry("Show the tour", "System", SettingsPage.SYSTEM),
+        Entry("Simulate screen", "System", SettingsPage.SYSTEM),
+        Entry("This screen", "System", SettingsPage.SYSTEM),
+        Entry("Controller", "Controls", SettingsPage.CONTROLS),
         Entry("Run the setup again", "System", SettingsPage.SYSTEM),
     )
 
@@ -893,10 +926,11 @@ private fun SettingsSearch(st: FlintState) {
     Frame("Search settings", listOf("A" to "Type or open", "X" to "Delete", "Y" to "Space", "B" to "Back")) {
         Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             if (!compact) {
-                Column(Modifier.width(if (LocalScreenSize.current.width >= 800.dp) 400.dp else 360.dp)) {
+                val wideKeys = LocalScreenSize.current.width >= 800.dp
+                Column(Modifier.width(if (wideKeys) 400.dp else 318.dp)) {
                     SearchField(q, "Type a setting")
                     Spacer(Modifier.size(6.dp))
-                    HearthKeyboard(onType = { q += it }, onDelete = { q = q.dropLast(1) }, onClear = { q = "" })
+                    HearthKeyboard(onType = { q += it }, onDelete = { q = q.dropLast(1) }, onClear = { q = "" }, small = !wideKeys)
                 }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {

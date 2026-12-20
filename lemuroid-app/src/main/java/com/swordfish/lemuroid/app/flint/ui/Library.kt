@@ -237,7 +237,7 @@ fun LibraryScreen(st: FlintState) {
         },
         bar = {
           androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val wideBar = maxWidth >= 760.dp
+            val wideBar = maxWidth >= LETTER_HINT_FROM.dp
             Row(
                 Modifier.fillMaxWidth().height(if (compact && !LocalController.current) 76.dp else if (compact) 56.dp else 64.dp).padding(horizontal = sidePad()),
                 verticalAlignment = Alignment.CenterVertically,
@@ -526,7 +526,8 @@ private fun ContinueRow(
     val p = LocalPal.current
     val ctx = LocalContext.current
     val first = list.firstOrNull() ?: return
-    Row(Modifier.fillMaxWidth().height(112.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    // shorter on a compact screen held sideways (4:3, Retroid Classic): the tab row under the header takes the height there
+    Row(Modifier.fillMaxWidth().height(if (LocalCompact.current && !upright()) 84.dp else 112.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         FocusBox(
             { st.games.onGamePlay(first) },
             Modifier.weight(1f).fillMaxHeight(),
@@ -816,3 +817,6 @@ private fun EmptyLibrary(
         }
     }
 }
+
+/** Units wide from which the library bar also shows the L2/R2 "Jump to a letter" hint (Cauldron only, not in [ScaleSpec]). */
+private const val LETTER_HINT_FROM = 760f

@@ -95,6 +95,9 @@ class GameMenuActivity : RetrogradeComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.swordfish.lemuroid.app.flint.Immersive.apply(this)
+        // from the game's launch extras: this process can't rely on reading the settings live
+        com.swordfish.lemuroid.app.flint.ui.ScaleOverride.sim = intent.getIntExtra("cauldron_sim", 0)
+        com.swordfish.lemuroid.app.flint.ui.ScaleOverride.controller = intent.getIntExtra("cauldron_controller", 0)
 
         enableEdgeToEdge(
             SystemBarStyle.dark(Color.TRANSPARENT),

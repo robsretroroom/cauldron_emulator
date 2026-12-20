@@ -205,6 +205,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     baseGameScreenViewModel.retroGameView.retroGameView?.getAvailableDisks() ?: 0,
                 )
                 this.putExtra(GameMenuContract.EXTRA_GAME, game)
+                // Cauldron: the game menu runs in its own process and gets the screen simulation and controller setting here
+                this.putExtra("cauldron_sim", com.swordfish.lemuroid.app.flint.FlintPrefs.simScreen(this@BaseGameActivity))
+                this.putExtra("cauldron_controller", com.swordfish.lemuroid.app.flint.FlintPrefs.controllerMode(this@BaseGameActivity))
                 this.putExtra(GameMenuContract.EXTRA_SYSTEM_CORE_CONFIG, systemCoreConfig)
                 this.putExtra(
                     GameMenuContract.EXTRA_AUDIO_ENABLED,

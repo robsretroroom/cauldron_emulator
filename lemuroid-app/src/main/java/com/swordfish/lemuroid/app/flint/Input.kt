@@ -20,40 +20,72 @@ enum class Pad { L1, R1, L2, R2, X, Y, START, SELECT }
 object Controller {
     var inUse by androidx.compose.runtime.mutableStateOf(false)
         private set
+
+    /** The device that switched controller mode on, for the diagnostic row. */
+    var source by androidx.compose.runtime.mutableStateOf<String?>(null)
+        private set
     private var started = false
 
-    fun hasGamepad(): Boolean =
-        (android.view.InputDevice.getDeviceIds() ?: IntArray(0)).any { id: Int ->
-            val d: android.view.InputDevice? = android.view.InputDevice.getDevice(id)
-            d != null && !d.isVirtual && (d.sources and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD
+    /** A real (not virtual) gamepad, or a device with an A button: built-in buttons are not always reported as a gamepad. */
+    private fun gamepad(): android.view.InputDevice? =
+        (android.view.InputDevice.getDeviceIds() ?: IntArray(0)).asSequence().mapNotNull { id: Int -> android.view.InputDevice.getDevice(id) }.firstOrNull { d ->
+            !d.isVirtual &&
+                ((d.sources and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD ||
+                    d.hasKeys(KeyEvent.KEYCODE_BUTTON_A)?.firstOrNull() == true)
         }
+
+    fun hasGamepad(): Boolean = gamepad() != null
+
+    private fun refresh(keep: Boolean) {
+        val d = gamepad()
+        if (d != null) {
+            inUse = true
+            source = d.name
+        } else if (!keep) {
+            inUse = false
+            source = null
+        }
+    }
 
     fun start(ctx: android.content.Context) {
         if (started) return
         started = true
-        inUse = hasGamepad()
+        refresh(keep = false)
         val im = ctx.applicationContext.getSystemService(android.content.Context.INPUT_SERVICE) as? android.hardware.input.InputManager ?: return
         im.registerInputDeviceListener(
             object : android.hardware.input.InputManager.InputDeviceListener {
-                override fun onInputDeviceAdded(deviceId: Int) {
-                    inUse = hasGamepad() || inUse
-                }
+                override fun onInputDeviceAdded(deviceId: Int) = refresh(keep = true)
 
-                override fun onInputDeviceChanged(deviceId: Int) {
-                    inUse = hasGamepad() || inUse
-                }
+                override fun onInputDeviceChanged(deviceId: Int) = refresh(keep = true)
 
-                override fun onInputDeviceRemoved(deviceId: Int) {
-                    inUse = hasGamepad()
-                }
+                override fun onInputDeviceRemoved(deviceId: Int) = refresh(keep = false)
             },
             Handler(Looper.getMainLooper()),
         )
     }
 
-    /** A key from a gamepad means one is in use, even if it wasn't seen connecting. */
+    private val buttons =
+        setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_START)
+    private val dpad =
+        setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER)
+
+    /**
+     * A key that only a controller sends means one is in use, even if it wasn't seen connecting: anything from a gamepad,
+     * A/B/X/Y/Start from any real device, and the d-pad from any real device that is not a typing keyboard (so a
+     * Bluetooth keyboard's arrow keys don't switch a phone to controller mode).
+     */
     fun onKey(e: KeyEvent) {
-        if (!inUse && (e.source and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD) inUse = true
+        if (inUse) return
+        val d: android.view.InputDevice = e.device ?: return
+        if (d.isVirtual) return
+        val fromPad = (e.source and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD
+        val ok =
+            fromPad || e.keyCode in buttons ||
+                (e.keyCode in dpad && d.keyboardType != android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC)
+        if (ok) {
+            inUse = true
+            source = d.name
+        }
     }
 }
 
