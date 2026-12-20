@@ -78,7 +78,7 @@ fun Modifier.tourTarget(key: String): Modifier = this.onGloballyPositioned { Tou
 fun pauseButtons(ctx: android.content.Context): String {
     var pads = 0
     var sticks = false
-    for (id: Int in InputDevice.getDeviceIds()) {
+    for (id: Int in (InputDevice.getDeviceIds() ?: IntArray(0))) {
         val d: InputDevice = InputDevice.getDevice(id) ?: continue
         if ((d.sources and InputDevice.SOURCE_GAMEPAD) != InputDevice.SOURCE_GAMEPAD) continue
         pads++
