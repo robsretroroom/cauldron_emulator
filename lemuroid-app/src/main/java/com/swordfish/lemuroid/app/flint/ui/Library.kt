@@ -134,6 +134,12 @@ fun LibraryScreen(st: FlintState) {
                 }
             }
         }
+    val empty = counts != null && tabs.isEmpty()
+    androidx.compose.runtime.SideEffect { st.tourDemo = empty }
+    if (empty && st.tour != null) {
+        DemoLibrary()
+        return
+    }
     var tabKey by remember { mutableStateOf(FlintPrefs.lastTab(ctx)) }
     val tab = tabs.firstOrNull { it.key == tabKey } ?: tabs.firstOrNull { it.meta != null } ?: tabs.firstOrNull()
     var grid by remember { mutableStateOf(FlintPrefs.gridView(ctx)) }
@@ -190,7 +196,7 @@ fun LibraryScreen(st: FlintState) {
         LaunchedEffect(jump.shownAt) { jump.target?.let { t -> games.getOrNull(t)?.let { g -> showAt = showGames.indexOfFirst { it.id == g.id }.coerceAtLeast(0) } } }
     }
 
-    PadEffect(enabled = st.dialog == null) { pad ->
+    PadEffect(enabled = st.dialog == null && st.tour == null) { pad ->
         when (pad) {
             Pad.L1 -> moveTab(-1)
             Pad.R1 -> moveTab(1)
@@ -243,7 +249,8 @@ fun LibraryScreen(st: FlintState) {
                     if (alphabetical && games.isNotEmpty()) HintItems(listOf("L2" to "", "R2" to "Jump to a letter"))
                     Spacer(Modifier.weight(1f))
                     val a = if (showcase && FlintPrefs.gamePageFirst(ctx)) "Open" else "Play"
-                    HintItems(listOf("A" to a, "X" to "Game", "Y" to "Favorite", "Start" to "Menu"))
+                    Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to a, "X" to "Game", "Y" to "Favorite")) }
+                    HintItems(listOf("Start" to "Menu"))
                 }
             }
         },
@@ -280,6 +287,66 @@ fun LibraryScreen(st: FlintState) {
             }
         }
         LetterBubble(jump)
+        if (st.tour == null && games.isNotEmpty()) Tips(st, counts.orEmpty().filter { it.count > 0 }.map { it.systemId })
+    }
+}
+
+/** One-time tips, one at a time: an artwork key when there is none, a BIOS file when a system in the library needs one. */
+@Composable
+private fun Tips(
+    st: FlintState,
+    systemIds: List<String>,
+) {
+    val ctx = LocalContext.current
+    if (!FlintPrefs.tourDone(ctx)) return
+    var hidden by remember { mutableStateOf(setOf<String>()) }
+    val noKey = listOf("SteamGridDB", "TheGamesDB").all { FlintPrefs.key(ctx, it).isBlank() }
+    var biosSystem by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(systemIds) {
+        if (FlintPrefs.tipShown(ctx, "bios")) return@LaunchedEffect
+        biosSystem =
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                systemIds.firstNotNullOfOrNull { id ->
+                    runCatching {
+                        val system = GameSystem.findById(id)
+                        val core = st.coresSelection.getCoreConfigForSystem(system)
+                        val dir = st.directories.getSystemDirectory()
+                        if (core.requiredBIOSFiles.any { !java.io.File(dir, it).exists() }) ctx.getString(system.titleResId) else null
+                    }.getOrNull()
+                }
+            }
+    }
+    when {
+        noKey && "art" !in hidden && !FlintPrefs.tipShown(ctx, "art") ->
+            TipBar(
+                "Better covers and backgrounds",
+                "A free SteamGridDB key gives covers, backgrounds and logos. Or take the keys from Hearth.",
+                "Add a key",
+                onLater = {
+                    FlintPrefs.setTipShown(ctx, "art")
+                    hidden = hidden + "art"
+                },
+                onAction = {
+                    FlintPrefs.setTipShown(ctx, "art")
+                    hidden = hidden + "art"
+                    st.open(Screen.Settings(SettingsPage.LIBRARY))
+                },
+            )
+        biosSystem != null && "bios" !in hidden && !FlintPrefs.tipShown(ctx, "bios") ->
+            TipBar(
+                "$biosSystem needs a BIOS file",
+                "Copy it into Roms/bios and look for games again. Settings, Playing, Cores and BIOS lists what Cauldron found.",
+                "Show which",
+                onLater = {
+                    FlintPrefs.setTipShown(ctx, "bios")
+                    hidden = hidden + "bios"
+                },
+                onAction = {
+                    FlintPrefs.setTipShown(ctx, "bios")
+                    hidden = hidden + "bios"
+                    st.open(Screen.Cores)
+                },
+            )
     }
 }
 
@@ -351,7 +418,7 @@ private fun Tabs(
     keys: Boolean = true,
 ) {
     val p = LocalPal.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.tourTarget("tabs"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (keys) HButton({ onMove(-1) }, label = "L1")
         Row(
             Modifier.weight(1f, fill = false).horizontalScroll(rememberScrollState()),
@@ -544,7 +611,7 @@ private fun GameGrid(
             val fr = requesters.getOrPut(g.id) { if (i == 0 && header == 0) first else FocusRequester() }
             FocusBox(
                 { tap(g) },
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().then(if (i == 0) Modifier.tourTarget("game") else Modifier),
                 RoundedCornerShape(12.dp),
                 elevate = false,
                 focusRequester = fr,
@@ -603,7 +670,7 @@ private fun GameList(
                 val fr = requesters.getOrPut(g.id) { if (i == 0) first else FocusRequester() }
                 FocusBox(
                     { tap(g) },
-                    Modifier.fillMaxWidth().heightIn(min = 66.dp),
+                    (if (i == 0) Modifier.tourTarget("game") else Modifier).fillMaxWidth().heightIn(min = 66.dp),
                     RoundedCornerShape(16.dp),
                     background = p.surface,
                     elevate = false,

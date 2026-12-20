@@ -61,6 +61,17 @@ fun FlintApp(st: FlintState) {
                         is Screen.GamePage -> GamePageScreen(st, s.gameId)
                     }
                 }
+                // the first-time tour: once after the setup (and its animation), over the library
+                LaunchedEffect(st.setupAnimation, st.splash, st.current) {
+                    if (!st.setupAnimation && !st.splash && st.current == Screen.Library && st.tour == null &&
+                        FlintPrefs.setupDone(st.context) && !FlintPrefs.tourDone(st.context)
+                    ) {
+                        kotlinx.coroutines.delay(400)
+                        if (st.current == Screen.Library && st.dialog == null) st.tour = 0
+                    }
+                }
+                val step = st.tour
+                if (step != null && st.current == Screen.Library) TourOverlay(st, step, st.tourDemo)
                 DialogHost(st)
                 ToastHost(st)
                 if (st.setupAnimation) SetupAnimation { st.setupAnimation = false }

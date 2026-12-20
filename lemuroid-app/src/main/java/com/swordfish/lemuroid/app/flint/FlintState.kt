@@ -159,8 +159,24 @@ class FlintState(
     /** A screen can take the back button first (the setup goes back one step). Returns true when it handled it. */
     var backHandler: (() -> Boolean)? = null
 
+    /** True while the library is empty, so the tour runs on demo games. */
+    var tourDemo by mutableStateOf(false)
+
+    /** The step of the first-time tour on screen, or null. */
+    var tour by mutableStateOf<Int?>(null)
+
     /** Returns false when there is nowhere to go back to (the activity then closes). */
     fun back(): Boolean {
+        tour?.let { t ->
+            // B in the tour: one card back; on the first card it skips the tour
+            if (t > 0) {
+                tour = t - 1
+            } else {
+                FlintPrefs.setTourDone(context, true)
+                tour = null
+            }
+            return true
+        }
         if (dialog != null) {
             dialog = null
             return true

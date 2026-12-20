@@ -782,6 +782,10 @@ private fun SystemPage(st: FlintState) {
                         "Source code: github.com/" + com.swordfish.lemuroid.app.flint.Updates.REPO,
                 )
         }
+        SettingRow("Show the tour", "The short tour from after the setup: systems, games, playing", icon = FlintIcons.tour) {
+            st.replace(Screen.Library)
+            st.tour = 0
+        }
         SettingRow("Run the setup again", icon = FlintIcons.tune) { st.open(Screen.Setup) }
     }
 }
@@ -865,6 +869,7 @@ private val entries =
         Entry("Back up", "System", SettingsPage.SYSTEM),
         Entry("Restore", "System", SettingsPage.SYSTEM),
         Entry("About Cauldron", "System", SettingsPage.SYSTEM),
+        Entry("Show the tour", "System", SettingsPage.SYSTEM),
         Entry("Run the setup again", "System", SettingsPage.SYSTEM),
     )
 

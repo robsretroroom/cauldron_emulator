@@ -139,6 +139,25 @@ object FlintPrefs {
         v: Int,
     ) = p(ctx).edit().putInt("cauldron_showcase_blur", v).apply()
 
+    /** The first-time tour has run (or was skipped). */
+    fun tourDone(ctx: Context) = p(ctx).getBoolean("cauldron_tour_done", false)
+
+    fun setTourDone(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("cauldron_tour_done", v).apply()
+
+    /** One-time tips ("art", "bios"): true once shown. */
+    fun tipShown(
+        ctx: Context,
+        name: String,
+    ) = p(ctx).getBoolean("cauldron_tip_$name", false)
+
+    fun setTipShown(
+        ctx: Context,
+        name: String,
+    ) = p(ctx).edit().putBoolean("cauldron_tip_$name", true).apply()
+
     fun replaceExisting(ctx: Context) = p(ctx).getBoolean("flint_replace_existing", false)
 
     fun setReplaceExisting(

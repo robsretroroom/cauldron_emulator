@@ -190,9 +190,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
                 val isLeanback = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_LEANBACK) == true
 
                 GlobalScope.safeLaunch {
-                    if (isLeanback) {
-                        ChannelUpdateWork.enqueue(applicationContext)
-                    }
+                    // Cauldron has no TV app, so Android TV's programme rows are never updated (and the permission is gone)
                     gameLaunchTaskHandler.handleGameFinish(false, this@ExternalGameLauncherActivity, resultCode, data)
                     finish()
                 }

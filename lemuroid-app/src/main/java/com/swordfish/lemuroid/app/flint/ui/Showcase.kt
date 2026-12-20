@@ -217,7 +217,7 @@ fun ShowcaseRow(
                         val on = i == at
                         val shape = RoundedCornerShape(12.dp)
                         val ring = if (on && rowFocused) Modifier.border(3.dp, p.accent, shape) else Modifier
-                        val tap = Modifier.clickable { if (on) st.openGame(x) else onAt(i) }
+                        val tap = Modifier.clickable { if (on) st.openGame(x) else onAt(i) }.then(if (i == 0) Modifier.tourTarget("game") else Modifier)
                         if (x.id == lastId && i == 0) {
                             // the wide capsule of the game played last; without one the cover sits on its own blurred copy
                             val a = Meta.art(ctx, x)
@@ -307,7 +307,7 @@ fun ShowcasePortrait(
                             alpha = 1f - 0.45f * off
                         }.clickable { if (page == at) st.openGame(x) else onAt(page) },
                     ) {
-                        Cover(x, Modifier.height(coverH))
+                        Cover(x, Modifier.height(coverH).then(if (page == 0) Modifier.tourTarget("game") else Modifier))
                         if (x.id == lastId) LastPlayedChip(Modifier.align(Alignment.TopStart).padding(8.dp))
                         if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
                     }

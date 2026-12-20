@@ -115,6 +115,9 @@ object FlintIcons {
     /** The game page: a picture band over a play mark. */
     val page = icon("page", "M4 4.5h16v15H4z", "M4 11h16", "M10 13.8v3.4l3-1.7z")
 
+    /** The first-time tour: a signpost. */
+    val tour = icon("tour", "M12 3v18", "M12 5h6.5l2 2.25-2 2.25H12", "M12 11H5.5l-2 2.25 2 2.25H12", "M9 21h6")
+
     /** Background blur: a grid of soft dots. */
     val blur = icon("blur", "M6 6h.01M12 6h.01M18 6h.01", "M6 12h.01M12 12h.01M18 12h.01", "M6 18h.01M12 18h.01M18 18h.01", "M9 9h.01M15 9h.01M9 15h.01M15 15h.01")
 }
