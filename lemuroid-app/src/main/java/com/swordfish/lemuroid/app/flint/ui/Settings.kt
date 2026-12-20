@@ -775,9 +775,11 @@ private fun SystemPage(st: FlintState) {
             st.dialog =
                 Dlg.Info(
                     "Cauldron " + com.swordfish.lemuroid.BuildConfig.VERSION_NAME,
-                    "The emulator for Hearth. Cauldron is a fork of Lemuroid (github.com/Swordfish90/Lemuroid) by Filippo Scognamiglio and contributors, " +
-                        "and uses LibretroDroid and the libretro cores. Like Lemuroid it is free software under the GNU GPL v3. Every core keeps its own license; " +
-                        "some are for non-commercial use only. The source is at github.com/paulghimboasa/flint.",
+                    "The emulator for Hearth. Copyright (C) 2026 Paul Ghimboasa (Rob's Retro Room). " +
+                        "Based on Lemuroid (github.com/Swordfish90/Lemuroid), copyright Filippo Scognamiglio and contributors, and Retrograde, " +
+                        "with LibretroDroid and the libretro cores.\n\nCauldron is free software under the GNU General Public License v3: you may share and change it under its terms. " +
+                        "It comes with ABSOLUTELY NO WARRANTY. Every core keeps its own license; some are for non-commercial use only.\n\n" +
+                        "Source code: github.com/" + com.swordfish.lemuroid.app.flint.Updates.REPO,
                 )
         }
         SettingRow("Run the setup again", icon = FlintIcons.tune) { st.open(Screen.Setup) }

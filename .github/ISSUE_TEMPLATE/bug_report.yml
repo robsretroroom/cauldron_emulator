@@ -1,0 +1,30 @@
+name: Bug report
+description: Something does not work
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Cauldron version
+      description: Settings, System, About Cauldron
+      placeholder: "0.0.3"
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+    validations: { required: true }
+  - type: dropdown
+    id: hearth
+    attributes:
+      label: Started from
+      options: ["Cauldron's own library", "Hearth", "Both"]
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce

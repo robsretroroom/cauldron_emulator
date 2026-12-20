@@ -1,1 +1,1 @@
-All in one emulator on Android
+Hearth's companion emulator for classic systems

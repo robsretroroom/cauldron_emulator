@@ -3,6 +3,7 @@ name: Build
 on:
   push:
     branches: [master, cauldron]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -23,19 +24,59 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
+      # With the four signing secrets, release APKs are signed with the Cauldron release key.
+      # Without them (a fork or a pull request) the debug key in the repository is used.
+      - name: Prepare the release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/cauldron.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/cauldron.jks" >> "$GITHUB_ENV"
+            echo "Signing with the release key"
+          else
+            echo "No release key: signing with the debug key"
+          fi
+
       - name: Build Cauldron
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew assembleFreeDynamicRelease --stacktrace
 
-      # Cauldron: draw the screens and put the pictures on the "screens" pre-release, to check them before a release
+      # The APK must carry the key from the secrets, and that key must be the published one (.github/release-cert-sha256.txt).
+      - name: Check the signing certificate
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          APK=$(ls lemuroid-app/build/outputs/apk/freeDynamic/release/*.apk | head -1)
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          GOT=$("$SIGNER" verify --print-certs "$APK" | grep -m1 "SHA-256 digest" | awk '{print toupper($NF)}')
+          echo "APK certificate SHA-256: $GOT"
+          if [ -n "$KEYSTORE_FILE" ]; then
+            KEY=$(keytool -list -v -keystore "$KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" | grep -m1 "SHA256:" | awk '{print $2}' | tr -d ':')
+            WANT=$(tr -d ':\n ' < .github/release-cert-sha256.txt)
+            echo "Key from the secrets:      $KEY"
+            echo "Published fingerprint:     $WANT"
+            [ "$GOT" = "$KEY" ] || { echo "::error::The APK is not signed with the key from the secrets"; exit 1; }
+            [ "$GOT" = "$WANT" ] || { echo "::error::The key in the secrets is not the published Cauldron key"; exit 1; }
+            echo "SIGNED=release" >> "$GITHUB_ENV"
+          else
+            echo "SIGNED=debug" >> "$GITHUB_ENV"
+          fi
+
+      # On the work branch, a commit message with [screens] draws the screens and puts the pictures on a "screens" pre-release, for checking.
       - name: Draw the screens
-        if: github.ref != 'refs/heads/master'
+        if: github.ref == 'refs/heads/cauldron' && contains(github.event.head_commit.message, '[screens]')
         continue-on-error: true
         run: ./gradlew testFreeDynamicReleaseUnitTest --tests "app.hearth.cauldron.ScreensTest" --stacktrace
 
       - name: Publish the screen pictures
-        if: github.ref != 'refs/heads/master'
+        if: github.ref == 'refs/heads/cauldron' && contains(github.event.head_commit.message, '[screens]')
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -45,7 +86,7 @@ jobs:
           find lemuroid-app/build -path "*test-results*" -name "*.xml" -exec cp {} shots/ \; 2>/dev/null || true
           (cd shots && zip -q ../screens.zip * || true)
           gh release delete screens --cleanup-tag --yes || true
-          gh release create screens screens.zip --prerelease --target "$GITHUB_SHA" --title "Screens of the work branch" --notes "Pictures of Cauldron's screens from commit ${GITHUB_SHA::7}, for checking." || true
+          gh release create screens screens.zip --prerelease --target "$GITHUB_SHA" --title "Screens of the work branch" --notes "Pictures of Cauldron's screens from commit ${GITHUB_SHA::7}, for checking. Not an app release." || true
 
       - uses: actions/upload-artifact@v4
         with:
@@ -53,9 +94,10 @@ jobs:
           path: lemuroid-app/build/outputs/apk/freeDynamic/release/*.apk
           if-no-files-found: error
 
-      # A permanent release for every version number. An existing one is never touched.
+      # One permanent release for every version number, from master only and only with the release key.
+      # An existing release is never touched, so old versions stay as they are and nothing old is recreated.
       - name: Create the release for this version
-        if: github.ref == 'refs/heads/master'
+        if: github.ref == 'refs/heads/master' && github.event_name == 'push' && env.SIGNED == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -66,17 +108,16 @@ jobs:
           mkdir rel
           cp lemuroid-app/build/outputs/apk/freeDynamic/release/*.apk "rel/Cauldron-$VERSION.apk"
           (cd rel && sha256sum "Cauldron-$VERSION.apk" > "Cauldron-$VERSION.apk.sha256")
-          gh release create "v$VERSION" "rel/Cauldron-$VERSION.apk" "rel/Cauldron-$VERSION.apk.sha256" --target "$GITHUB_SHA" --prerelease --title "Cauldron $VERSION" \
-            --notes "Cauldron $VERSION, built from commit ${GITHUB_SHA::7}. arm64 only. Not signed with a release key yet, so uninstall the previous build before installing."
-
-      # Rolling download link for the newest build.
-      - name: Put the APK on the latest release
-        if: github.ref == 'refs/heads/master'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          cp lemuroid-app/build/outputs/apk/freeDynamic/release/*.apk Cauldron.apk
-          sha256sum Cauldron.apk > Cauldron.sha256
-          gh release delete latest --cleanup-tag --yes || true
-          gh release create latest Cauldron.apk Cauldron.sha256 --prerelease --target "$GITHUB_SHA" --title "Latest build" \
-            --notes "Build of commit ${GITHUB_SHA::7}. arm64 only. Not signed with a release key yet, so uninstall the previous build before installing."
+          # Notes: this version's section of CHANGELOG.md. A version with "rc", "beta" or "alpha" is a pre-release.
+          awk -v v="$VERSION" 'BEGIN{h="## " v} $0==h{on=1;next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "See CHANGELOG.md." > notes.md
+          {
+            echo
+            echo "---"
+            echo "**Cauldron-$VERSION.apk** for arm64 Android devices. Check the download against \`Cauldron-$VERSION.apk.sha256\`."
+            echo "Signing certificate SHA-256: \`$(cat .github/release-cert-sha256.txt)\`"
+            echo "Built from commit ${GITHUB_SHA::7}."
+          } >> notes.md
+          FLAGS="--latest"
+          case "$VERSION" in *rc*|*beta*|*alpha*) FLAGS="--prerelease";; esac
+          gh release create "v$VERSION" "rel/Cauldron-$VERSION.apk" "rel/Cauldron-$VERSION.apk.sha256" --target "$GITHUB_SHA" $FLAGS --title "Cauldron $VERSION" --notes-file notes.md

@@ -8,7 +8,9 @@ import android.net.Uri
 object Updates {
     class Release(val version: String, val apkUrl: String, val pageUrl: String)
 
-    private const val API = "https://api.github.com/repos/paulghimboasa/Flint/releases?per_page=20"
+    /** Cauldron's GitHub repository. Hearth's installer reads the same one. */
+    const val REPO = "robsretroroom/cauldron_emulator"
+    private const val API = "https://api.github.com/repos/$REPO/releases?per_page=20"
 
     fun latest(): Release? =
         runCatching {
@@ -19,6 +21,8 @@ object Updates {
                 val tag = r.optString("tag_name")
                 if (!tag.startsWith("v")) continue
                 val version = tag.removePrefix("v")
+                // pre-releases (rc, beta, alpha) are only offered to someone already on a pre-release
+                if (r.optBoolean("prerelease") && !isPre(com.swordfish.lemuroid.BuildConfig.VERSION_NAME)) continue
                 val assets = r.optJSONArray("assets") ?: continue
                 var apk: String? = null
                 for (j in 0 until assets.length()) {
@@ -30,6 +34,8 @@ object Updates {
             }
             best
         }.getOrNull()
+
+    private fun isPre(v: String) = Regex("(?i)rc|beta|alpha").containsMatchIn(v)
 
     /** True when [a] is a higher version number than [b] (0.3.0 > 0.2.10 > 0.2.9). */
     fun isNewer(

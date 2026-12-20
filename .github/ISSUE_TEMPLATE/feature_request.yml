@@ -1,0 +1,13 @@
+name: Feature request
+description: An idea for Cauldron
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Cauldron to do?
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes:
+      label: What is it for? (device, system, how you play)

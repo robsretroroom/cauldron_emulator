@@ -1,27 +1,80 @@
-# Flint
+# Cauldron
 
-Flint is the emulator for [Hearth](https://github.com/paulghimboasa/cairn): pick a game in Hearth, Flint lights it.
-It also works on its own, with a library in Hearth's style.
+[![Latest release](https://img.shields.io/github/v/release/robsretroroom/cauldron_emulator?include_prereleases&label=release)](../../releases)
+[![Build](https://img.shields.io/github/actions/workflow/status/robsretroroom/cauldron_emulator/build.yml?branch=master&label=build)](../../actions)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](COPYING)
+![Android 6.0+](https://img.shields.io/badge/Android-6.0%2B-3DDC84)
 
-Flint is a fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) by Filippo Scognamiglio and its contributors,
-built on [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) and the libretro cores.
-Like Lemuroid, it is licensed under the GNU GPL v3 (see `COPYING`). Each emulator core keeps its own license.
+An emulator for classic game systems, made as the companion of the [Hearth](https://github.com/robsretroroom/hearth_frontend) launcher and just as usable on its own.
+Cauldron is based on [Lemuroid](https://github.com/Swordfish90/Lemuroid) and the libretro cores. It contains no games or BIOS files.
 
-## Download
+> **Early release.** Cauldron is under active development. Please report what works and what does not.
 
-The newest APK is on the [Latest build](../../releases/tag/latest) release. arm64 devices only.
+## Features
 
-## What Flint changes
+- **Made for Hearth.** Hearth starts a game in Cauldron without a break: Hearth's Starting screen turns into Cauldron's, in Hearth's colours.
+- **Shared favorites and hidden games.** Mark a game in either app and the other one follows, through small files in `Documents/Hearth`.
+- **Hearth's design.** A controller-first library with system tabs, grid, list and a Showcase view with background art, Hearth's search keyboard, sounds and themes, a game page with logo and details.
+- **Artwork.** Covers, backgrounds, logos and wide capsules from SteamGridDB, TheGamesDB, IGDB, ScreenScraper and libretro, or your own pictures.
+- **Playing.** Auto save and four save slots with pictures, undo a load, fast forward, shaders, a core per system or per game.
+- **On-screen controls.** Move, resize, fade and hide every button, link buttons into groups, save a layout per game, per system or per controller shape.
+- **Hearth's folders.** Use Hearth's `Roms` folder or let Cauldron create the layout.
 
-- Hearth's design everywhere: library with system tabs (L1/R1), grid and list with 2:3 covers, search, settings, setup, and the in-game menu.
-- Hearth's ROM layout: `Hearth/roms` with one folder per system. Flint can use it or create it.
-- Hearth's scrapers (SteamGridDB, TheGamesDB, IGDB, ScreenScraper, libretro) with the same fallback order.
-- A Cores screen: download cores ahead of time, pick another core per system, check BIOS files.
-- More systems and cores from the libretro buildbot: Dreamcast (Flycast), Sega 32X (PicoDrive), Sega Saturn (Beetle Saturn),
-  and alternative cores (Nestopia, bsnes, gpSP, SwanStation, Beetle PSX, PicoDrive).
-- arm64 only; cores download on demand.
+## Supported systems
 
-## For Hearth
+| System | Cores |
+| --- | --- |
+| NES | FCEUmm, Nestopia UE |
+| SNES | Snes9x, bsnes |
+| Game Boy, Game Boy Color | Gambatte |
+| Game Boy Advance | mGBA, gpSP |
+| Nintendo 64 | Mupen64Plus-Next |
+| Nintendo DS | DeSmuME, melonDS |
+| Nintendo 3DS | Citra |
+| PlayStation | PCSX ReARMed, SwanStation, Beetle PSX |
+| PlayStation Portable | PPSSPP |
+| Mega Drive / Genesis, Mega-CD, Master System, Game Gear | Genesis Plus GX, PicoDrive |
+| Sega 32X | PicoDrive |
+| Sega Saturn | Beetle Saturn |
+| Dreamcast | Flycast |
+| Atari 2600, 7800, Lynx | Stella, ProSystem, Handy |
+| PC Engine / TurboGrafx-16 | Beetle PCE Fast |
+| Neo Geo Pocket (Color), WonderSwan (Color) | Beetle NeoPop, Beetle Cygne |
+| Arcade | FinalBurn Neo, MAME 2003-Plus |
+| DOS | DOSBox Pure |
 
-Hearth can share its scraper keys with Flint through a content provider at `content://app.hearth.home.flint/settings`
-(columns `name`, `value`; names are the scraper names, `order` and `romRoot`).
+Cores are downloaded when a system needs one. Cauldron runs on arm64 devices only.
+
+## Install
+
+1. Open the [Releases page](../../releases) and download `Cauldron-<version>.apk`.
+2. Check the download against the `.sha256` file next to it.
+3. Allow installs from your browser or file manager when Android asks, then install.
+4. Follow the setup: pick your games folder (one folder per system inside it, like `Hearth/Roms/snes`) or let Cauldron create Hearth's layout.
+
+With Hearth installed, Hearth can install and update Cauldron for you. Coming from a build older than 0.0.3? Uninstall it once first; see the [changelog](CHANGELOG.md).
+
+## BIOS files
+
+Some systems need BIOS files (PlayStation, Mega-CD, Saturn, Dreamcast, Nintendo DS and others). Copy them into `Roms/bios` inside your games folder and scan again. Cauldron recognises the files it knows and lists them under Settings, Playing, Cores and BIOS.
+
+## Privacy and permissions
+
+- No account, analytics, ads or tracking.
+- Network use: downloading cores, cover pictures and artwork from the sources you set up, and an optional daily update check on GitHub.
+- Cauldron only reads the folders you choose in Android's folder picker. It does not ask for all-files access.
+- Permissions: internet and network state (downloads), notifications and a foreground service (scans and downloads in the background), vibration (on-screen controls), and the microphone only when a core asks for it (for example the Nintendo DS microphone).
+
+## Credits
+
+Cauldron is a fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) by Filippo Scognamiglio and its contributors, built on [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) and the [libretro](https://www.libretro.com/) cores. Thank you to everyone who made them.
+
+## Build
+
+`./gradlew assembleFreeDynamicDebug` with JDK 17 and Android SDK 35.
+See [CONTRIBUTING.md](CONTRIBUTING.md) before sending changes, and [SECURITY.md](SECURITY.md) for security problems.
+
+## License
+
+Cauldron is free software under the [GNU General Public License v3](COPYING), like Lemuroid. See [NOTICE.md](NOTICE.md) for copyright notices.
+Emulator cores are not part of Cauldron and keep their own licenses; some allow non-commercial use only.

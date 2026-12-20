@@ -11,8 +11,8 @@ plugins {
 android {
     defaultConfig {
         // Flint keeps its own version numbers. The cores version lives in CoreUpdaterImpl.
-        versionCode = 2
-        versionName = System.getenv("VERSION_NAME") ?: "0.0.2"
+        versionCode = 3
+        versionName = System.getenv("VERSION_NAME") ?: "0.0.3"
         applicationId = "app.hearth.cauldron"
         // Flint targets arm64 phones and handhelds only.
         ndk {
@@ -97,7 +97,7 @@ android {
     buildTypes {
         getByName("release") {
             isMinifyEnabled = true
-            // Until Flint has its own release key, release builds are signed with the debug key.
+            // Signed with the Cauldron release key when the build has it (KEYSTORE_FILE from the workflow), otherwise with the debug key.
             signingConfig = if (System.getenv("KEYSTORE_FILE") != null) signingConfigs["release"] else signingConfigs["debug"]
             proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
             resValue("string", "lemuroid_name", "Cauldron")

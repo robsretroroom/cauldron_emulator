@@ -1,0 +1,35 @@
+name: Game or core compatibility report
+description: Tell us how a game runs with a core
+labels: [compatibility]
+body:
+  - type: markdown
+    attributes:
+      value: Please do not attach or link ROMs or BIOS files.
+  - type: input
+    id: game
+    attributes:
+      label: Game and region
+      placeholder: "Chrono Trigger (USA)"
+    validations: { required: true }
+  - type: input
+    id: system
+    attributes:
+      label: System and core
+      description: The core is shown in Settings, Playing, Cores and BIOS, or in the game's sheet (X on the game)
+      placeholder: "SNES, Snes9x"
+    validations: { required: true }
+  - type: dropdown
+    id: result
+    attributes:
+      label: How does it run?
+      options: ["Works well", "Plays, with problems", "Starts, but is not playable", "Does not start"]
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes:
+      label: Device, Android version and Cauldron version
+    validations: { required: true }
+  - type: textarea
+    id: details
+    attributes:
+      label: What happens? (BIOS used, file format such as .chd or .zip, anything else)
