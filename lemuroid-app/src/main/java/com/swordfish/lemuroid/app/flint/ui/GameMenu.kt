@@ -115,6 +115,7 @@ fun FlintGameMenu(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun HomePage(
     req: GameMenuActivity.GameMenuRequest,
@@ -158,13 +159,14 @@ private fun HomePage(
                 Label(req.game.displayName(), size = 20, weight = FontWeight.SemiBold)
                 SubLabel("Paused" + (if (played != null) " · $played played" else ""), size = 13, maxLines = 1)
             }
-            if (!compact) StatusBar()
+            if (!upright()) StatusBar()
         }
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = sidePad(), vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            // the buttons wrap to a second row where they don't fit (a phone held upright, the Retroid Classic, multi-disc games)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 HButton(onClose, icon = FlintIcons.play, label = "Resume", kind = BtnKind.Primary, size = 44.dp, focusRequester = first)
                 HButton({ onResult { putExtra(GameMenuContract.RESULT_RESET, true) } }, icon = FlintIcons.restart, label = "Restart", size = 44.dp)
                 HButton({ onResult { putExtra(GameMenuContract.RESULT_SCREENSHOT, true) } }, icon = FlintIcons.camera, label = "Screenshot", size = 44.dp)
@@ -198,35 +200,51 @@ private fun HomePage(
             SectionTitle("Quick")
             val modes = listOf("auto", "always", "never")
             version
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (req.fastForwardSupported) {
-                    QuickToggle(Modifier.weight(1f), FlintIcons.fastForward, "Fast forward", req.fastForwardEnabled) {
-                        onResult { putExtra(GameMenuContract.RESULT_ENABLE_FAST_FORWARD, !req.fastForwardEnabled) }
+            // tiles at least 200 units wide: three a row on wide screens, two on narrow ones held sideways, one on a phone held upright
+            val avail = LocalScreenSize.current.width - sidePad() * 2
+            val cols = if (upright()) 1 else ((avail.value + 12f) / 212f).toInt().coerceIn(1, 3)
+            val quick = mutableListOf<@Composable (Modifier) -> Unit>()
+            if (req.fastForwardSupported) {
+                quick +=
+                    { m ->
+                        QuickToggle(m, FlintIcons.fastForward, "Fast forward", req.fastForwardEnabled) {
+                            onResult { putExtra(GameMenuContract.RESULT_ENABLE_FAST_FORWARD, !req.fastForwardEnabled) }
+                        }
+                    }
+            }
+            quick += { m -> QuickToggle(m, FlintIcons.mute, "Mute", !req.audioEnabled) { onResult { putExtra(GameMenuContract.RESULT_ENABLE_AUDIO, !req.audioEnabled) } } }
+            quick +=
+                { m ->
+                    val tm = modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0)
+                    QuickChoice(m, FlintIcons.touch, "On-screen controls", listOf("Auto", "Show", "Hide")[tm]) {
+                        FlintPrefs.setTouchMode(ctx, modes[(tm + 1) % modes.size])
+                        version++
                     }
                 }
-                QuickToggle(Modifier.weight(1f), FlintIcons.mute, "Mute", !req.audioEnabled) {
-                    onResult { putExtra(GameMenuContract.RESULT_ENABLE_AUDIO, !req.audioEnabled) }
-                }
-                val tm = modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0)
-                QuickChoice(Modifier.weight(1f), FlintIcons.touch, "On-screen controls", listOf("Auto", "Show", "Hide")[tm]) {
-                    FlintPrefs.setTouchMode(ctx, modes[(tm + 1) % modes.size])
-                    version++
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                NavCard(Modifier.weight(1f), FlintIcons.display, "Picture") {
-                    nav.tab = 0
-                    nav.page = "settings"
-                }
-                NavCard(Modifier.weight(1f), FlintIcons.pad, "Controls") {
-                    nav.tab = 1
-                    nav.page = "settings"
-                }
-                NavCard(Modifier.weight(1f), FlintIcons.chip, "Core options") {
-                    nav.tab = 2
-                    nav.page = "settings"
-                }
-            }
+            TileRows(quick, cols)
+            TileRows(
+                listOf<@Composable (Modifier) -> Unit>(
+                    { m ->
+                        NavCard(m, FlintIcons.display, "Picture") {
+                            nav.tab = 0
+                            nav.page = "settings"
+                        }
+                    },
+                    { m ->
+                        NavCard(m, FlintIcons.pad, "Controls") {
+                            nav.tab = 1
+                            nav.page = "settings"
+                        }
+                    },
+                    { m ->
+                        NavCard(m, FlintIcons.chip, "Core options") {
+                            nav.tab = 2
+                            nav.page = "settings"
+                        }
+                    },
+                ),
+                cols,
+            )
             Spacer(Modifier.height(4.dp))
         }
         if (showHints()) {
@@ -278,6 +296,22 @@ private fun SlotCard(
             Column(Modifier.padding(horizontal = 4.dp)) {
                 Label(title, size = 15, weight = FontWeight.SemiBold)
                 SubLabel(sub, size = 13, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Tiles in rows of [cols], equal widths; a short last row keeps the same tile width. */
+@Composable
+private fun TileRows(
+    tiles: List<@Composable (Modifier) -> Unit>,
+    cols: Int,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        tiles.chunked(cols).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { t -> t(Modifier.weight(1f)) }
+                repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

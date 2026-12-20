@@ -250,6 +250,17 @@ fun SearchScreen(st: FlintState) {
                 Spacer(Modifier.height(10.dp))
                 results2(Modifier.weight(1f).fillMaxWidth())
             }
+        } else if (upright()) {
+            // held upright with a controller: plenty of height, so the results go under the keys (beside them they'd get ~103 units)
+            Column(Modifier.fillMaxSize().padding(horizontal = sidePad())) {
+                SearchField(query, "Type a title")
+                Spacer(Modifier.height(6.dp))
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    HearthKeyboard(onType = ::type, onDelete = { query = query.dropLast(1) }, onClear = { query = "" }, shift = shift, onShift = { shift = !shift }, first = first)
+                }
+                Spacer(Modifier.height(12.dp))
+                results2(Modifier.weight(1f).fillMaxWidth())
+            }
         } else {
             Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 // from 800 units: 33-unit keys and the cover of the result; below: 30-unit keys, no cover, more room for the results

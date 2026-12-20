@@ -924,16 +924,16 @@ private fun SettingsSearch(st: FlintState) {
     // the phone's own keyboard only on a narrow screen without a controller (as in Search)
     val compact = LocalCompact.current && !LocalController.current
     Frame("Search settings", listOf("A" to "Type or open", "X" to "Delete", "Y" to "Space", "B" to "Back")) {
-        Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            if (!compact) {
-                val wideKeys = LocalScreenSize.current.width >= 800.dp
-                Column(Modifier.width(if (wideKeys) 400.dp else 318.dp)) {
-                    SearchField(q, "Type a setting")
-                    Spacer(Modifier.size(6.dp))
-                    HearthKeyboard(onType = { q += it }, onDelete = { q = q.dropLast(1) }, onClear = { q = "" }, small = !wideKeys)
-                }
+        val wideKeys = LocalScreenSize.current.width >= 800.dp
+        val keys = @Composable { mod: Modifier ->
+            Column(mod) {
+                SearchField(q, "Type a setting")
+                Spacer(Modifier.size(6.dp))
+                HearthKeyboard(onType = { q += it }, onDelete = { q = q.dropLast(1) }, onClear = { q = "" }, small = !wideKeys)
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        }
+        val list = @Composable { mod: Modifier ->
+            Column(mod.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (compact) {
                     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surface).padding(14.dp)) {
                         if (q.isEmpty()) Label("Type a setting", size = 18, color = p.sub)
@@ -941,12 +941,24 @@ private fun SettingsSearch(st: FlintState) {
                     }
                 }
                 if (q.isBlank()) {
-                    SubLabel("Pick letters on the left. Matching settings show up here.", Modifier.padding(8.dp), 15, 3)
+                    SubLabel(if (compact) "Type a setting above." else "Pick letters with the keys. Matching settings show up here.", Modifier.padding(8.dp), 15, 3)
                 } else if (results.isEmpty()) {
                     SubLabel("No setting matches \"$q\".", Modifier.padding(8.dp), 15)
                 } else {
                     results.forEach { e -> SettingRow(e.title, e.where) { st.open(Screen.Settings(e.page)) } }
                 }
+            }
+        }
+        if (!compact && upright()) {
+            // held upright with a controller: the matching settings under the keys, as in Search
+            Column(Modifier.fillMaxSize().padding(horizontal = sidePad()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { keys(Modifier) }
+                list(Modifier.weight(1f).fillMaxWidth())
+            }
+        } else {
+            Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                if (!compact) keys(Modifier.width(if (wideKeys) 400.dp else 318.dp))
+                list(Modifier.weight(1f))
             }
         }
     }
