@@ -76,11 +76,16 @@ fun Modifier.tourTarget(key: String): Modifier = this.onGloballyPositioned { Tou
 
 /** The button that opens the pause menu on the connected controller, as Cauldron's default shortcut picks it. */
 fun pauseButtons(ctx: android.content.Context): String {
-    val pads =
-        InputDevice.getDeviceIds().mapNotNull { InputDevice.getDevice(it) }
-            .filter { it.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD }
-    if (pads.isEmpty()) return "the menu button on the screen"
-    val sticks = pads.any { d -> d.hasKeys(KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR).all { it } }
+    var pads = 0
+    var sticks = false
+    for (id: Int in InputDevice.getDeviceIds()) {
+        val d: InputDevice = InputDevice.getDevice(id) ?: continue
+        if ((d.sources and InputDevice.SOURCE_GAMEPAD) != InputDevice.SOURCE_GAMEPAD) continue
+        pads++
+        val has: BooleanArray = d.hasKeys(KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR)
+        if (has.all { b -> b }) sticks = true
+    }
+    if (pads == 0) return "the menu button on the screen"
     return if (sticks) "[L3] + [R3]" else "[Select] + [Start]"
 }
 
