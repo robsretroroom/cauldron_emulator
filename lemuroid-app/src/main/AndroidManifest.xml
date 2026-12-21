@@ -28,6 +28,7 @@
     <!-- Cauldron reads Hearth's theme and its scraper keys through Hearth's providers -->
     <queries>
         <package android:name="app.hearth.home" />
+        <package android:name="app.hearth.home.firelight" />
         <provider android:authorities="app.hearth.home.flint" />
     </queries>
 

@@ -19,7 +19,8 @@ object Updates {
     private const val API = "https://api.github.com/repos/$REPO/releases?per_page=20"
 
     fun latest(): Release? =
-        runCatching {
+        // the Firelight alpha is its own app: the normal releases are not updates of it
+        if (com.swordfish.lemuroid.BuildConfig.FIRELIGHT) null else runCatching {
             val arr = org.json.JSONArray(Net.get(API, mapOf("Accept" to "application/vnd.github+json")))
             var best: Release? = null
             for (i in 0 until arr.length()) {

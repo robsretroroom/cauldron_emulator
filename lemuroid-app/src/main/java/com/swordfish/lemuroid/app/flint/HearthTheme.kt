@@ -28,7 +28,7 @@ import kotlinx.coroutines.withContext
  * saved and used at once, also in the game's process; a newer one replaces it when it arrives. Nothing ever waits for Hearth.
  */
 object HearthTheme {
-    private val uri: Uri = Uri.parse("content://app.hearth.home.theme/current")
+    private val uri: Uri = Uri.parse("content://${com.swordfish.lemuroid.BuildConfig.HEARTH_PACKAGE}.theme/current")
     private const val SAVED = "cauldron_hearth_theme"
 
     enum class Answer { UNKNOWN, FOUND, MISSING }

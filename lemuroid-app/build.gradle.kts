@@ -12,6 +12,11 @@ plugins {
 // reads this line). Never part of versionName, tags or file names.
 val updateName = "Kindling"
 
+// The Firelight alpha: built with -Pfirelight=true (the workflow does that on the firelight-kit branch only). It is its own
+// app, "Cauldron Firelight alpha" 0.2.9.9 with the package app.hearth.cauldron.firelight, so it installs beside the normal one, talks to the
+// other Firelight alphas, and never updates itself from the normal releases.
+val firelight = providers.gradleProperty("firelight").orNull == "true"
+
 android {
     defaultConfig {
         // Flint keeps its own version numbers. The cores version lives in CoreUpdaterImpl.
@@ -19,6 +24,13 @@ android {
         versionName = System.getenv("VERSION_NAME") ?: "0.2.1"
         buildConfigField("String", "UPDATE_NAME", "\"$updateName\"")
         applicationId = "app.hearth.cauldron"
+        if (firelight) {
+            applicationIdSuffix = ".firelight"
+            versionName = "0.2.9.9"
+        }
+        buildConfigField("boolean", "FIRELIGHT", "$firelight")
+        // whose theme "Match Hearth" reads: the Firelight alpha follows the Hearth Firelight alpha
+        buildConfigField("String", "HEARTH_PACKAGE", if (firelight) "\"app.hearth.home.firelight\"" else "\"app.hearth.home\"")
         // Flint targets arm64 phones and handhelds only.
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -105,7 +117,7 @@ android {
             // Signed with the Cauldron release key when the build has it (KEYSTORE_FILE from the workflow), otherwise with the debug key.
             signingConfig = if (System.getenv("KEYSTORE_FILE") != null) signingConfigs["release"] else signingConfigs["debug"]
             proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
-            resValue("string", "lemuroid_name", "Cauldron")
+            resValue("string", "lemuroid_name", if (firelight) "Cauldron Firelight alpha" else "Cauldron")
         }
         getByName("debug") {
             applicationIdSuffix = ".debug"
