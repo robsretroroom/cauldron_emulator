@@ -3,7 +3,7 @@
 [![Latest release](https://img.shields.io/github/v/release/robsretroroom/cauldron_emulator?include_prereleases&label=release)](../../releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/robsretroroom/cauldron_emulator/build.yml?branch=master&label=build)](../../actions)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](COPYING)
-![Android 6.0+](https://img.shields.io/badge/Android-6.0%2B-3DDC84)
+![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84)
 
 An emulator for classic game systems, made as the companion of the [Hearth](https://github.com/robsretroroom/hearth_frontend) launcher and just as usable on its own.
 Cauldron is based on [Lemuroid](https://github.com/Swordfish90/Lemuroid) and the libretro cores. It contains no games or BIOS files.
