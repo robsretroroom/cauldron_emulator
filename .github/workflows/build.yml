@@ -15,6 +15,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The Firelight kit is shared by Hearth, Cauldron, Ember and Wildfire: this app's copy must match Hearth's.
+      - name: Check the Firelight kit
+        run: bash tools/check-firelight.sh lemuroid-app/src/main/java/com/swordfish/lemuroid/app/flint/ui/firelight
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
