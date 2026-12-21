@@ -65,6 +65,8 @@ subprojects {
                 }
                 lintOptions {
                     isAbortOnError = true
+                    // Cauldron runs on Android 12 and newer: a call to anything newer stops the build instead of crashing
+                    fatal("NewApi")
                     disable("UnusedResources") // https://issuetracker.google.com/issues/63150366
                     disable("InvalidPackage")
                     disable("VectorPath")
