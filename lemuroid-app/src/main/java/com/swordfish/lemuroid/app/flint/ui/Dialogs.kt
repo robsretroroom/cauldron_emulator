@@ -41,6 +41,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -105,6 +113,7 @@ fun DialogHost(st: FlintState) {
                 is Dlg.Pick -> PickDialog(st, d)
                 is Dlg.Confirm -> ConfirmDialog(st, d)
                 is Dlg.Info -> InfoDialog(st, d)
+                is Dlg.Slider -> SliderDialog(st, d)
                 Dlg.StartMenu -> StartMenuDialog(st)
                 is Dlg.Resume -> ResumeDialog(st, d)
             }
@@ -511,6 +520,63 @@ private fun PickDialog(
                 d.onPick(i)
             }
         }
+    }
+}
+
+/** A number on a bar, the same as Hearth's slider: left and right with the controller, a tap or a drag with a finger. */
+@Composable
+private fun SliderDialog(
+    st: FlintState,
+    d: Dlg.Slider,
+) {
+    val p = LocalPal.current
+    val fr = rememberAutoFocus()
+    var v by remember { mutableStateOf(d.value.coerceIn(d.min, d.max)) }
+    val span = (d.max - d.min).coerceAtLeast(1)
+    DialogTitle(d.title)
+    FocusBox(
+        {},
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).onPreviewKeyEvent { e ->
+            val left = e.key == Key.DirectionLeft
+            val right = e.key == Key.DirectionRight
+            if (!left && !right) return@onPreviewKeyEvent false
+            if (e.type == KeyEventType.KeyDown) v = (v + if (right) 1 else -1).coerceIn(d.min, d.max)
+            true
+        },
+        RoundedCornerShape(50),
+        focusRequester = fr,
+    ) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            val frac = (v - d.min).toFloat() / span
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(28.dp)
+                    .pointerInput(d.min, d.max) {
+                        detectTapGestures { o -> v = d.min + ((o.x / size.width).coerceIn(0f, 1f) * span).toInt() }
+                    }
+                    .pointerInput(d.min, d.max) {
+                        detectHorizontalDragGestures { change, _ ->
+                            v = d.min + ((change.position.x / size.width).coerceIn(0f, 1f) * span).toInt()
+                        }
+                    },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(p.line))
+                Box(Modifier.fillMaxWidth(frac).height(8.dp).clip(RoundedCornerShape(50)).background(p.accent))
+            }
+            Spacer(Modifier.width(14.dp))
+            Label(if (v == d.min && d.min == 0) "Off" else v.toString() + d.unit, Modifier.width(48.dp), 17, weight = FontWeight.Medium)
+        }
+    }
+    SubLabel("Left and right change the value.", Modifier.padding(top = 2.dp), 13, 1)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Spacer(Modifier.weight(1f))
+        HButton({ st.dialog = null }, label = "Cancel")
+        HButton({
+            st.dialog = null
+            d.onSave(v)
+        }, label = "Save", kind = BtnKind.Primary)
     }
 }
 

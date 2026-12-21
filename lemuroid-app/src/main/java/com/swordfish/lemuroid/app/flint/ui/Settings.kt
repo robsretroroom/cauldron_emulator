@@ -446,13 +446,12 @@ private fun LookPage(st: FlintState) {
                 FlintPrefs.setGamePageFirst(ctx, it)
                 changed()
             }
-            val levels = listOf(0, 6, 12, 18, 24, 30)
-            val names = listOf("Off", "Light", "Medium", "Soft", "Strong", "Strongest")
-            val cur = levels.indexOf(FlintPrefs.showcaseBlur(ctx)).let { if (it < 0) 2 else it }
-            SettingRow("Background blur", "Only behind the Showcase row; the game page stays sharp", names[cur], icon = FlintIcons.blur) {
+            // the same 0 to 30 slider as Hearth's Background blur
+            val blur = FlintPrefs.showcaseBlur(ctx).coerceIn(0, 30)
+            SettingRow("Background blur", "Only behind the Showcase row; the game page stays sharp", if (blur == 0) "Off" else blur.toString(), icon = FlintIcons.blur) {
                 st.dialog =
-                    Dlg.Pick("Background blur", names, cur) {
-                        FlintPrefs.setShowcaseBlur(ctx, levels[it])
+                    Dlg.Slider("Background blur", 0, 30, blur, "") {
+                        FlintPrefs.setShowcaseBlur(ctx, it)
                         changed()
                     }
             }

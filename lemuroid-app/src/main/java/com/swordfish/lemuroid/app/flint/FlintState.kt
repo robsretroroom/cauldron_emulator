@@ -59,6 +59,9 @@ sealed class Dlg {
 
     data class Info(val title: String, val body: String) : Dlg()
 
+    /** A number on a bar, as Hearth's slider: left and right with the controller, a tap or a drag with a finger. */
+    data class Slider(val title: String, val min: Int, val max: Int, val value: Int, val unit: String, val onSave: (Int) -> Unit) : Dlg()
+
     data object StartMenu : Dlg()
 
     /** The notices and the full licence text (Settings, System). */
