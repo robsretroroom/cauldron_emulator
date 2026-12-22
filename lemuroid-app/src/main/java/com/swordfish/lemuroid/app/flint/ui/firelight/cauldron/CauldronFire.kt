@@ -26,6 +26,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -233,7 +234,9 @@ fun FireCauldronPause(
                         val pic = RoundedCornerShape(12.dp)
                         Box(
                             Modifier.fillMaxWidth().height(96.dp).clip(pic)
-                                .then(if (s.used) Modifier else Modifier.border(1.dp, pal.line.copy(alpha = 0.8f), pic)),
+                                .then(if (s.used) Modifier else Modifier.drawBehind {
+                                    drawRoundRect(pal.line.copy(alpha = 0.9f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 6f))))
+                                }),
                         ) { if (s.used) slotArt(i) }
                         Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             BasicText("Slot ${s.number}", Modifier.weight(1f), style = fireText(14.sp, if (on) pal.onFocus else pal.text, FontWeight.SemiBold))

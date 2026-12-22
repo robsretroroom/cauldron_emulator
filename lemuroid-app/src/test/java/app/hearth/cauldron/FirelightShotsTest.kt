@@ -92,7 +92,7 @@ class FirelightShotsTest {
     /** The canvas's stand-in game logo: wide. */
     @Composable
     private fun WideLogo() {
-        BasicText("SUPER METROID", style = TextStyle(color = Color.White, fontSize = 64.sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic))
+        BasicText("SUPER METROID", softWrap = false, maxLines = 1, style = TextStyle(color = Color.White, fontSize = 64.sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic))
     }
 
     private val tabs = listOf("All", "Favorites", "Recent", "|", "SNES", "GBA", "PS1", "N64", "MD").map { if (it == "|") FireTab("", true) else FireTab(it) }
@@ -100,7 +100,7 @@ class FirelightShotsTest {
     @Test fun library() = board("cauldron_library") { pal ->
         val titles = listOf("Chrono Trigger", "Donkey Kong Country 2", "EarthBound", "F-Zero", "Final Fantasy VI", "Kirby Super Star", "Mega Man X", "Secret of Mana", "Star Fox", "Super Mario Kart", "Super Mario World", "Super Metroid", "Yoshi’s Island", "A Link to the Past")
         FireCauldronLibrary(
-            pal, tabs, 5, "Super Metroid", "Played 2 h ago · 14 h · slot 2 saved",
+            pal, tabs, 4, "Super Metroid", "Played 2 h ago · 14 h · slot 2 saved",
             listOf(CauldronRecent("GBA", "Minish Cap", "yesterday"), CauldronRecent("PS1", "Spyro 2", "3 days ago")), titles, 0,
             contCover = { Box(Modifier.fillMaxSize().background(covers[0])) },
             coverArt = { i -> Box(Modifier.fillMaxSize().background(covers[i % 8])) },
@@ -132,6 +132,7 @@ class FirelightShotsTest {
             "Snes9x · last saved in slot 2, today", pal,
             logoBox = { FireLogoBox("Super Metroid", pal, FireLogoSpec.PAGE_W, FireLogoSpec.PAGE_H, logoAspect = if (logo) 7.5f else null, logo = { WideLogo() }) },
             back = { FireIconButton(FireIcons.back, "Back", pal, false) },
+            headerRight = { FireIconButton(FireIcons.search, "Search", pal, false); FireStatus("16:48", 82, pal) },
             buttons = {
                 FireButton("Play", pal, true, style = FireButtonStyle.Primary, icon = FireIcons.play, height = 48.dp)
                 FireButton("Options", pal, false, height = 48.dp)
@@ -162,6 +163,7 @@ class FirelightShotsTest {
             FireTouchControl("R", CauldronTouchShape.Pill, pal, Modifier.offset(1130.dp, 40.dp), size = 68.dp)
             FireTouchControl("Select", CauldronTouchShape.Pill, pal, Modifier.offset(520.dp, 650.dp), size = 54.dp)
             FireTouchControl("Start", CauldronTouchShape.Pill, pal, Modifier.offset(676.dp, 650.dp), size = 54.dp)
+            FireTouchControl("☰", CauldronTouchShape.Pill, pal, Modifier.offset(612.dp, 40.dp), size = 36.dp)
         }
     }
 }
