@@ -1,0 +1,54 @@
+# Moving Cauldron to Firelight
+
+The list of Cauldron's real screens, the board each one should look like, and the layout or parts of the kit that
+draw it, in the order to move them. It belongs to Cauldron only; docs/FIRELIGHT.md is the guide for all four apps.
+
+## How to move a screen
+
+1. Read docs/FIRELIGHT.md first: the kit, the rules, and the table that says which layout draws which board.
+2. Open the board on the canvas "Kindling UI rework", page "Firelight — all four apps", and the picture of the layout
+   (`FirelightShotsTest` writes it to `build/screens/`; the build prints each picture in its log as `FIREPIC name`).
+3. Change only what the screen **draws**. Every focus requester, `onFocus`, `focusProperties`, key handler, long press,
+   scroll-into-view and the order of focusable items stay exactly as they are. Where a layout of the kit takes
+   `itemModifier` / `rowModifier` / `tabModifier` / `cardModifier` / `keyModifier` / `modifierOf`, pass the app's own
+   focus and click modifiers through it, unchanged.
+4. If a board seems to need a change in behaviour (another focus order, another button), stop and ask first.
+5. Check the screen: its picture in the build next to its board. The `real_…` pictures show the real app.
+6. One screen per commit, so a screen that looks wrong can be undone alone.
+
+## Step 0: the bridge (do this first)
+
+`ui/firelight/cauldron/CauldronBridge.kt` turns Cauldron's palette into the Firelight palette and draws an item the Firelight way:
+
+- Wrap the root once in `ProvideFire { … }`: `FlintApp` (inside `FlintTheme`).
+- In ui/Kit.kt (`FocusBox`, `HButton`, `SettingRow`, `Switch`, `ToggleRow`, `Segmented`, `Pill`, `HintKey`, `HintBar`, `StatusBar`), replace only the drawing (background, border, shadow, focus ring) with `Modifier.fireItem(focused, …)` and
+  the text colours with `onItem(focused)` / `onItemSub(focused)`. Keep every focus and click modifier, in its order.
+  After this step every screen already has Firelight's colours, focus and surfaces; the steps below give each screen
+  its Firelight layout.
+
+## The screens, in order
+
+| # | Screen | Code today | Board | Layout and parts |
+|---|---|---|---|---|
+| 1 | Library | Library.kt `LibraryScreen`, `Tabs`, `ContinueRow`, `GameGrid`, `GameList`, `GameDetailPane`, `Cover`, `LetterBubble`, `Scanning`, `EmptyLibrary` | Cauldron — Library (Dark, Light, AMOLED) | `FireCauldronLibrary` with `CauldronRecent`; `FireCover`, `FireMissingCover` |
+| 2 | Game page | Showcase.kt `GamePageScreen`, `ShowcaseBackdrop`, `LastPlayedChip`, `FavStar` | Cauldron — Game page | `FireGamePage`, `FireLogoBox`, `FireBigCover`, `FireFact` |
+| 3 | Showcase | Showcase.kt `ShowcaseRow`, `ShowcasePortrait` | Hearth — Showcase view (same look) | the parts of `FireHearthShowcase`: `FireTabs(focused = false)`, `FireCover` |
+| 4 | Pause menu | GameMenu.kt `FlintGameMenu`, `HomePage`, `SlotCard`, `TileRows`, `QuickToggle`, `QuickChoice`, `NavCard`, `SidePanel` | Cauldron — Pause menu | `FireCauldronPause` with `CauldronSlot`, `CauldronQuick` |
+| 5 | In-game pages | GameMenu.kt `PicturePage`, `ControlsPage`, `CorePage`, `SettingsPanel`, `DiskPanel`; GameSettings.kt | Cauldron — Controls, Core options | `FireCauldronMenuPage` with `FireSettingGroup`, `FireSettingRow` |
+| 6 | On-screen controls | PadLayer.kt `CauldronPad`, `PadEditor`, `Chip`, `ButtonPanel`, `LinkPanel`, `SavePanel`, `UndoNote` | On-screen controls | `FireTouchControl` (the hint-key style); the editor's panels are `FireCard` + `FireRow` |
+| 7 | Search | Search.kt `SearchScreen`, `SearchField`, `HearthKeyboard`, `KeyButton` | Search | `FireSearchScreen` with `FireKeyGrid` |
+| 8 | Dialogs, Start menu | Dialogs.kt `DialogHost`, `DialogTitle`, `GameSheet`, `StartMenuDialog`, `ResumeDialog`, `CoversDialog`, `TextDialog`, `PickDialog`, `SliderDialog`, `ConfirmDialog`, `InfoDialog`, `ToastHost` | Dialog, Picker, Start menu, Long-press menu | `FireScrim`, `FireDialogCard`, `FireMenuPanel`, `FirePopupMenu`, `FireRow` |
+| 9 | Settings | Settings.kt `SettingsScreen`, `SettingsHome`, `TileBox`, `Page` and its pages, `SettingsSearch`, `ButtonTest` | Settings — Cauldron, settings pages | `FireSettingsHome` with `CauldronSettingsCards`; `FireSettingsPage` |
+| 10 | Cores | Cores.kt `CoresScreen`, `CoresList` | Settings pages | `FireSettingsPage` + `FireSettingRow` with `ember` |
+| 11 | Licences | Licences.kt | Licences | `FireLicences` |
+| 12 | Setup | Setup.kt `SetupScreen`, `StepText`, `Buttons`, `Welcome`, `Games`, `Artwork`, `KeyRows`, `HearthStep`, `Done` | Setup — Cauldron, step 3 | `FireSetupFrame`, `FireOptionCard`, `CauldronSetupSteps` |
+| 13 | Splash, handover | Splash.kt `LaunchSplash`, `SetupAnimation`, `StartingScreen`; Mark.kt | Splash — Cauldron; Handover | `FireSplashFrame`; `FireStarting(progress = …)` |
+| 14 | Tour | Tour.kt `TourOverlay`, `TourCard`, `DemoLibrary`, `TipBar` | Tour — Cauldron | `FireTourVeil` around the **whole** element, `FireTourCard` |
+
+## Notes
+
+- Never blur the live game: the pause menu blurs a still taken when it pauses.
+- The menus over the game are solid, never glass.
+- Colours written into Kit.kt and PadLayer.kt move into `LocalFire`.
+- A tour step lights the **whole** element it names: measure the outermost element (`onGloballyPositioned` of the
+  focusable item, with its grow), never a part inside it. The hole is 12 larger on every side.
