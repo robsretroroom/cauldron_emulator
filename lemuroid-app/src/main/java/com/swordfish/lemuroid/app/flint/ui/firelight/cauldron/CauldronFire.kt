@@ -1,5 +1,9 @@
 package com.swordfish.lemuroid.app.flint.ui.firelight.cauldron
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.*
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -313,5 +317,35 @@ fun FireTouchControl(label: String, shape: CauldronTouchShape, pal: FirePal, mod
                 BasicText(label, style = fireText(if (shape == CauldronTouchShape.Round) (size.value / 3 + 4).sp else 13.sp, fg, FontWeight.Bold), maxLines = 1)
             }
         }
+    }
+}
+
+/**
+ * A page of Cauldron's menu in the game (Controls, Core options), solid over the still game: Cauldron's mark, the page
+ * name and the game in the header, the settings at the left ([content], FireSettingGroup and FireSettingRow), what the
+ * focused one does at the right, and the hints.
+ */
+@Composable
+fun FireCauldronMenuPage(
+    title: String,
+    sub: String,
+    pal: FirePal,
+    aboutTitle: String,
+    aboutText: String,
+    modifier: Modifier = Modifier,
+    hints: List<FireHint> = listOf(FireHint("A", "Change"), FireHint("B", "Back to the menu")),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier.fillMaxSize()) {
+        FireHeader { FireBrand(FireApp.Cauldron, title, pal, sub = sub) }
+        Row(Modifier.weight(1f).padding(horizontal = 28.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+            Column(
+                Modifier.weight(1f).fillMaxHeight().fireSolid(pal, RoundedCornerShape(FireSpec.TILE_RADIUS)).verticalScroll(rememberScrollState()).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                content = content,
+            )
+            FireAboutPanel(aboutTitle, aboutText, pal, solid = true)
+        }
+        FireBottomBar(pal, hints)
     }
 }

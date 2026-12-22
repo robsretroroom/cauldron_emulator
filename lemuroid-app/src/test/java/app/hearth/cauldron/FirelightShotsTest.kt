@@ -187,4 +187,33 @@ class FirelightShotsTest {
 
     @Test fun splash() = board("splash_cauldron") { pal -> FireSplashFrame("Cauldron", pal, 75f) { FireMark(FireApp.Cauldron, pal, FireSplashSpec.LOGO) } }
 
+
+    @Test fun controls() = board("cauldron_controls", art = { GameStill() }) { pal ->
+        FireCauldronMenuPage("Controls", "Super Metroid · Paused", pal, "On-screen controls",
+            "Auto shows them only while no controller is connected. They look like the button hints: A on screen is the same A as everywhere else.") {
+            FireSettingGroup("On-screen", pal)
+            FireSettingRow("On-screen controls", pal, true, sub = "Shown when no controller is connected") { FireSettingValue("Auto", pal, true) }
+            FireSettingRow("Edit on-screen layout", pal, false, sub = "Move, resize and link single buttons") { FireSettingValue("", pal, false) }
+            FireSettingGroup("Controllers", pal)
+            FireSettingRow("Button layout", pal, false, sub = "Applies the next time the game starts") { FireSettingValue("Standard", pal, false) }
+            FireSettingRow("Rumble", pal, false) { FireSwitch(true, pal) }
+            FireSettingRow("Controller 1", pal, false, sub = "Retroid Pocket built-in", ember = true) { FireSettingValue("Player 1", pal, false) }
+            FireSettingRow("Controller 2", pal, false, sub = "Not connected", ember = false) { FireSettingValue("Player 2", pal, false) }
+        }
+    }
+
+    @Test fun coreOptions() = board("cauldron_core_options", art = { GameStill() }) { pal ->
+        FireCauldronMenuPage("Core options", "Snes9x · Super Metroid", pal, "Shader",
+            "Soft CRT gives the glow of an old television; Sharp shows clean pixels. This game only; the default is in Settings.",
+            hints = listOf(FireHint("A", "Change"), FireHint("Y", "Reset"), FireHint("B", "Back to the menu"))) {
+            FireSettingGroup("Picture", pal)
+            FireSettingRow("Shader", pal, true, sub = "How the picture is drawn") { FireSettingValue("CRT soft", pal, true) }
+            FireSettingRow("Aspect ratio", pal, false) { FireSettingValue("4:3", pal, false) }
+            FireSettingRow("Overscan", pal, false, sub = "Hide the edges the TV used to hide") { FireSwitch(false, pal) }
+            FireSettingGroup("Emulation", pal)
+            FireSettingRow("Audio interpolation", pal, false) { FireSettingValue("Gaussian", pal, false) }
+            FireSettingRow("Overclock SuperFX", pal, false) { FireSettingValue("100%", pal, false) }
+            FireSettingRow("Reduce sprite flicker", pal, false) { FireSwitch(true, pal) }
+        }
+    }
 }
