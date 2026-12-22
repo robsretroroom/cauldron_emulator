@@ -116,6 +116,17 @@ jobs:
             lemuroid-app/build/outputs/apk/freeDynamic/release/*.apk
           if-no-files-found: error
 
+      # Pictures of Cauldron's Firelight screens (FirelightShotsTest), in the log, one line each, to compare with the canvas.
+      - name: Draw the Firelight pictures
+        if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
+        continue-on-error: true
+        run: ./gradlew -Pfirelight=true testFreeDynamicReleaseUnitTest --tests "app.hearth.cauldron.FirelightShotsTest" --stacktrace
+
+      - name: Firelight pictures in the log
+        if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
+        continue-on-error: true
+        run: for f in lemuroid-app/build/screens/firelight/*.png; do echo "FIREPIC $(basename "$f") $(base64 -w0 "$f")"; done; grep -h -A3 "<failure" lemuroid-app/build/test-results/*/*.xml 2>/dev/null | head -60 || true
+
       # One permanent release for every version number, from master only and only with the release key.
       # An existing release is never touched, so old versions stay as they are and nothing old is recreated.
       - name: Create the release for this version

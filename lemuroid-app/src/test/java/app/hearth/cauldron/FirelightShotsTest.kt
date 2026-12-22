@@ -1,0 +1,167 @@
+package app.hearth.cauldron
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.swordfish.lemuroid.app.flint.ui.firelight.*
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Draws Cauldron's Firelight screens with the canvas's sample data at the canvas's size (1280 by 720) into
+ * build/screens/firelight, to lay beside the boards of "Firelight — all four apps".
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w1280dp-h720dp-land-mdpi", application = android.app.Application::class)
+class FirelightShotsTest {
+    @get:Rule(order = 0)
+    val register =
+        object : org.junit.rules.TestWatcher() {
+            override fun starting(description: org.junit.runner.Description) {
+                val app = org.robolectric.RuntimeEnvironment.getApplication()
+                org.robolectric.Shadows.shadowOf(app.packageManager).addActivityIfNotPresent(
+                    android.content.ComponentName(app, androidx.activity.ComponentActivity::class.java),
+                )
+            }
+        }
+
+    @get:Rule(order = 1)
+    val rule = createComposeRule()
+
+    private val covers = listOf(0xFF4B2A5A, 0xFF2E4A3A, 0xFF6A3A26, 0xFF2C3E5E, 0xFF5E2A3C, 0xFF4A4A26, 0xFF2A5056, 0xFF5A3A6A).map { Color(it) }
+
+    private fun board(name: String, art: (@Composable () -> Unit)? = null, content: @Composable (FirePal) -> Unit) {
+        val pal = firePal(FireMode.Dark)
+        rule.setContent {
+            CauldronFireType {
+                FireBackdrop(pal, art = if (art != null) ({ art() }) else null) { content(pal) }
+            }
+        }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/screens/firelight/$name.png")
+    }
+
+    /** The canvas's stand-in for a game: a dark scene, blurred once and darkened, as the pause menu shows the still. */
+    @Composable
+    private fun GameStill() {
+        Box(Modifier.fillMaxSize().blur(8.dp)) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawRect(Color(0xFF1A1630))
+                drawRect(Color(0xFF3A2C4A), topLeft = androidx.compose.ui.geometry.Offset(0f, 520f), size = androidx.compose.ui.geometry.Size(size.width, 200f))
+                drawRect(Color(0xFF4A3A5E), topLeft = androidx.compose.ui.geometry.Offset(120f, 440f), size = androidx.compose.ui.geometry.Size(160f, 80f))
+                drawRect(Color(0xFF4A3A5E), topLeft = androidx.compose.ui.geometry.Offset(760f, 380f), size = androidx.compose.ui.geometry.Size(240f, 140f))
+                drawRect(Color(0xFFE8A44A), topLeft = androidx.compose.ui.geometry.Offset(560f, 456f), size = androidx.compose.ui.geometry.Size(40f, 64f))
+            }
+        }
+        Box(Modifier.fillMaxSize().background(Color(0xCC120805)))
+    }
+
+    /** The canvas's stand-in artwork of a game page. */
+    @Composable
+    private fun PageArt() {
+        Canvas(Modifier.fillMaxSize()) {
+            drawRect(Color(0xFF1E1030))
+            drawCircle(Color(0xFF3E2452), 210f, androidx.compose.ui.geometry.Offset(1010f, 190f))
+            drawCircle(Color(0xFF683466), 150f, androidx.compose.ui.geometry.Offset(1010f, 190f))
+        }
+    }
+
+    /** The canvas's stand-in game logo: wide. */
+    @Composable
+    private fun WideLogo() {
+        BasicText("SUPER METROID", style = TextStyle(color = Color.White, fontSize = 64.sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic))
+    }
+
+    private val tabs = listOf("All", "Favorites", "Recent", "|", "SNES", "GBA", "PS1", "N64", "MD").map { if (it == "|") FireTab("", true) else FireTab(it) }
+
+    @Test fun library() = board("cauldron_library") { pal ->
+        val titles = listOf("Chrono Trigger", "Donkey Kong Country 2", "EarthBound", "F-Zero", "Final Fantasy VI", "Kirby Super Star", "Mega Man X", "Secret of Mana", "Star Fox", "Super Mario Kart", "Super Mario World", "Super Metroid", "Yoshi’s Island", "A Link to the Past")
+        FireCauldronLibrary(
+            pal, tabs, 5, "Super Metroid", "Played 2 h ago · 14 h · slot 2 saved",
+            listOf(CauldronRecent("GBA", "Minish Cap", "yesterday"), CauldronRecent("PS1", "Spyro 2", "3 days ago")), titles, 0,
+            contCover = { Box(Modifier.fillMaxSize().background(covers[0])) },
+            coverArt = { i -> Box(Modifier.fillMaxSize().background(covers[i % 8])) },
+        )
+    }
+
+    private val slots = listOf(CauldronSlot(1, true, "Maridia · 2 h ago"), CauldronSlot(2, true, "Norfair · today"), CauldronSlot(3, true, "Crateria · 3 d"), CauldronSlot(4, false, "Empty"))
+    private val quick = listOf(
+        CauldronQuick(FireIcons.fastForward, "Fast forward", "On", true), CauldronQuick(FireIcons.mute, "Mute", "Off"),
+        CauldronQuick(FireIcons.touch, "On-screen controls", "Auto", true), CauldronQuick(FireIcons.display, "Picture", "Shader: CRT soft"),
+        CauldronQuick(FireIcons.pad, "Controls", "Controller 1"), CauldronQuick(FireIcons.chip, "Core options", "Snes9x"),
+        CauldronQuick(FireIcons.bolt, "Frame rate", "Hidden"), CauldronQuick(FireIcons.volume, "Volume", "80%"),
+    )
+
+    @Test fun pauseWide() = board("cauldron_pause", art = { GameStill() }) { pal ->
+        FireCauldronPause(pal, "Super Metroid", "Paused · 14 h played", slots, quick, "action:0", logoAspect = 7.5f, logo = { WideLogo() }, slotArt = { i -> Box(Modifier.fillMaxSize().background(covers[(i * 3) % 8])) })
+    }
+
+    @Test fun pauseTall() = board("cauldron_pause_tall", art = { GameStill() }) { pal ->
+        FireCauldronPause(pal, "Super Metroid", "Paused · 14 h played", slots, quick, "action:0", logoAspect = 0.9f, logo = { WideLogo() }, slotArt = { i -> Box(Modifier.fillMaxSize().background(covers[(i * 3) % 8])) })
+    }
+
+    @Composable
+    private fun Page(pal: FirePal, withCover: Boolean, logo: Boolean) {
+        FireGamePage(
+            FireApp.Cauldron, "Super Metroid", "SNES · 112 games",
+            listOf(FireFact("Released", "1994"), FireFact("Genre", "Action"), FireFact("Developer", "Nintendo R&D1"), FireFact("Played", "14 h")),
+            "Samus Aran returns to Zebes to recover the last Metroid. Explore a vast, interconnected world, find new powers and open the way back to places you already passed.",
+            "Snes9x · last saved in slot 2, today", pal,
+            logoBox = { FireLogoBox("Super Metroid", pal, FireLogoSpec.PAGE_W, FireLogoSpec.PAGE_H, logoAspect = if (logo) 7.5f else null, logo = { WideLogo() }) },
+            back = { FireIconButton(FireIcons.back, "Back", pal, false) },
+            buttons = {
+                FireButton("Play", pal, true, style = FireButtonStyle.Primary, icon = FireIcons.play, height = 48.dp)
+                FireButton("Options", pal, false, height = 48.dp)
+                FireButton("Favorite", pal, false, icon = FireIcons.star, height = 48.dp)
+            },
+            cover = if (withCover) ({ FireBigCover(pal) { Box(Modifier.fillMaxSize().background(covers[0])) } }) else null,
+        )
+    }
+
+    @Test fun gamePage() = board("cauldron_game", art = { PageArt() }) { Page(it, true, true) }
+    @Test fun gamePageTitle() = board("cauldron_game_title", art = { PageArt() }) { Page(it, true, false) }
+    @Test fun gamePageNoCover() = board("cauldron_game_nocover", art = { PageArt() }) { Page(it, false, true) }
+
+    @Test fun settings() = board("settings_cauldron") { pal ->
+        FireSettingsHome(FireApp.Cauldron, "Cauldron", CauldronSettingsCards, pal, 0, barLeft = { FireButton("Search settings", pal, false, height = 42.dp) })
+    }
+
+    @Test fun handover() = board("handover_cauldron") { pal -> FireStarting(FireApp.Cauldron, "Super Metroid", pal, progress = 0.42f) }
+
+    @Test fun touch() = board("cauldron_touch", art = { PageArt() }) { pal ->
+        Box(Modifier.fillMaxSize()) {
+            FireTouchControl("", CauldronTouchShape.Cross, pal, Modifier.offset(70.dp, 400.dp), size = 190.dp)
+            FireTouchControl("Y", CauldronTouchShape.Round, pal, Modifier.offset(1000.dp, 420.dp))
+            FireTouchControl("X", CauldronTouchShape.Round, pal, Modifier.offset(1072.dp, 350.dp))
+            FireTouchControl("A", CauldronTouchShape.Round, pal, Modifier.offset(1144.dp, 420.dp), pressed = true)
+            FireTouchControl("B", CauldronTouchShape.Round, pal, Modifier.offset(1072.dp, 490.dp))
+            FireTouchControl("L", CauldronTouchShape.Pill, pal, Modifier.offset(40.dp, 40.dp), size = 68.dp)
+            FireTouchControl("R", CauldronTouchShape.Pill, pal, Modifier.offset(1130.dp, 40.dp), size = 68.dp)
+            FireTouchControl("Select", CauldronTouchShape.Pill, pal, Modifier.offset(520.dp, 650.dp), size = 54.dp)
+            FireTouchControl("Start", CauldronTouchShape.Pill, pal, Modifier.offset(676.dp, 650.dp), size = 54.dp)
+        }
+    }
+}
