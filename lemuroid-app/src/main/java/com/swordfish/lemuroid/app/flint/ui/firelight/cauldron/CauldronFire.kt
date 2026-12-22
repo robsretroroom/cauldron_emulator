@@ -295,9 +295,9 @@ enum class CauldronTouchShape { Round, Pill, Cross }
  */
 @Composable
 fun FireTouchControl(label: String, shape: CauldronTouchShape, pal: FirePal, modifier: Modifier = Modifier, pressed: Boolean = false, size: Dp = 64.dp) {
-    val fill = if (pressed) pal.focusFill else Color(0x29FFE7CF)
-    val edge = Color(0x73FFE7CF)
-    val fg = if (pressed) pal.onFocus else Color(0xFFFFE7CF)
+    val fill = if (pressed) pal.focusFill else pal.tint(Color(0x29FFE7CF))
+    val edge = pal.tint(Color(0x73FFE7CF))
+    val fg = if (pressed) pal.onFocus else pal.tint(Color(0xFFFFE7CF))
     when (shape) {
         CauldronTouchShape.Cross -> androidx.compose.foundation.Canvas(modifier.size(size)) {
             val u = this.size.width / 190f
