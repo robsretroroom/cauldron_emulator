@@ -1,5 +1,6 @@
 package app.hearth.cauldron
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireBand
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -97,7 +98,15 @@ class FirelightShotsTest {
 
     private val tabs = listOf("All", "Favorites", "Recent", "|", "SNES", "GBA", "PS1", "N64", "MD").map { if (it == "|") FireTab("", true) else FireTab(it) }
 
-    @Test fun library() = board("cauldron_library") { pal ->
+    @Test fun library() = board("cauldron_library") { pal -> Library(pal) }
+
+    /** As the app shows it: no band under the bar, and the covers fade out above it. */
+    @Test fun libraryClear() = board("cauldron_library_clear") { pal ->
+        androidx.compose.runtime.CompositionLocalProvider(LocalFireBand provides false) { Library(pal) }
+    }
+
+    @Composable
+    private fun Library(pal: FirePal) {
         val titles = listOf("Chrono Trigger", "Donkey Kong Country 2", "EarthBound", "F-Zero", "Final Fantasy VI", "Kirby Super Star", "Mega Man X", "Secret of Mana", "Star Fox", "Super Mario Kart", "Super Mario World", "Super Metroid", "Yoshi’s Island", "A Link to the Past")
         FireCauldronLibrary(
             pal, tabs, 4, "Super Metroid", "Played 2 h ago · 14 h · slot 2 saved",

@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.flint.ui.firelight.cauldron
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireBarFade
+import com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireBand
 import com.swordfish.lemuroid.app.flint.ui.firelight.*
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.rememberScrollState
@@ -130,7 +132,7 @@ fun FireCauldronLibrary(
             FireMark(FireApp.Cauldron, pal, 34.dp, label = null)
             FireTabs(tabs, activeTab, pal, focused = false, animate = animate, tabModifier = tabModifier)
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = FireSpec.EDGE), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+        Column(Modifier.weight(1f).then(if (LocalFireBand.current) Modifier else Modifier.fireBarFade()).verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = FireSpec.EDGE), verticalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             if (contTitle != null) {
                 Row(Modifier.fillMaxWidth().height(118.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
                     FireContinueTile(
@@ -279,7 +281,7 @@ fun FireCauldronPause(
                 }
             }
         }
-        FireBottomBar(pal, hints)
+        FireBottomBar(pal, hints, band = true) // over the game: the hints have to stay readable
     }
 }
 
@@ -346,6 +348,6 @@ fun FireCauldronMenuPage(
             )
             FireAboutPanel(aboutTitle, aboutText, pal, solid = true)
         }
-        FireBottomBar(pal, hints)
+        FireBottomBar(pal, hints, band = true) // over the game: the hints have to stay readable
     }
 }

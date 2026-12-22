@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui.firelight.cauldron
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireBand
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -46,10 +47,10 @@ fun Pal.fire(): FirePal = firePal(
 /** The Firelight palette of the screen being drawn. */
 val LocalFire = staticCompositionLocalOf { firePal(FireMode.Dark) }
 
-/** Gives [content] the Firelight palette of [pal] and Firelight's type (Fraunces for titles). */
+/** Gives [content] the Firelight palette of [pal], Firelight's type (Fraunces for titles) and bottom bars without a band (the screens over a running game pass band = true). */
 @Composable
 fun ProvideFire(pal: Pal = LocalPal.current, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalFire provides pal.fire()) { CauldronFireType(content) }
+    CompositionLocalProvider(LocalFire provides pal.fire(), LocalFireBand provides false) { CauldronFireType(content) }
 }
 
 /** What an item sits on when it is not focused. */
