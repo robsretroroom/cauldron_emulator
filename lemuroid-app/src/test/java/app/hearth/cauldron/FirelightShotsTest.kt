@@ -166,4 +166,25 @@ class FirelightShotsTest {
             FireTouchControl("☰", CauldronTouchShape.Pill, pal, Modifier.offset(612.dp, 40.dp), size = 36.dp)
         }
     }
+
+    @Test fun setPlaying() = board("set_playing") { pal ->
+        FireSettingsPage(
+            FireApp.Cauldron, "Cauldron", "Playing", fireSettingsTabs(CauldronSettingsCards), fireSettingsTabIndex(1), pal,
+            headerRight = { FireIconButton(FireIcons.search, "Search", pal, false); FireStatus("16:48", 82, pal) },
+            barLeft = { FireButton("Search settings", pal, false, height = 42.dp) },
+            about = { FireAboutPanel("Shader", "Soft CRT gives the glow of an old television; Sharp shows clean pixels. You can change it for one game from the pause menu.", pal) },
+        ) {
+            FireSettingGroup("Picture", pal)
+            FireSettingRow("Shader", pal, true, sub = "How the picture is drawn") { FireSettingValue("CRT soft", pal, true) }
+            FireSettingRow("Integer scaling", pal, false, sub = "Sharp pixels, a little smaller") { FireSwitch(false, pal) }
+            FireSettingRow("Frame rate shown", pal, false) { FireSwitch(false, pal) }
+            FireSettingGroup("Speed and saves", pal)
+            FireSettingRow("Fast forward speed", pal, false) { FireSettingValue("3×", pal, false) }
+            FireSettingRow("Auto save", pal, false, sub = "Saves when you leave a game") { FireSwitch(true, pal) }
+            FireSettingRow("Rewind", pal, false, sub = "Uses more memory") { FireSwitch(false, pal) }
+        }
+    }
+
+    @Test fun splash() = board("splash_cauldron") { pal -> FireSplashFrame("Cauldron", pal, 75f) { FireMark(FireApp.Cauldron, pal, FireSplashSpec.LOGO) } }
+
 }
