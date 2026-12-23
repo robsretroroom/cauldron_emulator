@@ -231,15 +231,28 @@ class FirelightShotsTest {
      * these pictures show the real thing next to the boards. A screen that needs saved data or a device feature may draw
      * its first-run or empty state, or fail here: the picture step never stops the build.
      */
-    private fun real(name: String, activity: Class<out android.app.Activity>) {
+    private fun real(
+        name: String,
+        activity: Class<out android.app.Activity>,
+        /** Runs once the first screen is there, with Cauldron's own state: opens another screen. */
+        then: ((com.swordfish.lemuroid.app.flint.FlintState) -> Unit)? = null,
+    ) {
         val a = org.robolectric.Robolectric.buildActivity(activity).setup().get()
         val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
-        main.idleFor(java.time.Duration.ofSeconds(6))
-        // the database answers on its own threads: give their results time to reach the screen and Compose a frame for them
-        repeat(40) {
-            Thread.sleep(50)
-            main.idleFor(java.time.Duration.ofMillis(200))
-            runCatching { rule.mainClock.advanceTimeBy(200) }
+        fun settle() {
+            main.idleFor(java.time.Duration.ofSeconds(6))
+            // the database answers on its own threads: give their results time to reach the screen and Compose a frame for them
+            repeat(40) {
+                Thread.sleep(50)
+                main.idleFor(java.time.Duration.ofMillis(200))
+                runCatching { rule.mainClock.advanceTimeBy(200) }
+            }
+        }
+        settle()
+        if (then != null) {
+            val st = a.javaClass.getDeclaredField("flint").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.FlintState
+            then(st)
+            settle()
         }
         a.window.decorView.captureRoboImage("build/screens/firelight/$name.png")
     }
@@ -253,7 +266,7 @@ class FirelightShotsTest {
      * Cauldron after the setup, with sample games: no splash or tour, animations off, a fixed clock and battery, and the
      * canvas's games (Super Metroid played last, Minish Cap and Spyro 2 before it), none with a cover yet.
      */
-    private fun seedLibrary() {
+    private fun seedLibrary(theme: Int = 0) {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.time = "9:41"
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.battery = 82
@@ -263,10 +276,11 @@ class FirelightShotsTest {
             .putBoolean("flint_animations", false)
             .putBoolean("cauldron_tip_art", true)
             .putBoolean("cauldron_tip_bios", true)
+            .putInt("flint_theme", theme)
             .commit()
         val db = androidx.room.Room.databaseBuilder(app, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase::class.java, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase.DB_NAME)
             .allowMainThreadQueries().fallbackToDestructiveMigration().build()
-        val now = 1_766_400_000_000L
+        val now = System.currentTimeMillis()
         val snes = listOf(
             "Chrono Trigger", "Donkey Kong Country 2", "EarthBound", "F-Zero", "Final Fantasy VI", "Kirby Super Star", "Mega Man X",
             "Secret of Mana", "Star Fox", "Super Mario Kart", "Super Mario World", "Super Metroid", "Yoshi's Island", "A Link to the Past",
@@ -287,14 +301,29 @@ class FirelightShotsTest {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realLibrary() {
         seedLibrary()
-        // TEMPORARY: what the database holds, in a picture's name, while the library picture is being set up
+        real("real_library", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java)
+    }
+
+    /** The id of a sample game, by its title. */
+    private fun sampleId(title: String): Int {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val db = androidx.room.Room.databaseBuilder(app, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase::class.java, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase.DB_NAME)
             .allowMainThreadQueries().build()
-        val n = runCatching { kotlinx.coroutines.runBlocking { db.gameDao().selectSystems().size } }.fold({ "ok$it" }, { "err_" + it.javaClass.simpleName })
+        val id = kotlinx.coroutines.runBlocking { db.gameDao().selectByFileUri("file:///storage/emulated/0/Hearth/Roms/snes/$title.rom")?.id } ?: 1
         db.close()
-        java.io.File("build/screens/firelight").mkdirs()
-        java.io.File("build/screens/firelight/dbg_$n.png").writeBytes(java.io.File(app.getDatabasePath(com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase.DB_NAME).path).let { byteArrayOf() })
-        real("real_library", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java)
+        return id
+    }
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGamePage() {
+        seedLibrary()
+        val id = sampleId("Super Metroid")
+        real("real_game_page", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java) { it.open(com.swordfish.lemuroid.app.flint.Screen.GamePage(id)) }
+    }
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLibraryLight() {
+        seedLibrary(theme = com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT)
+        real("real_library_light", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java)
     }
 }

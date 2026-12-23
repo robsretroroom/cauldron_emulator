@@ -67,6 +67,22 @@ import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.delay
 import java.io.File
+import androidx.compose.ui.unit.sp
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireBackdrop
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireFact
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireGameUpright
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireGameWords
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireLogoBox
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireLogoSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSidewaysVeil
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireFocus
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate
 
 // Hearth's Showcase style and game page, rebuilt for Cauldron's library.
 
@@ -82,24 +98,34 @@ private fun fileOf(path: String?): File? = path?.let { File(it) }?.takeIf { it.e
 fun ShowcaseBackdrop(
     hero: File?,
     blur: Int,
+    /** A game's own page held sideways: the picture in its own colours, toned down only behind the words (FireSidewaysVeil). */
+    clear: Boolean = false,
 ) {
-    val p = LocalPal.current
+    val f = LocalFire.current
     val ctx = LocalContext.current
-    Box(Modifier.fillMaxSize().background(p.bg)) {
-        if (hero != null) {
-            val req = coil.request.ImageRequest.Builder(ctx).data(hero).allowHardware(false).size(coil.size.Size.ORIGINAL)
-            val model = if (blur <= 0) req.build() else req.transformations(BlurTransformation(blur)).build()
-            AsyncImage(
-                model = model,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.High,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        // stronger on Light: dark text needs more of the light layer over a dark picture than light text needs of a dark one
-        Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (p.dark) 0.5f else 0.74f)))
-    }
+    // without a picture this is the plain warm room
+    FireBackdrop(
+        f,
+        art =
+            if (hero == null) {
+                null
+            } else {
+                {
+                    val req = coil.request.ImageRequest.Builder(ctx).data(hero).allowHardware(false).size(coil.size.Size.ORIGINAL)
+                    val model = if (blur <= 0) req.build() else req.transformations(BlurTransformation(blur)).build()
+                    AsyncImage(
+                        model = model,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        filterQuality = FilterQuality.High,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    // one even veil over the whole picture, so text reads on any artwork; stronger on Light
+                    if (!clear) Box(Modifier.fillMaxSize().background(f.bg.copy(alpha = if (f.isDark) 0.42f else 0.72f)))
+                }
+            },
+        clear = clear,
+    )
 }
 
 /** Behind the whole library screen while Showcase is the style: follows the focused game after a short pause. */
@@ -388,15 +414,28 @@ fun GamePageScreen(
     val info = listOfNotNull(systemName(g), FlintPrefs.gameCore(ctx, g.id).ifBlank { null }, shader.ifBlank { null }?.let { "$it shader" }).joinToString("  ·  ")
     val last =
         listOfNotNull(
-            g.lastPlayedAt?.let { playedLine(ctx, g) } ?: "Never played",
+            g.lastPlayedAt?.let { playedLine(ctx, g) } ?: "Not played yet",
             autoSave?.let { "Auto save " + agoText(it) },
         ).joinToString("  ·  ")
     val canContinue = autoSave != null
 
+    val f = LocalFire.current
+    val played = g.lastPlayedAt != null
     Box(Modifier.fillMaxSize()) {
-        // the game page shows its picture sharp
-        ShowcaseBackdrop(hero, 0)
-        Frame("", listOf((if (canContinue) "A" to "Continue" else "A" to "Play"), "X" to "Game", "Y" to "Favorite", "B" to "Back"), headerCenter = { }, status = !compact) {
+        // held upright only a narrow strip of the wide picture would show, blown up to pixels: there it is the soft one of Showcase
+        if (upright()) {
+            ShowcaseBackdrop(hero, FlintPrefs.showcaseBlur(ctx))
+        } else {
+            // held sideways it is sharp and in its own colours, toned down only behind the words
+            ShowcaseBackdrop(hero, 0, clear = true)
+            if (hero != null) FireSidewaysVeil(f, wide = !details?.summary.isNullOrBlank())
+        }
+        Frame(
+            "",
+            listOf((if (canContinue) "A" to "Continue" else "A" to "Play"), "X" to "Game", "Y" to "Favorite", "B" to "Back"),
+            headerCenter = { SubLabel(systemName(g) ?: "", size = 15, maxLines = 1) },
+            status = !compact && !upright(),
+        ) {
             @Composable
             fun Title() {
                 if (logo != null) {
@@ -416,48 +455,97 @@ fun GamePageScreen(
                         alignment = Alignment.CenterStart,
                     )
                 } else {
-                    Label(g.displayName(), size = if (compact) 26 else 34, weight = FontWeight.SemiBold, maxLines = 2)
+                    androidx.compose.foundation.text.BasicText(
+                        g.displayName(),
+                        style = fireTitle(if (compact) 28.sp else 44.sp, f.text),
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
                 }
             }
 
             @Composable
+            fun FavButton(size: androidx.compose.ui.unit.Dp) {
+                HButton({ st.games.onFavoriteToggle(g, !g.isFavorite) }, icon = if (g.isFavorite) FlintIcons.favorite else FlintIcons.favoriteOff, size = size)
+            }
+
+            @Composable
             fun Actions() {
-                Row(Modifier.onSizeChanged { actionsPx = it.width }, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HButton({ st.playNow(g, fresh = false) }, focusRequester = fr, icon = FlintIcons.play, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Primary, size = 52.dp)
-                    if (canContinue) HButton({ st.playNow(g, fresh = true) }, icon = FlintIcons.restart, label = if (compact) null else "Start fresh", size = 52.dp)
-                    HButton({ st.games.onFavoriteToggle(g, !g.isFavorite) }, icon = if (g.isFavorite) FlintIcons.favorite else FlintIcons.favoriteOff, size = 52.dp)
-                    HButton({ st.dialog = Dlg.Options(g) }, icon = FlintIcons.more, size = 52.dp)
+                Row(Modifier.onSizeChanged { actionsPx = it.width }, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    HButton({ st.playNow(g, fresh = false) }, focusRequester = fr, icon = FlintIcons.play, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Primary, size = 48.dp)
+                    if (canContinue) HButton({ st.playNow(g, fresh = true) }, icon = FlintIcons.restart, label = if (compact) null else "Start fresh", size = 48.dp)
+                    FavButton(48.dp)
+                    HButton({ st.dialog = Dlg.Options(g) }, icon = FlintIcons.more, size = 48.dp)
+                }
+            }
+
+            @Composable
+            fun Status() {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FireEmberDot(played, f)
+                    SubLabel(last, size = 13, maxLines = 1)
                 }
             }
 
             @Composable
             fun Details(modifier: Modifier) {
-                Column(modifier) {
-                    Label(last, size = 14, color = p.sub)
+                Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (meta.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
-                        if (upright()) {
-                            meta.forEach { (k, v) ->
-                                Label(k, size = 12, color = p.sub)
-                                Label(v, size = 15, maxLines = 2)
+                        if (compact) {
+                            Column {
+                                meta.forEach { (k, v) ->
+                                    androidx.compose.foundation.text.BasicText(k.uppercase(), style = fireCaps(f.sub), maxLines = 1)
+                                    Label(v, size = 15, maxLines = 2)
+                                }
                             }
                         } else {
-                            Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
                                 meta.forEach { (k, v) ->
                                     Column {
-                                        Label(k, size = 12, color = p.sub)
-                                        Label(v, size = 15, maxLines = 1)
+                                        androidx.compose.foundation.text.BasicText(k.uppercase(), style = fireCaps(f.sub), maxLines = 1)
+                                        Spacer(Modifier.height(2.dp))
+                                        Label(v, size = 16, weight = FontWeight.SemiBold, maxLines = 1)
                                     }
                                 }
                             }
                         }
                     }
-                    if (!details?.summary.isNullOrBlank()) Label(details?.summary ?: "", Modifier.padding(top = 10.dp), 15, p.text.copy(alpha = 0.88f), maxLines = if (compact) 6 else 3)
-                    if (info.isNotBlank()) SubLabel(info, Modifier.padding(top = 10.dp), 14, 1)
+                    if (!details?.summary.isNullOrBlank()) Label(details?.summary ?: "", size = 15, color = f.text.copy(alpha = 0.92f), maxLines = if (compact) 6 else 3)
+                    Status()
+                    if (info.isNotBlank()) SubLabel(info, size = 13, maxLines = 1)
                 }
             }
 
             if (upright()) {
+                // a way in from another screen (the search): the cover at the same size for every game, then all about it
+                FireGameUpright(
+                    g.displayName(),
+                    meta.map { (k, v) -> FireFact(k, v) },
+                    details?.summary,
+                    last,
+                    f,
+                    lit = played,
+                    aspect = LocalCoverRatio.current,
+                    bottom = if (compact && !LocalController.current) 96.dp else 14.dp,
+                    cover = { mod -> Box(mod.clip(RoundedCornerShape(FireSpec.TILE_RADIUS))) { CoverArt(g, 34) } },
+                    logoBox = { w, h ->
+                        FireLogoBox(g.displayName(), f, w, h, titleSize = 46f, logoAspect = if (logo == null) null else 1f, center = true) {
+                            AsyncImage(
+                                coil.request.ImageRequest.Builder(ctx).data(logo).transformations(TrimTransformation).build(),
+                                g.displayName(),
+                                Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Fit,
+                                alignment = Alignment.Center,
+                            )
+                        }
+                    },
+                ) {
+                    HButton({ st.playNow(g, fresh = false) }, Modifier.weight(1f), focusRequester = fr, icon = FlintIcons.play, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Primary, size = 50.dp)
+                    if (canContinue) HButton({ st.playNow(g, fresh = true) }, icon = FlintIcons.restart, size = 50.dp)
+                    FavButton(50.dp)
+                    HButton({ st.dialog = Dlg.Options(g) }, icon = FlintIcons.more, size = 50.dp)
+                }
+            } else if (compact) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (hero == null) Cover(g, Modifier.height(170.dp))
                     Title()
@@ -466,11 +554,14 @@ fun GamePageScreen(
                 }
             } else {
                 Row(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Bottom) {
-                    if (hero == null) Cover(g, Modifier.fillMaxHeight(0.7f).align(Alignment.Bottom))
+                    if (hero == null) {
+                        Box(Modifier.fillMaxHeight(0.8f).aspectRatio(LocalCoverRatio.current).align(Alignment.Bottom).clip(RoundedCornerShape(20.dp))) { CoverArt(g, 34) }
+                    }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Title()
                         Actions()
-                        Details(Modifier.fillMaxWidth(0.8f))
+                        // no further than the picture is toned down
+                        Details(Modifier.fillMaxWidth(if (hero != null) 0.62f else 0.8f))
                     }
                 }
             }
