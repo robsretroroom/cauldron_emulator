@@ -297,12 +297,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
                 }
         }
         SettingRow("Cover art") { st.dialog = Dlg.Covers(game) }
-        if (cores.size > 1) {
+        // which core is the fastest for the system, as before (Cauldron's note); a system with one core says so
+        val fastest = com.swordfish.lemuroid.app.flint.CoreSpeed.fastest(system).coreDisplayName
+        if (cores.size <= 1) {
+            SettingRow("Core", "This system has one core", cores.firstOrNull()?.coreDisplayName) {}
+        } else {
             val cur = FlintPrefs.gameCore(ctx, game.id)
             val at = (cores.indexOfFirst { it.name == cur } + 1).coerceAtLeast(0)
             SegRow(
                 "Core",
-                if (at == 0) "System default" else null,
+                (if (at == 0) "System default \u00B7 " else "") + "Fastest: " + fastest,
                 listOf("Default") + cores.map { it.coreDisplayName },
                 at,
             ) { i ->
@@ -318,6 +322,15 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
                     FlintPrefs.setGameShader(ctx, game.id, if (i == 0) "" else shaderValues[i - 1])
                     st.dialog = Dlg.Options(game)
                 }
+        }
+        // both of this game's own choices back to the system's, in one go, as before
+        if (FlintPrefs.gameCore(ctx, game.id).isNotBlank() || curShader.isNotBlank()) {
+            val systemName = androidx.compose.ui.res.stringResource(system.shortTitleResId)
+            SettingRow("All to default", "Back to the $systemName defaults") {
+                FlintPrefs.setGameCore(ctx, game.id, "")
+                FlintPrefs.setGameShader(ctx, game.id, "")
+                SettingsVersion.value++
+            }
         }
         if (st.games.supportShortcuts()) {
             SettingRow("Add to the home screen") {
