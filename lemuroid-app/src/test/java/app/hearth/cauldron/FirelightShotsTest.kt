@@ -233,7 +233,13 @@ class FirelightShotsTest {
      */
     private fun real(name: String, activity: Class<out android.app.Activity>) {
         val a = org.robolectric.Robolectric.buildActivity(activity).setup().get()
-        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(6))
+        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        main.idleFor(java.time.Duration.ofSeconds(6))
+        // the database answers on its own threads: give their results time to reach the screen
+        repeat(40) {
+            Thread.sleep(50)
+            main.idleFor(java.time.Duration.ofMillis(200))
+        }
         a.window.decorView.captureRoboImage("build/screens/firelight/$name.png")
     }
 

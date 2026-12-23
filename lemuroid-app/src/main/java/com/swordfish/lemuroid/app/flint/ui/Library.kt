@@ -253,7 +253,7 @@ fun LibraryScreen(st: FlintState) {
                 Spacer(Modifier.width(12.dp))
                 if (compact) {
                     androidx.compose.foundation.text.BasicText("Cauldron", style = fireTitle(FireType.CARD_TITLE, fire.text), maxLines = 1)
-                } else {
+                } else if (tabs.isNotEmpty()) {
                     Tabs(tabs, tab, onPick = {
                         tabKey = it.key
                         FlintPrefs.setLastTab(ctx, it.key)
