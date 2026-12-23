@@ -3,6 +3,7 @@
 package com.swordfish.lemuroid.app.flint.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -50,6 +51,10 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireBarFade
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -100,6 +105,7 @@ fun DialogHost(st: FlintState) {
             opener = null
             // the dialog has let go of the focus by now (its own requests ended with it)
             delay(40)
+            com.swordfish.lemuroid.app.flint.Sounds.quiet()
             runCatching { o.requestFocus() }
         }
     }
@@ -117,16 +123,16 @@ fun DialogHost(st: FlintState) {
         StartMenuHost(st)
         return
     }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize()) {
         // the dimmed layer that closes the dialog is a box of its own, behind the card (never around it)
         FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null })
-        // never taller than the screen: what doesn't fit scrolls (by finger, and with the controller as the focus moves)
+        // overlays stop above the hint bar; what doesn't fit scrolls inside (by finger, and with the controller as the focus moves)
+        Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
         Column(
             Modifier
                 .padding(if (LocalCompact.current) 12.dp else 24.dp)
                 .widthIn(max = if (d is Dlg.Covers) 720.dp else 560.dp)
                 .fillMaxWidth()
-                .heightIn(max = LocalScreenSize.current.height - 16.dp)
                 .clip(RoundedCornerShape(FireSpec.CARD_RADIUS))
                 .fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
@@ -147,6 +153,37 @@ fun DialogHost(st: FlintState) {
                 Dlg.StartMenu -> {}
                 is Dlg.Resume -> ResumeDialog(st, d)
             }
+        }
+        }
+    }
+}
+
+/**
+ * A pick list over the pause menu, which has no dialogs of its own: the same card, dimmed layer and rows as in the library.
+ * [close] runs when it closes without a choice.
+ */
+@Composable
+fun PickOverlay(
+    d: Dlg.Pick,
+    close: () -> Unit,
+) {
+    val f = LocalFire.current
+    Box(Modifier.fillMaxSize()) {
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
+        Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier
+                    .padding(24.dp)
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(FireSpec.CARD_RADIUS))
+                    .fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .holdFocus(d)
+                    .focusGroup()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) { PickList(d, close) }
         }
     }
 }
@@ -169,11 +206,14 @@ private fun GameSheetHost(
     game: Game,
 ) {
     val f = LocalFire.current
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
+    Box(Modifier.fillMaxSize()) {
         FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null })
+        // the side panel stops above the hint bar, whose hints say what A and B do; what doesn't fit scrolls inside
         val shape = RoundedCornerShape(topStart = FireSpec.CARD_RADIUS, bottomStart = FireSpec.CARD_RADIUS)
         Column(
             Modifier
+                .align(Alignment.TopEnd)
+                .padding(bottom = FireSpec.BAR)
                 .fillMaxHeight()
                 .width(sheetWidth(480.dp, 360.dp))
                 .clip(shape)
@@ -199,7 +239,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
     val shaderValues = ctx.resources.getStringArray(com.swordfish.lemuroid.R.array.pref_key_shader_filter_values).toList()
     val shaderNames = ctx.resources.getStringArray(com.swordfish.lemuroid.R.array.pref_key_shader_filter_display_names).toList()
     var fav by remember(game.id) { mutableStateOf(game.isFavorite) }
-    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Cover(game, Modifier.height(66.dp), letterSize = 16)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -208,17 +248,17 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
         }
     }
     Column(
-        Modifier.weight(1f).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 18.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier.weight(1f).fillMaxWidth().clipToBounds().fireBarFade().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = FireSpec.EDGE),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         SectionTitle("This game")
         SettingRow("Start fresh", "Ignore the auto save and start from the beginning", icon = FlintIcons.play, focusRequester = first) {
             st.dialog = null
             st.games.onGameRestart(game)
         }
-        ToggleRow("Favorite", null, fav) {
-            fav = it
-            st.games.onFavoriteToggle(game, it)
+        SettingRow("Favorite", null, icon = FlintIcons.favorite, trailing = { Switch(fav) }) {
+            fav = !fav
+            st.games.onFavoriteToggle(game, fav)
         }
         SettingRow("Cover and details", "Pick another cover, rename, get details again", icon = FlintIcons.art) {
             st.dialog =
@@ -235,7 +275,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
                     }
                 }
         }
-        SettingRow(if (st.isHidden(game)) "Show this game again" else "Hide game", "Shown again from Settings, Library, Hidden games", icon = FlintIcons.hide) {
+        SettingRow(if (st.isHidden(game)) "Show this game again" else "Hide game", "Shown again from Settings, Library, Hidden games", icon = FlintIcons.hide, sound = if (st.isHidden(game)) com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select else com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) {
             st.dialog = null
             st.setHidden(game, !st.isHidden(game))
         }
@@ -275,51 +315,79 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
                 }
         }
     }
-    Row(Modifier.fillMaxWidth().height(FireSpec.BAR).padding(horizontal = 18.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-        HintItems(listOf("A" to "Change", "B" to "Close"))
-    }
 }
 
 /**
- * The Start menu of the library at the bottom right, right above "Start Menu" in the hint bar (or the Menu button), growing
- * upwards at most to the header, over a lighter dimmed layer that closes it.
+ * The Start menu of the library, opened where it is opened from: at the bottom right, right above "Start Menu" in the hint
+ * bar (or the Menu button on a phone used by touch), growing upwards at most to the header. The dimmed layer leaves "Start
+ * Menu" lit with a ring around the key. Start or B closes it.
  */
 @Composable
 private fun StartMenuHost(st: FlintState) {
     val f = LocalFire.current
+    // what opened it: the Menu button on a phone used by touch, "Start Menu" in the hints everywhere else
+    val byButton = LocalCompact.current && !LocalController.current
+    PadEffect {
+        // closed a moment later, so the library doesn't take the same press for opening it again
+        if (it == com.swordfish.lemuroid.app.flint.Pad.START) st.scope.launch { com.swordfish.lemuroid.app.flint.Sounds.back(); st.dialog = null }
+    }
     Box(Modifier.fillMaxSize()) {
-        FireMenuScrim(f, null, null, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null })
+        var at by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+        val opener = TourTargets.map[if (byButton) "menu" else "hint-Start"]?.translate(-at)
+        val key = if (byButton) opener else TourTargets.map["key-Start"]?.translate(-at)
+        // the word beside the Start key gets a little air at its end
+        val air = if (byButton) 0f else with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
+        FireMenuScrim(
+            f,
+            opener?.let { it.copy(right = it.right + air) },
+            key,
+            Modifier.fillMaxSize()
+                .onGloballyPositioned { at = it.positionInWindow() }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null },
+        )
+        // right above what opened it, in line with the right edge of the content
+        val below = if (byButton) (76.dp + 40.dp) / 2 else (FireSpec.BAR + FireSpec.HINT_KEY) / 2
         Box(
-            Modifier.fillMaxSize().padding(top = FireSpec.HEADER, bottom = FireSpec.BAR, end = sidePad() - FireSpec.EDGE),
+            Modifier.fillMaxSize().padding(top = FireSpec.HEADER - FireSpec.EDGE, bottom = below, end = sidePad() - FireSpec.EDGE),
             contentAlignment = Alignment.BottomEnd,
         ) {
             FireMenuPanel(
                 "Menu",
                 f,
                 Modifier
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .holdFocus(Dlg.StartMenu)
-                    .focusGroup()
-                    .verticalScroll(androidx.compose.foundation.rememberScrollState()),
-            ) { StartMenuDialog(st) }
+                    .focusGroup(),
+            ) {
+                Column(Modifier.clipToBounds().verticalScroll(androidx.compose.foundation.rememberScrollState())) { StartMenuDialog(st) }
+            }
         }
     }
 }
 
-/** The Start menu's entries: view and sort change in the row, Look for new games, Settings. */
+/** The Start menu's entries, Hearth's list rows with an icon: View and Sort show their value and open the pick list. */
 @Composable
 private fun StartMenuDialog(st: FlintState) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val first = rememberAutoFocus()
     SettingsVersion.value
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SegRow("View", null, listOf("Grid", "List"), if (FlintPrefs.gridView(ctx)) 0 else 1, FlintIcons.grid, focusRequester = first) {
-            FlintPrefs.setGridView(ctx, it == 0)
-            SettingsVersion.value++
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val views = listOf("Grid", "List")
+        val view = if (FlintPrefs.gridView(ctx)) 0 else 1
+        SettingRow("View", null, views[view], icon = if (view == 0) FlintIcons.grid else FlintIcons.list, focusRequester = first) {
+            st.dialog =
+                Dlg.Pick("View", views, view) {
+                    FlintPrefs.setGridView(ctx, it == 0)
+                    SettingsVersion.value++
+                }
         }
-        SegRow("Sort", null, listOf("A–Z", "Recent", "Most played"), FlintPrefs.sort(ctx), FlintIcons.sort) {
-            FlintPrefs.setSort(ctx, it)
-            SettingsVersion.value++
+        val sorts = listOf("A–Z", "Recent", "Most played")
+        val sort = FlintPrefs.sort(ctx).coerceIn(0, sorts.lastIndex)
+        SettingRow("Sort", null, sorts[sort], icon = FlintIcons.sort) {
+            st.dialog =
+                Dlg.Pick("Sort", sorts, sort) {
+                    FlintPrefs.setSort(ctx, it)
+                    SettingsVersion.value++
+                }
         }
         SettingRow("Look for new games", FolderActions.currentFolder(st)?.let { "In $it" }, icon = FlintIcons.rescan) {
             st.dialog = null
@@ -566,7 +634,7 @@ private fun CoversDialog(
                 val k = kind
                 if (k == 0) st.scope.launch { Meta.clearCover(ctx, st.db, game, keepFiles = true) } else Meta.clearArt(ctx, game, artKind, keepFile = true)
                 chose(k, null, null)
-            }, label = "Remove")
+            }, label = "Remove", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
         }
         Spacer(Modifier.weight(1f))
         HButton({ st.dialog = null }, label = "Done", kind = BtnKind.Primary)
@@ -582,17 +650,21 @@ private fun TextDialog(
     var value by remember { mutableStateOf(d.value) }
     val fr = rememberAutoFocus()
     DialogTitle(d.title, d.hint)
-    // Firelight's field: a pill with a 2 wide accent caret; the ring of focus while it has it
+    // Hearth's field: a rounded rectangle with a 2 wide accent outline and the accent caret
     val f = LocalFire.current
-    var fieldFocused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(FireSpec.ROW_RADIUS)
+    // left and right move the cursor here, which is no end of a list
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        com.swordfish.lemuroid.app.flint.Sounds.typing = true
+        onDispose { com.swordfish.lemuroid.app.flint.Sounds.typing = false }
+    }
     androidx.compose.foundation.text.BasicTextField(
         value = value,
         onValueChange = { value = it },
         singleLine = true,
-        textStyle = androidx.compose.ui.text.TextStyle(color = f.text, fontSize = 17.sp),
+        textStyle = androidx.compose.ui.text.TextStyle(color = f.text, fontSize = 16.sp),
         cursorBrush = androidx.compose.ui.graphics.SolidColor(f.accent),
-        modifier = Modifier.fillMaxWidth().focusRequester(fr).onFocusChanged { fieldFocused = it.isFocused },
+        modifier = Modifier.fillMaxWidth().focusRequester(fr),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions =
             KeyboardActions(onDone = {
@@ -602,15 +674,15 @@ private fun TextDialog(
         decorationBox = { inner ->
             Box(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .fireFocus(fieldFocused, FireFocusKind.Dense, 24.dp, f, LocalFireAnimate.current)
-                    .clip(shape).fireGlass(f, shape).padding(horizontal = 18.dp, vertical = 12.dp),
+                    .clip(shape).background(f.text.copy(alpha = 0.08f)).border(2.dp, f.accent, shape)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 contentAlignment = Alignment.CenterStart,
             ) { inner() }
         },
     )
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Spacer(Modifier.weight(1f))
-        HButton({ st.dialog = null }, label = "Cancel")
+        HButton({ st.dialog = null }, label = "Cancel", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
         HButton({
             st.dialog = null
             d.onDone(value)
@@ -622,39 +694,63 @@ private fun TextDialog(
 private fun PickDialog(
     st: FlintState,
     d: Dlg.Pick,
+) = PickList(d) { st.dialog = null }
+
+/** Hearth's pick dialog: plain rows, the lit ember before the name of the current choice; the current one has the focus. */
+@Composable
+private fun PickList(
+    d: Dlg.Pick,
+    close: () -> Unit,
 ) {
     val first = rememberAutoFocus()
     DialogTitle(d.title)
-    LazyColumn(Modifier.heightIn(max = dlgMax(400.dp)), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val marks = d.index >= 0
+    LazyColumn(Modifier.heightIn(max = dlgMax(400.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         itemsIndexed(d.options) { i, o ->
             SettingRow(
                 o,
                 d.subs?.getOrNull(i),
                 focusRequester = if (i == d.index.coerceAtLeast(0)) first else null,
-                trailing = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        d.tags?.getOrNull(i)?.forEach { t -> Pill(t, color = if (t == "Fastest") LocalPal.current.accent else null) }
-                        if (i == d.index) FireEmberDot(true, LocalFire.current)
-                    }
-                },
+                ember = if (marks) i == d.index else null,
+                trailing =
+                    d.tags?.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let { tags ->
+                        {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                tags.forEach { t -> Pill(t, color = if (t == "Fastest") LocalPal.current.accent else null) }
+                            }
+                        }
+                    },
             ) {
-                st.dialog = null
+                close()
                 d.onPick(i)
             }
         }
     }
 }
 
-/** A number on a bar, the same as Hearth's slider: left and right with the controller, a tap or a drag with a finger. */
+/**
+ * A number on a bar, Hearth's slider dialog: left and right with the controller, a tap or a drag with a finger, in steps of
+ * [Dlg.Slider.step]. [Dlg.Slider.onMove] lets a change be heard or seen at once; closing without Save takes it back.
+ */
 @Composable
 private fun SliderDialog(
     st: FlintState,
     d: Dlg.Slider,
 ) {
-    val p = LocalPal.current
     val fr = rememberAutoFocus()
-    var v by remember { mutableStateOf(d.value.coerceIn(d.min, d.max)) }
+    val step = d.step.coerceAtLeast(1)
+    fun snap(x: Int) = (d.min + ((x - d.min + step / 2) / step) * step).coerceIn(d.min, d.max)
+    var v by remember { mutableStateOf(snap(d.value)) }
+    var saved by remember { mutableStateOf(false) }
     val span = (d.max - d.min).coerceAtLeast(1)
+    fun set(x: Int) {
+        val n = snap(x)
+        if (n == v) return
+        v = n
+        d.onMove?.invoke(n)
+    }
+    // B, the dimmed layer or Cancel: what moved goes back
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (!saved) d.onCancel?.invoke() } }
     DialogTitle(d.title)
     FocusBox(
         {},
@@ -662,11 +758,18 @@ private fun SliderDialog(
             val left = e.key == Key.DirectionLeft
             val right = e.key == Key.DirectionRight
             if (!left && !right) return@onPreviewKeyEvent false
-            if (e.type == KeyEventType.KeyDown) v = (v + if (right) 1 else -1).coerceIn(d.min, d.max)
+            if (e.type == KeyEventType.KeyDown) {
+                val next = (v + if (right) step else -step).coerceIn(d.min, d.max)
+                if (next == v) com.swordfish.lemuroid.app.flint.Sounds.edge() else {
+                    if (d.onMove == null) com.swordfish.lemuroid.app.flint.Sounds.move()
+                    set(next)
+                }
+            }
             true
         },
         RoundedCornerShape(50),
         focusRequester = fr,
+        sound = null,
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             val frac = (v - d.min).toFloat() / span
@@ -675,11 +778,11 @@ private fun SliderDialog(
                     .weight(1f)
                     .height(28.dp)
                     .pointerInput(d.min, d.max) {
-                        detectTapGestures { o -> v = d.min + ((o.x / size.width).coerceIn(0f, 1f) * span).toInt() }
+                        detectTapGestures { o -> set(d.min + ((o.x / size.width).coerceIn(0f, 1f) * span).toInt()) }
                     }
                     .pointerInput(d.min, d.max) {
                         detectHorizontalDragGestures { change, _ ->
-                            v = d.min + ((change.position.x / size.width).coerceIn(0f, 1f) * span).toInt()
+                            set(d.min + ((change.position.x / size.width).coerceIn(0f, 1f) * span).toInt())
                         }
                     },
                 contentAlignment = Alignment.CenterStart,
@@ -689,20 +792,25 @@ private fun SliderDialog(
                 Box(Modifier.fillMaxWidth(frac).height(8.dp).clip(RoundedCornerShape(50)).background(inside.accent))
             }
             Spacer(Modifier.width(14.dp))
-            Label(if (v == d.min && d.min == 0) "Off" else v.toString() + d.unit, Modifier.width(48.dp), 17, weight = FontWeight.Medium)
+            Label(if (v == d.min && d.min == 0 && d.unit.isBlank()) "Off" else v.toString() + d.unit, Modifier.width(56.dp), 17, weight = FontWeight.Medium)
         }
     }
     SubLabel("Left and right change the value.", Modifier.padding(top = 2.dp), 13, 1)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Spacer(Modifier.weight(1f))
-        HButton({ st.dialog = null }, label = "Cancel")
+        HButton({ st.dialog = null }, label = "Cancel", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
         HButton({
+            saved = true
             st.dialog = null
             d.onSave(v)
         }, label = "Save", kind = BtnKind.Primary)
     }
 }
 
+/**
+ * Cancel first, then the main action in the accent. The focus starts on the main action, and on Cancel when the action
+ * deletes something.
+ */
 @Composable
 private fun ConfirmDialog(
     st: FlintState,
@@ -712,14 +820,15 @@ private fun ConfirmDialog(
     DialogTitle(d.title, d.body)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Spacer(Modifier.weight(1f))
-        HButton({ st.dialog = null }, label = "Cancel", focusRequester = fr)
+        HButton({ st.dialog = null }, label = "Cancel", focusRequester = if (d.danger) fr else null, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
         HButton({
             st.dialog = null
             d.onYes()
-        }, label = d.action, kind = if (d.danger) BtnKind.Danger else BtnKind.Primary)
+        }, label = d.action, kind = BtnKind.Primary, focusRequester = if (d.danger) null else fr, sound = if (d.danger) com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back else com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select)
     }
 }
 
+/** A message with only Close: no button in the accent. A long text is shown in full and scrolls inside the card. */
 @Composable
 private fun InfoDialog(
     st: FlintState,
@@ -727,26 +836,41 @@ private fun InfoDialog(
 ) {
     val fr = rememberAutoFocus()
     DialogTitle(d.title)
-    Text(d.body, color = LocalPal.current.sub, fontSize = 14.sp)
+    Text(d.body, color = LocalPal.current.sub, fontSize = 15.sp, lineHeight = 22.sp)
     Row {
         Spacer(Modifier.weight(1f))
-        HButton({ st.dialog = null }, label = "OK", focusRequester = fr)
+        HButton({ st.dialog = null }, label = "Close", focusRequester = fr, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
     }
 }
 
-/** A short message at the bottom of the screen. */
+/**
+ * A short message at the bottom of the screen: one line on a solid pill, 12 above the hint bar, with a lit ember. A message
+ * too long for one line keeps all its words on a solid card, as in Hearth.
+ */
 @Composable
 fun ToastHost(st: FlintState) {
     val t = st.toast ?: return
     val f = LocalFire.current
+    val room = LocalScreenSize.current.width - 56.dp
     Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR + FireSpec.EDGE), contentAlignment = Alignment.BottomCenter) {
-        Row(
-            Modifier.padding(horizontal = 24.dp).clip(RoundedCornerShape(50)).fireSolid(f, RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 11.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FireEmberDot(true, f)
-            Label(t, size = 15, maxLines = 1)
+        if (t.length * 7.6f + 60f < room.value) {
+            Row(
+                Modifier.padding(horizontal = 24.dp).clip(RoundedCornerShape(50)).fireSolid(f, RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 11.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FireEmberDot(true, f)
+                Label(t, size = 15, maxLines = 1)
+            }
+        } else {
+            Row(
+                Modifier.padding(horizontal = 28.dp).widthIn(max = 640.dp).clip(RoundedCornerShape(FireSpec.CARD_RADIUS)).fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FireEmberDot(true, f)
+                Label(t, size = 15, maxLines = 6)
+            }
         }
     }
 }

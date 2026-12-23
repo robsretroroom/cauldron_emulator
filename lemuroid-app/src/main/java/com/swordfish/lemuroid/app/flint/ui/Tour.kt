@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSolid
 import android.view.InputDevice
 import android.view.KeyEvent
 import androidx.compose.foundation.Canvas
@@ -278,7 +279,7 @@ private fun TourCard(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
                 step == 0 -> {
-                    HButton({ onClose() }, label = "Skip")
+                    HButton({ onClose() }, label = "Skip", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                     Spacer(Modifier.weight(1f))
                     HButton({ st.tour = 1 }, focusRequester = next, label = "Start the tour", kind = BtnKind.Primary)
                 }
@@ -294,7 +295,7 @@ private fun TourCard(
                     }, focusRequester = next, label = "Look for games", kind = BtnKind.Primary)
                 }
                 else -> {
-                    HButton({ st.tour = step - 1 }, label = "Back")
+                    HButton({ st.tour = step - 1 }, label = "Back", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                     Spacer(Modifier.weight(1f))
                     HButton({
                         if (step == TOUR_STEPS - 1) {
@@ -397,9 +398,10 @@ fun TipBar(
 ) {
     val p = LocalPal.current
     val compact = LocalCompact.current
-    Box(Modifier.fillMaxSize().padding(bottom = if (compact) 16.dp else 76.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
+    // above the hint bar (or the bar of touch buttons), on a solid card: one look for every overlay
+    Box(Modifier.fillMaxSize().padding(bottom = (if (compact && !LocalController.current) 76.dp else com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.BAR) + com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
         val card = Modifier.widthIn(max = 600.dp).fillMaxWidth()
-            .lift(12.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(p.surface)
+            .clip(RoundedCornerShape(18.dp)).fireSolid(com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current, RoundedCornerShape(18.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp)
         if (compact) {
             // a narrow phone: the text gets the whole width, the buttons go underneath
@@ -407,7 +409,7 @@ fun TipBar(
                 Label(title, size = 16, weight = FontWeight.SemiBold, maxLines = 2)
                 SubLabel(body, size = 14, maxLines = 4)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    HButton(onLater, label = "Later")
+                    HButton(onLater, label = "Later", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                     HButton(onAction, label = action, kind = BtnKind.Primary)
                 }
             }
@@ -417,7 +419,7 @@ fun TipBar(
                     Label(title, size = 16, weight = FontWeight.SemiBold, maxLines = 2)
                     SubLabel(body, size = 14, maxLines = 3)
                 }
-                HButton(onLater, label = "Later")
+                HButton(onLater, label = "Later", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                 HButton(onAction, label = action, kind = BtnKind.Primary)
             }
         }

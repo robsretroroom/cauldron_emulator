@@ -55,7 +55,7 @@ fun FlintApp(st: FlintState) {
             val compactNow = LocalCompact.current
             remember(compactNow) { TourTargets.map.clear() }
             val back: (() -> Unit)? = if (st.canGoBack()) ({ st.back(); Unit }) else null
-            CompositionLocalProvider(LocalBack provides back) {
+            CompositionLocalProvider(LocalBack provides back, LocalPicker provides { st.dialog = it }) {
                 Box(Modifier.fillMaxSize()) {
                     when (val s = st.current) {
                         Screen.Library -> LibraryScreen(st)
@@ -63,7 +63,6 @@ fun FlintApp(st: FlintState) {
                         is Screen.Settings -> SettingsScreen(st, s.tab)
                         Screen.Cores -> CoresScreen(st)
                         Screen.Setup -> SetupScreen(st)
-                        is Screen.GameSettings -> GameSettingsScreen(st, s.game)
                         is Screen.GamePage -> GamePageScreen(st, s.gameId)
                     }
                 }

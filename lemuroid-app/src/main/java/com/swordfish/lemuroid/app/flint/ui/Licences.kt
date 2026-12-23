@@ -95,12 +95,13 @@ fun LicencesPopup(onClose: () -> Unit) {
             f,
             Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClose() },
         )
+        // overlays stop above the hint bar
         Column(
             Modifier
+                .padding(bottom = com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.BAR)
                 .padding(if (LocalCompact.current) 12.dp else 24.dp)
                 .widthIn(max = 640.dp)
                 .fillMaxWidth()
-                .heightIn(max = LocalScreenSize.current.height - 16.dp)
                 .clip(card)
                 .fireSolid(f, card)
                 .onPreviewKeyEvent { e ->
@@ -140,7 +141,7 @@ fun LicencesPopup(onClose: () -> Unit) {
             }
             // at the bottom right, as Firelight's dialogs; no main action, so no accent
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                HButton(onClose, label = "Close", focusRequester = close)
+                HButton(onClose, label = "Close", focusRequester = close, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
             }
         }
     }
