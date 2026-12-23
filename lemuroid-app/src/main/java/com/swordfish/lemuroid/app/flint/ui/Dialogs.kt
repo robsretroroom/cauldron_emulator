@@ -269,47 +269,42 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
         Modifier.weight(1f).fillMaxWidth().clipToBounds().fireBarFade().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 10.dp, end = 10.dp, bottom = FireSpec.EDGE),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        SettingRow("Start fresh", "Ignore the auto save and start from the beginning", focusRequester = first) {
+        // Hearth's game menu: its rows by the same names and in the same order; Cauldron's own rows (Start fresh, Core,
+        // Shader, Delete saves) stand beside the nearest of Hearth's (Play, Emulator, Pin a launch shortcut)
+        SettingRow("Play", focusRequester = first) {
+            st.dialog = null
+            st.play(game)
+        }
+        SettingRow("Start fresh", "Ignore the auto save and start from the beginning") {
             st.dialog = null
             st.games.onGameRestart(game)
         }
-        SettingRow(if (fav) "Remove from favorites" else "Add to favorites", null) {
+        val about = remember(game.fileUri, st.detailsVersion) { com.swordfish.lemuroid.app.flint.Meta.details(ctx, game)?.summary }
+        if (!about.isNullOrBlank()) SettingRow("Read the description", "The full text of the summary") { st.dialog = Dlg.Info(game.displayName(), about) }
+        SettingRow("Resync artwork", "Fetch cover, background art or details again") {
+            st.dialog = null
+            st.scrape(listOf(game), replace = true)
+        }
+        SettingRow(if (fav) "Remove from favorites" else "Add to favorites") {
             fav = !fav
             st.games.onFavoriteToggle(game, fav)
+            st.dialog = null
         }
-        SettingRow("Cover and details", "Pick another cover, rename, get details again") {
+        SettingRow("Rename", if (game.customName != null) "Shown as you named it. Also used to find artwork" else "Also used to find artwork") {
             st.dialog =
-                Dlg.Pick("Cover and details", listOf("Pick another cover", "Get details again", "Rename") + (if (game.customName != null) listOf("Use the original name") else emptyList()), -1) { i ->
-                    when (i) {
-                        0 -> st.dialog = Dlg.Covers(game)
-                        1 -> st.scrape(listOf(game), replace = true)
-                        2 ->
-                            st.dialog =
-                                Dlg.Text("Name of the game", game.displayName()) { name ->
-                                    if (name.isBlank()) st.games.onClearCustomName(game) else st.games.onSetCustomName(game, name)
-                                }
-                        else -> st.games.onClearCustomName(game)
-                    }
+                Dlg.Text("Name of the game (empty restores \"${game.title}\")", game.displayName()) { name ->
+                    if (name.isBlank()) st.games.onClearCustomName(game) else st.games.onSetCustomName(game, name)
                 }
         }
-        SettingRow(if (st.isHidden(game)) "Show this game again" else "Hide game", "Shown again from Settings \u203A Library \u203A Hidden games", sound = if (st.isHidden(game)) com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select else com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) {
-            st.dialog = null
-            st.setHidden(game, !st.isHidden(game))
-        }
-        if (st.games.supportShortcuts()) {
-            SettingRow("Add to the home screen", null) {
-                st.dialog = null
-                st.games.onCreateShortcut(game)
-            }
-        }
-        SectionTitle("How it plays")
+        SettingRow("Cover art") { st.dialog = Dlg.Covers(game) }
         if (cores.size > 1) {
             val cur = FlintPrefs.gameCore(ctx, game.id)
+            val at = (cores.indexOfFirst { it.name == cur } + 1).coerceAtLeast(0)
             SegRow(
                 "Core",
-                null,
+                if (at == 0) "System default" else null,
                 listOf("Default") + cores.map { it.coreDisplayName },
-                (cores.indexOfFirst { it.name == cur } + 1).coerceAtLeast(0),
+                at,
             ) { i ->
                 FlintPrefs.setGameCore(ctx, game.id, if (i == 0) "" else cores[i - 1].name)
                 SettingsVersion.value++
@@ -317,18 +312,29 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
         }
         val curShader = FlintPrefs.gameShader(ctx, game.id)
         val idx = (shaderValues.indexOf(curShader) + 1).coerceAtLeast(0)
-        SettingRow("Shader", null, (listOf("Default") + shaderNames).getOrElse(idx) { "Default" }) {
+        SettingRow("Shader", if (idx == 0) "System default" else null, (listOf("Default") + shaderNames).getOrElse(idx) { "Default" }) {
             st.dialog =
                 Dlg.Pick("Shader for " + game.displayName(), listOf("System default") + shaderNames, idx) { i ->
                     FlintPrefs.setGameShader(ctx, game.id, if (i == 0) "" else shaderValues[i - 1])
                     st.dialog = Dlg.Options(game)
                 }
         }
+        if (st.games.supportShortcuts()) {
+            SettingRow("Add to the home screen") {
+                st.dialog = null
+                st.games.onCreateShortcut(game)
+            }
+        }
         SettingRow("Delete saves", "The auto save and the four save slots") {
             st.dialog =
                 Dlg.Confirm("Delete the saves?", "The auto save and the four save slots of " + game.displayName() + " are deleted. Progress the game keeps by itself stays. This can't be undone.", "Delete", danger = true) {
                     st.deleteSaves(game)
                 }
+        }
+        val hidden = st.isHidden(game)
+        SettingRow(if (hidden) "Show again" else "Hide this game", sound = if (hidden) com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select else com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) {
+            st.dialog = null
+            st.setHidden(game, !hidden)
         }
     }
 }
