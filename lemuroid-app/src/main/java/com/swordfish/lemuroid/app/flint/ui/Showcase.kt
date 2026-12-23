@@ -466,8 +466,9 @@ fun GamePageScreen(
         }
         Frame(
             "",
-            listOf((if (canContinue) "A" to "Continue" else "A" to "Play"), "X" to "Options", "Y" to "Favorite", "B" to "Back"),
-            headerCenter = { SubLabel(systemName(g) ?: "", size = 15, maxLines = 1) },
+            // the board "Game page": A, Y and B; X still opens the game's sheet, as the more button does
+            listOf((if (canContinue) "A" to "Continue" else "A" to "Play"), "Y" to "Favorite", "B" to "Back"),
+            headerCenter = { Label(systemName(g) ?: "", size = 15, maxLines = 1) },
             status = !compact && !upright(),
         ) {
             @Composable
@@ -506,10 +507,11 @@ fun GamePageScreen(
             @Composable
             fun Actions() {
                 Row(Modifier.onSizeChanged { actionsPx = it.width }, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HButton({ st.playNow(g, fresh = false) }, focusRequester = fr, icon = FlintIcons.play, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Page, size = 48.dp)
-                    if (canContinue) HButton({ st.playNow(g, fresh = true) }, icon = FlintIcons.restart, label = if (compact) null else "Start fresh", size = 48.dp)
-                    FavButton(48.dp)
-                    HButton({ st.dialog = Dlg.Options(g) }, icon = FlintIcons.more, size = 48.dp)
+                    // the board: buttons 40 high, Play as a pill, the star and more as round buttons
+                    HButton({ st.playNow(g, fresh = false) }, focusRequester = fr, icon = FlintIcons.play, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Page, size = 40.dp)
+                    if (canContinue) HButton({ st.playNow(g, fresh = true) }, icon = FlintIcons.restart, label = if (compact) null else "Start fresh", size = 40.dp)
+                    FavButton(40.dp)
+                    HButton({ st.dialog = Dlg.Options(g) }, icon = FlintIcons.more, size = 40.dp)
                 }
             }
 
@@ -523,7 +525,7 @@ fun GamePageScreen(
 
             @Composable
             fun Details(modifier: Modifier) {
-                Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (meta.isNotEmpty()) {
                         if (compact) {
                             Column {
@@ -533,18 +535,18 @@ fun GamePageScreen(
                                 }
                             }
                         } else {
-                            Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+                            // the board: each fact as a quiet label over its value
+                            Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
                                 meta.forEach { (k, v) ->
-                                    Column {
-                                        androidx.compose.foundation.text.BasicText(k.uppercase(), style = fireCaps(f.sub), maxLines = 1)
-                                        Spacer(Modifier.height(2.dp))
-                                        Label(v, size = 16, weight = FontWeight.SemiBold, maxLines = 1)
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Label(k, size = 12, color = f.sub, maxLines = 1)
+                                        Label(v, size = 15, weight = FontWeight.SemiBold, maxLines = 1)
                                     }
                                 }
                             }
                         }
                     }
-                    if (!details?.summary.isNullOrBlank()) Label(details?.summary ?: "", size = 15, color = f.text.copy(alpha = 0.92f), maxLines = if (compact) 6 else 3)
+                    if (!details?.summary.isNullOrBlank()) Label(details?.summary ?: "", size = 15, color = f.text, maxLines = if (compact) 6 else 3)
                     Status()
                     if (info.isNotBlank()) SubLabel(info, size = 13, maxLines = 1)
                 }
