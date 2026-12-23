@@ -246,6 +246,11 @@ class FirelightShotsTest {
         freshInstall()
         prepare()
         val a = (if (intent != null) org.robolectric.Robolectric.buildActivity(activity, intent()) else org.robolectric.Robolectric.buildActivity(activity)).setup().get()
+        // as on a handheld once a button is pressed: out of touch mode, so the screens can give an item the focus and it shows
+        runCatching {
+            val info = android.view.View::class.java.getDeclaredField("mAttachInfo").apply { isAccessible = true }.get(a.window.decorView)
+            info.javaClass.getDeclaredField("mInTouchMode").apply { isAccessible = true }.setBoolean(info, false)
+        }
         val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
         fun settle() {
             main.idleFor(java.time.Duration.ofSeconds(6))
@@ -267,10 +272,6 @@ class FirelightShotsTest {
             settle()
         }
         a.window.decorView.captureRoboImage("build/screens/firelight/$name.png")
-        // TEMPORARY: focus and images while this picture was made
-        val t = com.swordfish.lemuroid.app.flint.ui.TestInput
-        java.io.File("build/screens/firelight/dbg_${name}_f${t.focusEvents}_ok${t.imagesOk}_err${t.imagesFailed}_${t.lastError}_wf${a.window.decorView.hasWindowFocus()}_tm${a.window.decorView.isInTouchMode}.png").writeBytes(ByteArray(0))
-        t.focusEvents = 0; t.imagesOk = 0; t.imagesFailed = 0; t.lastError = ""
     }
 
     // MainActivity is injected by Dagger, so this one test runs with Cauldron's own application instead of the plain one
@@ -286,8 +287,7 @@ class FirelightShotsTest {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.time = "9:41"
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.battery = 82
-        // controller mode, as on a handheld: the focused item shows
-        com.swordfish.lemuroid.app.flint.ui.TestInput.keyboard = true
+        com.swordfish.lemuroid.app.flint.ui.TestImages.software = true
         com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit()
             .putBoolean("flint_setup_done", false)
             .putBoolean("cauldron_tour_done", false)

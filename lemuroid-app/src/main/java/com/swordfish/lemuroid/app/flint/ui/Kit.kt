@@ -298,25 +298,14 @@ object ScaleOverride {
  * With a simulated screen (Settings, System) the app is drawn in a box of exactly that many units, as large as fits.
  * The on-screen controls are not inside this, so their saved sizes stay as they are.
  */
-/** For the picture tests: start in controller mode, as a device does once a button is pressed, so focus shows. */
-object TestInput {
-    @Volatile var keyboard = false
-
-    // TEMPORARY: what happened while a picture was made
-    @Volatile var focusEvents = 0
-    @Volatile var imagesOk = 0
-    @Volatile var imagesFailed = 0
-    @Volatile var lastError = ""
+/** For the picture tests: pictures decoded in software, without fading in, so the test can draw them. Off on a device. */
+object TestImages {
+    @Volatile var software = false
 }
 
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun HearthScale(content: @Composable () -> Unit) {
     val ctx = LocalContext.current
-    if (TestInput.keyboard) {
-        val im = androidx.compose.ui.platform.LocalInputModeManager.current
-        LaunchedEffect(Unit) { runCatching { im.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) } }
-    }
     remember { com.swordfish.lemuroid.app.flint.Controller.start(ctx) }
     SettingsVersion.value
     val sim = ScaleOverride.sim ?: FlintPrefs.simScreen(ctx)
@@ -480,7 +469,6 @@ fun FocusBox(
                 if (it.isFocused && !focused0[0]) com.swordfish.lemuroid.app.flint.Sounds.move()
                 focused0[0] = it.isFocused
                 if (it.isFocused) {
-                    TestInput.focusEvents++
                     LongPress.current = longClick
                     LastFocus.focused = own
                     onFocus?.invoke()
