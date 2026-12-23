@@ -990,11 +990,12 @@ private fun EmptyLibrary(
         // the dimmed logo only where the text and the buttons leave room for it
         val roomy = maxHeight > 300.dp
         FireStateScreen(
-            if (scanning) "Looking for your games" else "No systems yet",
+            // Cauldron's systems come by themselves with their games, so an empty library has no games at all
+            if (scanning) "Looking for your games" else "No games yet",
             if (folder == null) {
                 "Choose the folder that holds your games."
             } else {
-                "Copy your games into the system folders in " + (if (folder.contains("/")) "…/$folder" else folder) + ", then press Rescan. Cauldron adds each system it finds games for."
+                "Copy your games into " + (if (folder.contains("/")) "…/$folder" else folder) + ", one folder per system, then press Rescan. Each system shows up as soon as it has a game."
             },
             f,
             mark = { if (roomy) FireDimMark(FireApp.Cauldron, f) },
