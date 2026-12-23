@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -84,7 +86,20 @@ class GameMenuNav {
     var page by mutableStateOf("home")
     var tab by mutableIntStateOf(0)
 
+    /** The pick list open over the pause menu (it has no dialogs of its own), or null. */
+    var pick by mutableStateOf<com.swordfish.lemuroid.app.flint.Dlg.Pick?>(null)
+
+    /** L1 and R1: the page before or after, around. */
+    fun turn(d: Int) {
+        com.swordfish.lemuroid.app.flint.Sounds.tab()
+        tab = (tab + d + settingTabs.size) % settingTabs.size
+    }
+
     fun back(): Boolean {
+        if (pick != null) {
+            pick = null
+            return true
+        }
         if (page == "home") return false
         page = "home"
         return true
@@ -110,10 +125,10 @@ fun FlintGameMenu(
     // over a running game items sit on solid panels, never on glass
     FlintTheme { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire(surface = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.FireSurface.Solid) {
         val ctx = LocalContext.current
-        PadEffect {
+        PadEffect(enabled = nav.pick == null) {
             when (it) {
-                Pad.L1 -> if (nav.page == "settings") nav.tab = (nav.tab - 1 + settingTabs.size) % settingTabs.size
-                Pad.R1 -> if (nav.page == "settings") nav.tab = (nav.tab + 1) % settingTabs.size
+                Pad.L1 -> if (nav.page == "settings") nav.turn(-1)
+                Pad.R1 -> if (nav.page == "settings") nav.turn(1)
                 else -> {}
             }
         }
@@ -124,11 +139,23 @@ fun FlintGameMenu(
         Box(Modifier.fillMaxSize().displayCutoutPadding()) {
           HearthScale {
             val compact = LocalCompact.current
-            CompositionLocalProvider(LocalBack provides { if (!nav.back()) onClose() }) {
+            CompositionLocalProvider(LocalBack provides { if (!nav.back()) onClose() }, LocalPicker provides { nav.pick = it }) {
                 when (nav.page) {
                     "settings" -> SettingsPanel(req, nav, onResult)
                     "disk" -> SidePanel(compact) { DiskPanel(req, onResult) }
                     else -> HomePage(req, nav, loadStates, onResult, onClose, onDeleteSlot)
+                }
+                // Hearth's pick list over the menu; closing it gives the focus back to the row that opened it
+                nav.pick?.let { d ->
+                    val opener = remember(d) { LastFocus.focused }
+                    PickOverlay(d) { nav.pick = null }
+                    androidx.compose.runtime.DisposableEffect(d) {
+                        onDispose {
+                            com.swordfish.lemuroid.app.flint.Sounds.quiet()
+                            // once the list has let go of the focus
+                            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ runCatching { opener?.requestFocus() } }, 40)
+                        }
+                    }
                 }
             }
           }
@@ -240,115 +267,142 @@ private fun HomePage(
                 )
             }
         }
+    val modes = listOf("auto", "always", "never")
+    version
+    // the quick tiles: the switches, then the pages of the game's settings; no Volume tile (the volume keys do that)
+    val quick = mutableListOf<@Composable (Modifier) -> Unit>()
+    if (req.fastForwardSupported) {
+        quick +=
+            { m ->
+                QuickToggle(m, FlintIcons.fastForward, "Fast forward", req.fastForwardEnabled) {
+                    onResult { putExtra(GameMenuContract.RESULT_ENABLE_FAST_FORWARD, !req.fastForwardEnabled) }
+                }
+            }
+    }
+    quick += { m -> QuickToggle(m, FlintIcons.mute, "Mute", !req.audioEnabled) { onResult { putExtra(GameMenuContract.RESULT_ENABLE_AUDIO, !req.audioEnabled) } } }
+    quick +=
+        { m ->
+            QuickToggle(m, FlintIcons.bolt, "Frame rate", com.swordfish.lemuroid.app.flint.SpeedWatch.showFps) {
+                val on = !com.swordfish.lemuroid.app.flint.SpeedWatch.showFps
+                com.swordfish.lemuroid.app.flint.SpeedWatch.showFps = on
+                FlintPrefs.setShowFps(ctx, on)
+            }
+        }
+    quick +=
+        { m ->
+            val tm = modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0)
+            QuickChoice(m, FlintIcons.touch, "On-screen", listOf("Auto", "Show", "Hide")[tm], on = tm != 2) {
+                FlintPrefs.setTouchMode(ctx, modes[(tm + 1) % modes.size])
+                version++
+            }
+        }
+    quick +=
+        { m ->
+            NavCard(m, FlintIcons.display, "Picture", FlintPrefs.gameShader(ctx, req.game.id).ifBlank { null }?.let { "Shader: $it" } ?: "Shader and screen") {
+                nav.tab = 0
+                nav.page = "settings"
+            }
+        }
+    quick +=
+        { m ->
+            NavCard(m, FlintIcons.pad, "Controls", "Buttons and layout") {
+                nav.tab = 1
+                nav.page = "settings"
+            }
+        }
+    quick +=
+        { m ->
+            NavCard(m, FlintIcons.chip, "Core options", req.coreConfig.coreID.coreDisplayName) {
+                nav.tab = 2
+                nav.page = "settings"
+            }
+        }
+    val slots: @Composable (Int, GameMenuStatesViewModel.StateEntry, Modifier, Boolean) -> Unit = { i, e, m, row ->
+        val used = e.enabled && i !in deleted
+        SlotCard(
+            "Slot ${i + 1}",
+            if (used) e.description else "Empty",
+            if (used) e.preview else null,
+            used,
+            m,
+            row,
+            onFocus = { focusedSlot = i },
+            onBlur = { if (focusedSlot == i) focusedSlot = -1 },
+        ) {
+            FlintPrefs.setQuickSlot(ctx, i)
+            onResult { putExtra(if (used) GameMenuContract.RESULT_LOAD else GameMenuContract.RESULT_SAVE, i) }
+        }
+    }
+    // held sideways on a wide screen everything fits at once: the four slots two by two, the quick tiles in two columns beside them
+    val sideBySide = !compact && !upright()
     Column(Modifier.fillMaxSize()) {
-        // PAUSED · 14 H PLAYED, the game's logo (or its name in the serif) and Cauldron's logo
-        Row(Modifier.fillMaxWidth().padding(start = sidePad(), end = sidePad(), top = 18.dp, bottom = 6.dp), verticalAlignment = Alignment.Bottom) {
+        // PAUSED · 14 H PLAYED and the game's logo (or its name in the serif); the clock, the battery and Cauldron's logo at the top right
+        Row(Modifier.fillMaxWidth().padding(start = sidePad(), end = sidePad(), top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 androidx.compose.foundation.text.BasicText(("Paused" + (if (played != null) " · $played played" else "")).uppercase(), style = fireCaps(f.sub), maxLines = 1)
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 FireLogoBox(
                     req.game.displayName(), f, minOf(FireLogoSpec.PAUSE_W, LocalScreenSize.current.width - sidePad() * 2 - 64.dp), FireLogoSpec.PAUSE_H,
                     titleSize = 34f, logoAspect = logoAspect, minAspect = FireLogoSpec.PAUSE_MIN_ASPECT,
                     logo = logoArt,
                 )
             }
-            if (!upright()) StatusBar()
-            Spacer(Modifier.width(16.dp))
-            FireMark(FireApp.Cauldron, f, 40.dp, label = null)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!upright()) StatusBar()
+                Spacer(Modifier.width(16.dp))
+                FireMark(FireApp.Cauldron, f, 36.dp, label = null)
+            }
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = sidePad(), vertical = FireSpec.EDGE),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.weight(1f).fillMaxWidth().clipToBounds().verticalScroll(rememberScrollState()).padding(horizontal = sidePad(), vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // the buttons wrap to a second row where they don't fit (a phone held upright, the Retroid Classic, multi-disc games)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HButton(onClose, icon = FlintIcons.play, label = "Resume", size = 48.dp, focusRequester = first)
-                HButton({ onResult { putExtra(GameMenuContract.RESULT_RESET, true) } }, icon = FlintIcons.restart, label = "Restart", size = 48.dp)
-                HButton({ onResult { putExtra(GameMenuContract.RESULT_SCREENSHOT, true) } }, icon = FlintIcons.camera, label = "Screenshot", size = 48.dp)
-                if (req.numDisks > 1) HButton({ nav.page = "disk" }, icon = FlintIcons.disk, label = "Disc ${req.currentDisk + 1}/${req.numDisks}", size = 48.dp)
+                HButton(onClose, icon = FlintIcons.play, label = "Resume", size = 44.dp, focusRequester = first)
+                HButton({ onResult { putExtra(GameMenuContract.RESULT_RESET, true) } }, icon = FlintIcons.restart, label = "Restart", size = 44.dp)
+                HButton({ onResult { putExtra(GameMenuContract.RESULT_SCREENSHOT, true) } }, icon = FlintIcons.camera, label = "Screenshot", size = 44.dp)
+                if (req.numDisks > 1) HButton({ nav.page = "disk" }, icon = FlintIcons.disk, label = "Disc ${req.currentDisk + 1}/${req.numDisks}", size = 44.dp)
                 HButton(
                     { onResult { putExtra(GameMenuContract.RESULT_QUIT, true) } },
                     icon = FlintIcons.quit,
                     label = if (FlintPrefs.fromHearth(ctx)) "Back to Hearth" else "Back to library",
-                    size = 48.dp,
+                    size = 44.dp,
+                    sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back,
                 )
             }
             SpeedTip(req)
-            if (req.coreConfig.statesSupported) {
-                SectionTitle("Saves")
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = FireSpec.EDGE)) {
-                    itemsIndexed(state.entries) { i, e ->
-                        val used = e.enabled && i !in deleted
-                        SlotCard(
-                            "Slot ${i + 1}",
-                            if (used) e.description else "Empty",
-                            if (used) e.preview else null,
-                            used,
-                            onFocus = { focusedSlot = i },
-                            onBlur = { if (focusedSlot == i) focusedSlot = -1 },
-                        ) {
-                            FlintPrefs.setQuickSlot(ctx, i)
-                            onResult { putExtra(if (used) GameMenuContract.RESULT_LOAD else GameMenuContract.RESULT_SAVE, i) }
+            if (sideBySide) {
+                Row(horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                    if (req.coreConfig.statesSupported) {
+                        Column(Modifier.weight(0.56f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SectionTitle("Saves")
+                            Column(verticalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                                state.entries.take(4).chunked(2).forEachIndexed { r, pair ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                                        pair.forEachIndexed { c, e -> slots(r * 2 + c, e, Modifier.weight(1f), true) }
+                                        repeat(2 - pair.size) { Spacer(Modifier.weight(1f)) }
+                                    }
+                                }
+                            }
                         }
                     }
+                    Column(Modifier.weight(0.44f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SectionTitle("Quick")
+                        TileRows(quick, 2, gap = 8.dp)
+                    }
                 }
+            } else {
+                if (req.coreConfig.statesSupported) {
+                    SectionTitle("Saves")
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = FireSpec.EDGE)) {
+                        itemsIndexed(state.entries) { i, e -> slots(i, e, Modifier.width(slotWidth()), false) }
+                    }
+                }
+                SectionTitle("Quick")
+                // two tiles a row held sideways, one on a phone held upright
+                TileRows(quick, if (upright()) 1 else 2)
             }
-            SectionTitle("Quick")
-            val modes = listOf("auto", "always", "never")
-            version
-            // tiles at least 200 units wide: three a row on wide screens, two on narrow ones held sideways, one on a phone held upright
-            val avail = LocalScreenSize.current.width - sidePad() * 2
-            val cols = if (upright()) 1 else ((avail.value + 12f) / 212f).toInt().coerceIn(1, 3)
-            val quick = mutableListOf<@Composable (Modifier) -> Unit>()
-            if (req.fastForwardSupported) {
-                quick +=
-                    { m ->
-                        QuickToggle(m, FlintIcons.fastForward, "Fast forward", req.fastForwardEnabled) {
-                            onResult { putExtra(GameMenuContract.RESULT_ENABLE_FAST_FORWARD, !req.fastForwardEnabled) }
-                        }
-                    }
-            }
-            quick += { m -> QuickToggle(m, FlintIcons.mute, "Mute", !req.audioEnabled) { onResult { putExtra(GameMenuContract.RESULT_ENABLE_AUDIO, !req.audioEnabled) } } }
-            quick +=
-                { m ->
-                    QuickToggle(m, FlintIcons.bolt, "Frame rate", com.swordfish.lemuroid.app.flint.SpeedWatch.showFps) {
-                        val on = !com.swordfish.lemuroid.app.flint.SpeedWatch.showFps
-                        com.swordfish.lemuroid.app.flint.SpeedWatch.showFps = on
-                        FlintPrefs.setShowFps(ctx, on)
-                    }
-                }
-            quick +=
-                { m ->
-                    val tm = modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0)
-                    QuickChoice(m, FlintIcons.touch, "On-screen controls", listOf("Auto", "Show", "Hide")[tm], on = tm != 2) {
-                        FlintPrefs.setTouchMode(ctx, modes[(tm + 1) % modes.size])
-                        version++
-                    }
-                }
-            TileRows(quick, cols)
-            TileRows(
-                listOf<@Composable (Modifier) -> Unit>(
-                    { m ->
-                        NavCard(m, FlintIcons.display, "Picture", FlintPrefs.gameShader(ctx, req.game.id).ifBlank { null }?.let { "Shader: $it" } ?: "Shader and screen") {
-                            nav.tab = 0
-                            nav.page = "settings"
-                        }
-                    },
-                    { m ->
-                        NavCard(m, FlintIcons.pad, "Controls", "Buttons and layout") {
-                            nav.tab = 1
-                            nav.page = "settings"
-                        }
-                    },
-                    { m ->
-                        NavCard(m, FlintIcons.chip, "Core options", req.coreConfig.coreID.coreDisplayName) {
-                            nav.tab = 2
-                            nav.page = "settings"
-                        }
-                    },
-                ),
-                cols,
-            )
             Spacer(Modifier.height(4.dp))
         }
         if (showHints()) {
@@ -369,12 +423,18 @@ private fun HomePage(
     }
 }
 
+/**
+ * A save slot: its picture (or a dashed empty frame), "Slot n" and when. In the 2×2 grid ([row]) the picture sits at the left
+ * of the words, so all four fit beside the quick tiles.
+ */
 @Composable
 private fun SlotCard(
     title: String,
     sub: String,
     preview: android.graphics.Bitmap?,
     used: Boolean,
+    modifier: Modifier,
+    row: Boolean,
     onFocus: () -> Unit,
     onBlur: () -> Unit,
     onClick: () -> Unit,
@@ -382,7 +442,7 @@ private fun SlotCard(
     val p = LocalPal.current
     FocusBox(
         onClick,
-        Modifier.width(slotWidth()).onFocusChanged { if (it.hasFocus) onFocus() else onBlur() },
+        modifier.onFocusChanged { if (it.hasFocus) onFocus() else onBlur() },
         RoundedCornerShape(18.dp),
         background = p.surface,
         elevate = false,
@@ -392,10 +452,10 @@ private fun SlotCard(
     ) {
         val inside = LocalPal.current
         val f = LocalFire.current
-        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val pic = RoundedCornerShape(12.dp)
+        val pic = RoundedCornerShape(12.dp)
+        val picture: @Composable (Modifier) -> Unit = { m ->
             Box(
-                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(pic)
+                m.aspectRatio(16f / 9f).clip(pic)
                     .then(
                         if (used) {
                             Modifier.background(f.bg)
@@ -415,12 +475,25 @@ private fun SlotCard(
                 if (preview != null) {
                     Image(preview.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 } else if (used) {
-                    SubLabel("No picture", size = 13)
+                    SubLabel("No picture", size = 12)
                 }
             }
-            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Label(title, Modifier.weight(1f), 14, weight = FontWeight.SemiBold)
-                Label(sub, size = 12, color = inside.sub, maxLines = 1)
+        }
+        if (row) {
+            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                picture(Modifier.height(58.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Label(title, size = 14, weight = FontWeight.SemiBold)
+                    Label(sub, size = 12, color = inside.sub, maxLines = 2)
+                }
+            }
+        } else {
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                picture(Modifier.fillMaxWidth())
+                Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Label(title, Modifier.weight(1f), 14, weight = FontWeight.SemiBold)
+                    Label(sub, size = 12, color = inside.sub, maxLines = 1)
+                }
             }
         }
     }
@@ -436,10 +509,11 @@ private fun slotWidth(): androidx.compose.ui.unit.Dp =
 private fun TileRows(
     tiles: List<@Composable (Modifier) -> Unit>,
     cols: Int,
+    gap: androidx.compose.ui.unit.Dp = 12.dp,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
         tiles.chunked(cols).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                 row.forEach { t -> t(Modifier.weight(1f)) }
                 repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
             }
@@ -500,7 +574,10 @@ private fun SpeedTip(req: GameMenuActivity.GameMenuRequest) {
     }
 }
 
-/** A quick tile of the pause menu: icon, name, and below it its state, with a lit ember when it is on. */
+/**
+ * A quick tile of the pause menu: icon, name, and below it its state, with a lit ember when it is on. Tiles stand close
+ * together in their two columns, so their focus is the dense one, inside the tile.
+ */
 @Composable
 private fun QuickTile(
     modifier: Modifier,
@@ -511,17 +588,17 @@ private fun QuickTile(
     onClick: () -> Unit,
 ) {
     val p = LocalPal.current
-    FocusBox(onClick, modifier.heightIn(min = 64.dp), RoundedCornerShape(18.dp), background = p.surface, elevate = false, kind = FireFocusKind.Grow, radius = 18.dp) {
+    FocusBox(onClick, modifier.heightIn(min = 42.dp), RoundedCornerShape(16.dp), background = p.surface, elevate = false, kind = FireFocusKind.Dense, radius = 16.dp) {
         val inside = LocalPal.current
         val f = LocalFire.current
-        Row(Modifier.align(Alignment.CenterStart).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = if (LocalItemFocused.current) inside.accent else if (on) f.accent else f.sub.copy(alpha = 0.75f), modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Label(title, size = 14, weight = FontWeight.SemiBold)
+        Row(Modifier.align(Alignment.CenterStart).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = if (LocalItemFocused.current) inside.accent else if (on) f.accent else f.sub.copy(alpha = 0.75f), modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Label(title, size = 13, weight = FontWeight.SemiBold)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (on) FireEmberDot(true, f, size = 6.dp)
-                    Label(value, size = 12, color = inside.sub, maxLines = 1)
+                    Label(value, size = 11, color = inside.sub, maxLines = 1)
                 }
             }
         }
@@ -600,37 +677,63 @@ private fun SettingsPanel(
     val titles = listOf("Picture", "Controls", "Core options")
     val intro =
         listOf(
-            "Picture changes apply the next time the game starts.",
+            "Shaders and the HD mode apply after a restart of the game.",
             "Controls for this game: on-screen controls, buttons and controllers.",
-            req.coreConfig.coreID.coreDisplayName + ". Changes apply the next time the game starts.",
+            "Settings of the " + req.coreConfig.coreID.coreDisplayName + " core. They apply as soon as you go back to the game.",
         )
     var aboutTitle by remember(nav.tab) { mutableStateOf(titles[nav.tab]) }
     var aboutText by remember(nav.tab) { mutableStateOf(intro[nav.tab]) }
-    val coreLine = "A setting of the " + req.coreConfig.coreID.coreDisplayName + " core. It takes effect the next time the game starts."
+    val core = req.coreConfig.coreID.coreDisplayName
+    // core options reach the core as the game goes on (Cauldron hands them over each time the game comes back)
+    val coreLine = "A setting of the $core core. It applies as soon as you go back to the game."
     val fallback: (String) -> String? = { title ->
         when {
-            nav.tab == 2 && title == "This core has no options" -> "The " + req.coreConfig.coreID.coreDisplayName + " core has no settings to change."
             nav.tab == 2 -> coreLine
             title == "Rumble" -> "The controller shakes when the game asks for it, where the controller can."
-            title == "HD mode" -> "Sharper picture for 3D systems; it needs more power."
+            title == "HD mode" -> "Sharper picture for 3D systems; it needs more power. It applies after a restart of the game."
             title.startsWith("Tilt: ") -> "Tilting the device presses these buttons in this game. Choose it to use it."
             else -> null
         }
     }
     val sink = remember(nav.tab) { AboutSink(fallback) { t, d -> aboutTitle = t; aboutText = d } }
-    val wide = LocalScreenSize.current.width >= 700.dp
+    val width = LocalScreenSize.current.width
+    val wide = width >= 700.dp
     val picture: (@Composable ColumnScope.() -> Unit)? = if (nav.tab == 0) { { GamePicture(req) } } else { null }
+    val noOptions = nav.tab == 2 && (req.coreOptions + req.advancedCoreOptions).isEmpty()
     FireCauldronMenuPage(
         titles[nav.tab],
         req.game.displayName() + " · Paused",
         f,
-        aboutTitle,
-        aboutText,
-        Modifier.holdFocus(nav.tab).focusGroup(),
-        hints = fireHints(listOf("L1" to "", "R1" to "Page", "A" to "Change", "B" to "Back to the menu")),
+        if (noOptions) titles[2] else aboutTitle,
+        if (noOptions) "The $core core has no settings to change." else aboutText,
+        Modifier.holdFocus(nav.tab to noOptions).focusGroup(),
+        // a page without settings has nothing for A to change
+        hints = fireHints(listOf("L1" to "", "R1" to "Page") + (if (noOptions) emptyList() else listOf("A" to "Change")) + listOf("B" to "Back to the menu")),
         side = sidePad(),
         about = wide,
         aboutExtra = picture,
+        tabs = titles.map { com.swordfish.lemuroid.app.flint.ui.firelight.FireTab(it) },
+        active = nav.tab,
+        tabModifier = { i ->
+            Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {
+                if (i != nav.tab) {
+                    com.swordfish.lemuroid.app.flint.Sounds.tab()
+                    nav.tab = i
+                }
+            }
+        },
+        onKey = { nav.turn(it) },
+        // as on the canvas: 380 of its 1280 units
+        aboutWidth = (width * (380f / 1280f)).coerceAtLeast(260.dp),
+        empty =
+            if (noOptions) {
+                {
+                    androidx.compose.foundation.text.BasicText("No options", style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.CARD_TITLE, f.text), maxLines = 1)
+                    SubLabel("The $core core has no settings to change.", size = 14, maxLines = 3)
+                }
+            } else {
+                null
+            },
     ) {
         val first = rememberAutoFocus(nav.tab)
         CompositionLocalProvider(LocalAbout provides sink) {
@@ -728,17 +831,16 @@ private fun PicturePage(
     val values = ctx.resources.getStringArray(R.array.pref_key_shader_filter_values).toList()
     val names = ctx.resources.getStringArray(R.array.pref_key_shader_filter_display_names).toList()
     val system = remember(req.game.systemId) { GameSystem.findById(req.game.systemId) }
-    if (LocalScreenSize.current.width < 700.dp) SubLabel("Picture changes apply the next time the game starts.", Modifier.padding(4.dp), 13, 2)
+    if (LocalScreenSize.current.width < 700.dp) SubLabel("Shaders and the HD mode apply after a restart of the game.", Modifier.padding(6.dp), 13, 2)
     val own = FlintPrefs.gameShader(ctx, req.game.id)
     val ownIdx = (values.indexOf(own) + 1).coerceAtLeast(0)
-    SettingRow("Shader for this game", "Default follows the shader for every game", (listOf("Default") + names).getOrElse(ownIdx) { "Default" }, icon = FlintIcons.display, focusRequester = first) {
-        val next = (ownIdx + 1) % (names.size + 1)
-        FlintPrefs.setGameShader(ctx, req.game.id, if (next == 0) "" else values[next - 1])
+    SegRow("Shader for this game", "Default follows the shader for every game", listOf("Default") + names, ownIdx, focusRequester = first) {
+        FlintPrefs.setGameShader(ctx, req.game.id, if (it == 0) "" else values[it - 1])
         MenuVersion.value++
     }
     val cur = values.indexOf(FlintPrefs.string(ctx, key, values.first())).coerceAtLeast(0)
-    SettingRow("Shader for every game", androidx.compose.ui.res.stringResource(system.shortTitleResId) + " and all other systems", names.getOrElse(cur) { "" }) {
-        FlintPrefs.setString(ctx, key, values[(cur + 1) % values.size])
+    SegRow("Shader for every game", androidx.compose.ui.res.stringResource(system.shortTitleResId) + " and all other systems", names, cur) {
+        FlintPrefs.setString(ctx, key, values[it])
         MenuVersion.value++
     }
     val hdKey = ctx.getString(R.string.pref_key_hd_mode)
@@ -762,20 +864,19 @@ private fun ControlsPage(
         "Auto hides them while a controller is connected",
         listOf("Auto", "Show", "Hide"),
         modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0),
-        FlintIcons.touch,
         focusRequester = first,
     ) {
         FlintPrefs.setTouchMode(ctx, modes[it])
         MenuVersion.value++
     }
-    SettingRow("Edit on-screen layout", "Move, resize and link single buttons", icon = FlintIcons.edit) {
+    SettingRow("Edit on-screen layout", "Move, resize and link single buttons") {
         onResult { putExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, true) }
     }
     SectionTitle("Controllers")
     if (hearthSetsButtons(ctx)) {
-        SetByHearthRow("Button layout", confirmText(ctx), FlintIcons.confirm)
+        SetByHearthRow("Button layout", confirmText(ctx), null)
     } else {
-        SegRow("Button layout", confirmText(ctx) + " in menus", listOf("Standard", "Swapped"), if (FlintPrefs.nintendoLayout(ctx)) 1 else 0, FlintIcons.confirm) {
+        SegRow("Button layout", confirmText(ctx) + " in menus", listOf("Standard", "Swapped"), if (FlintPrefs.nintendoLayout(ctx)) 1 else 0) {
             chooseConfirm(ctx, it == 1)
             MenuVersion.value++
         }
@@ -789,21 +890,23 @@ private fun ControlsPage(
         val key = ControllerConfigsManager.getSharedPreferencesId(req.game.systemId, req.coreConfig.coreID, port)
         val names = configs.map { it.name }
         val cur = names.indexOf(FlintPrefs.string(ctx, key, names.first())).coerceAtLeast(0)
-        SettingRow("Controller ${port + 1}", "Applies the next time the game starts", ctx.getString(configs[cur].displayName), icon = FlintIcons.pad) {
-            FlintPrefs.setString(ctx, key, names[(cur + 1) % names.size])
+        SegRow("Controller ${port + 1}", "Applies after a restart of the game", configs.map { ctx.getString(it.displayName) }, cur) {
+            FlintPrefs.setString(ctx, key, names[it])
             MenuVersion.value++
         }
     }
     if (req.allTiltConfigurations.isNotEmpty()) {
+        SectionTitle("Tilt")
         req.allTiltConfigurations.map { TiltConfigurationMenuEntry.fromTiltConfiguration(it) }.forEach { e ->
             val cur = e.configuration == req.currentTiltConfiguration
-            SettingRow("Tilt: " + ctx.getString(e.descriptionId), null, trailing = { if (cur) FireEmberDot(true, LocalFire.current) }) {
+            SettingRow("Tilt: " + ctx.getString(e.descriptionId), null, ember = cur) {
                 onResult { putExtra(GameMenuContract.RESULT_CHANGE_TILT_CONFIG, e.configuration) }
             }
         }
     }
 }
 
+/** The core's own options, plain rows with the value on the right; a core without options shows the empty state instead. */
 @Composable
 private fun CorePage(
     req: GameMenuActivity.GameMenuRequest,
@@ -811,11 +914,8 @@ private fun CorePage(
     first: androidx.compose.ui.focus.FocusRequester,
 ) {
     val all = req.coreOptions + req.advancedCoreOptions
-    if (LocalScreenSize.current.width < 700.dp) SubLabel(req.coreConfig.coreID.coreDisplayName + ". Changes apply the next time the game starts.", Modifier.padding(4.dp), 13, 2)
-    if (all.isEmpty()) {
-        SettingRow("This core has no options", null, focusRequester = first) {}
-        return
-    }
+    if (all.isEmpty()) return
+    if (LocalScreenSize.current.width < 700.dp) SubLabel("Settings of the " + req.coreConfig.coreID.coreDisplayName + " core. They apply as soon as you go back to the game.", Modifier.padding(6.dp), 13, 2)
     all.forEachIndexed { i, opt ->
         val prefKey = CoreVariablesManager.computeSharedPreferenceKey(opt.getKey(), req.game.systemId)
         val values = opt.getEntriesValues()
@@ -828,16 +928,9 @@ private fun CorePage(
         } else {
             val names = opt.getEntries(ctx)
             val cur = values.indexOf(FlintPrefs.string(ctx, prefKey, opt.getCurrentValue())).coerceAtLeast(0)
-            if (names.size in 2..4 && names.all { it.length <= 10 }) {
-                SegRow(opt.getDisplayName(ctx), null, names, cur, focusRequester = fr) {
-                    FlintPrefs.setString(ctx, prefKey, values[it])
-                    MenuVersion.value++
-                }
-            } else {
-                SettingRow(opt.getDisplayName(ctx), null, names.getOrElse(cur) { "" }, focusRequester = fr) {
-                    FlintPrefs.setString(ctx, prefKey, values[(cur + 1) % values.size])
-                    MenuVersion.value++
-                }
+            SegRow(opt.getDisplayName(ctx), null, names, cur, focusRequester = fr) {
+                FlintPrefs.setString(ctx, prefKey, values[it])
+                MenuVersion.value++
             }
         }
     }
@@ -860,9 +953,8 @@ private fun ColumnScope.DiskPanel(
             SettingRow(
                 "Disc ${i + 1}",
                 if (i == req.currentDisk) "In the drive now" else null,
-                icon = FlintIcons.disk,
                 focusRequester = if (i == req.currentDisk) first else null,
-                trailing = { if (i == req.currentDisk) FireEmberDot(true, LocalFire.current) },
+                ember = i == req.currentDisk,
             ) { onResult { putExtra(GameMenuContract.RESULT_CHANGE_DISK, i) } }
         }
     }

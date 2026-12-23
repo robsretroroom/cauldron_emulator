@@ -323,9 +323,11 @@ fun FireTouchControl(label: String, shape: CauldronTouchShape, pal: FirePal, mod
 }
 
 /**
- * A page of Cauldron's menu in the game (Controls, Core options), solid over the still game: Cauldron's mark, the page
- * name and the game in the header, the settings at the left ([content], FireSettingGroup and FireSettingRow), what the
- * focused one does at the right, and the hints.
+ * A page of Cauldron's menu in the game (Picture, Controls, Core options), solid over the still game, as the canvas boards
+ * FCauldronPicture, FCauldronControls and FCauldronCoreOptions show it: Cauldron's mark and the pages as tabs (L1 and R1
+ * switch them) in the header with the game at the right, the settings at the left ([content]: plain rows, the list clipped
+ * to its panel and faded at its edge), what the focused one does in the About panel at the right ([aboutWidth], 380 of the
+ * canvas's 1280), and the hints.
  */
 @Composable
 fun FireCauldronMenuPage(
@@ -342,17 +344,44 @@ fun FireCauldronMenuPage(
     about: Boolean = true,
     /** Under the description in the About panel (the Picture page's live picture of the game). */
     aboutExtra: (@Composable ColumnScope.() -> Unit)? = null,
+    /** The pages as tabs, [active] the shown one; empty shows [title] in the serif instead. */
+    tabs: List<FireTab> = emptyList(),
+    active: Int = 0,
+    tabModifier: (Int) -> Modifier = { Modifier },
+    onKey: ((Int) -> Unit)? = null,
+    aboutWidth: Dp = 380.dp,
+    /** Shown in the middle of the list's panel instead of the list (a core without options). */
+    empty: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize()) {
-        FireHeader(side = side) { FireBrand(FireApp.Cauldron, title, pal, sub = sub) }
+        FireHeader(side = side, right = { BasicText(sub, style = fireText(FireType.BODY, pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis) }) {
+            if (tabs.isEmpty()) {
+                FireBrand(FireApp.Cauldron, title, pal)
+            } else {
+                FireMark(FireApp.Cauldron, pal, 34.dp, label = null)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FireHintKey("L1", pal, dim = true, size = FireSpec.HINT_KEY_COMPACT, onTap = onKey?.let { k -> { k(-1) } })
+                    FireTabs(tabs, active, pal, focused = false, keys = false, tabModifier = tabModifier)
+                    FireHintKey("R1", pal, dim = true, size = FireSpec.HINT_KEY_COMPACT, onTap = onKey?.let { k -> { k(1) } })
+                }
+            }
+        }
         Row(Modifier.weight(1f).padding(horizontal = side, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
-            Column(
-                Modifier.weight(1f).fillMaxHeight().fireSolid(pal, RoundedCornerShape(FireSpec.TILE_RADIUS)).verticalScroll(rememberScrollState()).padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                content = content,
-            )
-            if (about) FireAboutPanel(aboutTitle, aboutText, pal, solid = true, extra = aboutExtra)
+            val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)
+            Box(Modifier.weight(1f).fillMaxHeight().fireSolid(pal, shape).clip(shape)) {
+                if (empty != null) {
+                    Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically), content = empty)
+                } else {
+                    // the list is cut off at the panel and fades out over its lowest edge, never hard
+                    Column(
+                        Modifier.fillMaxSize().fireBarFade().verticalScroll(rememberScrollState()).padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = FireSpec.EDGE),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        content = content,
+                    )
+                }
+            }
+            if (about) FireAboutPanel(aboutTitle, aboutText, pal, Modifier.width(aboutWidth), solid = true, extra = aboutExtra)
         }
         FireBottomBar(pal, hints, side = side, band = true) // over the game: the hints have to stay readable
     }
