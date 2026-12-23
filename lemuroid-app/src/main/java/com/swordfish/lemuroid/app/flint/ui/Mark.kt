@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -16,8 +17,8 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.Dp
 
-// The logo's colours come from the palette, as the kit's logos do: the pot, its rim and legs in the mark colour, the flame
-// and the bubbles in the quieter one, the flame's heart cut out in the background's colour (the canvas's new logo).
+// The logo's colours come from the palette, as the kit's logo does: the pot, its rim and legs and the fire under it in the
+// mark colour, the bubbles in the quieter one, the fire's cut and the gap between fire and pot in the cut colour.
 private class Ink(val mark: Color, val dim: Color, val cut: Color, val glow: Color)
 
 /** One bubble of the cauldron: x on the 48 grid, radius, and how far it has risen (0 to 1, it pops near the end). */
@@ -84,13 +85,21 @@ fun CauldronMark(
                     parsed.arch.forEach { drawPath(it, ink.mark, alpha = arch.coerceIn(0f, 1f)) }
                 }
             }
-            if (flame > 0f) {
+            // the kit's Cauldron logo (FireMarks): the fire under the pot at 60 % of Hearth's flame in the mark colour, its cut
+            // in the cut colour, and a thin gap in the cut colour (the pot's outline, 2.6 wide) only where it crosses the fire
+            val s = flame * 0.6f
+            if (s > 0f) {
                 withTransform({
                     translate(0f, flameDy)
-                    scale(flame, flame, Offset(24f, 37f))
+                    scale(s, s, Offset(24f, 37f))
                 }) {
-                    drawPath(parsed.flame[0], ink.dim)
+                    drawPath(parsed.flame[0], ink.mark)
                     drawPath(parsed.flame[1], ink.cut)
+                    clipPath(parsed.flame[0]) {
+                        scale(1f / s, 1f / s, Offset(24f, 37f)) {
+                            translate(0f, potDy - flameDy) { drawPath(parsed.body, ink.cut, alpha = potAlpha.coerceIn(0f, 1f), style = Stroke(2.6f)) }
+                        }
+                    }
                 }
             }
             if (potAlpha > 0f) {
