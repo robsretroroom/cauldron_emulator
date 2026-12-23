@@ -237,5 +237,8 @@ class FirelightShotsTest {
         a.window.decorView.captureRoboImage("build/screens/$name.png")
     }
 
+    // MainActivity is injected by Dagger, so this one test runs with Cauldron's own application instead of the plain one
+    // the boards use.
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realStart() = real("real_start", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java)
 }
