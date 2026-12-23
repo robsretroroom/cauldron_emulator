@@ -876,6 +876,8 @@ fun Frame(
     headerCenter: (@Composable () -> Unit)? = null,
     status: Boolean = true,
     bar: (@Composable () -> Unit)? = null,
+    /** A quiet word beside the title, as Hearth's settings: "Look and sound  Settings". */
+    titleSub: String? = null,
     content: @Composable () -> Unit,
 ) {
     val back = LocalBack.current
@@ -891,13 +893,23 @@ fun Frame(
                 Box(Modifier.weight(1f)) { headerCenter() }
             } else {
                 // screen titles in the serif
-                androidx.compose.foundation.text.BasicText(
-                    title,
-                    Modifier.weight(1f),
-                    style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.SCREEN_TITLE, LocalFire.current.text),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.text.BasicText(
+                        title,
+                        Modifier.weight(1f, fill = false),
+                        style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.SCREEN_TITLE, LocalFire.current.text),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (titleSub != null && !compact) {
+                        androidx.compose.foundation.text.BasicText(
+                            titleSub,
+                            Modifier.padding(start = 12.dp),
+                            style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.BODY, LocalFire.current.sub),
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
             trailing()
             // the clock and battery on every screen held sideways (a narrow handheld too), not on a phone held upright

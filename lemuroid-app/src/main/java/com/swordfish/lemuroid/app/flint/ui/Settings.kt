@@ -187,10 +187,10 @@ private fun TileBox(
 private fun Page(
     st: FlintState,
     title: String,
-    hints: List<Pair<String, String>> = listOf("A" to "Change", "B" to "Back"),
+    hints: List<Pair<String, String>> = listOf("A" to "Select", "B" to "Back"),
     content: @Composable () -> Unit,
 ) {
-    Frame(title, hints) {
+    Frame(title, hints, titleSub = "Settings") {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = sidePad(), vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -482,13 +482,13 @@ private fun LookPage(st: FlintState) {
         val snd = com.swordfish.lemuroid.app.flint.Sounds
         if (snd.hearthSetsVolume()) {
             // Hearth's "Sound volume" counts while Hearth is installed, as its look does
-            SetByHearthRow("Sound volume", snd.volumeNow(ctx).toString() + " %", FlintIcons.sound)
+            SetByHearthRow("Sound volume", snd.volumeNow(ctx).toString() + "%", FlintIcons.sound)
         } else {
             val now = FlintPrefs.soundVolume(ctx)
-            SettingRow("Sound volume", "How loud the menu sounds are next to the games", "$now %", icon = FlintIcons.sound) {
+            SettingRow("Sound volume", "How loud the menu sounds are next to the games", "$now%", icon = FlintIcons.sound) {
                 st.dialog =
                     Dlg.Slider(
-                        "Sound volume", 0, 100, now, " %", step = 5,
+                        "Sound volume", 0, 100, now, "%", step = 5,
                         onMove = { snd.tryVolume(it) },
                         onCancel = { snd.reload(ctx) },
                     ) { v ->
