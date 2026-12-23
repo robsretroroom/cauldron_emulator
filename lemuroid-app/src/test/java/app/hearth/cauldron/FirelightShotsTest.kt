@@ -234,7 +234,7 @@ class FirelightShotsTest {
     private fun real(name: String, activity: Class<out android.app.Activity>) {
         val a = org.robolectric.Robolectric.buildActivity(activity).setup().get()
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(6))
-        a.window.decorView.captureRoboImage("build/screens/$name.png")
+        a.window.decorView.captureRoboImage("build/screens/firelight/$name.png")
     }
 
     // MainActivity is injected by Dagger, so this one test runs with Cauldron's own application instead of the plain one
