@@ -376,7 +376,7 @@ private fun HomePage(
             if (sideBySide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
                     if (req.coreConfig.statesSupported) {
-                        Column(Modifier.weight(0.56f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(0.6f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             BlockTitle("Saves")
                             Column(verticalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
                                 state.entries.take(4).chunked(2).forEachIndexed { r, pair ->
@@ -388,9 +388,9 @@ private fun HomePage(
                             }
                         }
                     }
-                    Column(Modifier.weight(0.44f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(0.4f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         BlockTitle("Quick")
-                        TileRows(quick, 2, gap = 10.dp)
+                        TileRows(quick, 2, gap = 8.dp)
                     }
                 }
             } else {
@@ -492,7 +492,7 @@ private fun SlotCard(
         }
         if (row) {
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                picture(Modifier.height(75.dp))
+                picture(Modifier.height(64.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Label(title, size = 14, weight = FontWeight.SemiBold)
                     Label(sub, size = 12, color = inside.sub, maxLines = 2)
@@ -599,7 +599,7 @@ private fun QuickTile(
     onClick: () -> Unit,
 ) {
     val p = LocalPal.current
-    FocusBox(onClick, modifier.height(44.dp), RoundedCornerShape(16.dp), background = p.surface, elevate = false, kind = FireFocusKind.Dense, radius = 16.dp) {
+    FocusBox(onClick, modifier.height(40.dp), RoundedCornerShape(16.dp), background = p.surface, elevate = false, kind = FireFocusKind.Dense, radius = 16.dp) {
         val inside = LocalPal.current
         val f = LocalFire.current
         Row(Modifier.align(Alignment.CenterStart).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
