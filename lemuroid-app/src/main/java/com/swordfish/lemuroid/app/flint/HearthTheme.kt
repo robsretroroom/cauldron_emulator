@@ -51,7 +51,10 @@ object HearthTheme {
             loaded = true
             row = FlintPrefs.p(ctx).getString(SAVED, null)?.let { HearthRow.parse(it) }
             // until Hearth answers again, the volume it sent last
-            row?.let { Sounds.hearthVolume = it.soundVolume ?: -1 }
+            row?.let {
+                Sounds.hearthVolume = it.soundVolume ?: -1
+                Sounds.reload(ctx)
+            }
         }
         return if (version >= 0) row else null
     }
