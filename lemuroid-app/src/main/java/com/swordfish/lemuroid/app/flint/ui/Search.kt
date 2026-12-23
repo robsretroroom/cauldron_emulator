@@ -178,9 +178,9 @@ fun SearchScreen(st: FlintState) {
 
     val fire = LocalFire.current
     val results2 = @Composable { m: Modifier ->
-      Column(m.clip(RoundedCornerShape(FireSpec.CARD_RADIUS)).fireGlass(fire, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(horizontal = 12.dp, vertical = 14.dp)) {
+      Column(m.clip(RoundedCornerShape(FireSpec.TILE_RADIUS)).fireGlass(fire, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(horizontal = 10.dp)) {
         if (visible.isNotEmpty()) {
-            androidx.compose.foundation.text.BasicText((visible.size.toString() + if (visible.size == 1) " game" else " games").uppercase(), Modifier.padding(start = 10.dp, end = 10.dp, bottom = 6.dp), style = fireCaps(fire.sub), maxLines = 1)
+            androidx.compose.foundation.text.BasicText((visible.size.toString() + if (visible.size == 1) " game" else " games").uppercase(), Modifier.padding(start = 14.dp, top = 14.dp, bottom = 4.dp), style = fireCaps(fire.sub), maxLines = 1)
         }
         val mod = Modifier.weight(1f).fillMaxWidth()
         when {
@@ -223,26 +223,26 @@ fun SearchScreen(st: FlintState) {
                         Label(sys ?: "${visible.size} games", Modifier.padding(top = 6.dp, start = 4.dp), 13, p.sub)
                     }
                 } else {
-                // the board: one list, each result with its small cover, its name and its system under it
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // as Hearth's results: one list, each with its cover (46 high, corners 8), its name and its system under it
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     groups.forEach { (sid, list) ->
                         items(list, key = { it.id }) { g ->
                             val ctx = androidx.compose.ui.platform.LocalContext.current
-                            val system = remember(sid) { runCatching { ctx.getString(GameSystem.findById(sid).shortTitleResId) }.getOrDefault(sid) }
+                            val system = remember(sid) { runCatching { ctx.getString(GameSystem.findById(sid).titleResId) }.getOrDefault(sid) }
                             FocusBox(
                                 { st.play(g) },
-                                Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                                Modifier.fillMaxWidth().heightIn(min = 52.dp),
                                 RoundedCornerShape(FireSpec.ROW_RADIUS),
                                 elevate = false,
                                 onFocus = { focused = g },
                                 onLongClick = { st.dialog = Dlg.Options(g) },
                             ) {
-                                Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Cover(g, Modifier.height(34.dp), letterSize = 10)
+                                Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Cover(g, Modifier.height(46.dp), letterSize = 12)
                                     Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Label(g.displayName(), size = 15, weight = FontWeight.Medium, maxLines = 1)
-                                        Label(system, size = 12, color = LocalPal.current.sub, maxLines = 1)
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Label(g.displayName(), size = 16, weight = FontWeight.SemiBold, maxLines = 1)
+                                        Label(system, size = 13, color = LocalPal.current.sub, maxLines = 1)
                                     }
                                 }
                             }
