@@ -395,6 +395,34 @@ class FirelightShotsTest {
             it.open(com.swordfish.lemuroid.app.flint.Screen.Search)
         })
 
+    /** A sample game, as the database has it. */
+    private fun sampleGame(title: String): com.swordfish.lemuroid.lib.library.db.entity.Game {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val db = androidx.room.Room.databaseBuilder(app, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase::class.java, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase.DB_NAME)
+            .allowMainThreadQueries().build()
+        val g = db.gameDao().selectByFileUri("file:///storage/emulated/0/Hearth/Roms/snes/$title.rom")!!
+        db.close()
+        return g
+    }
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realStartMenu() =
+        real("real_start_menu", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.dialog = com.swordfish.lemuroid.app.flint.Dlg.StartMenu
+        })
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGameSheet() =
+        real("real_game_sheet", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Options(sampleGame("Super Metroid"))
+        })
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realConfirm() =
+        real("real_confirm", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Confirm("Delete the saves of Super Metroid?", "The auto save and the four save slots go. Progress the game keeps by itself (in-game saves) stays.", "Delete", danger = true) {}
+        })
+
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realLibraryLight() =
         real("real_library_light", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(theme = com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT) })

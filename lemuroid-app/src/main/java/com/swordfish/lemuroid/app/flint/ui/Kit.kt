@@ -402,6 +402,11 @@ fun Modifier.lift(
     return this.shadow(e, shape, clip = false, ambientColor = tint, spotColor = tint)
 }
 
+/** The item that has the controller's focus right now, so a dialog can give the focus back to what opened it. */
+object LastFocus {
+    var focused: FocusRequester? = null
+}
+
 /** The one building block for everything that can be focused with a controller. */
 @Composable
 fun FocusBox(
@@ -460,6 +465,7 @@ fun FocusBox(
                 focused0[0] = it.isFocused
                 if (it.isFocused) {
                     LongPress.current = longClick
+                    LastFocus.focused = own
                     onFocus?.invoke()
                 }
             }
@@ -468,9 +474,11 @@ fun FocusBox(
                 indication = null,
                 onClick = {
                     com.swordfish.lemuroid.app.flint.Sounds.select()
+                    // a finger does not move the focus: what it pressed is what a dialog gives the focus back to
+                    LastFocus.focused = own
                     onClick()
                 },
-                onLongClick = onLongClick,
+                onLongClick = onLongClick?.let { lc -> { LastFocus.focused = own; lc() } },
             ),
     ) {
         CompositionLocalProvider(LocalPal provides p.inside(focused || creamFill, accentFill), LocalItemFocused provides focused) { content() }
