@@ -884,6 +884,8 @@ fun Frame(
     val side = sidePad()
     val compact = LocalCompact.current
     Column(Modifier.fillMaxSize()) {
+        // held upright the kit's strip beside the camera takes the system's status bar's place: the time and the battery
+        if (status && upright()) StatusStrip()
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
             if (back != null) {
                 HButton(back, icon = FlintIcons.back, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
@@ -985,8 +987,9 @@ object StatusFixed {
     @Volatile var battery: Int? = null
 }
 
+/** The time and the battery, read again every half minute. */
 @Composable
-fun StatusBar() {
+private fun rememberStatus(): Pair<String, Int?> {
     val ctx = LocalContext.current
     var time by remember { mutableStateOf("") }
     var level by remember { mutableStateOf(-1) }
@@ -997,7 +1000,20 @@ fun StatusBar() {
             delay(30_000)
         }
     }
-    FireStatus(time, level.takeIf { it >= 0 }, LocalFire.current)
+    return time to level.takeIf { it >= 0 }
+}
+
+@Composable
+fun StatusBar() {
+    val (time, battery) = rememberStatus()
+    FireStatus(time, battery, LocalFire.current)
+}
+
+/** The kit's strip beside the camera, for screens held upright (the board "Library held upright"). */
+@Composable
+fun StatusStrip() {
+    val (time, battery) = rememberStatus()
+    com.swordfish.lemuroid.app.flint.ui.firelight.FireCameraStrip(time, battery, LocalFire.current)
 }
 
 @Composable

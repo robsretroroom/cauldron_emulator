@@ -256,7 +256,15 @@ fun LibraryScreen(st: FlintState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FireMark(FireApp.Cauldron, fire, 34.dp, label = null)
                 Spacer(Modifier.width(12.dp))
-                if (compact || tabs.isEmpty()) {
+                if (upright() && tabs.isNotEmpty()) {
+                    // the board "Library held upright": the tabs beside the logo, fading out where they go on
+                    Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically) {
+                        Tabs(tabs, tab, onPick = {
+                            tabKey = it.key
+                            FlintPrefs.setLastTab(ctx, it.key)
+                        }, onMove = ::moveTab, keys = LocalController.current)
+                    }
+                } else if (compact || tabs.isEmpty()) {
                     // the board "Empty library": with no tabs the header shows the name in the serif
                     androidx.compose.foundation.text.BasicText("Cauldron", style = fireTitle(if (compact) FireType.CARD_TITLE else FireType.SCREEN_TITLE, fire.text), maxLines = 1)
                 } else {
@@ -281,14 +289,18 @@ fun LibraryScreen(st: FlintState) {
           androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
             val wideBar = maxWidth >= LETTER_HINT_FROM.dp
             Row(
-                Modifier.fillMaxWidth().height(if (compact && !LocalController.current) 76.dp else FireSpec.BAR).padding(horizontal = sidePad()),
+                Modifier.fillMaxWidth().height(if (compact && !LocalController.current) 76.dp else FireSpec.BAR).padding(horizontal = if (compact && !LocalController.current) 12.dp else sidePad()),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (compact && !LocalController.current) {
-                    HButton({ st.open(Screen.Search) }, icon = FlintIcons.search, label = "Search")
-                    Spacer(Modifier.weight(1f))
-                    HButton({ st.dialog = Dlg.StartMenu }, Modifier.tourTarget("menu"), icon = FlintIcons.more, label = "Menu")
+                    // the board "Library held upright": three buttons, the icon over the word: Search, View, Menu
+                    BarButton(Modifier.weight(1f), FlintIcons.search, "Search") { st.open(Screen.Search) }
+                    BarButton(Modifier.weight(1f), if (grid) FlintIcons.list else FlintIcons.grid, "View") {
+                        FlintPrefs.setGridView(ctx, !grid)
+                        grid = !grid
+                    }
+                    BarButton(Modifier.weight(1f).tourTarget("menu"), FlintIcons.more, "Menu") { st.dialog = Dlg.StartMenu }
                 } else if (compact) {
                     // narrow screen with a controller (a 4:3 handheld, the Retroid Classic): Search, then the button hints, as in Hearth
                     HButton({ st.open(Screen.Search) }, icon = FlintIcons.search)
@@ -312,7 +324,7 @@ fun LibraryScreen(st: FlintState) {
         },
     ) {
         Column(Modifier.fillMaxSize()) {
-            if (compact && tabs.isNotEmpty()) {
+            if (compact && !upright() && tabs.isNotEmpty()) {
                 Box(Modifier.padding(horizontal = 12.dp)) {
                     Tabs(tabs, tab, onPick = {
                         tabKey = it.key
@@ -386,6 +398,24 @@ private fun BusyPill(
         Label(text, size = 14, maxLines = 1)
         if (stoppable) {
             Label("Stop (B)", Modifier.clip(RoundedCornerShape(50)).clickable { stop() }.padding(horizontal = 4.dp, vertical = 8.dp), 14, f.accent, FontWeight.SemiBold)
+        }
+    }
+}
+
+/** A button of the bar held upright: 52 high, round ends, the icon over its word. */
+@Composable
+private fun BarButton(
+    modifier: Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    val f = LocalFire.current
+    FocusBox(onClick, modifier.height(52.dp), RoundedCornerShape(26.dp), background = null, elevate = false) {
+        val p = LocalPal.current
+        Column(Modifier.fillMaxSize().fireGlass(f, RoundedCornerShape(26.dp)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
+            Icon(icon, null, tint = p.text, modifier = Modifier.size(20.dp))
+            Label(label, size = 12, maxLines = 1)
         }
     }
 }
