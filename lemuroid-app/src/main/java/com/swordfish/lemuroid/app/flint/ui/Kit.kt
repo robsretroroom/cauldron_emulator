@@ -427,6 +427,7 @@ fun FocusBox(
     val own = focusRequester ?: remember { FocusRequester() }
     // Firelight draws the item: glass (solid over a game) or nothing at rest, the accent for a main button, cream while focused
     val accentFill = background != null && background == p.accent
+    val creamFill = background != null && background == LocalFire.current.focusFill
     val surface =
         when {
             background == null || background == Color.Transparent -> FireSurface.None
@@ -472,11 +473,12 @@ fun FocusBox(
                 onLongClick = onLongClick,
             ),
     ) {
-        CompositionLocalProvider(LocalPal provides p.inside(focused, accentFill), LocalItemFocused provides focused) { content() }
+        CompositionLocalProvider(LocalPal provides p.inside(focused || creamFill, accentFill), LocalItemFocused provides focused) { content() }
     }
 }
 
-enum class BtnKind { Normal, Primary, Danger }
+/** Normal: glass. Primary: the accent, for a dialog's main action. Page: cream, for a page's main action (Play). */
+enum class BtnKind { Normal, Primary, Danger, Page }
 
 /** The one button of the app. Always a full pill: with only an icon it is a circle. */
 @Composable
@@ -493,7 +495,7 @@ fun HButton(
 ) {
     val p = LocalPal.current
     // Firelight: the accent only for a main action; deleting keeps the normal look (red is only for switching off)
-    val fill = if (kind == BtnKind.Primary) p.accent else p.btn
+    val fill = if (kind == BtnKind.Primary) p.accent else if (kind == BtnKind.Page) LocalFire.current.focusFill else p.btn
     val iconOnly = label == null
     val sizeMod = if (iconOnly) Modifier.size(size) else Modifier.heightIn(min = size)
     FocusBox(
