@@ -107,7 +107,7 @@ fun SetupScreen(st: FlintState) {
                 val f = LocalFire.current
                 Box(Modifier.width(setupPanelWidth()).fillMaxHeight().padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = FireSpec.BAR + 12.dp)) {
                     Column(
-                        Modifier.fillMaxSize().fireGlass(f, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(top = 44.dp),
+                        Modifier.fillMaxSize().fireGlass(f, RoundedCornerShape(24.dp)).padding(top = 44.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(30.dp),
                     ) {

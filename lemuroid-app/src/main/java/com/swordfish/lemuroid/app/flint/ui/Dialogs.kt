@@ -257,7 +257,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
     val shaderNames = ctx.resources.getStringArray(com.swordfish.lemuroid.R.array.pref_key_shader_filter_display_names).toList()
     var fav by remember(game.id) { mutableStateOf(game.isFavorite) }
     Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Cover(game, Modifier.height(60.dp), letterSize = 14)
+        Cover(game, Modifier.height(60.dp), letterSize = 14, radius = 8.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             androidx.compose.foundation.text.BasicText(game.displayName(), style = fireTitle(24.sp, LocalFire.current.text), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)

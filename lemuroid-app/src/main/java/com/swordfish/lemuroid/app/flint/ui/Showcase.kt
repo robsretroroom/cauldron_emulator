@@ -244,8 +244,8 @@ fun ShowcaseRow(
                 ) {
                     itemsIndexed(games, key = { _, x -> x.id }) { i, x ->
                         val on = i == at
-                        val shape = RoundedCornerShape(12.dp)
-                        val ring = Modifier.fireFocus(on && rowFocused, FireFocusKind.Grow, 12.dp, f, anim)
+                        val shape = RoundedCornerShape(14.dp)
+                        val ring = Modifier.fireFocus(on && rowFocused, FireFocusKind.Grow, 14.dp, f, anim)
                         // a finger selects and opens a game in one tap
                         val tap =
                             Modifier.clickable {
@@ -582,7 +582,7 @@ fun GamePageScreen(
                 }
             } else if (compact) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    if (hero == null) Cover(g, Modifier.height(170.dp))
+                    if (hero == null) Cover(g, Modifier.height(170.dp), radius = 20.dp)
                     Title()
                     Actions()
                     Details(Modifier.fillMaxWidth())

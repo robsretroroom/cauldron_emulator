@@ -370,7 +370,7 @@ fun DemoLibrary() {
                     row.forEachIndexed { c, (t, a, b) ->
                         Box(
                             Modifier.weight(1f).aspectRatio(2f / 3f).then(if (r == 0 && c == 0) Modifier.tourTarget("game") else Modifier)
-                                .clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(a, b))),
+                                .clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(a, b))),
                         ) {
                             Box(Modifier.padding(8.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xD9F2F3F5)).padding(horizontal = 7.dp, vertical = 2.dp)) {
                                 Label("DEMO", size = 12, color = Color(0xFF14161B), weight = FontWeight.Bold)

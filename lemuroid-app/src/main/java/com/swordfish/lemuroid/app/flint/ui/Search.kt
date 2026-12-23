@@ -238,7 +238,7 @@ fun SearchScreen(st: FlintState) {
                                 onLongClick = { st.dialog = Dlg.Options(g) },
                             ) {
                                 Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Cover(g, Modifier.height(46.dp), letterSize = 12)
+                                    Cover(g, Modifier.height(46.dp), letterSize = 12, radius = 8.dp)
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Label(g.displayName(), size = 16, weight = FontWeight.SemiBold, maxLines = 1)

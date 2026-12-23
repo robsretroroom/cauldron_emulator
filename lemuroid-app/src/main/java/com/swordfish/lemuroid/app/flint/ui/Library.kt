@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.swordfish.lemuroid.app.flint.Dlg
@@ -74,7 +75,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireApp
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireBackdrop
-import com.swordfish.lemuroid.app.flint.ui.firelight.FireContinueTile
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireCover
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireDimMark
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot
@@ -623,9 +623,11 @@ fun Cover(
     modifier: Modifier = Modifier,
     showTitle: Boolean = false,
     letterSize: Int = 34,
+    /** Hearth's corners for each place a cover is shown: 14 in grids and rows, 18 beside the list, 8 in search, 6 in a small list. */
+    radius: Dp = 14.dp,
 ) {
     val f = LocalFire.current
-    val shape = RoundedCornerShape(if (letterSize < 20) 8.dp else 12.dp)
+    val shape = RoundedCornerShape(radius)
     Box(modifier.aspectRatio(LocalCoverRatio.current).clip(shape), contentAlignment = Alignment.Center) {
         CoverArt(game, letterSize)
         if (showTitle) {
@@ -685,7 +687,7 @@ private fun rememberTapToPlay(
 
 /**
  * Hearth's Continue card (its systems page): the game's wide picture over the words "CONTINUE · SNES", its name in the
- * serif and when it was played. Without a wide picture or a background, only the words, on the kit's tile.
+ * serif and when it was played. Without a wide picture or a background, only the words.
  */
 @Composable
 private fun ContinueCard(
@@ -705,7 +707,8 @@ private fun ContinueCard(
         MetaSystemID.values().firstOrNull { m -> m.systemIDs.any { it.dbname == g.systemId } }?.let { systemShortName(it) }
     }
     val caps = if (system != null) "Continue \u00B7 $system" else "Continue"
-    val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)
+    // the corners of the covers beside it (14), as one item of their grid
+    val shape = RoundedCornerShape(14.dp)
     FocusBox(
         { st.games.onGamePlay(g) },
         modifier,
@@ -717,21 +720,18 @@ private fun ContinueCard(
         plain = true,
     ) {
         val on = LocalItemFocused.current
-        if (picture == null) {
-            FireContinueTile(caps, g.displayName(), playedLine(ctx, g), f, on, Modifier.fillMaxSize(), titleSize = 22f, animate = anim)
-            return@FocusBox
-        }
         androidx.compose.foundation.layout.BoxWithConstraints(
-            Modifier.fillMaxSize().fireFocus(on, FireFocusKind.Grow, FireSpec.TILE_RADIUS, f, anim).clip(shape)
+            Modifier.fillMaxSize().fireFocus(on, FireFocusKind.Grow, 14.dp, f, anim).clip(shape)
                 .fireFocusFill(on, f, shape, anim, Modifier.fireGlass(f, shape)),
         ) {
             // the picture as wide as the card, as high as the words below it leave room for
-            val pictureH = minOf(maxWidth / (460f / 215f), maxHeight - 72.dp).coerceAtLeast(0.dp)
+            // without a wide picture or a background, only the words
+            val pictureH = if (picture == null) 0.dp else minOf(maxWidth / (460f / 215f), maxHeight - 72.dp).coerceAtLeast(0.dp)
             Column(Modifier.fillMaxSize()) {
-                AsyncImage(picture, null, Modifier.fillMaxWidth().height(pictureH), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                if (picture != null) AsyncImage(picture, null, Modifier.fillMaxWidth().height(pictureH), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                 Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.Center) {
                     androidx.compose.foundation.text.BasicText(caps.uppercase(), style = com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps(fireInk(on, f.onFocusAccent, f.accent, anim)), maxLines = 1)
-                    androidx.compose.foundation.text.BasicText(g.displayName(), Modifier.padding(vertical = 2.dp), style = fireTitle(20.sp, fireInk(on, f.onFocus, f.text, anim)), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    androidx.compose.foundation.text.BasicText(g.displayName(), Modifier.padding(vertical = 2.dp), style = fireTitle(if (picture == null) 22.sp else 20.sp, fireInk(on, f.onFocus, f.text, anim)), maxLines = if (picture == null) 2 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     androidx.compose.foundation.text.BasicText(playedLine(ctx, g), style = fireText(FireType.SMALL, fireInk(on, f.onFocusSub, f.sub, anim)), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
@@ -887,7 +887,7 @@ private fun GameList(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         if (compact) {
-                            Cover(g, Modifier.height(40.dp), letterSize = 12)
+                            Cover(g, Modifier.height(40.dp), letterSize = 12, radius = 6.dp)
                             Spacer(Modifier.width(4.dp))
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -924,7 +924,7 @@ private fun GameList(
                 val r = LocalCoverRatio.current
                 val coverW = minOf(room * r, 240.dp)
                 Column(Modifier.width(coverW), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Cover(g, Modifier.width(coverW), letterSize = 30)
+                    Cover(g, Modifier.width(coverW), letterSize = 30, radius = 18.dp)
                     val last = g.lastPlayedAt
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         FireEmberDot(last != null, f)
