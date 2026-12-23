@@ -700,6 +700,15 @@ private fun SettingsPanel(
     val wide = width >= 700.dp
     val picture: (@Composable ColumnScope.() -> Unit)? = if (nav.tab == 0) { { GamePicture(req) } } else { null }
     val noOptions = nav.tab == 2 && (req.coreOptions + req.advancedCoreOptions).isEmpty()
+    val emptyState: (@Composable ColumnScope.() -> Unit)? =
+        if (noOptions) {
+            {
+                androidx.compose.foundation.text.BasicText("No options", style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.CARD_TITLE, f.text), maxLines = 1)
+                SubLabel("The $core core has no settings to change.", size = 14, maxLines = 3)
+            }
+        } else {
+            null
+        }
     FireCauldronMenuPage(
         titles[nav.tab],
         req.game.displayName() + " · Paused",
@@ -715,7 +724,7 @@ private fun SettingsPanel(
         tabs = titles.map { com.swordfish.lemuroid.app.flint.ui.firelight.FireTab(it) },
         active = nav.tab,
         tabModifier = { i ->
-            Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {
+            Modifier.clickable(interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(), indication = null) {
                 if (i != nav.tab) {
                     com.swordfish.lemuroid.app.flint.Sounds.tab()
                     nav.tab = i
@@ -725,15 +734,7 @@ private fun SettingsPanel(
         onKey = { nav.turn(it) },
         // as on the canvas: 380 of its 1280 units
         aboutWidth = (width * (380f / 1280f)).coerceAtLeast(260.dp),
-        empty =
-            if (noOptions) {
-                {
-                    androidx.compose.foundation.text.BasicText("No options", style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.CARD_TITLE, f.text), maxLines = 1)
-                    SubLabel("The $core core has no settings to change.", size = 14, maxLines = 3)
-                }
-            } else {
-                null
-            },
+        empty = emptyState,
     ) {
         val first = rememberAutoFocus(nav.tab)
         CompositionLocalProvider(LocalAbout provides sink) {

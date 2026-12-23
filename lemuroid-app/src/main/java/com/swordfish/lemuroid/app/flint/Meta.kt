@@ -291,13 +291,16 @@ object Meta {
     @Volatile private var bookOf: PictureBook? = null
 
     /** The library of pictures (Pictures.kt): which pictures each game uses, kept safe. */
-    fun book(ctx: Context): PictureBook =
-        bookOf ?: synchronized(this) {
-            bookOf ?: PictureBook(File(ctx.filesDir, "cauldron_art.json"), artDir(ctx), coversDir(ctx)).also {
-                PictureLog.dir = ctx.filesDir
+    fun book(ctx: Context): PictureBook {
+        val dir = ctx.filesDir
+        bookOf?.takeIf { it.artDir.parentFile == dir }?.let { return it }
+        return synchronized(this) {
+            bookOf?.takeIf { it.artDir.parentFile == dir } ?: PictureBook(File(dir, "cauldron_art.json"), artDir(ctx), coversDir(ctx)).also {
+                PictureLog.dir = dir
                 bookOf = it
             }
         }
+    }
 
     fun artDir(ctx: Context) = File(ctx.filesDir, "cauldron_art").apply { mkdirs() }
 

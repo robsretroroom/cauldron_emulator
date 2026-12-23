@@ -707,19 +707,23 @@ private fun PickList(
     val marks = d.index >= 0
     LazyColumn(Modifier.heightIn(max = dlgMax(400.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         itemsIndexed(d.options) { i, o ->
+            val tags = d.tags?.getOrNull(i).orEmpty()
+            val tagRow: (@Composable () -> Unit)? =
+                if (tags.isEmpty()) {
+                    null
+                } else {
+                    {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            tags.forEach { t -> Pill(t, color = if (t == "Fastest") LocalPal.current.accent else null) }
+                        }
+                    }
+                }
             SettingRow(
                 o,
                 d.subs?.getOrNull(i),
                 focusRequester = if (i == d.index.coerceAtLeast(0)) first else null,
                 ember = if (marks) i == d.index else null,
-                trailing =
-                    d.tags?.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let { tags ->
-                        {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                tags.forEach { t -> Pill(t, color = if (t == "Fastest") LocalPal.current.accent else null) }
-                            }
-                        }
-                    },
+                trailing = tagRow,
             ) {
                 close()
                 d.onPick(i)
