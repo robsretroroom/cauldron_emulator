@@ -50,6 +50,8 @@ object HearthTheme {
         if (!loaded) {
             loaded = true
             row = FlintPrefs.p(ctx).getString(SAVED, null)?.let { HearthRow.parse(it) }
+            // until Hearth answers again, the volume it sent last
+            row?.let { Sounds.hearthVolume = it.soundVolume ?: -1 }
         }
         return if (version >= 0) row else null
     }
@@ -65,6 +67,9 @@ object HearthTheme {
             // a later question (for example after a change to dark mode) has the newer answer
             if (turn != asked) return@launch
             answer = if (new == null) Answer.MISSING else Answer.FOUND
+            // the sound volume follows Hearth's whenever Hearth answers, also without Match Hearth
+            if (new != null) Sounds.hearthVolume = new.soundVolume ?: -1 else Sounds.hearthVolume = null
+            Sounds.reload(app)
             if (new != null && new.text() != row?.text()) {
                 row = new
                 version++

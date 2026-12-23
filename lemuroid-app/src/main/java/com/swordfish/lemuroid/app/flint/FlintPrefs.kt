@@ -229,13 +229,13 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("flint_ui_sounds", v).apply()
 
-    /** 0 Ember wood, 1 Hearth glow, 2 Chime: the same three packs as Hearth. */
-    fun soundStyle(ctx: Context) = p(ctx).getInt("flint_sound_style", 0).coerceIn(0, 2)
+    /** How loud the menu sounds are, 0 to 100 in steps of 5, 60 at first. Used while Hearth is not installed. */
+    fun soundVolume(ctx: Context) = p(ctx).getInt("flint_sound_volume", 60).coerceIn(0, 100)
 
-    fun setSoundStyle(
+    fun setSoundVolume(
         ctx: Context,
         v: Int,
-    ) = p(ctx).edit().putInt("flint_sound_style", v).apply()
+    ) = p(ctx).edit().putInt("flint_sound_volume", v.coerceIn(0, 100)).apply()
 
     /** The Documents/Hearth folder Cauldron may read, for favorites, hidden games and artwork keys. */
     fun hearthFolder(ctx: Context) = p(ctx).getString("flint_hearth_folder", null)

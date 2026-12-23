@@ -76,11 +76,12 @@ fun LaunchSplash(onDone: () -> Unit) {
     val p = LocalPal.current
     val t = rememberSeconds()
     LaunchedEffect(Unit) {
-        delay(600)
-        Sounds.crackle()
-        delay(550)
+        // Cauldron's short splash sound, two bubbles, as the animation starts
+        Sounds.opening()
+        delay(1150)
         onDone()
     }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Sounds.stopSplash() } }
     val flame = lerp(0.32f, 1f, ease(seg(t, 0f, 0.35f)))
     val fade = 1f - seg(t, 0.9f, 1.15f)
     Box(Modifier.fillMaxSize().background(p.bg).alpha(fade).pointerInput(Unit) { detectTapGestures { onDone() } }, contentAlignment = Alignment.Center) {
@@ -107,22 +108,9 @@ fun SetupAnimation(onDone: () -> Unit) {
         clock.animateTo(SETUP_S, tween((SETUP_S * 1000).toInt(), easing = LinearEasing))
         onDone()
     }
-    LaunchedEffect(Unit) {
-        // Hearth's cues from the chosen sound pack: a crackle for each bubble that pops, the ignite for the flare
-        var at = 0f
-        suspend fun cue(
-            s: Float,
-            action: () -> Unit,
-        ) {
-            delay(((s - at) * 1000).toLong().coerceAtLeast(0))
-            at = s
-            action()
-        }
-        cue(1.25f) { Sounds.crackle() }
-        cue(1.55f) { Sounds.crackle() }
-        cue(1.6f) { Sounds.ignite() }
-        cue(1.85f) { Sounds.crackle() }
-    }
+    // Cauldron's splash sound, its bubbles and flare timed to the picture; skipping the splash stops it
+    LaunchedEffect(Unit) { Sounds.setupSplash() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Sounds.stopSplash() } }
     val t = clock.value
     val glide = ease(seg(t, 0f, 0.6f))
     val starts = listOf(0.75f, 1.05f, 1.35f, 3.0f, 3.8f)
@@ -194,6 +182,8 @@ fun StartingScreen(
             loopBubbles(h)
         }
     val ready = h >= 2.0f
+    // Cauldron answers Hearth's launch with its bubbles as its pot lands; started from Cauldron, the launch already sounded
+    LaunchedEffect(Unit) { if (fromHearth) Sounds.answer() }
     Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             CauldronMark(

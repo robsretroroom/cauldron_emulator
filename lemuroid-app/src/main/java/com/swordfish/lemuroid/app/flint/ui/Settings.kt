@@ -116,12 +116,11 @@ private fun SettingsHome(st: FlintState) {
     val first = rememberAutoFocus()
     PadEffect(enabled = st.dialog == null) { if (it == com.swordfish.lemuroid.app.flint.Pad.Y) st.open(Screen.Settings(SettingsPage.SEARCH)) }
     val hearth = FlintPrefs.hearthFolder(ctx) != null
-    val soundNames = listOf("Ember wood", "Hearth glow", "Chime")
     val tiles =
         listOf(
             Tile(FlintIcons.folder, "Library", "Games folder, covers, hidden games", SettingsPage.LIBRARY),
             Tile(FlintIcons.hearth, "Hearth", if (hearth) "Folder connected" else "Theme, buttons, favorites, folders", SettingsPage.HEARTH),
-            Tile(FlintIcons.theme, "Look and sound", (if (FlintPrefs.followHearth(ctx)) "Matches Hearth · " else "") + soundNames[FlintPrefs.soundStyle(ctx)], SettingsPage.LOOK),
+            Tile(FlintIcons.theme, "Look and sound", (if (FlintPrefs.followHearth(ctx)) "Matches Hearth · " else "") + (if (FlintPrefs.uiSounds(ctx)) "Sounds " + com.swordfish.lemuroid.app.flint.Sounds.volumeNow(ctx) + " %" else "Sounds off"), SettingsPage.LOOK),
             Tile(FlintIcons.chip, "Playing", "Cores, shaders, saves, speed", SettingsPage.PLAYING),
             Tile(FlintIcons.pad, "Controls", "Buttons, controllers, on-screen controls", SettingsPage.CONTROLS),
             Tile(FlintIcons.flint, "System", "Backup, updates, about", SettingsPage.SYSTEM, if (st.update != null) "Update" else null),
@@ -468,17 +467,29 @@ private fun LookPage(st: FlintState) {
             FlintPrefs.setAnimations(ctx, it == 0)
             changed()
         }
-        ToggleRow("Interface sounds", "Soft ticks when you move, select or go back", FlintPrefs.uiSounds(ctx)) {
+        ToggleRow("Interface sounds", "Small ticks and pops when you move, select or go back", FlintPrefs.uiSounds(ctx)) {
             FlintPrefs.setUiSounds(ctx, it)
             com.swordfish.lemuroid.app.flint.Sounds.reload(ctx)
             changed()
         }
-        val packs = listOf("Ember wood", "Hearth glow", "Chime")
-        SegRow("Sound pack", null, packs, FlintPrefs.soundStyle(ctx), FlintIcons.soundStyle) {
-            FlintPrefs.setSoundStyle(ctx, it)
-            com.swordfish.lemuroid.app.flint.Sounds.reload(ctx)
-            com.swordfish.lemuroid.app.flint.Sounds.select()
-            changed()
+        val snd = com.swordfish.lemuroid.app.flint.Sounds
+        if (snd.hearthSetsVolume()) {
+            // Hearth's "Sound volume" counts while Hearth is installed, as its look does
+            SetByHearthRow("Sound volume", snd.volumeNow(ctx).toString() + " %", FlintIcons.sound)
+        } else {
+            val now = FlintPrefs.soundVolume(ctx)
+            SettingRow("Sound volume", "How loud the menu sounds are next to the games", "$now %", icon = FlintIcons.sound) {
+                st.dialog =
+                    Dlg.Slider(
+                        "Sound volume", 0, 100, now, " %", step = 5,
+                        onMove = { snd.tryVolume(it) },
+                        onCancel = { snd.reload(ctx) },
+                    ) { v ->
+                        FlintPrefs.setSoundVolume(ctx, v)
+                        snd.reload(ctx)
+                        changed()
+                    }
+            }
         }
     }
 }
@@ -883,7 +894,7 @@ private val entries =
         Entry("Pictures for Showcase", "Look and sound", SettingsPage.LOOK),
         Entry("Animations", "Look and sound", SettingsPage.LOOK),
         Entry("Interface sounds", "Look and sound", SettingsPage.LOOK),
-        Entry("Sound pack", "Look and sound", SettingsPage.LOOK),
+        Entry("Sound volume", "Look and sound", SettingsPage.LOOK),
         Entry("Cores and BIOS", "Playing", SettingsPage.PLAYING),
         Entry("Default shader", "Playing", SettingsPage.PLAYING),
         Entry("Auto save", "Playing", SettingsPage.PLAYING),

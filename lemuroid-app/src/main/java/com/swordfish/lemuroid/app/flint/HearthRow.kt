@@ -15,6 +15,9 @@ class HearthRow private constructor(private val values: Map<String, String>) {
             else -> null
         }
 
+    /** How loud the menu sounds are, 0 to 100, as Hearth's "Sound volume" sets it; null from a Hearth without the column. */
+    val soundVolume: Int? = values["soundVolume"]?.toIntOrNull()?.coerceIn(0, 100)
+
     /** A color of [COLORS] as 0xAARRGGBB. */
     fun color(name: String): Int = argb(values[name])!!
 
@@ -23,7 +26,7 @@ class HearthRow private constructor(private val values: Map<String, String>) {
 
     companion object {
         val COLORS = listOf("bg", "surface", "surface2", "text", "sub", "line", "accent", "onAccent", "btn")
-        private val KNOWN = listOf("format", "mode", "isDark", "accentName", "confirm") + COLORS
+        private val KNOWN = listOf("format", "mode", "isDark", "accentName", "confirm", "soundVolume") + COLORS
         private val HEX = Regex("#[0-9A-Fa-f]{8}")
 
         private fun argb(s: String?): Int? = s?.takeIf { HEX.matches(it) }?.drop(1)?.toLong(16)?.toInt()

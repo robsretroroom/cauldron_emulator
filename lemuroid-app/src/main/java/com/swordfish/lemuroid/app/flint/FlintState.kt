@@ -32,8 +32,6 @@ sealed class Screen {
 
     data object Setup : Screen()
 
-    data class GameSettings(val game: Game) : Screen()
-
     /** Showcase's page of one game: hero, logo, Continue, details. */
     data class GamePage(val gameId: Int) : Screen()
 }
@@ -60,7 +58,20 @@ sealed class Dlg {
     data class Info(val title: String, val body: String) : Dlg()
 
     /** A number on a bar, as Hearth's slider: left and right with the controller, a tap or a drag with a finger. */
-    data class Slider(val title: String, val min: Int, val max: Int, val value: Int, val unit: String, val onSave: (Int) -> Unit) : Dlg()
+    data class Slider(
+        val title: String,
+        val min: Int,
+        val max: Int,
+        val value: Int,
+        val unit: String,
+        /** How far one press of left or right goes. */
+        val step: Int = 1,
+        /** While it moves, before Save (the sound volume is heard at once). */
+        val onMove: ((Int) -> Unit)? = null,
+        /** Closed without Save: what [onMove] changed goes back. */
+        val onCancel: (() -> Unit)? = null,
+        val onSave: (Int) -> Unit,
+    ) : Dlg()
 
     data object StartMenu : Dlg()
 
@@ -201,6 +212,11 @@ class FlintState(
             return true
         }
         if (backHandler?.invoke() == true) return true
+        // in the library, B stops what Cauldron is busy with ("Stop (B)" in the header)
+        if (stack.size == 1 && (scraping() || keyJob?.isActive == true)) {
+            stopScrape()
+            return true
+        }
         if (stack.size > 1) {
             stack.removeAt(stack.size - 1)
             return true
@@ -212,10 +228,12 @@ class FlintState(
 
     fun say(text: String) {
         toast = text
+        // Cauldron's own message, also when something didn't work
+        Sounds.notify()
         toastJob?.cancel()
         toastJob =
             scope.launch {
-                delay(2600)
+                delay(3000)
                 toast = null
             }
     }

@@ -63,6 +63,8 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Cauldron's answer to Hearth's launch plays as the handover animation starts
+        com.swordfish.lemuroid.app.flint.Sounds.init(applicationContext)
 
         // Cauldron: Hearth starts a game with action app.hearth.cauldron.PLAY and the file's path in "path".
         // The screen opens on Hearth's own Starting picture and hands over to Cauldron's.

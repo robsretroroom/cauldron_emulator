@@ -193,6 +193,30 @@ class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) 
             if (e.action == KeyEvent.ACTION_UP) onBack()
             return true
         }
+        if (code in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT) return walk(e, superDispatch)
         return null
+    }
+
+    private var atEdge = false
+
+    /**
+     * The arrows, as ever. When a press led nowhere, neither to another item nor to anything that answered with a sound,
+     * it sounds like the end of the list: once, also while it is held.
+     */
+    private fun walk(
+        e: KeyEvent,
+        superDispatch: (KeyEvent) -> Boolean,
+    ): Boolean {
+        if (e.action != KeyEvent.ACTION_DOWN) {
+            atEdge = false
+            return superDispatch(e)
+        }
+        val answered = Sounds.count
+        val at = com.swordfish.lemuroid.app.flint.ui.LastFocus.focused
+        val used = superDispatch(e)
+        val nowhere = Sounds.count == answered && com.swordfish.lemuroid.app.flint.ui.LastFocus.focused === at && !Sounds.typing
+        if (nowhere && !atEdge) Sounds.edge()
+        atEdge = nowhere
+        return used
     }
 }

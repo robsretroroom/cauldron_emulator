@@ -31,6 +31,8 @@ class GameInteractor(
         if (!ensureNotificationsPermissionAvailable()) {
             return
         }
+        // started from Cauldron's own library: Cauldron plays the launch (never when Hearth started the game)
+        com.swordfish.lemuroid.app.flint.Sounds.launch()
         gameLauncher.launchGameAsync(activity.activity(), game, true, useLeanback)
     }
 
@@ -41,6 +43,7 @@ class GameInteractor(
         if (!ensureNotificationsPermissionAvailable()) {
             return
         }
+        com.swordfish.lemuroid.app.flint.Sounds.launch()
         gameLauncher.launchGameAsync(activity.activity(), game, false, useLeanback)
     }
 
@@ -48,6 +51,8 @@ class GameInteractor(
         game: Game,
         isFavorite: Boolean,
     ) {
+        // a new favourite has its own sound; taking it away sounds like removing something
+        com.swordfish.lemuroid.app.flint.Sounds.favorite(isFavorite)
         GlobalScope.launch {
             retrogradeDb.gameDao().update(game.copy(isFavorite = isFavorite))
         }
