@@ -68,6 +68,7 @@ import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.delay
 import java.io.File
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.combinedClickable
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireBackdrop
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireFact
@@ -150,17 +151,17 @@ fun ShowcaseBackground(game: Game?) {
 
 @Composable
 private fun LastPlayedChip(modifier: Modifier = Modifier) {
-    val p = LocalPal.current
-    Box(modifier.clip(RoundedCornerShape(50)).background(p.accent).padding(horizontal = 10.dp, vertical = 3.dp)) {
-        Label("Last played", size = 12, color = p.onAccent, weight = FontWeight.SemiBold)
+    val f = LocalFire.current
+    Box(modifier.clip(RoundedCornerShape(50)).background(f.accent).padding(horizontal = 10.dp, vertical = 3.dp)) {
+        Label("Last played", size = 12, color = f.onAccent, weight = FontWeight.SemiBold)
     }
 }
 
+/** A favourite's star in its own gold, on a dark round so it reads on any cover. */
 @Composable
 private fun FavStar(modifier: Modifier = Modifier) {
-    val p = LocalPal.current
     Box(modifier.size(28.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0x99000000)), contentAlignment = Alignment.Center) {
-        androidx.compose.material3.Icon(FlintIcons.favorite, contentDescription = "Favorite", tint = p.accent, modifier = Modifier.size(16.dp))
+        androidx.compose.material3.Icon(FlintIcons.favorite, contentDescription = "Favorite", tint = FavoriteGold, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -194,12 +195,22 @@ fun ShowcaseRow(
             g.lastPlayedAt?.let { playedLine(ctx, g) },
         ).joinToString("  ·  ")
 
+    val f = LocalFire.current
+    val anim = LocalFireAnimate.current
+    val input = androidx.compose.ui.platform.LocalInputModeManager.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val boxH = maxHeight
         val rowH = (boxH * 0.5f).coerceIn(120.dp, 210.dp)
         Column(Modifier.fillMaxSize().padding(vertical = 6.dp), verticalArrangement = Arrangement.Bottom) {
             Column(Modifier.padding(horizontal = sidePad())) {
-                Label(g.displayName(), size = 28, weight = FontWeight.SemiBold, maxLines = 1)
+                // the name in words: the cover right below already carries the logo
+                androidx.compose.foundation.text.BasicText(
+                    g.displayName(),
+                    Modifier.padding(bottom = 6.dp),
+                    style = fireTitle(36.sp, f.text).copy(lineHeight = 36.sp),
+                    maxLines = if (boxH > 290.dp) 2 else 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
                 SubLabel(info, Modifier.padding(bottom = 4.dp), 14, 1)
                 val summary = details?.summary
                 if (!summary.isNullOrBlank() && boxH > 330.dp) {
@@ -235,21 +246,27 @@ fun ShowcaseRow(
                     .focusable(),
             ) {
                 LazyRow(
-                    Modifier.fillMaxWidth().height(rowH + 8.dp),
+                    Modifier.fillMaxWidth().height(rowH + 2 * FireSpec.EDGE),
                     state = rowState,
-                    contentPadding = PaddingValues(horizontal = sidePad(), vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     itemsIndexed(games, key = { _, x -> x.id }) { i, x ->
                         val on = i == at
-                        val shape = RoundedCornerShape(12.dp)
-                        val ring = if (on && rowFocused) Modifier.border(3.dp, p.accent, shape) else Modifier
-                        val tap = Modifier.clickable { if (on) st.openGame(x) else onAt(i) }.then(if (i == 0) Modifier.tourTarget("game") else Modifier)
+                        val shape = RoundedCornerShape(14.dp)
+                        val ring = Modifier.fireFocus(on && rowFocused, FireFocusKind.Grow, 14.dp, f, anim)
+                        // a finger selects and opens a game in one tap
+                        val tap =
+                            Modifier.clickable {
+                                val touch = input.inputMode == androidx.compose.ui.input.InputMode.Touch
+                                if (!on) onAt(i)
+                                if (on || touch) st.openGame(x)
+                            }.then(if (i == 0) Modifier.tourTarget("game") else Modifier)
                         if (x.id == lastId && i == 0) {
                             // the wide capsule of the game played last; without one the cover sits on its own blurred copy
                             val a = Meta.art(ctx, x)
                             val wide = fileOf(a.wide) ?: fileOf(a.hero)
-                            Box(Modifier.height(rowH).aspectRatio(WIDE).lift(4.dp, shape).clip(shape).background(p.surface2).then(ring).then(tap)) {
+                            Box(Modifier.height(rowH).aspectRatio(WIDE).then(ring).clip(shape).background(f.solid).then(tap)) {
                                 if (wide != null) {
                                     AsyncImage(wide, x.displayName(), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 } else {
@@ -264,8 +281,8 @@ fun ShowcaseRow(
                                 if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(10.dp))
                             }
                         } else {
-                            Box(Modifier.height(rowH).then(ring.clip(shape)).then(tap)) {
-                                Cover(x, Modifier.fillMaxHeight())
+                            Box(Modifier.height(rowH).then(ring).clip(shape).then(tap)) {
+                                Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current)) { CoverArt(x, 34) }
                                 if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
                             }
                         }
@@ -277,7 +294,11 @@ fun ShowcaseRow(
     }
 }
 
-/** Showcase in portrait: a carousel of covers only. The focused one is large in the middle, the next ones peek out dimmed. */
+/**
+ * Showcase held upright: a carousel of covers and the game's page in one. The selected cover is large in the middle, the
+ * next ones peek out dimmed, and below it stands all there is about the game (FireGameWords). So A, or a tap on the cover in
+ * the middle, starts it; held, it opens the game's menu. A tap on a cover at the side only brings it to the middle.
+ */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ShowcasePortrait(
@@ -289,21 +310,44 @@ fun ShowcasePortrait(
     fr: FocusRequester,
 ) {
     val ctx = LocalContext.current
-    val p = LocalPal.current
+    val f = LocalFire.current
     val g = games[at]
     st.detailsVersion
     LaunchedEffect(g.id) { Meta.ensureArt(ctx, st.scope, g) }
     val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = at) { games.size }
-    LaunchedEffect(pager.currentPage) { if (pager.currentPage != at) onAt(pager.currentPage) }
-    LaunchedEffect(at) { if (pager.currentPage != at) runCatching { pager.animateScrollToPage(at) } }
+    // On its way to another game the row passes the ones between. They must not count as selected: that stopped the row
+    // halfway, on the wrong game. Only a finger's swipe selects what comes to the middle (Hearth's fix).
+    var jumping by remember { mutableStateOf(false) }
+    LaunchedEffect(pager.currentPage, jumping) { if (!jumping && pager.currentPage != at) onAt(pager.currentPage) }
+    LaunchedEffect(at) {
+        if (pager.currentPage != at) {
+            jumping = true
+            try {
+                if (kotlin.math.abs(pager.currentPage - at) > 2) pager.scrollToPage(at) else pager.animateScrollToPage(at)
+            } finally {
+                jumping = false
+            }
+        }
+    }
     val ratio = LocalCoverRatio.current
+    val details = Meta.details(ctx, g)
+    val facts = listOfNotNull(details?.released, details?.genre, details?.developer).filter { it.isNotBlank() }.joinToString("  ·  ")
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val boxW = maxWidth
-        val coverH = (maxHeight * 0.40f).coerceIn(190.dp, 340.dp)
+        // the cover takes the room there is, the words below it always the same: so the cover keeps its size from game to game
+        val tall = maxHeight >= 560.dp
+        val coverH =
+            if (tall) {
+                minOf(maxHeight - FireLogoSpec.WORDS - 126.dp, boxW * FireLogoSpec.SHOWCASE_COVER / ratio)
+            } else {
+                (maxHeight * 0.40f).coerceIn(190.dp, 340.dp)
+            }
         val coverW = coverH * ratio
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                Modifier.fillMaxWidth().focusRequester(fr).onPreviewKeyEvent { e ->
+        Column((if (tall) Modifier.fillMaxSize() else Modifier.fillMaxSize().verticalScroll(rememberScrollState())).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (tall) Spacer(Modifier.weight(1f))
+            FocusBox(
+                { st.play(g) },
+                Modifier.fillMaxWidth().onPreviewKeyEvent { e ->
                     val left = e.key == Key.DirectionLeft
                     val right = e.key == Key.DirectionRight
                     if (!left && !right) return@onPreviewKeyEvent false
@@ -312,8 +356,11 @@ fun ShowcasePortrait(
                         if (left && at > 0) onAt(at - 1)
                     }
                     true
-                }.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { st.openGame(g) }
-                    .focusable(),
+                },
+                RoundedCornerShape(0.dp),
+                focusRequester = fr,
+                onLongClick = { st.dialog = Dlg.Options(g) },
+                plain = true,
             ) {
                 androidx.compose.foundation.pager.HorizontalPager(
                     pager,
@@ -327,34 +374,40 @@ fun ShowcasePortrait(
                     val x = games[page]
                     val off = kotlin.math.abs((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
                     Box(
-                        Modifier.graphicsLayer {
+                        (if (page == 0) Modifier.tourTarget("game") else Modifier).graphicsLayer {
                             val sc = 1f - 0.14f * off
                             scaleX = sc
                             scaleY = sc
                             alpha = 1f - 0.45f * off
-                        }.clickable { if (page == at) st.openGame(x) else onAt(page) },
+                        }.combinedClickable(onLongClick = { if (page == at) st.dialog = Dlg.Options(x) else onAt(page) }) {
+                            if (page != at) {
+                                onAt(page)
+                            } else if (pager.currentPage == page && !pager.isScrollInProgress) {
+                                st.play(x)
+                            }
+                        },
                     ) {
-                        Cover(x, Modifier.height(coverH).then(if (page == 0) Modifier.tourTarget("game") else Modifier))
+                        Box(Modifier.height(coverH).aspectRatio(ratio).clip(RoundedCornerShape(FireSpec.TILE_RADIUS))) { CoverArt(x, 34) }
                         if (x.id == lastId) LastPlayedChip(Modifier.align(Alignment.TopStart).padding(8.dp))
-                        if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
                     }
                 }
             }
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                val from = (at - 3).coerceAtLeast(0)
-                val to = (at + 3).coerceAtMost(games.lastIndex)
-                for (i in from..to) Box(Modifier.size(if (i == at) 8.dp else 6.dp).clip(CircleShape).background(if (i == at) p.accent else p.sub.copy(alpha = 0.5f)))
-            }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Label(g.displayName(), size = 22, weight = FontWeight.SemiBold, maxLines = 2)
-                SubLabel((at + 1).toString() + " / " + games.size + "  ·  " + playedLine(ctx, g), Modifier.padding(top = 2.dp), 13, 1)
-                val summary = Meta.details(ctx, g)?.summary
-                if (!summary.isNullOrBlank()) Label(summary, Modifier.padding(top = 10.dp), 15, p.text.copy(alpha = 0.88f), maxLines = 3)
-                Row(Modifier.padding(top = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HButton({ st.openGame(g) }, Modifier.weight(1f), icon = FlintIcons.play, label = if (FlintPrefs.gamePageFirst(ctx)) "Open" else "Play", kind = BtnKind.Primary, size = 50.dp)
-                    HButton({ st.games.onFavoriteToggle(g, !g.isFavorite) }, icon = if (g.isFavorite) FlintIcons.favorite else FlintIcons.favoriteOff, size = 50.dp)
-                    HButton({ st.dialog = Dlg.Options(g) }, icon = FlintIcons.more, size = 50.dp)
-                }
+            if (tall) Spacer(Modifier.weight(1f))
+            FireGameWords(
+                g.displayName(),
+                at,
+                games.size,
+                if (g.lastPlayedAt != null) playedLine(ctx, g) else "Not played yet",
+                facts,
+                details?.summary,
+                f,
+                Modifier.padding(horizontal = 28.dp),
+                lit = g.lastPlayedAt != null,
+            )
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                HButton({ st.play(g) }, Modifier.weight(1f), icon = FlintIcons.play, label = "Play", kind = BtnKind.Primary, size = 50.dp)
+                HButton({ st.games.onFavoriteToggle(g, !g.isFavorite) }, icon = if (g.isFavorite) FlintIcons.favorite else FlintIcons.favoriteOff, size = 50.dp)
+                HButton({ st.dialog = Dlg.Options(g) }, icon = FlintIcons.more, size = 50.dp)
             }
         }
     }
