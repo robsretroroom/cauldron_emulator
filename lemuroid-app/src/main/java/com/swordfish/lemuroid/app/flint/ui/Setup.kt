@@ -201,7 +201,8 @@ private fun Welcome(next: () -> Unit) {
                 layoutVersion++
             }
         }
-        if (hearth) SettingRow("Hearth is on this device", "Cauldron can use the same folders, look and covers", trailing = { Pill("Found", true) }) {}
+        // icons in every row or in none
+        if (hearth) SettingRow("Hearth is on this device", "Cauldron can use the same folders, look and covers", icon = FlintIcons.hearth, trailing = { Pill("Found", true) }) {}
     }
     SubLabel("About two minutes. Nothing is downloaded until you start a game. Android asks once to allow notifications: a running game shows one.", Modifier.padding(top = 10.dp), 13, 3)
     Buttons {
