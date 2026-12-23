@@ -15,11 +15,12 @@ import com.swordfish.lemuroid.app.flint.FlintPrefs
 import com.swordfish.lemuroid.app.flint.FlintState
 import com.swordfish.lemuroid.app.flint.Meta
 import com.swordfish.lemuroid.app.flint.Screen
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 
 @Composable
 fun FlintApp(st: FlintState) {
-    FlintTheme {
+    FlintTheme { ProvideFire {
         val p = LocalPal.current
         val scanning by remember { PendingOperationsMonitor(st.context).isDirectoryScanInProgress() }.collectAsState(initial = false)
         // after a scan, new games get their artwork by themselves
@@ -44,7 +45,9 @@ fun FlintApp(st: FlintState) {
             owner.lifecycle.addObserver(obs)
             onDispose { owner.lifecycle.removeObserver(obs) }
         }
-        Box(Modifier.fillMaxSize().background(p.bg).displayCutoutPadding()) {
+        // the background reaches every edge; only what is on it keeps clear of the camera
+        Box(Modifier.fillMaxSize().background(p.bg)) {
+         Box(Modifier.fillMaxSize().displayCutoutPadding()) {
           HearthScale {
             // a turned phone lays the screen out again: forget where the tour's parts were before (they are set again while drawing)
             val compactNow = LocalCompact.current
@@ -79,6 +82,7 @@ fun FlintApp(st: FlintState) {
                 if (st.splash && !st.setupAnimation) LaunchSplash { st.splash = false }
             }
           }
+         }
         }
-    }
+    } }
 }

@@ -90,7 +90,8 @@ fun FlintGameMenu(
     onClose: () -> Unit,
     onDeleteSlot: (Int) -> Unit = {},
 ) {
-    FlintTheme {
+    // over a running game items sit on solid panels, never on glass
+    FlintTheme { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire(surface = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.FireSurface.Solid) {
         val ctx = LocalContext.current
         PadEffect {
             when (it) {
@@ -112,7 +113,7 @@ fun FlintGameMenu(
           }
         }
         ctx.hashCode()
-    }
+    } }
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)

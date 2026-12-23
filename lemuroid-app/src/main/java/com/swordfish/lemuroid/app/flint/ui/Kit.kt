@@ -90,6 +90,18 @@ import com.swordfish.lemuroid.app.flint.InputBus
 import com.swordfish.lemuroid.app.flint.LongPress
 import com.swordfish.lemuroid.app.flint.Pad
 import kotlinx.coroutines.delay
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireHintKey
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireStatus
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSwitch
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireGlass
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSolid
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.FireSurface
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalItemFocused
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalItemSurface
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.fireItem
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.inside
 import java.util.Date
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.focus.focusProperties
@@ -398,30 +410,29 @@ fun FocusBox(
     onLongClick: (() -> Unit)? = null,
     elevate: Boolean = true,
     focusRequester: FocusRequester? = null,
+    /** Firelight's focus: Grow for tiles, cards and covers, Dense (the default) for rows, keys, tabs and buttons. */
+    kind: FireFocusKind = FireFocusKind.Dense,
+    /** The corner of the focus ring; a pill ([RoundedCornerShape] 50) needs none. */
+    radius: Dp? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val p = LocalPal.current
     var focused by remember { mutableStateOf(false) }
     val focused0 = remember { booleanArrayOf(false) }
     val own = focusRequester ?: remember { FocusRequester() }
-    // Cauldron: no growing on focus, so the ring never leaves the item and no list can cut it off
-    val scale = 1f
-    val keepFill = background == p.accent || background == Danger
-    val rest = background ?: Color.Transparent
-    val raised = elevate && background != null && background != Color.Transparent
-    val elev by animateDpAsState(if (!elevate) 0.dp else if (raised) 2.dp else 0.dp, tween(120), label = "focusLift")
+    // Firelight draws the item: glass (solid over a game) or nothing at rest, the accent for a main button, cream while focused
+    val accentFill = background != null && background == p.accent
+    val surface =
+        when {
+            background == null || background == Color.Transparent -> FireSurface.None
+            else -> LocalItemSurface.current
+        }
+    val corner = radius ?: if (shape == RoundedCornerShape(50) || shape == CircleShape) 999.dp else 12.dp
     val longClick by rememberUpdatedState(onLongClick)
     SideEffect { if (focused) LongPress.current = longClick }
     Box(
         modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .lift(elev, shape)
-            .clip(shape)
-            .background(if (focused && !keepFill) p.surface2 else rest, shape)
-            .then(if (focused) Modifier.border(2.dp, if (keepFill) p.text else p.accent, shape) else Modifier)
+            .fireItem(focused, kind, corner, surface, rest = if (accentFill) p.accent else null)
             .focusRequester(own)
             .onFocusChanged {
                 focused = it.isFocused
@@ -441,8 +452,9 @@ fun FocusBox(
                 },
                 onLongClick = onLongClick,
             ),
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalPal provides p.inside(focused, accentFill), LocalItemFocused provides focused) { content() }
+    }
 }
 
 enum class BtnKind { Normal, Primary, Danger }
@@ -461,18 +473,8 @@ fun HButton(
     onFocus: (() -> Unit)? = null,
 ) {
     val p = LocalPal.current
-    val fill =
-        when (kind) {
-            BtnKind.Primary -> p.accent
-            BtnKind.Danger -> Danger
-            else -> p.btn
-        }
-    val fg =
-        when (kind) {
-            BtnKind.Primary -> p.onAccent
-            BtnKind.Danger -> Color.White
-            else -> p.text
-        }
+    // Firelight: the accent only for a main action; deleting keeps the normal look (red is only for switching off)
+    val fill = if (kind == BtnKind.Primary) p.accent else p.btn
     val iconOnly = label == null
     val sizeMod = if (iconOnly) Modifier.size(size) else Modifier.heightIn(min = size)
     FocusBox(
@@ -483,6 +485,7 @@ fun HButton(
         focusRequester = focusRequester,
         onFocus = onFocus,
     ) {
+        val fg = LocalPal.current.text
         Row(
             Modifier.align(Alignment.Center).padding(horizontal = if (iconOnly) 0.dp else 18.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -512,6 +515,7 @@ fun SettingRow(
 ) {
     val p = LocalPal.current
     FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), background = p.surface, elevate = false, focusRequester = focusRequester, onFocus = onFocus) {
+        val p = LocalPal.current
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
             // measured on this row's own width: the same row stacks in a narrow sheet but not on a wide settings page
             val stack = (wide || value != null) && maxWidth < ScaleSpec.STACK_ROW_BELOW.dp
@@ -560,13 +564,7 @@ fun SettingRow(
 
 @Composable
 fun Switch(checked: Boolean) {
-    val p = LocalPal.current
-    Box(
-        Modifier.size(width = 44.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(if (checked) p.accent else p.line),
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
-    ) {
-        Box(Modifier.padding(3.dp).size(18.dp).clip(CircleShape).background(if (checked) p.onAccent else p.sub))
-    }
+    FireSwitch(checked, LocalFire.current, onFocusFill = LocalItemFocused.current)
 }
 
 @Composable
@@ -674,10 +672,11 @@ fun Segmented(
     onChange: (Int) -> Unit,
 ) {
     val p = LocalPal.current
-    Row(modifier.lift(2.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(p.surface).horizontalScroll(rememberScrollState()).padding(3.dp)) {
+    val shape = RoundedCornerShape(50)
+    Row(modifier.clip(shape).then(if (LocalItemSurface.current == FireSurface.Solid) Modifier.fireSolid(LocalFire.current, shape) else Modifier.fireGlass(LocalFire.current, shape)).horizontalScroll(rememberScrollState()).padding(3.dp)) {
         options.forEachIndexed { i, o ->
-            FocusBox({ onChange(i) }, Modifier.heightIn(min = 38.dp), RoundedCornerShape(50), background = if (i == index) p.accent else Color.Transparent, elevate = false) {
-                Label(o, Modifier.padding(horizontal = 16.dp, vertical = 9.dp).align(Alignment.Center), 14, if (i == index) p.onAccent else p.text)
+            FocusBox({ onChange(i) }, Modifier.heightIn(min = 38.dp), shape, background = if (i == index) p.accent else Color.Transparent, elevate = false) {
+                Label(o, Modifier.padding(horizontal = 16.dp, vertical = 9.dp).align(Alignment.Center), 14)
             }
         }
     }
@@ -712,40 +711,61 @@ private fun padFor(key: String): Pad? =
         else -> null
     }
 
-/** A round hint key. A finger can press it too: it sends the same event as the controller button. */
+/**
+ * What a finger on a hint does: the same as the controller button. B goes back the way the controller's B does (through
+ * the screen's key handling), so it works on every screen and in every dialog, also where there is no back arrow.
+ */
 @Composable
-fun HintKey(key: String) {
-    val p = LocalPal.current
+private fun hintAction(key: String): (() -> Unit)? {
+    val ctx = LocalContext.current
     val back = LocalBack.current
     val pad = padFor(key)
-    val act: (() -> Unit)? =
-        when {
-            pad != null -> ({ InputBus.events.tryEmit(pad); Unit })
-            key == "B" -> back
-            else -> null
-        }
-    val shape = RoundedCornerShape(50)
-    val size = Modifier.heightIn(min = 38.dp).widthIn(min = 38.dp)
-    val glyph = @Composable { Text(key, color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = tightStyle) }
-    if (act != null) {
-        FocusBox(act, size, shape, background = p.btn) {
-            Box(Modifier.align(Alignment.Center).padding(horizontal = 8.dp)) { glyph() }
-        }
-    } else {
-        Box(size.lift(3.dp, shape).clip(shape).background(p.btn).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) { glyph() }
+    // only the library's and the pause menu's activities route Back like the controller's B; in a running game it stays the screen's own
+    val routed = ctx.findActivity().let { it is com.swordfish.lemuroid.app.mobile.feature.main.MainActivity || it is com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity }
+    return when {
+        pad != null -> ({ InputBus.events.tryEmit(pad); Unit })
+        key == "B" && back != null && !routed -> back
+        key == "B" && routed -> ({
+            val a = ctx.findActivity()
+            if (a != null) {
+                val t = android.os.SystemClock.uptimeMillis()
+                a.dispatchKeyEvent(android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK, 0))
+                a.dispatchKeyEvent(android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BACK, 0))
+            }
+            Unit
+        })
+        else -> null
     }
+}
+
+private tailrec fun Context.findActivity(): android.app.Activity? =
+    when (this) {
+        is android.app.Activity -> this
+        is android.content.ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }
+
+/** A hint key in Firelight's look. A finger can press it; the controller never stops on it (it has the button itself). */
+@Composable
+fun HintKey(key: String) {
+    FireHintKey(key, LocalFire.current, onTap = hintAction(key))
 }
 
 @Composable
 fun HintItems(hints: List<Pair<String, String>>) {
-    val p = LocalPal.current
+    val f = LocalFire.current
     hints.forEach { (k, v) ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            HintKey(k)
+        val act = hintAction(k)
+        // the key and the word beside it are one touch target
+        Row(
+            Modifier.then(if (act != null) Modifier.focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, null, onClick = act) else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FireHintKey(k, f, onTap = act)
             Text(
                 v.removePrefix("~"),
-                Modifier.padding(start = 6.dp, end = 12.dp),
-                color = p.sub,
+                Modifier.padding(start = 8.dp, end = 14.dp),
+                color = f.text,
                 fontSize = 14.sp,
                 maxLines = 1,
                 style = tightStyle,
@@ -874,13 +894,7 @@ fun StatusBar() {
             delay(30_000)
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Label(time, size = 15)
-        if (level >= 0) {
-            BatteryIcon(level, p.text)
-            Label("$level%", size = 15)
-        }
-    }
+    FireStatus(time, level.takeIf { it >= 0 }, LocalFire.current)
 }
 
 @Composable
@@ -1010,17 +1024,20 @@ fun SegRow(
         focusRequester = focusRequester,
         wide = true,
         trailing = {
-            Row(Modifier.clip(RoundedCornerShape(50)).background(p.bg).padding(3.dp)) {
+            val p = LocalPal.current
+            val f = LocalFire.current
+            val inRow = LocalItemFocused.current
+            Row(Modifier.clip(RoundedCornerShape(50)).background(if (inRow) f.onFocus.copy(alpha = 0.10f) else f.bg.copy(alpha = 0.55f)).padding(3.dp)) {
                 options.forEachIndexed { i, o ->
                     val on = i == cur
                     Box(
-                        Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(if (on) p.accent else Color.Transparent)
+                        Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(if (on) f.accent else Color.Transparent)
                             .focusProperties { canFocus = false }
                             .clickable { onChange(i) }
                             .padding(horizontal = 13.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Label(o, size = 14, color = if (on) p.onAccent else p.sub, weight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+                        Label(o, size = 14, color = if (on) f.onAccent else p.sub, weight = if (on) FontWeight.SemiBold else FontWeight.Medium)
                     }
                 }
             }
