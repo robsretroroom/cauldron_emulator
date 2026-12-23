@@ -206,12 +206,11 @@ fun SearchScreen(st: FlintState) {
                                     { st.play(g) },
                                     Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                     RoundedCornerShape(14.dp),
-                                    background = p.surface,
                                     elevate = false,
                                     onFocus = { focused = g },
                                     onLongClick = { st.dialog = Dlg.Options(g) },
                                 ) {
-                                    Label(g.displayName(), Modifier.align(Alignment.CenterStart).padding(horizontal = 12.dp), 16)
+                                    androidx.compose.foundation.text.BasicText(g.displayName(), Modifier.align(Alignment.CenterStart).padding(horizontal = 12.dp), style = fireTitle(16.sp, LocalPal.current.text, FontWeight.Medium), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -233,7 +232,6 @@ fun SearchScreen(st: FlintState) {
                                 { st.play(g) },
                                 Modifier.fillMaxWidth().heightIn(min = 52.dp),
                                 RoundedCornerShape(14.dp),
-                                background = p.surface,
                                 elevate = false,
                                 onFocus = { focused = g },
                                 onLongClick = { st.dialog = Dlg.Options(g) },
@@ -243,7 +241,8 @@ fun SearchScreen(st: FlintState) {
                                         Cover(g, Modifier.height(40.dp), letterSize = 14)
                                         Spacer(Modifier.width(12.dp))
                                     }
-                                    Label(g.displayName(), Modifier.weight(1f), 18)
+                                    // names of games in the serif
+                                    androidx.compose.foundation.text.BasicText(g.displayName(), Modifier.weight(1f), style = fireTitle(18.sp, LocalPal.current.text, FontWeight.Medium), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -255,19 +254,15 @@ fun SearchScreen(st: FlintState) {
       }
     }
 
+    // the field takes the header's place, next to the back arrow, as in Hearth: no "Search" title. On a phone used by touch
+    // it is a real text field for the phone's keyboard
+    val field = remember { FocusRequester() }
     Frame(
         "Search",
         if (compact) listOf("A" to "Play", "B" to "Back") else listOf("A" to "Type or play", "X" to "Delete", "Y" to "Space", "B" to "Back", "L1" to "Shift", "Select" to "Clear"),
-    ) {
-        if (compact) {
-            // on a phone the system keyboard is the better tool, like in Hearth
-            val field = remember { FocusRequester() }
-            LaunchedEffect(Unit) {
-                delay(150)
-                runCatching { field.requestFocus() }
-            }
-            Column(Modifier.fillMaxSize().padding(horizontal = sidePad())) {
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).fireGlass(fire, RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 12.dp)) {
+        headerCenter = {
+            if (compact) {
+                Box(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(50)).fireGlass(fire, RoundedCornerShape(50)).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) Label("Type a title", size = 17, color = p.sub)
                     BasicTextField(
                         query,
@@ -278,13 +273,24 @@ fun SearchScreen(st: FlintState) {
                         modifier = Modifier.fillMaxWidth().focusRequester(field),
                     )
                 }
-                Spacer(Modifier.height(10.dp))
+            } else {
+                SearchField(query, "Type a title")
+            }
+        },
+    ) {
+        if (compact) {
+            // on a phone the system keyboard is the better tool, like in Hearth
+            LaunchedEffect(Unit) {
+                delay(150)
+                runCatching { field.requestFocus() }
+            }
+            Column(Modifier.fillMaxSize().padding(horizontal = sidePad())) {
+                Spacer(Modifier.height(6.dp))
                 results2(Modifier.weight(1f).fillMaxWidth())
             }
         } else if (upright()) {
             // held upright with a controller: plenty of height, so the results go under the keys (beside them they'd get ~103 units)
             Column(Modifier.fillMaxSize().padding(horizontal = sidePad())) {
-                SearchField(query, "Type a title")
                 Spacer(Modifier.height(6.dp))
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     HearthKeyboard(onType = ::type, onDelete = { query = query.dropLast(1) }, onClear = { query = "" }, shift = shift, onShift = { shift = !shift }, first = first)
@@ -296,9 +302,7 @@ fun SearchScreen(st: FlintState) {
             Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 // from 800 units: 33-unit keys and the cover of the result; below: 30-unit keys, no cover, more room for the results
                 val wideSearch = LocalScreenSize.current.width >= 800.dp
-                Column(Modifier.width(if (wideSearch) 400.dp else 318.dp)) {
-                    SearchField(query, "Type a title")
-                    Spacer(Modifier.height(6.dp))
+                Column(Modifier.width(if (wideSearch) 357.dp else 318.dp).padding(top = 6.dp)) {
                     HearthKeyboard(onType = ::type, onDelete = { query = query.dropLast(1) }, onClear = { query = "" }, shift = shift, onShift = { shift = !shift }, first = first, small = !wideSearch)
                 }
                 results2(Modifier.weight(1f).fillMaxHeight())

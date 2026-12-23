@@ -157,14 +157,6 @@ private fun LastPlayedChip(modifier: Modifier = Modifier) {
     }
 }
 
-/** A favourite's star in its own gold, on a dark round so it reads on any cover. */
-@Composable
-private fun FavStar(modifier: Modifier = Modifier) {
-    Box(modifier.size(28.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0x99000000)), contentAlignment = Alignment.Center) {
-        androidx.compose.material3.Icon(FlintIcons.favorite, contentDescription = "Favorite", tint = FavoriteGold, modifier = Modifier.size(16.dp))
-    }
-}
-
 /**
  * Showcase in landscape: title, a details line and the description of the focused game over one row that scrolls sideways.
  * The game played last comes first as a wide capsule, then the covers. The row is one focus target: left and right move along it.
@@ -228,20 +220,21 @@ fun ShowcaseRow(
                         val right = e.key == Key.DirectionRight
                         if (!left && !right) return@onPreviewKeyEvent false
                         if (e.type == KeyEventType.KeyDown) {
-                            if (right && at < games.lastIndex) {
-                                onAt(at + 1)
+                            val next = at + if (right) 1 else -1
+                            if (next in games.indices) {
+                                onAt(next)
                                 com.swordfish.lemuroid.app.flint.Sounds.move()
-                            }
-                            if (left && at > 0) {
-                                onAt(at - 1)
-                                com.swordfish.lemuroid.app.flint.Sounds.move()
+                            } else {
+                                com.swordfish.lemuroid.app.flint.Sounds.edge()
                             }
                         }
                         true
                     }
                     .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {
-                        com.swordfish.lemuroid.app.flint.Sounds.select()
+                        // one press, one sound: a game that starts sounds like a start, a page that opens like A
+                        val before = com.swordfish.lemuroid.app.flint.Sounds.count
                         st.openGame(g)
+                        if (com.swordfish.lemuroid.app.flint.Sounds.count == before) com.swordfish.lemuroid.app.flint.Sounds.select()
                     }
                     .focusable(),
             ) {
@@ -263,10 +256,13 @@ fun ShowcaseRow(
                                 if (on || touch) st.openGame(x)
                             }.then(if (i == 0) Modifier.tourTarget("game") else Modifier)
                         // every cover the same shape, as in Hearth; the game played last says so on its cover
+                        // the star and "Last played" are part of the cover, at its top, also held sideways
                         Box(Modifier.height(rowH).then(ring).clip(shape).then(tap)) {
-                            Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current)) { CoverArt(x, 34) }
-                            if (x.id == lastId && i == 0) LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(8.dp))
-                            if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
+                            Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current)) {
+                                CoverArt(x, 34)
+                                if (x.id == lastId && i == 0) LastPlayedChip(Modifier.align(Alignment.TopStart).padding(8.dp))
+                                if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
+                            }
                         }
                     }
                 }
@@ -369,8 +365,11 @@ fun ShowcasePortrait(
                             }
                         },
                     ) {
-                        Box(Modifier.height(coverH).aspectRatio(ratio).clip(RoundedCornerShape(FireSpec.TILE_RADIUS))) { CoverArt(x, 34) }
-                        if (x.id == lastId) LastPlayedChip(Modifier.align(Alignment.TopStart).padding(8.dp))
+                        Box(Modifier.height(coverH).aspectRatio(ratio).clip(RoundedCornerShape(FireSpec.TILE_RADIUS))) {
+                            CoverArt(x, 34)
+                            if (x.id == lastId) LastPlayedChip(Modifier.align(Alignment.TopStart).padding(10.dp))
+                            if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(10.dp), 20.dp)
+                        }
                     }
                 }
             }
@@ -446,7 +445,8 @@ fun GamePageScreen(
             details?.publisher?.let { "Publisher" to it },
         )
     val shader = FlintPrefs.gameShader(ctx, g.id)
-    val info = listOfNotNull(systemName(g), FlintPrefs.gameCore(ctx, g.id).ifBlank { null }, shader.ifBlank { null }?.let { "$it shader" }).joinToString("  ·  ")
+    // the system stands in the header already: here only what this game has of its own (a core, a shader)
+    val info = listOfNotNull(FlintPrefs.gameCore(ctx, g.id).ifBlank { null }, shader.ifBlank { null }?.let { "$it shader" }).joinToString("  ·  ")
     val last =
         listOfNotNull(
             g.lastPlayedAt?.let { playedLine(ctx, g) } ?: "Not played yet",

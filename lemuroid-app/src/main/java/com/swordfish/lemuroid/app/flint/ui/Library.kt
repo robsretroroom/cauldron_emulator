@@ -1,6 +1,7 @@
 package com.swordfish.lemuroid.app.flint.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -187,6 +188,7 @@ fun LibraryScreen(st: FlintState) {
 
     fun moveTab(d: Int) {
         if (tabs.isEmpty() || tab == null) return
+        if (tabs.size > 1) com.swordfish.lemuroid.app.flint.Sounds.tab()
         val i = (tabs.indexOf(tab) + d + tabs.size) % tabs.size
         tabKey = tabs[i].key
         FlintPrefs.setLastTab(ctx, tabs[i].key)
@@ -244,6 +246,9 @@ fun LibraryScreen(st: FlintState) {
     val compact = LocalCompact.current
     val fire = LocalFire.current
     if (showcase && showGames.isNotEmpty()) ShowcaseBackground(focused)
+    // what Cauldron is busy with: the loading line under the header and a solid pill with Stop (B), on every screen size
+    val busy = st.activity ?: if (scanning && tabs.isNotEmpty()) "Scanning your games" else null
+    Box(Modifier.fillMaxSize()) {
     Frame(
         title = "Cauldron",
         hints = emptyList(),
@@ -262,12 +267,6 @@ fun LibraryScreen(st: FlintState) {
             }
         },
         trailing = {
-            // what Cauldron is busy with sits in the header, so nothing covers the games or the hints
-            val act = st.activity ?: if (scanning && tabs.isNotEmpty()) "Scanning your games" else null
-            if (act != null && !compact) {
-                Pill(act)
-                Spacer(Modifier.width(12.dp))
-            }
             if (!compact) HButton({ st.open(Screen.Search) }, icon = FlintIcons.search)
         },
         bar = {
@@ -281,7 +280,7 @@ fun LibraryScreen(st: FlintState) {
                 if (compact && !LocalController.current) {
                     HButton({ st.open(Screen.Search) }, icon = FlintIcons.search, label = "Search")
                     Spacer(Modifier.weight(1f))
-                    HButton({ st.dialog = Dlg.StartMenu }, icon = FlintIcons.more, label = "Menu")
+                    HButton({ st.dialog = Dlg.StartMenu }, Modifier.tourTarget("menu"), icon = FlintIcons.more, label = "Menu")
                 } else if (compact) {
                     // narrow screen with a controller (a 4:3 handheld, the Retroid Classic): Search, then the button hints, as in Hearth
                     HButton({ st.open(Screen.Search) }, icon = FlintIcons.search)
@@ -334,6 +333,36 @@ fun LibraryScreen(st: FlintState) {
         }
         LetterBubble(jump)
         if (st.tour == null && games.isNotEmpty()) Tips(st, counts.orEmpty().filter { it.count > 0 }.map { it.systemId })
+    }
+    if (busy != null) BusyLine(busy, stoppable = st.activity != null) { st.stopScrape() }
+    }
+}
+
+/**
+ * What Cauldron is busy with, as Hearth shows it: the loading line under the header (how far, where "3 of 20" says so) and,
+ * at the top, the words on a solid pill with "Stop (B)" when it can be stopped. Nothing covers the games or the hints.
+ */
+@Composable
+private fun BusyLine(
+    text: String,
+    stoppable: Boolean,
+    stop: () -> Unit,
+) {
+    val f = LocalFire.current
+    val m = Regex("(\\d+) of (\\d+)").find(text)
+    val part = m?.let { (it.groupValues[1].toFloatOrNull() ?: 0f) / (it.groupValues[2].toFloatOrNull() ?: 1f).coerceAtLeast(1f) }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        FireLoadingLine(f, Modifier.padding(top = FireSpec.HEADER), progress = part, animate = LocalFireAnimate.current)
+        Row(
+            Modifier.padding(top = 6.dp, start = 80.dp, end = 80.dp).height(44.dp).clip(RoundedCornerShape(50)).fireSolid(f, RoundedCornerShape(50)).padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Label(text, size = 15)
+            if (stoppable) {
+                Label("Stop (B)", Modifier.clip(RoundedCornerShape(50)).clickable { stop() }.padding(horizontal = 6.dp, vertical = 8.dp), 15, f.accent, FontWeight.SemiBold)
+            }
+        }
     }
 }
 
@@ -484,15 +513,16 @@ private fun Tabs(
         scope.launch { if (anim) scroll.animateScrollTo(to.toInt()) else scroll.scrollTo(to.toInt()) }
     }
     LaunchedEffect(current?.key, scroll.maxValue) { keepClear(current?.key) }
-    val fadeStart by androidx.compose.animation.core.animateFloatAsState(if (scroll.value > 0) 1f else 0f, androidx.compose.animation.core.tween(if (anim) 160 else 0), label = "tabsStart")
-    val fadeEnd by androidx.compose.animation.core.animateFloatAsState(if (scroll.value < scroll.maxValue) 1f else 0f, androidx.compose.animation.core.tween(if (anim) 160 else 0), label = "tabsEnd")
+    // each end fades as far as the row goes on past it (fireSideFade), so a row cut by the edge never ends hard
+    val fadeStart = { (scroll.value / fadePx).coerceIn(0f, 1f) }
+    val fadeEnd = { ((scroll.maxValue - scroll.value) / fadePx).coerceIn(0f, 1f) }
     Row(Modifier.tourTarget("tabs"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // L1 and R1 are hints: a finger can press them, the controller has the buttons themselves
         if (keys) FireHintKey("L1", f, dim = true, size = FireSpec.HINT_KEY_COMPACT, onTap = { onMove(-1) })
         Row(
             Modifier.weight(1f, fill = false).then(if (LocalCompact.current) Modifier else Modifier.widthIn(max = TABS_WIDTH))
                 .height(46.dp).fireGlass(f, RoundedCornerShape(50)).clip(RoundedCornerShape(50))
-                .fireSideFade({ fadeStart }, { fadeEnd }, TABS_FADE)
+                .fireSideFade(fadeStart, fadeEnd, TABS_FADE)
                 .horizontalScroll(scroll).padding(horizontal = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -558,22 +588,31 @@ fun androidx.compose.foundation.layout.BoxScope.CoverArt(
 ) {
     val f = LocalFire.current
     val url = game.displayCoverUrl()
-    var failed by remember(url) { mutableStateOf(url == null) }
-    if (failed) FireMissingCover(game.displayName(), f, Modifier.fillMaxSize(), showTitle = letterSize > 20)
+    // the warm tile with the name stays until the picture is really there, so a cover (and the Continue card) never looks empty
+    var shown by remember(url) { mutableStateOf(false) }
+    if (!shown) FireMissingCover(game.displayName(), f, Modifier.fillMaxSize(), showTitle = letterSize > 20)
     if (url != null) {
         AsyncImage(
             model = url,
             contentDescription = game.displayName(),
             contentScale = ContentScale.Crop,
-            onError = { failed = true },
-            onSuccess = { failed = false },
+            onError = { shown = false },
+            onSuccess = { shown = true },
             modifier = Modifier.fillMaxSize(),
         )
     }
 }
 
-/** A favourite's star keeps its own gold, on every theme and accent. */
-internal val FavoriteGold = Color(0xFFF2C14E)
+/** The one colour of a favourite's star everywhere, as Hearth's: warm yellow on dark themes, a deeper amber on the light one. */
+@Composable
+fun favColor(): Color = if (LocalPal.current.dark) Color(0xFFF2D14B) else Color(0xFFD99A00)
+
+/** Hearth's star that marks a favourite on covers and in lists: small, filled, yellow, at the top right of the cover. */
+@Composable
+fun FavStar(
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = 18.dp,
+) = com.swordfish.lemuroid.app.flint.ui.firelight.FireIcon(com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.star, favColor(), modifier, size, stroke = 1.2f, filled = true, label = "Favorite")
 
 /** Touch picks a game with the first tap and plays it with the second; a controller plays it with A right away. */
 @Composable
@@ -723,14 +762,15 @@ private fun GameGrid(
                 plain = true,
             ) {
                 val on = LocalItemFocused.current
+                // the star is part of the cover: drawn with it, it never shows before its tile
                 FireCover(
                     g.displayName(), f, on, Modifier.fillMaxWidth().aspectRatio(LocalCoverRatio.current),
                     showTitle = titles == 1 || (titles == 0 && focusedId == g.id), animate = anim,
-                    art = { CoverArt(g, 34) },
+                    art = {
+                        CoverArt(g, 34)
+                        if (g.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
+                    },
                 )
-                if (g.isFavorite) {
-                    Icon(FlintIcons.favorite, null, tint = FavoriteGold, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(18.dp))
-                }
             }
         }
     }
@@ -766,91 +806,93 @@ private fun GameList(
         onFocus(g)
     }
     val tap = rememberTapToPlay(st, current?.id, select)
-    Row(Modifier.fillMaxSize().padding(start = sidePad(), end = if (compact) sidePad() else 0.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    val f = LocalFire.current
+    val anim = LocalFireAnimate.current
+    // Hearth's list: plain rows in one panel, the names in the serif, the details only on the focused row; the cover of that
+    // game at the right with when it was played. Starting fresh stays in the game's sheet and the question about resuming.
+    Row(Modifier.fillMaxSize().padding(start = sidePad(), end = sidePad(), top = 6.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        val panel = RoundedCornerShape(FireSpec.TILE_RADIUS)
         LazyColumn(
-            Modifier.weight(1f).fillMaxSize().fireBarFade(),
+            Modifier.weight(1f).fillMaxHeight().fireGlass(f, panel).clip(panel),
             state = state,
-            contentPadding = PaddingValues(vertical = FireSpec.EDGE),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             itemsIndexed(games, key = { _, g -> g.id }) { i, g ->
                 val fr = requesters.getOrPut(g.id) { if (i == 0) first else FocusRequester() }
+                val tall = current?.id == g.id && !compact
+                val details =
+                    if (tall) {
+                        val d = remember(g.fileUri, st.detailsVersion) { Meta.details(ctx, g) }
+                        listOfNotNull(d?.year(), d?.genre?.substringBefore(','), d?.developer ?: g.developer, d?.publisher)
+                    } else {
+                        emptyList()
+                    }
                 FocusBox(
                     { tap(g) },
-                    (if (i == 0) Modifier.tourTarget("game") else Modifier).fillMaxWidth().heightIn(min = 66.dp),
-                    RoundedCornerShape(16.dp),
-                    background = p.surface,
-                    elevate = false,
+                    (if (i == 0) Modifier.tourTarget("game") else Modifier).fillMaxWidth().heightIn(min = 46.dp),
                     focusRequester = fr,
                     onFocus = { select(g) },
                     onLongClick = { st.dialog = Dlg.Options(g) },
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 16.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Cover(g, Modifier.height(54.dp), letterSize = 15)
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Label(g.displayName(), Modifier.fireLongName(LocalItemFocused.current, LocalFireAnimate.current), size = 16, weight = FontWeight.SemiBold)
-                            SubLabel(playedLine(ctx, g), size = 13, maxLines = 1)
+                    val q = LocalPal.current
+                    Row(
+                        Modifier.padding(horizontal = if (compact) 12.dp else 18.dp, vertical = if (tall && details.isNotEmpty()) 12.dp else 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (compact) {
+                            Cover(g, Modifier.height(40.dp), letterSize = 12)
+                            Spacer(Modifier.width(4.dp))
                         }
-                        if (g.isFavorite) Icon(FlintIcons.favorite, null, tint = FavoriteGold, modifier = Modifier.padding(end = 8.dp).size(16.dp))
-                        // played before: a lit ember
-                        if (g.lastPlayedAt != null) FireEmberDot(true, LocalFire.current)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (g.isFavorite) {
+                                    FavStar(size = 15.dp)
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                androidx.compose.foundation.text.BasicText(
+                                    g.displayName(),
+                                    Modifier.weight(1f, fill = false).fireLongName(LocalItemFocused.current, anim),
+                                    style = fireTitle(if (tall) 21.sp else 17.sp, q.text, FontWeight.Medium),
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (details.isNotEmpty()) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    details.forEach { Label(it, size = 13, color = q.sub, weight = FontWeight.Medium) }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
         if (!compact) {
             val g = current ?: games.firstOrNull()
-            if (g != null) GameDetailPane(st, g, Modifier.width(minOf(300.dp, LocalScreenSize.current.width * 0.4f)).padding(end = sidePad()))
-        }
-    }
-}
-
-@Composable
-private fun GameDetailPane(
-    st: FlintState,
-    g: Game,
-    modifier: Modifier,
-) {
-    val p = LocalPal.current
-    val ctx = LocalContext.current
-    val d = remember(g.fileUri, st.detailsVersion) { Meta.details(ctx, g) }
-    val minutes = remember(g.id, g.lastPlayedAt) { FlintPrefs.playMinutes(ctx, g.id) }
-    Column(modifier.fillMaxHeight().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row {
-            Cover(g, Modifier.height(if (LocalCoverRatio.current > 1.2f) 72.dp else 144.dp), letterSize = 30)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Label(g.displayName(), size = 18, weight = FontWeight.SemiBold, maxLines = 2)
-                val line = listOfNotNull(d?.developer ?: g.developer, d?.year(), d?.genre?.substringBefore(',')).joinToString(" · ")
-                if (line.isNotBlank()) SubLabel(line, size = 12, maxLines = 2)
-                Spacer(Modifier.height(8.dp))
-                playTime(minutes)?.let { InfoLine(FlintIcons.clock, "$it played") }
-                val core = FlintPrefs.gameCore(ctx, g.id).ifBlank { null }
-                InfoLine(FlintIcons.chip, core?.lowercase()?.replaceFirstChar { it.uppercase() } ?: stringResource(GameSystem.findById(g.systemId).shortTitleResId))
+            if (g != null) {
+                // what is left between the header and the bar, without the line under the cover
+                val room = LocalScreenSize.current.height - FireSpec.HEADER - FireSpec.BAR - 14.dp - 32.dp
+                val r = LocalCoverRatio.current
+                val coverW = minOf(room * r, 240.dp)
+                Column(Modifier.width(coverW), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Cover(g, Modifier.width(coverW), letterSize = 30)
+                    val last = g.lastPlayedAt
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FireEmberDot(last != null, f)
+                        val time = playTime(FlintPrefs.playMinutes(ctx, g.id))
+                        androidx.compose.foundation.text.BasicText(
+                            if (last == null) "Not played yet" else if (time != null) "$time played" else "Last played",
+                            Modifier.padding(start = 8.dp).weight(1f),
+                            style = fireText(FireType.SMALL, f.sub),
+                            maxLines = 1,
+                        )
+                        if (last != null) androidx.compose.foundation.text.BasicText(agoText(last), style = fireText(FireType.SMALL, f.sub), maxLines = 1)
+                    }
+                }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (g.lastPlayedAt != null) {
-                HButton({ st.games.onGamePlay(g) }, Modifier.weight(1f), FlintIcons.play, "Continue", BtnKind.Primary)
-                HButton({ st.games.onGameRestart(g) }, Modifier.weight(1f), label = "Start fresh")
-            } else {
-                HButton({ st.games.onGameRestart(g) }, Modifier.weight(1f), FlintIcons.play, "Play", BtnKind.Primary)
-            }
-        }
-        if (d?.summary != null) Label(d.summary, size = 12, color = p.text.copy(alpha = 0.8f), maxLines = 4)
-    }
-}
-
-@Composable
-private fun InfoLine(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    text: String,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
-        Icon(icon, null, tint = LocalPal.current.sub, modifier = Modifier.size(14.dp))
-        Spacer(Modifier.width(6.dp))
-        Label(text, size = 12, color = LocalPal.current.text.copy(alpha = 0.85f))
     }
 }
 
@@ -903,7 +945,7 @@ private fun EmptyLibrary(
     ) {
         HButton({ FolderActions.useHearthFolders(st) }, label = "Use Hearth's folders", kind = BtnKind.Primary, focusRequester = first)
         HButton({ FolderActions.chooseFolder(st) }, label = "Choose a folder")
-        HButton({ FolderActions.rescan(st) }, icon = FlintIcons.rescan)
+        HButton({ FolderActions.rescan(st) }, icon = FlintIcons.rescan, label = "Rescan")
     }
 }
 
