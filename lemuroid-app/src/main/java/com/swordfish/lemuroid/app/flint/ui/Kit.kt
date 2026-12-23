@@ -670,7 +670,12 @@ fun confirmText(ctx: Context) = if (FlintPrefs.nintendoLayout(ctx)) "The right b
 
 @Composable
 fun SectionTitle(text: String) {
-    Label(text.uppercase(), Modifier.padding(start = 6.dp, top = 14.dp, bottom = 4.dp), 12, LocalPal.current.sub, FontWeight.SemiBold)
+    androidx.compose.foundation.text.BasicText(
+        text.uppercase(),
+        Modifier.padding(start = 6.dp, top = 14.dp, bottom = 4.dp),
+        style = com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps(LocalPal.current.sub),
+        maxLines = 1,
+    )
 }
 
 /** Cycles through options with A, so one row replaces a group of radio buttons. */
@@ -765,6 +770,11 @@ private tailrec fun Context.findActivity(): android.app.Activity? =
         is android.content.ContextWrapper -> baseContext.findActivity()
         else -> null
     }
+
+/** Hints for the kit's bar (FireBottomBar), each also a touch target that does what its button does. */
+@Composable
+fun fireHints(hints: List<Pair<String, String>>): List<com.swordfish.lemuroid.app.flint.ui.firelight.FireHint> =
+    hints.map { (k, v) -> com.swordfish.lemuroid.app.flint.ui.firelight.FireHint(k, v, onClick = hintAction(k)) }
 
 /** A hint key in Firelight's look. A finger can press it; the controller never stops on it (it has the button itself). */
 @Composable

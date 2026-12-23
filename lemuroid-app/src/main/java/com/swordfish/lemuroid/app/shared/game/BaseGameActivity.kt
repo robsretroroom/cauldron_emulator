@@ -222,6 +222,19 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 // TODO PADS... Make sure to avoid passing this if a physical pad is connected.
                 this.putExtra(GameMenuContract.EXTRA_TILT_ALL_CONFIGS, tiltConfigurations.toTypedArray())
             }
+        // Cauldron: a small still of the game for the pause menu to blur behind it (the live game is never blurred). It is
+        // taken as the menu opens; the menu shows a dark layer until the file is there.
+        val still = java.io.File(cacheDir, "cauldron_pause_still.jpg")
+        still.delete()
+        intent.putExtra("cauldron_still", still.path)
+        GlobalScope.launch {
+            val bmp = runCatching { baseGameScreenViewModel.retroGameView.retroGameView?.takeScreenshot(640, 1) }.getOrNull() ?: return@launch
+            runCatching {
+                val tmp = java.io.File(cacheDir, "cauldron_pause_still.tmp")
+                tmp.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+                tmp.renameTo(still)
+            }
+        }
         startActivityForResult(intent, DIALOG_REQUEST)
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }

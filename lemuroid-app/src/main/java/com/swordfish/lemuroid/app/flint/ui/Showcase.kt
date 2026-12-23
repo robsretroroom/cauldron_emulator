@@ -742,7 +742,7 @@ private fun visibleBounds(bmp: android.graphics.Bitmap): IntArray {
 }
 
 /** Width over height of the visible part of a logo file. */
-private fun logoRatio(f: File): Float =
+internal fun logoRatio(f: File): Float =
     runCatching {
         val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         android.graphics.BitmapFactory.decodeFile(f.path, o)
@@ -754,7 +754,7 @@ private fun logoRatio(f: File): Float =
     }.getOrDefault(3f)
 
 /** Cuts the empty margins off a logo. */
-private object TrimTransformation : coil.transform.Transformation {
+internal object TrimTransformation : coil.transform.Transformation {
     override val cacheKey: String = "trim-v1"
 
     override suspend fun transform(

@@ -238,10 +238,12 @@ class FirelightShotsTest {
         prepare: () -> Unit = {},
         /** Runs once the first screen is there, with Cauldron's own state: opens another screen. */
         then: ((com.swordfish.lemuroid.app.flint.FlintState) -> Unit)? = null,
+        /** What the activity is started with, made after [prepare]. */
+        intent: (() -> android.content.Intent)? = null,
     ) {
         freshInstall()
         prepare()
-        val a = org.robolectric.Robolectric.buildActivity(activity).setup().get()
+        val a = (if (intent != null) org.robolectric.Robolectric.buildActivity(activity, intent()) else org.robolectric.Robolectric.buildActivity(activity)).setup().get()
         val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
         fun settle() {
             main.idleFor(java.time.Duration.ofSeconds(6))
@@ -339,6 +341,47 @@ class FirelightShotsTest {
         real("real_game_page", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }) {
             it.open(com.swordfish.lemuroid.app.flint.Screen.GamePage(sampleId("Super Metroid")))
         }
+
+    /** A still of a game as the pause menu gets it: a dark scene with a few shapes, saved where the game saves it. */
+    private fun sampleStill(): String {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val bmp = android.graphics.Bitmap.createBitmap(640, 360, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        c.drawColor(android.graphics.Color.rgb(28, 18, 40))
+        val paint = android.graphics.Paint()
+        paint.color = android.graphics.Color.rgb(90, 40, 70); c.drawRect(0f, 250f, 640f, 360f, paint)
+        paint.color = android.graphics.Color.rgb(140, 70, 40); c.drawRect(280f, 170f, 320f, 250f, paint)
+        paint.color = android.graphics.Color.rgb(60, 90, 120); c.drawRect(60f, 120f, 200f, 250f, paint)
+        paint.color = android.graphics.Color.rgb(200, 120, 60); c.drawCircle(500f, 110f, 40f, paint)
+        val f = java.io.File(app.cacheDir, "cauldron_pause_still.jpg")
+        f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }
+        return f.path
+    }
+
+    /** The pause menu over Super Metroid, as the game opens it: four empty slots, fast forward and sound. */
+    private fun pauseIntent(): android.content.Intent {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val game = com.swordfish.lemuroid.lib.library.db.entity.Game(
+            id = sampleId("Super Metroid"), fileName = "Super Metroid.rom", fileUri = "file:///storage/emulated/0/Hearth/Roms/snes/Super Metroid.rom",
+            title = "Super Metroid", systemId = "snes", developer = null, coverFrontUrl = null, lastIndexedAt = 0L,
+        )
+        val system = com.swordfish.lemuroid.lib.library.GameSystem.findById("snes")
+        return android.content.Intent(app, com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java)
+            .putExtra(com.swordfish.lemuroid.app.shared.GameMenuContract.EXTRA_CORE_OPTIONS, arrayOf<com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption>())
+            .putExtra(com.swordfish.lemuroid.app.shared.GameMenuContract.EXTRA_ADVANCED_CORE_OPTIONS, arrayOf<com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption>())
+            .putExtra(com.swordfish.lemuroid.app.shared.GameMenuContract.EXTRA_GAME, game)
+            .putExtra(com.swordfish.lemuroid.app.shared.GameMenuContract.EXTRA_SYSTEM_CORE_CONFIG, system.systemCoreConfigs.first())
+            .putExtra(com.swordfish.lemuroid.app.shared.GameMenuContract.EXTRA_AUDIO_ENABLED, true)
+            .putExtra(com.swordfish.lemuroid.app.shared.GameMenuContract.EXTRA_FAST_FORWARD_SUPPORTED, true)
+            .putExtra(com.swordfish.lemuroid.app.shared.GameMenuContract.EXTRA_FAST_FORWARD, true)
+            .putExtra(com.swordfish.lemuroid.app.shared.GameMenuContract.EXTRA_DISKS, 1)
+            .putExtra(com.swordfish.lemuroid.app.shared.GameMenuContract.EXTRA_CURRENT_DISK, 0)
+            .putExtra("cauldron_still", sampleStill())
+    }
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realPause() =
+        real("real_pause", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() })
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realShowcase() = real("real_showcase", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(showcase = true) })

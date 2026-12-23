@@ -61,6 +61,21 @@ import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsPreferenceHelper
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.app.flint.Meta
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.draw.drawBehind
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireApp
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireBottomBar
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireLogoBox
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireLogoSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireMark
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalItemFocused
 
 /** Where the pause menu is: the main page, or the game settings beside the game (Picture, Controls, Core). */
 class GameMenuNav {
@@ -100,6 +115,8 @@ fun FlintGameMenu(
                 else -> {}
             }
         }
+        // the still of the game, blurred, reaches every edge; only what is on it keeps clear of the camera
+        PauseStill()
         Box(Modifier.fillMaxSize().displayCutoutPadding()) {
           HearthScale {
             val compact = LocalCompact.current
@@ -114,6 +131,44 @@ fun FlintGameMenu(
         }
         ctx.hashCode()
     } }
+}
+
+/**
+ * Behind the pause menu: a still of the game taken as the menu opened, blurred once and darkened (the live game is never
+ * blurred). Until the still is there, a dark layer over the game.
+ */
+@Composable
+private fun PauseStill() {
+    val ctx = LocalContext.current
+    val f = LocalFire.current
+    val path = remember { (ctx as? android.app.Activity)?.intent?.getStringExtra("cauldron_still") }
+    var still by remember { mutableStateOf<java.io.File?>(null) }
+    LaunchedEffect(path) {
+        if (path == null) return@LaunchedEffect
+        repeat(40) {
+            val file = java.io.File(path)
+            if (file.exists() && file.length() > 0) {
+                still = file
+                return@LaunchedEffect
+            }
+            kotlinx.coroutines.delay(50)
+        }
+    }
+    val shown by androidx.compose.animation.core.animateFloatAsState(if (still != null) 1f else 0f, androidx.compose.animation.core.tween(if (LocalFireAnimate.current) 220 else 0), label = "still")
+    Box(Modifier.fillMaxSize().background(f.bg.copy(alpha = 0.86f))) {
+        val file = still
+        if (file != null) {
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown }) {
+                coil.compose.AsyncImage(
+                    coil.request.ImageRequest.Builder(ctx).data(file).allowHardware(false).transformations(BlurTransformation(16)).build(),
+                    null,
+                    Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+                Box(Modifier.fillMaxSize().background(f.bg.copy(alpha = if (f.isDark) 0.62f else 0.76f)))
+            }
+        }
+    }
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -150,39 +205,60 @@ private fun HomePage(
             else -> {}
         }
     }
-    Column(
-        Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(p.veil(0.95f), p.veil(0.90f), p.veil(0.70f)))),
-    ) {
-        Row(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically) {
-            CauldronMark(30.dp)
-            Spacer(Modifier.width(12.dp))
+    val f = LocalFire.current
+    val logo = remember(req.game.id) { Meta.art(ctx, req.game).logo?.let { java.io.File(it) }?.takeIf { it.exists() } }
+    val logoAspect = remember(logo) { logo?.let { logoRatio(it) } }
+    val logoArt: (@Composable androidx.compose.foundation.layout.BoxScope.() -> Unit)? =
+        if (logo == null) {
+            null
+        } else {
+            {
+                coil.compose.AsyncImage(
+                    coil.request.ImageRequest.Builder(ctx).data(logo).transformations(TrimTransformation).build(),
+                    req.game.displayName(),
+                    Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                    alignment = Alignment.BottomStart,
+                )
+            }
+        }
+    Column(Modifier.fillMaxSize()) {
+        // PAUSED · 14 H PLAYED, the game's logo (or its name in the serif) and Cauldron's logo
+        Row(Modifier.fillMaxWidth().padding(start = sidePad(), end = sidePad(), top = 18.dp, bottom = 6.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                Label(req.game.displayName(), size = 20, weight = FontWeight.SemiBold)
-                SubLabel("Paused" + (if (played != null) " · $played played" else ""), size = 13, maxLines = 1)
+                androidx.compose.foundation.text.BasicText(("Paused" + (if (played != null) " · $played played" else "")).uppercase(), style = fireCaps(f.sub), maxLines = 1)
+                Spacer(Modifier.height(8.dp))
+                FireLogoBox(
+                    req.game.displayName(), f, minOf(FireLogoSpec.PAUSE_W, LocalScreenSize.current.width - sidePad() * 2 - 64.dp), FireLogoSpec.PAUSE_H,
+                    titleSize = 34f, logoAspect = logoAspect, minAspect = FireLogoSpec.PAUSE_MIN_ASPECT,
+                    logo = logoArt,
+                )
             }
             if (!upright()) StatusBar()
+            Spacer(Modifier.width(16.dp))
+            FireMark(FireApp.Cauldron, f, 40.dp, label = null)
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = sidePad(), vertical = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = sidePad(), vertical = FireSpec.EDGE),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             // the buttons wrap to a second row where they don't fit (a phone held upright, the Retroid Classic, multi-disc games)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HButton(onClose, icon = FlintIcons.play, label = "Resume", kind = BtnKind.Primary, size = 44.dp, focusRequester = first)
-                HButton({ onResult { putExtra(GameMenuContract.RESULT_RESET, true) } }, icon = FlintIcons.restart, label = "Restart", size = 44.dp)
-                HButton({ onResult { putExtra(GameMenuContract.RESULT_SCREENSHOT, true) } }, icon = FlintIcons.camera, label = "Screenshot", size = 44.dp)
-                if (req.numDisks > 1) HButton({ nav.page = "disk" }, icon = FlintIcons.disk, label = "Disc ${req.currentDisk + 1}/${req.numDisks}", size = 44.dp)
+                HButton(onClose, icon = FlintIcons.play, label = "Resume", size = 48.dp, focusRequester = first)
+                HButton({ onResult { putExtra(GameMenuContract.RESULT_RESET, true) } }, icon = FlintIcons.restart, label = "Restart", size = 48.dp)
+                HButton({ onResult { putExtra(GameMenuContract.RESULT_SCREENSHOT, true) } }, icon = FlintIcons.camera, label = "Screenshot", size = 48.dp)
+                if (req.numDisks > 1) HButton({ nav.page = "disk" }, icon = FlintIcons.disk, label = "Disc ${req.currentDisk + 1}/${req.numDisks}", size = 48.dp)
                 HButton(
                     { onResult { putExtra(GameMenuContract.RESULT_QUIT, true) } },
                     icon = FlintIcons.quit,
                     label = if (FlintPrefs.fromHearth(ctx)) "Back to Hearth" else "Back to library",
-                    size = 44.dp,
+                    size = 48.dp,
                 )
             }
             SpeedTip(req)
             if (req.coreConfig.statesSupported) {
                 SectionTitle("Saves")
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = FireSpec.EDGE)) {
                     itemsIndexed(state.entries) { i, e ->
                         val used = e.enabled && i !in deleted
                         SlotCard(
@@ -226,7 +302,7 @@ private fun HomePage(
             quick +=
                 { m ->
                     val tm = modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0)
-                    QuickChoice(m, FlintIcons.touch, "On-screen controls", listOf("Auto", "Show", "Hide")[tm]) {
+                    QuickChoice(m, FlintIcons.touch, "On-screen controls", listOf("Auto", "Show", "Hide")[tm], on = tm != 2) {
                         FlintPrefs.setTouchMode(ctx, modes[(tm + 1) % modes.size])
                         version++
                     }
@@ -235,19 +311,19 @@ private fun HomePage(
             TileRows(
                 listOf<@Composable (Modifier) -> Unit>(
                     { m ->
-                        NavCard(m, FlintIcons.display, "Picture") {
+                        NavCard(m, FlintIcons.display, "Picture", FlintPrefs.gameShader(ctx, req.game.id).ifBlank { null }?.let { "Shader: $it" } ?: "Shader and screen") {
                             nav.tab = 0
                             nav.page = "settings"
                         }
                     },
                     { m ->
-                        NavCard(m, FlintIcons.pad, "Controls") {
+                        NavCard(m, FlintIcons.pad, "Controls", "Buttons and layout") {
                             nav.tab = 1
                             nav.page = "settings"
                         }
                     },
                     { m ->
-                        NavCard(m, FlintIcons.chip, "Core options") {
+                        NavCard(m, FlintIcons.chip, "Core options", req.coreConfig.coreID.coreDisplayName) {
                             nav.tab = 2
                             nav.page = "settings"
                         }
@@ -258,16 +334,19 @@ private fun HomePage(
             Spacer(Modifier.height(4.dp))
         }
         if (showHints()) {
-            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                HintItems(
+            // over the game the bar keeps its warm band, so the hints stay readable
+            FireBottomBar(
+                f,
+                fireHints(
                     if (focusedSlot >= 0) {
                         listOf("A" to "Load", "X" to "Save here", "Y" to "Delete", "B" to "Resume")
                     } else {
                         listOf("A" to "Select", "B" to "Resume")
                     },
-                )
-            }
+                ),
+                side = sidePad(),
+                band = true,
+            )
         }
     }
 }
@@ -285,27 +364,45 @@ private fun SlotCard(
     val p = LocalPal.current
     FocusBox(
         onClick,
-        Modifier.width(166.dp).onFocusChanged { if (it.hasFocus) onFocus() else onBlur() },
-        RoundedCornerShape(16.dp),
+        Modifier.width(190.dp).onFocusChanged { if (it.hasFocus) onFocus() else onBlur() },
+        RoundedCornerShape(18.dp),
         background = p.surface,
         elevate = false,
         onFocus = onFocus,
+        kind = FireFocusKind.Grow,
+        radius = 18.dp,
     ) {
-        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val inside = LocalPal.current
+        val f = LocalFire.current
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val pic = RoundedCornerShape(12.dp)
             Box(
-                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(p.bg)
-                    .then(if (used) Modifier else Modifier.border(1.5.dp, p.line, RoundedCornerShape(10.dp))),
+                Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(pic)
+                    .then(
+                        if (used) {
+                            Modifier.background(f.bg)
+                        } else {
+                            // an empty slot: a dashed frame
+                            Modifier.drawBehind {
+                                drawRoundRect(
+                                    f.line.copy(alpha = 0.9f),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 6f))),
+                                )
+                            }
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 if (preview != null) {
                     Image(preview.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                } else {
-                    SubLabel(if (used) "No picture" else "Empty", size = 14)
+                } else if (used) {
+                    SubLabel("No picture", size = 13)
                 }
             }
-            Column(Modifier.padding(horizontal = 4.dp)) {
-                Label(title, size = 15, weight = FontWeight.SemiBold)
-                SubLabel(sub, size = 13, maxLines = 1)
+            Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Label(title, Modifier.weight(1f), 14, weight = FontWeight.SemiBold)
+                Label(sub, size = 12, color = inside.sub, maxLines = 1)
             }
         }
     }
@@ -380,6 +477,35 @@ private fun SpeedTip(req: GameMenuActivity.GameMenuRequest) {
     }
 }
 
+/** A quick tile of the pause menu: icon, name, and below it its state, with a lit ember when it is on. */
+@Composable
+private fun QuickTile(
+    modifier: Modifier,
+    icon: ImageVector,
+    title: String,
+    value: String,
+    on: Boolean,
+    onClick: () -> Unit,
+) {
+    val p = LocalPal.current
+    FocusBox(onClick, modifier.heightIn(min = 64.dp), RoundedCornerShape(18.dp), background = p.surface, elevate = false, kind = FireFocusKind.Grow, radius = 18.dp) {
+        val inside = LocalPal.current
+        val f = LocalFire.current
+        Row(Modifier.align(Alignment.CenterStart).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, tint = if (LocalItemFocused.current) inside.accent else if (on) f.accent else f.sub.copy(alpha = 0.75f), modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Label(title, size = 14, weight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (on) FireEmberDot(true, f, size = 6.dp)
+                    Label(value, size = 12, color = inside.sub, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** A switch among the quick tiles: says its state, On or Off. */
 @Composable
 private fun QuickToggle(
     modifier: Modifier,
@@ -387,17 +513,7 @@ private fun QuickToggle(
     title: String,
     on: Boolean,
     onClick: () -> Unit,
-) {
-    val p = LocalPal.current
-    FocusBox(onClick, modifier.heightIn(min = 56.dp), RoundedCornerShape(14.dp), background = p.surface, elevate = false) {
-        Row(Modifier.align(Alignment.CenterStart).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = p.accent, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(12.dp))
-            Label(title, Modifier.weight(1f), 15, weight = FontWeight.Medium)
-            Switch(on)
-        }
-    }
-}
+) = QuickTile(modifier, icon, title, if (on) "On" else "Off", on, onClick)
 
 @Composable
 private fun QuickChoice(
@@ -405,36 +521,19 @@ private fun QuickChoice(
     icon: ImageVector,
     title: String,
     value: String,
+    on: Boolean = true,
     onClick: () -> Unit,
-) {
-    val p = LocalPal.current
-    FocusBox(onClick, modifier.heightIn(min = 56.dp), RoundedCornerShape(14.dp), background = p.surface, elevate = false) {
-        Row(Modifier.align(Alignment.CenterStart).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = p.accent, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(12.dp))
-            Label(title, Modifier.weight(1f), 15, weight = FontWeight.Medium)
-            Label(value, size = 15, color = p.accent, weight = FontWeight.SemiBold)
-        }
-    }
-}
+) = QuickTile(modifier, icon, title, value, on, onClick)
 
+/** A tile that opens a page of the game's settings; [value] says what is set there. */
 @Composable
 private fun NavCard(
     modifier: Modifier,
     icon: ImageVector,
     title: String,
+    value: String,
     onClick: () -> Unit,
-) {
-    val p = LocalPal.current
-    FocusBox(onClick, modifier.heightIn(min = 52.dp), RoundedCornerShape(14.dp), background = p.surface, elevate = false) {
-        Row(Modifier.align(Alignment.CenterStart).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = p.accent, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(12.dp))
-            Label(title, Modifier.weight(1f), 15)
-            Icon(FlintIcons.back, null, tint = p.sub, modifier = Modifier.size(18.dp).graphicsFlip())
-        }
-    }
-}
+) = QuickTile(modifier, icon, title, value, false, onClick)
 
 private fun Modifier.graphicsFlip(): Modifier = this.graphicsLayer { scaleX = -1f }
 
