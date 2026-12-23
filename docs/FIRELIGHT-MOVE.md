@@ -58,3 +58,27 @@ draw it, in the order to move them. It belongs to Cauldron only; docs/FIRELIGHT.
 - Colours written into Kit.kt and PadLayer.kt move into `LocalFire`.
 - A tour step lights the **whole** element it names: measure the outermost element (`onGloballyPositioned` of the
   focusable item, with its grow), never a part inside it. The hole is 12 larger on every side.
+
+## Decided with Hearth's setup (Paul)
+
+These were settled while Hearth's setup was finished. Build them the same way in Cauldron; the guide has them under
+"Embers" ("Something the player entered") and "Screens", Setup ("What the setup does with a choice").
+
+**At step 12, Setup (`Artwork`, `KeyRows`, `Done`):**
+- A key that is set shows a lit ember right before "Set" (`FireSettingValue(..., ember = true)`), whether it was typed in
+  or came from a backup. "Not set" has no ember. A rejected key has no ember and says "Not accepted".
+- Artwork is fetched at the end of the setup, with its last button: not when a key is entered and not on the way.
+- The line under the key says "Missing artwork is fetched after the setup", with "From your backup" before it when the
+  key came with one.
+- Restoring a backup, if the setup offers it, never ends the setup: it goes on with the next step, and the game folder
+  chosen in the setup stays. (Hearth's backup also held "setup is done" and the old game folder; see the guide's lessons.)
+- A picture whose file is gone counts as missing: covers, backgrounds, logos and wide capsules. Pictures that are there
+  are not replaced.
+
+**At step 9, Settings (the Artwork page and restoring a backup):**
+- The same embers as in the setup: a lit ember before "Set", none for "Not set", "Not accepted" for a rejected key.
+- Restoring a backup later in the settings starts the same search for missing pictures as the end of the setup.
+
+**Later, with the Hearth folder step (not part of the redesign):** after choosing between two Hearth folders the card says
+"Hearth folder chosen" and where it is, and the focus goes to Next. After "Not now" it keeps asking. Check that the
+question doesn't come back once it was answered just because the other folder still exists.
