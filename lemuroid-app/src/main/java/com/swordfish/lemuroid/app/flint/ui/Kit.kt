@@ -208,7 +208,10 @@ fun hearthPalette(v: List<String>): Pal? {
     val dark = v[4].trim().equals("true", true)
     val s1 = lerp(bg, text, 0.06f)
     val s2 = lerp(bg, text, 0.12f)
-    val onAccent = if (accent.luminance() > 0.45f) Color(0xFF14161B) else Color.White
+    // text on the accent: dark brown or cream, whichever stands out more, as the kit decides it (FirePalette)
+    val brown = Color(0xFF2A1208)
+    val cream = Color(0xFFFFF3E6)
+    val onAccent = if ((accent.luminance() + 0.05f) / (brown.luminance() + 0.05f) >= (cream.luminance() + 0.05f) / (accent.luminance() + 0.05f)) brown else cream
     return Pal(bg, s1, s2, text, sub, text.copy(alpha = 0.13f), accent, onAccent, dark, s2)
 }
 
@@ -548,11 +551,10 @@ fun HButton(
         onFocus = onFocus,
         sound = sound,
     ) {
-        // the boards: Delete and Save filled with the accent and dark text (cream on the orange is too faint); a dark accent
-        // keeps white. Focused, the button is cream with the focus colours like every other.
+        // the boards: Delete and Save filled with the accent, the text on it as the kit picks it (dark brown on the orange).
+        // Focused, the button is cream with the focus colours like every other.
         val focused = LocalItemFocused.current
-        val onFill = if (p.accent.luminance() > 0.3f) LocalFire.current.onFocus else Color.White
-        val fg = if (kind == BtnKind.Primary && !focused) onFill else LocalPal.current.text
+        val fg = if (kind == BtnKind.Primary && !focused) p.onAccent else LocalPal.current.text
         Row(
             Modifier.align(Alignment.Center).padding(horizontal = if (iconOnly) 0.dp else 18.dp),
             verticalAlignment = Alignment.CenterVertically,

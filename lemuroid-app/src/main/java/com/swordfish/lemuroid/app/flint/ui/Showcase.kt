@@ -38,7 +38,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -154,7 +153,7 @@ fun ShowcaseBackground(game: Game?) {
 private fun LastPlayedChip(modifier: Modifier = Modifier) {
     val f = LocalFire.current
     // the board: a filled chip 20 high, dark words on the accent
-    val ink = if (f.accent.luminance() > 0.3f) f.onFocus else androidx.compose.ui.graphics.Color.White
+    val ink = f.onAccent
     Box(modifier.height(20.dp).clip(RoundedCornerShape(50)).background(f.accent).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
         Label("Last played", size = 11, color = ink, weight = FontWeight.Bold, maxLines = 1)
     }
