@@ -720,10 +720,10 @@ private fun SettingsPanel(
         }
     FireCauldronMenuPage(
         titles[nav.tab],
-        req.game.displayName() + " · Paused",
+        req.game.displayName() + " \u00B7 Paused",
         f,
         if (noOptions) titles[2] else aboutTitle,
-        if (noOptions) "The $core core has no settings to change." else aboutText,
+        if (noOptions) "Settings the emulator core offers for this system. $core offers none." else aboutText,
         Modifier.holdFocus(nav.tab to noOptions).focusGroup(),
         // a page without settings has nothing for A to change
         hints = fireHints(listOf("L1" to "", "R1" to "Page") + (if (noOptions) emptyList() else listOf("A" to "Change")) + listOf("B" to "Back to the menu")),
@@ -741,8 +741,9 @@ private fun SettingsPanel(
             }
         },
         onKey = { nav.turn(it) },
-        // the same width as Hearth's About panel in its settings (244), in the same scaled units: 380 of the canvas's 1280
-        aboutWidth = 244.dp,
+        // the board: 248 wide
+        aboutWidth = 248.dp,
+        status = { if (!upright()) StatusBar() },
         empty = emptyState,
     ) {
         val first = rememberAutoFocus(nav.tab)

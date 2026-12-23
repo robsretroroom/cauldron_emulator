@@ -590,25 +590,26 @@ fun SettingRow(
 ) {
     val p = LocalPal.current
     val about = LocalAbout.current
-    // beside an About panel the second line stays one line, so rows aren't squeezed
-    val subLines = if (about != null) 1 else 2
+    // beside an About panel the description is there in full, so the row shows only its name (the boards, Hearth's settings)
+    val subLines = 2
+    val shownSub = if (about != null) null else sub
     val focusAll: () -> Unit = {
         onFocus?.invoke()
         about?.let { a -> a.onAbout(title, sub ?: a.fallback(title) ?: "") }
     }
     // Hearth's plain list row: nothing at rest, the cream of focus; the value on the right, in the quiet colour
-    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), background = null, elevate = false, focusRequester = focusRequester, onFocus = focusAll, sound = sound) {
+    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = if (shownSub == null) 44.dp else 52.dp), background = null, elevate = false, focusRequester = focusRequester, onFocus = focusAll, sound = sound) {
         val p = LocalPal.current
         val f = LocalFire.current
         val on = LocalItemFocused.current
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (ember != null) {
                 if (ember) FireEmberDot(true, f) else Spacer(Modifier.size(8.dp))
             }
             if (icon != null) Icon(icon, null, tint = if (on) p.accent else f.accent, modifier = Modifier.size(20.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Label(title, size = 16, weight = FontWeight.SemiBold, maxLines = 2)
-                if (sub != null) SubLabel(sub, size = 13, maxLines = subLines)
+                Label(title, size = 16, weight = FontWeight.Medium, maxLines = 2)
+                if (shownSub != null) SubLabel(shownSub, size = 13, maxLines = subLines)
                 if (below != null) below()
             }
             if (value != null) Label(value, Modifier.widthIn(max = 220.dp), 15, p.sub, FontWeight.Medium)

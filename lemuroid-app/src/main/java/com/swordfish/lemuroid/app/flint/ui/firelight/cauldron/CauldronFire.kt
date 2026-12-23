@@ -348,34 +348,31 @@ fun FireCauldronMenuPage(
     tabs: List<FireTab> = emptyList(),
     active: Int = 0,
     tabModifier: (Int) -> Modifier = { Modifier },
+    /** Kept for older calls: the kit's tab row draws its own L1 and R1. */
     onKey: ((Int) -> Unit)? = null,
-    aboutWidth: Dp = 380.dp,
+    aboutWidth: Dp = 248.dp,
     /** Shown in the middle of the list's panel instead of the list (a core without options). */
     empty: (@Composable ColumnScope.() -> Unit)? = null,
+    /** The clock and the battery at the right of the header. */
+    status: @Composable RowScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize()) {
-        FireHeader(side = side, right = { BasicText(sub, style = fireText(FireType.BODY, pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis) }) {
-            if (tabs.isEmpty()) {
-                FireBrand(FireApp.Cauldron, title, pal)
-            } else {
-                FireMark(FireApp.Cauldron, pal, 34.dp, label = null)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FireHintKey("L1", pal, dim = true, size = FireSpec.HINT_KEY_COMPACT, onTap = onKey?.let { k -> { k(-1) } })
-                    FireTabs(tabs, active, pal, focused = false, keys = false, tabModifier = tabModifier)
-                    FireHintKey("R1", pal, dim = true, size = FireSpec.HINT_KEY_COMPACT, onTap = onKey?.let { k -> { k(1) } })
-                }
-            }
+        // as Hearth's settings and the board: the mark and the page's name in the serif with the game beside it, the clock
+        // at the right; the pages as tabs on their own row under it
+        FireHeader(side = side, right = { status() }) { FireBrand(FireApp.Cauldron, title, pal, sub = sub) }
+        if (tabs.isNotEmpty()) {
+            FireTabs(tabs, active, pal, Modifier.padding(start = side, end = side, bottom = 6.dp), focused = false, tabModifier = tabModifier)
         }
-        Row(Modifier.weight(1f).padding(horizontal = side, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
-            val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)
+        Row(Modifier.weight(1f).padding(start = side, end = side, top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val shape = RoundedCornerShape(FireSpec.CARD_RADIUS)
             Box(Modifier.weight(1f).fillMaxHeight().fireSolid(pal, shape).clip(shape)) {
                 if (empty != null) {
-                    Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically), content = empty)
+                    Column(Modifier.fillMaxSize().padding(horizontal = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically), content = empty)
                 } else {
                     // the list is cut off at the panel and fades out over its lowest edge, never hard
                     Column(
-                        Modifier.fillMaxSize().fireBarFade().verticalScroll(rememberScrollState()).padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = FireSpec.EDGE),
+                        Modifier.fillMaxSize().fireBarFade().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = FireSpec.EDGE),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                         content = content,
                     )
