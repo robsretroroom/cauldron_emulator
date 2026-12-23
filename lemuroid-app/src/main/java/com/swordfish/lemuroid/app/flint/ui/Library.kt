@@ -629,7 +629,7 @@ private fun ContinueRow(
                 "Continue", first.displayName(), playedLine(ctx, first), f, on, Modifier.fillMaxSize(),
                 titleSize = if (short) 20f else 26f, animate = anim,
                 cover = {
-                    Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current).clip(RoundedCornerShape(10.dp))) { CoverArt(first, 22) }
+                    Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current).clip(RoundedCornerShape(10.dp))) { CoverArt(first, 15) }
                 },
                 trailing = trail,
             )

@@ -781,7 +781,8 @@ fun HintItems(hints: List<Pair<String, String>>) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FireHintKey(k, f, onTap = act)
-            Text(
+            // a key without a word ("L2" before "R2 Jump to a letter") stands close to the next one
+            if (v.isEmpty()) Spacer(Modifier.width(6.dp)) else Text(
                 v.removePrefix("~"),
                 Modifier.padding(start = 8.dp, end = 14.dp),
                 color = f.text,
