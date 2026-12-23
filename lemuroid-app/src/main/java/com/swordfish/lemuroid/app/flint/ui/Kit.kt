@@ -298,14 +298,23 @@ object ScaleOverride {
  * With a simulated screen (Settings, System) the app is drawn in a box of exactly that many units, as large as fits.
  * The on-screen controls are not inside this, so their saved sizes stay as they are.
  */
-/** For the picture tests: pictures decoded in software, without fading in, so the test can draw them. Off on a device. */
+/**
+ * For the picture tests, off on a device: pictures decoded in software, without fading in, so the test can draw them; and
+ * the screen in controller mode, as a handheld is once a button is pressed, so the focused item shows.
+ */
 object TestImages {
     @Volatile var software = false
+    @Volatile var controller = false
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun HearthScale(content: @Composable () -> Unit) {
     val ctx = LocalContext.current
+    if (TestImages.controller) {
+        val im = androidx.compose.ui.platform.LocalInputModeManager.current
+        LaunchedEffect(Unit) { runCatching { im.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) } }
+    }
     remember { com.swordfish.lemuroid.app.flint.Controller.start(ctx) }
     SettingsVersion.value
     val sim = ScaleOverride.sim ?: FlintPrefs.simScreen(ctx)

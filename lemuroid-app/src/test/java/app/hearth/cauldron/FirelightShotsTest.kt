@@ -288,6 +288,7 @@ class FirelightShotsTest {
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.time = "9:41"
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.battery = 82
         com.swordfish.lemuroid.app.flint.ui.TestImages.software = true
+        com.swordfish.lemuroid.app.flint.ui.TestImages.controller = true
         com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit()
             .putBoolean("flint_setup_done", false)
             .putBoolean("cauldron_tour_done", false)
