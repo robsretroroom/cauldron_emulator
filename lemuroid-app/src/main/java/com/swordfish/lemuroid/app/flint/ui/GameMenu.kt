@@ -143,7 +143,7 @@ private fun PauseStill() {
     val f = LocalFire.current
     val path = remember { (ctx as? android.app.Activity)?.intent?.getStringExtra("cauldron_still") }
     var still by remember { mutableStateOf<java.io.File?>(null) }
-    LaunchedEffect(path) {
+    androidx.compose.runtime.LaunchedEffect(path) {
         if (path == null) return@LaunchedEffect
         repeat(40) {
             val file = java.io.File(path)
