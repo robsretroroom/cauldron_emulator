@@ -338,9 +338,9 @@ class FirelightShotsTest {
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realGamePage() =
-        real("real_game_page", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }) {
+        real("real_game_page", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
             it.open(com.swordfish.lemuroid.app.flint.Screen.GamePage(sampleId("Super Metroid")))
-        }
+        })
 
     /** A still of a game as the pause menu gets it: a dark scene with a few shapes, saved where the game saves it. */
     private fun sampleStill(): String {

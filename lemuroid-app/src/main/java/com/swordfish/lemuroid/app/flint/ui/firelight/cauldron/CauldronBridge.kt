@@ -48,6 +48,9 @@ fun Pal.fire(): FirePal = firePal(
     accent,
 )
 
+/** The Firelight palette of Cauldron's current theme, outside a composition that provides it (over the game). */
+fun fireOf(ctx: android.content.Context): FirePal = com.swordfish.lemuroid.app.flint.ui.currentPalette(ctx).fire()
+
 /** The Firelight palette of the screen being drawn. */
 val LocalFire = staticCompositionLocalOf { firePal(FireMode.Dark) }
 

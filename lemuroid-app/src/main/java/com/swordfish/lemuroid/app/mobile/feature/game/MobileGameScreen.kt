@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.mobile.feature.game
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSolid
+import androidx.compose.ui.draw.clip
 import android.graphics.RectF
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -232,14 +234,17 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             com.swordfish.lemuroid.app.flint.SpeedWatch.watch(ctxSpeed, view) { view.frameSpeed == 1 }
         }
         if (com.swordfish.lemuroid.app.flint.SpeedWatch.showFps) {
-            // over the game, so a dark tag with white text whatever the theme
+            // over the game: a small solid pill in the theme's colours
+            val fpsCtx = androidx.compose.ui.platform.LocalContext.current
+            val fire = remember(com.swordfish.lemuroid.app.flint.ui.ThemeVersion.value) { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.fireOf(fpsCtx) }
             Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.TopStart) {
                 Text(
                     "${com.swordfish.lemuroid.app.flint.SpeedWatch.fps} fps",
                     Modifier
-                        .background(androidx.compose.ui.graphics.Color(0xB3000000), androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                    color = androidx.compose.ui.graphics.Color.White,
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .fireSolid(fire, androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                    color = fire.text,
                     fontSize = 13.sp,
                 )
             }
@@ -252,14 +257,14 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 kotlinx.coroutines.delay(5000)
                 com.swordfish.lemuroid.app.flint.UndoLoad.clear()
             }
-            com.swordfish.lemuroid.app.flint.ui.FlintTheme {
+            com.swordfish.lemuroid.app.flint.ui.FlintTheme { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire(surface = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.FireSurface.Solid) {
                 Box(Modifier.fillMaxSize().padding(bottom = 28.dp), contentAlignment = Alignment.BottomCenter) {
                     com.swordfish.lemuroid.app.flint.ui.UndoNote(undo) {
                         com.swordfish.lemuroid.app.flint.UndoLoad.clear()
                         kotlinx.coroutines.GlobalScope.launch { viewModel.undoLoad() }
                     }
                 }
-            }
+            } }
         }
 
         if (editing && padId != null) {

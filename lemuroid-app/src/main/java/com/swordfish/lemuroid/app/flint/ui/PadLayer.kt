@@ -53,6 +53,22 @@ import com.swordfish.touchinput.radial.ui.LemuroidControlBackground
 import com.swordfish.touchinput.radial.ui.LemuroidCrossForeground
 import com.swordfish.touchinput.radial.ui.N64CButtonsForeground
 import gg.padkit.PadKitScope
+import androidx.compose.foundation.shape.CircleShape
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronTouchShape
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.FireTouchControl
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.fire
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.FireSurface
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireFocus
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireFocusFill
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireInk
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSolid
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle
 import gg.padkit.controls.ControlAnalog
 import gg.padkit.controls.ControlButton
 import gg.padkit.controls.ControlCross
@@ -63,13 +79,20 @@ object PadEditorKeys {
     var handler: ((Int) -> Boolean)? = null
 }
 
-/** Draws Cauldron's on-screen controller: each button at its own place, size and opacity. */
+/**
+ * Draws Cauldron's on-screen controller: each button at its own place, size and opacity, in Firelight's look (the hint keys'
+ * letters and shapes, outlined and see-through; a pressed button fills with the cream of focus).
+ */
 @Composable
 fun PadKitScope.CauldronPad(
     els: List<El>,
     wDp: Float,
     hDp: Float,
 ) {
+    val ctx = LocalContext.current
+    val f = remember(ThemeVersion.value) { currentPalette(ctx).fire() }
+    val edge = f.tint(Color(0x73FFE7CF))
+    val glass = f.tint(Color(0x29FFE7CF))
     Box(Modifier.fillMaxSize()) {
         els.filter { !it.hidden }.forEach { e ->
             Box(
@@ -78,32 +101,44 @@ fun PadKitScope.CauldronPad(
                     .size(e.size.dp)
                     .alpha(e.opacity.coerceIn(0.15f, 1f)),
             ) {
+                // face buttons are round, the others pills as wide as their place; a button with only a picture shows its sign
+                val round = e.group == "face"
+                val label = e.label ?: if (e.key == android.view.KeyEvent.KEYCODE_BUTTON_MODE) "\u2630" else "\u2022"
                 when (e.kind) {
                     Kind.BUTTON ->
                         ControlButton(
                             id = Id.Key(e.key),
-                            background = { LemuroidControlBackground() },
-                            foreground = { LemuroidButtonForeground(pressed = it, label = e.label, icon = e.icon) },
+                            background = { },
+                            foreground = { pressed ->
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    FireTouchControl(label, if (round) CauldronTouchShape.Round else CauldronTouchShape.Pill, f, pressed = pressed.value, size = if (round) e.size.dp else (e.size / 1.6f).dp)
+                                }
+                            },
                         )
                     Kind.CROSS ->
                         ControlCross(
                             id = Id.DiscreteDirection(e.source),
-                            background = { LemuroidControlBackground() },
-                            foreground = { LemuroidCrossForeground(allowDiagonals = true, directionState = it) },
+                            background = { },
+                            foreground = { dir -> FireTouchControl("", CauldronTouchShape.Cross, f, pressed = dir.value != androidx.compose.ui.geometry.Offset.Zero, size = e.size.dp) },
                         )
                     Kind.CBUTTONS ->
                         ControlCross(
                             id = Id.DiscreteDirection(e.source),
                             allowDiagonals = false,
-                            background = { LemuroidControlBackground() },
+                            background = { Box(Modifier.fillMaxSize().clip(CircleShape).background(glass).border(1.5.dp, edge, CircleShape)) },
                             foreground = { N64CButtonsForeground(it) },
                         )
                     Kind.ANALOG ->
                         ControlAnalog(
                             id = Id.ContinuousDirection(e.source),
                             analogPressId = e.pressKey?.let { Id.Key(it) },
-                            background = { LemuroidControlBackground() },
-                            foreground = { LemuroidButtonForeground(pressed = it) },
+                            // the stick's room: an outlined round; the stick itself a round key that follows the thumb
+                            background = { Box(Modifier.fillMaxSize().clip(CircleShape).background(glass).border(1.5.dp, edge, CircleShape)) },
+                            foreground = { pressed ->
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    FireTouchControl("", CauldronTouchShape.Round, f, pressed = pressed.value, size = (e.size * 0.45f).dp)
+                                }
+                            },
                         )
                 }
             }
@@ -140,8 +175,9 @@ fun PadEditor(
     onSave: (List<El>, PadLayouts.Scope?) -> Unit,
     onCancel: () -> Unit,
 ) {
-    FlintTheme {
+    FlintTheme { ProvideFire(surface = FireSurface.Solid) {
         val p = LocalPal.current
+        val f = LocalFire.current
         val els = remember { mutableStateListOf<El>().also { it.addAll(start) } }
         val history = remember { mutableStateListOf<List<El>>() }
         var selected by remember { mutableStateOf(start.firstOrNull()?.id) }
@@ -320,19 +356,19 @@ fun PadEditor(
         }
 
         val density = LocalDensity.current
-        Box(Modifier.fillMaxSize().background(Color(0x8C0A0B0E))) {
+        Box(Modifier.fillMaxSize().background(f.bg.copy(alpha = 0.55f))) {
             // a light grid helps line buttons up
             if (snap) {
                 Column(Modifier.fillMaxSize()) {
                     repeat(20) {
-                        Box(Modifier.fillMaxWidth().weight(1f).border(0.5.dp, Color(0x10FFFFFF)))
+                        Box(Modifier.fillMaxWidth().weight(1f).border(0.5.dp, f.text.copy(alpha = 0.06f)))
                     }
                 }
             }
             els.forEach { e ->
                 val isSel = e.id == selected
                 val inGroup = sel()?.let { !alone && it.group == e.group && it.id != e.id } == true
-                val color = colorOf(e.group)
+                val color = f.tint(colorOf(e.group))
                 val shape = if (e.kind == Kind.BUTTON && (e.label?.length ?: 0) > 3) RoundedCornerShape(16.dp) else CircleShape
                 Box(
                     Modifier
@@ -340,14 +376,14 @@ fun PadEditor(
                         .size(e.size.dp)
                         .alpha(if (e.hidden) 0.35f else 1f)
                         .clip(shape)
-                        .background(Color.White.copy(alpha = 0.18f * e.opacity))
+                        .background(f.tint(Color(0x29FFE7CF)).copy(alpha = 0.16f + 0.16f * e.opacity))
                         .border(
-                            if (isSel) 3.dp else 2.dp,
+                            if (isSel) 3.dp else 1.5.dp,
                             when {
-                                isSel -> p.accent
-                                e.id in picked -> Color.White
+                                isSel -> f.accent
+                                e.id in picked -> f.text
                                 linkMode || inGroup -> color
-                                else -> Color(0x99FFFFFF)
+                                else -> f.tint(Color(0x73FFE7CF))
                             },
                             shape,
                         )
@@ -374,18 +410,18 @@ fun PadEditor(
                     contentAlignment = Alignment.Center,
                 ) {
                     when {
-                        e.label != null -> Label(e.label, size = 15, color = Color.White, weight = FontWeight.Bold)
-                        e.icon != null -> Icon(painterResource(e.icon), null, tint = Color.White, modifier = Modifier.size((e.size * 0.42f).dp))
-                        e.kind == Kind.CROSS -> Label("D-pad", size = 14, color = Color.White, weight = FontWeight.SemiBold)
-                        e.kind == Kind.CBUTTONS -> Label("C", size = 16, color = Color.White, weight = FontWeight.Bold)
-                        e.kind == Kind.ANALOG -> Label("Stick", size = 14, color = Color.White, weight = FontWeight.SemiBold)
+                        e.label != null -> Label(e.label, size = 15, color = f.text, weight = FontWeight.Bold)
+                        e.icon != null -> Icon(painterResource(e.icon), null, tint = f.text, modifier = Modifier.size((e.size * 0.42f).dp))
+                        e.kind == Kind.CROSS -> Label("D-pad", size = 14, color = f.text, weight = FontWeight.SemiBold)
+                        e.kind == Kind.CBUTTONS -> Label("C", size = 16, color = f.text, weight = FontWeight.Bold)
+                        e.kind == Kind.ANALOG -> Label("Stick", size = 14, color = f.text, weight = FontWeight.SemiBold)
                     }
                 }
             }
 
             // top strip: what is being edited, and the switches
             Row(
-                Modifier.align(Alignment.TopCenter).padding(top = 12.dp).clip(RoundedCornerShape(26.dp)).background(p.surface.copy(alpha = 0.95f))
+                Modifier.align(Alignment.TopCenter).padding(top = 12.dp).clip(RoundedCornerShape(26.dp)).fireSolid(f, RoundedCornerShape(26.dp))
                     .padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -460,7 +496,7 @@ fun PadEditor(
 
             // second strip, under the first: what the buttons do here (the bottom of the screen stays free for Select and Start)
             Row(
-                Modifier.align(Alignment.TopCenter).padding(top = 70.dp).clip(RoundedCornerShape(26.dp)).background(p.surface.copy(alpha = 0.95f))
+                Modifier.align(Alignment.TopCenter).padding(top = 70.dp).clip(RoundedCornerShape(26.dp)).fireSolid(f, RoundedCornerShape(26.dp))
                     .padding(horizontal = 14.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -475,7 +511,7 @@ fun PadEditor(
 
             if (saving) SavePanel(systemName, saveIndex) { saveChoice(it) }
         }
-    }
+    } }
 }
 
 private fun linkPicked(
@@ -495,16 +531,18 @@ private fun Chip(
     on: Boolean,
     onClick: () -> Unit,
 ) {
-    val p = LocalPal.current
+    val f = LocalFire.current
+    val shape = RoundedCornerShape(19.dp)
     Row(
-        Modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(19.dp)).background(if (on) p.accent else p.surface2)
+        Modifier.heightIn(min = 38.dp).clip(shape)
+            .then(if (on) Modifier.background(f.accent, shape) else Modifier.background(f.text.copy(alpha = 0.08f), shape).border(1.dp, f.line, shape))
             .pointerInput(label) { detectTapGestures { onClick() } }
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (icon != null) Icon(icon, null, tint = if (on) p.onAccent else p.text, modifier = Modifier.size(16.dp))
-        Label(label, size = 14, color = if (on) p.onAccent else p.text, weight = FontWeight.SemiBold)
+        if (icon != null) Icon(icon, null, tint = if (on) f.onAccent else f.text, modifier = Modifier.size(16.dp))
+        Label(label, size = 14, color = if (on) f.onAccent else f.text, weight = FontWeight.SemiBold)
     }
 }
 
@@ -522,7 +560,7 @@ private fun ButtonPanel(
 ) {
     val p = LocalPal.current
     Column(
-        Modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(20.dp)).background(p.surface.copy(alpha = 0.96f)).padding(horizontal = 18.dp, vertical = 14.dp),
+        Modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(FireSpec.TILE_RADIUS)).fireSolid(LocalFire.current, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -552,7 +590,7 @@ private fun ButtonPanel(
                 onSize,
                 Modifier.weight(1f),
                 valueRange = 32f..260f,
-                colors = SliderDefaults.colors(thumbColor = p.text, activeTrackColor = p.accent, inactiveTrackColor = p.surface2),
+                colors = SliderDefaults.colors(thumbColor = p.text, activeTrackColor = p.accent, inactiveTrackColor = LocalFire.current.coal),
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -563,7 +601,7 @@ private fun ButtonPanel(
                 onOpacity,
                 Modifier.weight(1f),
                 valueRange = 0.15f..1f,
-                colors = SliderDefaults.colors(thumbColor = p.text, activeTrackColor = p.accent, inactiveTrackColor = p.surface2),
+                colors = SliderDefaults.colors(thumbColor = p.text, activeTrackColor = p.accent, inactiveTrackColor = LocalFire.current.coal),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -584,10 +622,10 @@ private fun LinkPanel(
 ) {
     val p = LocalPal.current
     Column(
-        Modifier.widthIn(max = 400.dp).clip(RoundedCornerShape(20.dp)).background(p.surface.copy(alpha = 0.96f)).padding(horizontal = 18.dp, vertical = 14.dp),
+        Modifier.widthIn(max = 400.dp).clip(RoundedCornerShape(FireSpec.TILE_RADIUS)).fireSolid(LocalFire.current, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Label("Groups", size = 18, weight = FontWeight.SemiBold)
+        androidx.compose.foundation.text.BasicText("Groups", style = fireTitle(FireType.CARD_TITLE, p.text))
         SubLabel("Buttons in a group move and resize together; the colour shows which belong together. Pick buttons, then Link. Unlink lets a button move alone.", size = 14, maxLines = 4)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip("Link $picked picked", FlintIcons.link, picked >= 2, onLink)
@@ -614,27 +652,31 @@ private fun SavePanel(
             Triple("Keep editing", null, FlintIcons.edit),
             Triple("Leave without saving", null, FlintIcons.close),
         )
-    Box(Modifier.fillMaxSize().background(Color(0xB30A0B0E)), contentAlignment = Alignment.Center) {
+    val f = LocalFire.current
+    val anim = LocalFireAnimate.current
+    Box(Modifier.fillMaxSize().background(f.scrim), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.widthIn(max = 500.dp).clip(RoundedCornerShape(22.dp)).background(p.surface).padding(20.dp),
+            Modifier.padding(horizontal = FireSpec.EDGE).widthIn(max = 500.dp).fillMaxWidth().clip(RoundedCornerShape(FireSpec.TILE_RADIUS)).fireSolid(f, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Label("Save layout for", size = 20, weight = FontWeight.SemiBold)
+            androidx.compose.foundation.text.BasicText("Save layout for", Modifier.padding(bottom = 6.dp), style = fireTitle(FireType.DIALOG_TITLE, f.text))
             rows.forEachIndexed { i, (t, sub, icon) ->
                 val on = i == index
+                val shape = RoundedCornerShape(14.dp)
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp))
-                        .background(if (on) p.surface2 else Color.Transparent)
-                        .border(if (on) 2.dp else 0.dp, if (on) p.accent else Color.Transparent, RoundedCornerShape(14.dp))
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                        .fireFocus(on, FireFocusKind.Dense, 14.dp, f, anim)
+                        .clip(shape)
+                        .fireFocusFill(on, f, shape, anim)
                         .pointerInput(i) { detectTapGestures { onChoose(i) } }
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(icon, null, tint = p.accent, modifier = Modifier.size(22.dp))
+                    Icon(icon, null, tint = fireInk(on, f.onFocusAccent, f.accent, anim), modifier = Modifier.size(22.dp))
                     Spacer(Modifier.width(14.dp))
                     Column {
-                        Label(t, size = 16, weight = FontWeight.Medium)
-                        if (sub != null) SubLabel(sub, size = 13)
+                        Label(t, size = 16, color = fireInk(on, f.onFocus, f.text, anim), weight = FontWeight.Medium)
+                        if (sub != null) Label(sub, size = 13, color = fireInk(on, f.onFocusSub, f.sub, anim), maxLines = 2)
                     }
                 }
             }
@@ -706,7 +748,7 @@ fun UndoNote(
 ) {
     val p = LocalPal.current
     Row(
-        Modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).background(p.surface.copy(alpha = 0.95f))
+        Modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).fireSolid(LocalFire.current, RoundedCornerShape(26.dp))
             .pointerInput(text) { detectTapGestures { onUndo() } }
             .padding(start = 20.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
