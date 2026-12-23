@@ -37,8 +37,8 @@ draw it, in the order to move them. It belongs to Cauldron only; docs/FIRELIGHT.
 | # | Screen | Code today | Board | Layout and parts |
 |---|---|---|---|---|
 | 1 | Library | Library.kt `LibraryScreen`, `Tabs`, `ContinueRow`, `GameGrid`, `GameList`, `GameDetailPane`, `Cover`, `LetterBubble`, `Scanning`, `EmptyLibrary` | Cauldron — Library (Dark, Light, AMOLED) | `FireCauldronLibrary` with `CauldronRecent`; `FireCover`, `FireMissingCover` |
-| 2 | Game page | Showcase.kt `GamePageScreen`, `ShowcaseBackdrop`, `LastPlayedChip`, `FavStar` | Cauldron — Game page | `FireGamePage`, `FireLogoBox`, `FireBigCover`, `FireFact` |
-| 3 | Showcase | Showcase.kt `ShowcaseRow`, `ShowcasePortrait` | Hearth — Showcase view (same look) | the parts of `FireHearthShowcase`: `FireTabs(focused = false)`, `FireCover` |
+| 2 | Game page | Showcase.kt `GamePageScreen`, `ShowcaseBackdrop`, `LastPlayedChip`, `FavStar` | Cauldron — Game page; held upright: Hearth's real_phone_game_page | sideways `FireGamePage`, `FireLogoBox`, `FireBigCover`, `FireFact`; held upright `FireGameUpright` (see below) |
+| 3 | Showcase | Showcase.kt `ShowcaseRow`, `ShowcasePortrait` | Hearth — Showcase view (same look); held upright: Hearth's real_phone_showcase | the parts of `FireHearthShowcase`: `FireTabs(focused = false)`, `FireCover`; held upright `FireGameWords` under the cover (see below) |
 | 4 | Pause menu | GameMenu.kt `FlintGameMenu`, `HomePage`, `SlotCard`, `TileRows`, `QuickToggle`, `QuickChoice`, `NavCard`, `SidePanel` | Cauldron — Pause menu | `FireCauldronPause` with `CauldronSlot`, `CauldronQuick` |
 | 5 | In-game pages | GameMenu.kt `PicturePage`, `ControlsPage`, `CorePage`, `SettingsPanel`, `DiskPanel`; GameSettings.kt | Cauldron — Controls, Core options | `FireCauldronMenuPage` with `FireSettingGroup`, `FireSettingRow` |
 | 6 | On-screen controls | PadLayer.kt `CauldronPad`, `PadEditor`, `Chip`, `ButtonPanel`, `LinkPanel`, `SavePanel`, `UndoNote` | On-screen controls | `FireTouchControl` (the hint-key style); the editor's panels are `FireCard` + `FireRow` |
@@ -82,3 +82,29 @@ These were settled while Hearth's setup was finished. Build them the same way in
 **Later, with the Hearth folder step (not part of the redesign):** after choosing between two Hearth folders the card says
 "Hearth folder chosen" and where it is, and the focus goes to Next. After "Not now" it keeps asking. Check that the
 question doesn't come back once it was answered just because the other folder still exists.
+
+## Decided with Hearth's Showcase and game page held upright (Paul)
+
+Build these the same way in Cauldron, at steps 2 and 3. The guide has them under "Screens" (Game page held upright,
+Showcase held upright, Game logos) and "Lessons from Hearth" (Taps on touch). Hearth's pictures: real_phone_showcase,
+real_phone_showcase_long, real_phone_game_page and real_phone_game_page_no_cover.
+
+**At step 3, Showcase (`ShowcasePortrait`):**
+- Held upright, Showcase and the game page are one screen: below the covers stands everything about the game in the
+  middle (`FireGameWords`). Held sideways they stay two screens.
+- The cover in the middle has one size, with the corners of the tiles. Swiping moves neither the cover nor the name,
+  whatever a game has: the words under the cover always have the same height, so a longer name or more details never
+  push the cover around.
+- A or a tap on the cover in the middle starts the game. A tap at the side only brings that cover to the middle. Holding
+  the cover opens the game's menu and must never start the game: with `combinedClickable`, holding needs its own action
+  on the same item, or letting go starts the game. Cauldron's library keeps its two taps.
+
+**At step 2, Game page (`GamePageScreen`):**
+- Held upright, the game page (`FireGameUpright`) stays only for the ways in from another screen, such as the search: the
+  soft background of Showcase, the cover at the same size for every game, the name, the details. The logo only when
+  there is no cover.
+- A wide artwork on an upright screen would show only a narrow strip, blown up to pixels: there it is the blurred
+  background instead.
+- Held sideways, the game page stays as it is.
+
+The earlier note not to build the game page held upright yet no longer applies.
