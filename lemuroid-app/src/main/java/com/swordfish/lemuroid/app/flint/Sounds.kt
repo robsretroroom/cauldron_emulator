@@ -87,7 +87,8 @@ object Sounds {
     fun favorite(on: Boolean) = if (on) play(FireSound.Favorite) else back()
 
     /** Cauldron's own message, also when something didn't work. */
-    fun notify() = play(FireSound.Notify, 0)
+    /** A message appears (named so, not notify(), which every JVM object already has). */
+    fun message() = play(FireSound.Notify, 0)
 
     /** A game starts from Cauldron's own library. Never when Hearth started it: then [answer]. */
     fun launch() = play(FireSound.Launch, 600)

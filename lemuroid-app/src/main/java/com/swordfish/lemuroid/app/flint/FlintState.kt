@@ -242,7 +242,7 @@ class FlintState(
     fun say(text: String) {
         toast = text
         // Cauldron's own message, also when something didn't work
-        Sounds.notify()
+        Sounds.message()
         toastJob?.cancel()
         toastJob =
             scope.launch {
