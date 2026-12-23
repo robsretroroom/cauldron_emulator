@@ -609,6 +609,7 @@ private fun SettingsPanel(
     val coreLine = "A setting of the " + req.coreConfig.coreID.coreDisplayName + " core. It takes effect the next time the game starts."
     val fallback: (String) -> String? = { title ->
         when {
+            nav.tab == 2 && title == "This core has no options" -> "The " + req.coreConfig.coreID.coreDisplayName + " core has no settings to change."
             nav.tab == 2 -> coreLine
             title == "Rumble" -> "The controller shakes when the game asks for it, where the controller can."
             title == "HD mode" -> "Sharper picture for 3D systems; it needs more power."
