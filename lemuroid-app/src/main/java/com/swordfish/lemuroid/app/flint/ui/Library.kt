@@ -40,7 +40,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -725,13 +727,22 @@ private fun ContinueCard(
                 .fireFocusFill(on, f, shape, anim, Modifier.fireGlass(f, shape)),
         ) {
             // the picture as wide as the card, as high as the words below it leave room for
-            // without a wide picture or a background, only the words
-            val pictureH = if (picture == null) 0.dp else minOf(maxWidth / (460f / 215f), maxHeight - 72.dp).coerceAtLeast(0.dp)
+            // as Hearth's WidePicture: the wide picture or the background; else the cover, sharp in the middle over a blurred copy
+            // of itself; with none of them, only the words
+            val cover = g.displayCoverUrl()
+            val pictureH = if (picture == null && cover == null) 0.dp else minOf(maxWidth / (460f / 215f), maxHeight - 72.dp).coerceAtLeast(0.dp)
             Column(Modifier.fillMaxSize()) {
-                if (picture != null) AsyncImage(picture, null, Modifier.fillMaxWidth().height(pictureH), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                if (picture != null) {
+                    AsyncImage(picture, null, Modifier.fillMaxWidth().height(pictureH), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                } else if (cover != null) {
+                    Box(Modifier.fillMaxWidth().height(pictureH).clipToBounds()) {
+                        AsyncImage(cover, null, Modifier.matchParentSize().blur(20.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current).align(Alignment.Center)) { CoverArt(g, 15) }
+                    }
+                }
                 Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.Center) {
                     androidx.compose.foundation.text.BasicText(caps.uppercase(), style = com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps(fireInk(on, f.onFocusAccent, f.accent, anim)), maxLines = 1)
-                    androidx.compose.foundation.text.BasicText(g.displayName(), Modifier.padding(vertical = 2.dp), style = fireTitle(if (picture == null) 22.sp else 20.sp, fireInk(on, f.onFocus, f.text, anim)), maxLines = if (picture == null) 2 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    androidx.compose.foundation.text.BasicText(g.displayName(), Modifier.padding(vertical = 2.dp), style = fireTitle(if (pictureH == 0.dp) 22.sp else 20.sp, fireInk(on, f.onFocus, f.text, anim)), maxLines = if (pictureH == 0.dp) 2 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     androidx.compose.foundation.text.BasicText(playedLine(ctx, g), style = fireText(FireType.SMALL, fireInk(on, f.onFocusSub, f.sub, anim)), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
