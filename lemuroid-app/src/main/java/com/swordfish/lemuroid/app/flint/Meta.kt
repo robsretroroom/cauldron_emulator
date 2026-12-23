@@ -421,7 +421,7 @@ object Meta {
         ctx: Context,
         db: RetrogradeDatabase,
         game: Game,
-    ) = withContext(Dispatchers.IO) {
+    ): Unit = withContext(Dispatchers.IO) {
         val all = db.gameDao().flintAll()
         val inUse = HashSet<String>()
         all.forEach { g ->
@@ -429,10 +429,10 @@ object Meta {
             book(ctx).get(keyOf(g)).let { a -> listOfNotNull(a.hero, a.logo, a.wide, a.cover).forEach { inUse += it } }
         }
         val code = Pictures.code(keyOf(game))
-        fun mine(f: File) = f.name.startsWith("$code-") || f.name.startsWith("${game.id}_") || f.name.startsWith("${game.id}-")
-        (coversDir(ctx).listFiles().orEmpty() + artDir(ctx).listFiles().orEmpty())
-            .filter { mine(it) && it.path !in inUse && it.name.endsWith(".img") }
-            .forEach { it.delete() }
+        fun mine(f: File): Boolean = f.name.startsWith("$code-") || f.name.startsWith("${game.id}_") || f.name.startsWith("${game.id}-")
+        val files: List<File> = coversDir(ctx).listFiles()?.toList().orEmpty() + artDir(ctx).listFiles()?.toList().orEmpty()
+        files.filter { f -> mine(f) && f.path !in inUse && f.name.endsWith(".img") }.forEach { f -> f.delete() }
+        Unit
     }
 
     /** Whether the device can reach the internet now. A search waits for it, and "no answer" is never "nothing found". */

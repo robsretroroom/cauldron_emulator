@@ -705,9 +705,9 @@ private fun ContinueCard(
     Meta.artVersion
     val art = remember(g.fileUri, Meta.artVersion) { Meta.art(ctx, g) }
     val picture = remember(art) { listOfNotNull(art.wide, art.hero).map { java.io.File(it) }.firstOrNull { it.exists() } }
-    val system = remember(g.systemId) {
-        MetaSystemID.values().firstOrNull { m -> m.systemIDs.any { it.dbname == g.systemId } }?.let { systemShortName(it) }
-    }
+    // systemShortName reads string resources, so it runs here, not inside remember
+    val meta = remember(g.systemId) { MetaSystemID.values().firstOrNull { m -> m.systemIDs.any { it.dbname == g.systemId } } }
+    val system = meta?.let { systemShortName(it) }
     val caps = if (system != null) "Continue \u00B7 $system" else "Continue"
     // the corners of the covers beside it (14), as one item of their grid
     val shape = RoundedCornerShape(14.dp)
