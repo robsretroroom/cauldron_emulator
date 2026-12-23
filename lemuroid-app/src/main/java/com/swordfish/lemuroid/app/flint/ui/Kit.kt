@@ -835,14 +835,13 @@ fun HintItems(hints: List<Pair<String, String>>) {
         ) {
             Box(Modifier.tourTarget("key-$k")) { FireHintKey(k, f, onTap = act) }
             // a key without a word ("L2" before "R2 Jump to a letter") stands close to the next one
-            if (v.isEmpty()) Spacer(Modifier.width(6.dp)) else Text(
+            // the word in the kit's hint type, as FireHintItem draws it; the boards: 8 after the key, 14 to the next hint
+            if (v.isEmpty()) Spacer(Modifier.width(6.dp)) else androidx.compose.foundation.text.BasicText(
                 v.removePrefix("~"),
                 Modifier.padding(start = 8.dp, end = 14.dp),
-                color = f.text,
-                fontSize = 14.sp,
+                style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.HINT, f.tint(if (f.isDark) Color(0xFFFFE7CF) else Color(0xFF4A3426)))
+                    .copy(textDecoration = if (v.startsWith("~")) TextDecoration.LineThrough else null),
                 maxLines = 1,
-                style = tightStyle,
-                textDecoration = if (v.startsWith("~")) TextDecoration.LineThrough else null,
             )
         }
     }

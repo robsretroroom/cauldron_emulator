@@ -389,7 +389,7 @@ private fun StartMenuDialog(st: FlintState) {
                     SettingsVersion.value++
                 }
         }
-        SettingRow("Look for new games", FolderActions.currentFolder(st)?.let { "In $it" }, icon = FlintIcons.rescan) {
+        SettingRow("Look for new games", null, icon = FlintIcons.rescan) {
             st.dialog = null
             FolderActions.rescan(st)
         }
@@ -868,11 +868,12 @@ fun ToastHost(st: FlintState) {
             }
         } else {
             Row(
-                Modifier.padding(horizontal = 28.dp).widthIn(max = 640.dp).clip(RoundedCornerShape(FireSpec.CARD_RADIUS)).fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                // the board "Library, busy": a card 600 wide at most, the ember beside the first line
+                Modifier.padding(horizontal = 28.dp).widthIn(max = 600.dp).clip(RoundedCornerShape(FireSpec.CARD_RADIUS)).fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(horizontal = 18.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top,
             ) {
-                FireEmberDot(true, f)
+                Box(Modifier.padding(top = 6.dp)) { FireEmberDot(true, f) }
                 Label(t, size = 15, maxLines = 6)
             }
         }

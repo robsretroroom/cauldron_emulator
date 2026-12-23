@@ -467,7 +467,7 @@ fun GamePageScreen(
         }
         Frame(
             "",
-            listOf((if (canContinue) "A" to "Continue" else "A" to "Play"), "X" to "Game", "Y" to "Favorite", "B" to "Back"),
+            listOf((if (canContinue) "A" to "Continue" else "A" to "Play"), "X" to "Options", "Y" to "Favorite", "B" to "Back"),
             headerCenter = { SubLabel(systemName(g) ?: "", size = 15, maxLines = 1) },
             status = !compact && !upright(),
         ) {

@@ -327,7 +327,7 @@ fun DemoLibrary() {
     val compact = LocalCompact.current
     Frame(
         "Cauldron",
-        listOf("A" to "Play", "X" to "Game", "Y" to "Favorite", "Start" to "Menu"),
+        listOf("A" to "Play", "X" to "Options", "Y" to "Favorite", "Start" to "Menu"),
         headerCenter = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FlintMark(30.dp)
@@ -357,7 +357,7 @@ fun DemoLibrary() {
                     HButton({}, icon = FlintIcons.more, label = "Menu")
                 } else {
                     Spacer(Modifier.weight(1f))
-                    Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to "Play", "X" to "Game", "Y" to "Favorite")) }
+                    Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to "Play", "X" to "Options", "Y" to "Favorite")) }
                     HintItems(listOf("Start" to "Menu"))
                 }
             }

@@ -259,10 +259,17 @@ fun LibraryScreen(st: FlintState) {
                 if (compact) {
                     androidx.compose.foundation.text.BasicText("Cauldron", style = fireTitle(FireType.CARD_TITLE, fire.text), maxLines = 1)
                 } else if (tabs.isNotEmpty()) {
-                    Tabs(tabs, tab, onPick = {
-                        tabKey = it.key
-                        FlintPrefs.setLastTab(ctx, it.key)
-                    }, onMove = ::moveTab)
+                    Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically) {
+                        Tabs(tabs, tab, onPick = {
+                            tabKey = it.key
+                            FlintPrefs.setLastTab(ctx, it.key)
+                        }, onMove = ::moveTab)
+                    }
+                }
+                // the board "Library, busy": what Cauldron is busy with sits in the header right after the tabs
+                if (busy != null && !compact) {
+                    Spacer(Modifier.width(8.dp))
+                    BusyPill(busy, stoppable = st.activity != null) { st.stopScrape() }
                 }
             }
         },
@@ -286,14 +293,14 @@ fun LibraryScreen(st: FlintState) {
                     HButton({ st.open(Screen.Search) }, icon = FlintIcons.search)
                     Spacer(Modifier.weight(1f))
                     val a = if (showcase && FlintPrefs.gamePageFirst(ctx)) "Open" else "Play"
-                    Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to a, "X" to "Game", "Y" to "Favorite")) }
+                    Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to a, "X" to "Options", "Y" to "Favorite")) }
                     HintItems(listOf("Start" to "Menu"))
                 } else {
                     // on a narrow screen (4:3, Retroid Classic) only the four button hints fit: the letter-jump hint is left out
                     if (alphabetical && games.isNotEmpty() && wideBar) HintItems(listOf("L2" to "", "R2" to "Jump to a letter"))
                     Spacer(Modifier.weight(1f))
                     val a = if (showcase && FlintPrefs.gamePageFirst(ctx)) "Open" else "Play"
-                    Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to a, "X" to "Game", "Y" to "Favorite")) }
+                    Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to a, "X" to "Options", "Y" to "Favorite")) }
                     HintItems(listOf("Start" to "Menu"))
                 }
             }
@@ -334,7 +341,7 @@ fun LibraryScreen(st: FlintState) {
         LetterBubble(jump)
         if (st.tour == null && games.isNotEmpty()) Tips(st, counts.orEmpty().filter { it.count > 0 }.map { it.systemId })
     }
-    if (busy != null) BusyLine(busy, stoppable = st.activity != null) { st.stopScrape() }
+    if (busy != null) BusyLine(busy, stoppable = st.activity != null, pill = compact) { st.stopScrape() }
     }
 }
 
@@ -346,6 +353,7 @@ fun LibraryScreen(st: FlintState) {
 private fun BusyLine(
     text: String,
     stoppable: Boolean,
+    pill: Boolean,
     stop: () -> Unit,
 ) {
     val f = LocalFire.current
@@ -353,15 +361,27 @@ private fun BusyLine(
     val part = m?.let { (it.groupValues[1].toFloatOrNull() ?: 0f) / (it.groupValues[2].toFloatOrNull() ?: 1f).coerceAtLeast(1f) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         FireLoadingLine(f, Modifier.padding(top = FireSpec.HEADER), progress = part, animate = LocalFireAnimate.current)
-        Row(
-            Modifier.padding(top = 6.dp, start = 80.dp, end = 80.dp).height(44.dp).clip(RoundedCornerShape(50)).fireSolid(f, RoundedCornerShape(50)).padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Label(text, size = 15)
-            if (stoppable) {
-                Label("Stop (B)", Modifier.clip(RoundedCornerShape(50)).clickable { stop() }.padding(horizontal = 6.dp, vertical = 8.dp), 15, f.accent, FontWeight.SemiBold)
-            }
+        // held upright or on a narrow screen the header has no room: the pill sits at the top, over the middle
+        if (pill) Box(Modifier.padding(top = 6.dp, start = 16.dp, end = 16.dp)) { BusyPill(text, stoppable, stop) }
+    }
+}
+
+/** "Artwork 3 of 20  Stop (B)" on a glass pill 40 high, as on the board. */
+@Composable
+private fun BusyPill(
+    text: String,
+    stoppable: Boolean,
+    stop: () -> Unit,
+) {
+    val f = LocalFire.current
+    Row(
+        Modifier.height(40.dp).fireGlass(f, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Label(text, size = 14, maxLines = 1)
+        if (stoppable) {
+            Label("Stop (B)", Modifier.clip(RoundedCornerShape(50)).clickable { stop() }.padding(horizontal = 4.dp, vertical = 8.dp), 14, f.accent, FontWeight.SemiBold)
         }
     }
 }
@@ -652,25 +672,16 @@ private fun ContinueRow(
             plain = true,
         ) {
             val on = LocalItemFocused.current
-            val trail: (@Composable () -> Unit)? =
-                if (showHints()) {
-                    {
-                        Row(Modifier.padding(end = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val inv = f.copy(hintKey = fireInk(on, f.onFocus, f.hintKey, anim), onHintKey = fireInk(on, f.focusFill, f.onHintKey, anim))
-                            FireHintKey("A", inv)
-                            androidx.compose.foundation.text.BasicText("Continue", style = fireText(14.sp, fireInk(on, f.onFocusSub, f.sub, anim), FontWeight.SemiBold))
-                        }
-                    }
-                } else {
-                    null
-                }
+            // the board: "CONTINUE · SNES", the name in the serif 24, when and where under it; A says Play in the bar
+            val system = remember(first.systemId) {
+                MetaSystemID.values().firstOrNull { m -> m.systemIDs.any { it.dbname == first.systemId } }?.let { systemShortName(it) }
+            }
             FireContinueTile(
-                "Continue", first.displayName(), playedLine(ctx, first), f, on, Modifier.fillMaxSize(),
-                titleSize = if (short) 20f else 26f, animate = anim,
+                if (system != null) "Continue \u00B7 $system" else "Continue", first.displayName(), playedLine(ctx, first), f, on, Modifier.fillMaxSize(),
+                titleSize = if (short) 20f else 24f, animate = anim,
                 cover = {
                     Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current).clip(RoundedCornerShape(10.dp))) { CoverArt(first, 15) }
                 },
-                trailing = trail,
             )
         }
         if (!LocalCompact.current) {
@@ -810,13 +821,13 @@ private fun GameList(
     val anim = LocalFireAnimate.current
     // Hearth's list: plain rows in one panel, the names in the serif, the details only on the focused row; the cover of that
     // game at the right with when it was played. Starting fresh stays in the game's sheet and the question about resuming.
-    Row(Modifier.fillMaxSize().padding(start = sidePad(), end = sidePad(), top = 6.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-        val panel = RoundedCornerShape(FireSpec.TILE_RADIUS)
+    Row(Modifier.fillMaxSize().padding(start = sidePad(), end = sidePad(), top = 10.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+        val panel = RoundedCornerShape(FireSpec.CARD_RADIUS)
         LazyColumn(
             Modifier.weight(1f).fillMaxHeight().fireGlass(f, panel).clip(panel),
             state = state,
-            contentPadding = PaddingValues(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            contentPadding = PaddingValues(12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             itemsIndexed(games, key = { _, g -> g.id }) { i, g ->
                 val fr = requesters.getOrPut(g.id) { if (i == 0) first else FocusRequester() }
@@ -830,14 +841,14 @@ private fun GameList(
                     }
                 FocusBox(
                     { tap(g) },
-                    (if (i == 0) Modifier.tourTarget("game") else Modifier).fillMaxWidth().heightIn(min = 46.dp),
+                    (if (i == 0) Modifier.tourTarget("game") else Modifier).fillMaxWidth().heightIn(min = 44.dp),
                     focusRequester = fr,
                     onFocus = { select(g) },
                     onLongClick = { st.dialog = Dlg.Options(g) },
                 ) {
                     val q = LocalPal.current
                     Row(
-                        Modifier.padding(horizontal = if (compact) 12.dp else 18.dp, vertical = if (tall && details.isNotEmpty()) 12.dp else 8.dp),
+                        Modifier.padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (tall && details.isNotEmpty()) 10.dp else 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -845,23 +856,25 @@ private fun GameList(
                             Cover(g, Modifier.height(40.dp), letterSize = 12)
                             Spacer(Modifier.width(4.dp))
                         }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            // the board: only the focused row's name in the serif (21), the others plain 17; a
+                            // favorite's star at the end of the row
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (g.isFavorite) {
-                                    FavStar(size = 15.dp)
-                                    Spacer(Modifier.width(8.dp))
-                                }
                                 androidx.compose.foundation.text.BasicText(
                                     g.displayName(),
-                                    Modifier.weight(1f, fill = false).fireLongName(LocalItemFocused.current, anim),
-                                    style = fireTitle(if (tall) 21.sp else 17.sp, q.text, FontWeight.Medium),
+                                    Modifier.weight(1f).fireLongName(LocalItemFocused.current, anim),
+                                    style = if (tall) fireTitle(21.sp, q.text, FontWeight.SemiBold) else fireText(17.sp, q.text, FontWeight.Medium),
                                     maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 )
+                                if (g.isFavorite && !tall) {
+                                    Spacer(Modifier.width(8.dp))
+                                    FavStar(size = 15.dp)
+                                }
                             }
                             if (details.isNotEmpty()) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    details.forEach { Label(it, size = 13, color = q.sub, weight = FontWeight.Medium) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    details.forEach { Label(it, size = 13, color = q.sub) }
                                 }
                             }
                         }
@@ -876,7 +889,7 @@ private fun GameList(
                 val room = LocalScreenSize.current.height - FireSpec.HEADER - FireSpec.BAR - 14.dp - 32.dp
                 val r = LocalCoverRatio.current
                 val coverW = minOf(room * r, 240.dp)
-                Column(Modifier.width(coverW), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.width(coverW), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Cover(g, Modifier.width(coverW), letterSize = 30)
                     val last = g.lastPlayedAt
                     Row(verticalAlignment = Alignment.CenterVertically) {
