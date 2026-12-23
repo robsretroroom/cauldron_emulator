@@ -234,9 +234,13 @@ class FirelightShotsTest {
     private fun real(
         name: String,
         activity: Class<out android.app.Activity>,
+        /** Prepares the app's settings and data before it starts; they always start from a fresh install. */
+        prepare: () -> Unit = {},
         /** Runs once the first screen is there, with Cauldron's own state: opens another screen. */
         then: ((com.swordfish.lemuroid.app.flint.FlintState) -> Unit)? = null,
     ) {
+        freshInstall()
+        prepare()
         val a = org.robolectric.Robolectric.buildActivity(activity).setup().get()
         val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
         fun settle() {
@@ -263,13 +267,31 @@ class FirelightShotsTest {
     @Test fun realStart() = real("real_start", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java)
 
     /**
-     * Cauldron after the setup, with sample games: no splash or tour, animations off, a fixed clock and battery, and the
-     * canvas's games (Super Metroid played last, Minish Cap and Spyro 2 before it), none with a cover yet.
+     * The tests share one run, and settings can outlive a test: every real screen starts from the settings of a fresh
+     * install (each key a test sets, back at its default) and the fixed clock and battery.
      */
-    private fun seedLibrary(theme: Int = 0) {
+    private fun freshInstall() {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.time = "9:41"
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.battery = 82
+        com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit()
+            .putBoolean("flint_setup_done", false)
+            .putBoolean("cauldron_tour_done", false)
+            .putBoolean("flint_animations", true)
+            .putBoolean("cauldron_tip_art", false)
+            .putBoolean("cauldron_tip_bios", false)
+            .putInt("flint_theme", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_DARK)
+            .putInt("cauldron_library_style", 0)
+            .remove("flint_last_tab")
+            .commit()
+    }
+
+    /**
+     * Cauldron after the setup, with sample games: no splash or tour, animations off, a fixed clock and battery, and the
+     * canvas's games (Super Metroid played last, Minish Cap and Spyro 2 before it), none with a cover yet.
+     */
+    private fun seedLibrary(theme: Int = 0, showcase: Boolean = false) {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
         com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit()
             .putBoolean("flint_setup_done", true)
             .putBoolean("cauldron_tour_done", true)
@@ -277,6 +299,7 @@ class FirelightShotsTest {
             .putBoolean("cauldron_tip_art", true)
             .putBoolean("cauldron_tip_bios", true)
             .putInt("flint_theme", theme)
+            .putInt("cauldron_library_style", if (showcase) 1 else 0)
             .commit()
         val db = androidx.room.Room.databaseBuilder(app, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase::class.java, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase.DB_NAME)
             .allowMainThreadQueries().fallbackToDestructiveMigration().build()
@@ -299,10 +322,7 @@ class FirelightShotsTest {
     }
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
-    @Test fun realLibrary() {
-        seedLibrary()
-        real("real_library", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java)
-    }
+    @Test fun realLibrary() = real("real_library", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() })
 
     /** The id of a sample game, by its title. */
     private fun sampleId(title: String): Int {
@@ -315,15 +335,18 @@ class FirelightShotsTest {
     }
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
-    @Test fun realGamePage() {
-        seedLibrary()
-        val id = sampleId("Super Metroid")
-        real("real_game_page", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java) { it.open(com.swordfish.lemuroid.app.flint.Screen.GamePage(id)) }
-    }
+    @Test fun realGamePage() =
+        real("real_game_page", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }) {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.GamePage(sampleId("Super Metroid")))
+        }
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
-    @Test fun realLibraryLight() {
-        seedLibrary(theme = com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT)
-        real("real_library_light", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java)
-    }
+    @Test fun realShowcase() = real("real_showcase", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(showcase = true) })
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realShowcaseUpright() = real("real_showcase_upright", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(showcase = true) })
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLibraryLight() =
+        real("real_library_light", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(theme = com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT) })
 }
