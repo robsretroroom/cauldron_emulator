@@ -235,10 +235,11 @@ class FirelightShotsTest {
         val a = org.robolectric.Robolectric.buildActivity(activity).setup().get()
         val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
         main.idleFor(java.time.Duration.ofSeconds(6))
-        // the database answers on its own threads: give their results time to reach the screen
+        // the database answers on its own threads: give their results time to reach the screen and Compose a frame for them
         repeat(40) {
             Thread.sleep(50)
             main.idleFor(java.time.Duration.ofMillis(200))
+            runCatching { rule.mainClock.advanceTimeBy(200) }
         }
         a.window.decorView.captureRoboImage("build/screens/firelight/$name.png")
     }
@@ -286,6 +287,14 @@ class FirelightShotsTest {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realLibrary() {
         seedLibrary()
+        // TEMPORARY: what the database holds, in a picture's name, while the library picture is being set up
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val db = androidx.room.Room.databaseBuilder(app, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase::class.java, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase.DB_NAME)
+            .allowMainThreadQueries().build()
+        val n = runCatching { kotlinx.coroutines.runBlocking { db.gameDao().selectSystems().size } }.fold({ "ok$it" }, { "err_" + it.javaClass.simpleName })
+        db.close()
+        java.io.File("build/screens/firelight").mkdirs()
+        java.io.File("build/screens/firelight/dbg_$n.png").writeBytes(java.io.File(app.getDatabasePath(com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase.DB_NAME).path).let { byteArrayOf() })
         real("real_library", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java)
     }
 }
