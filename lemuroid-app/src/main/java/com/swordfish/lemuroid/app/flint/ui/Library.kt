@@ -90,6 +90,8 @@ import com.swordfish.lemuroid.app.flint.ui.firelight.fireBarFade
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireGlass
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireInk
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireFocus
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireFocusFill
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireLongName
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireSideFade
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireSolid
@@ -681,64 +683,56 @@ private fun rememberTapToPlay(
     }
 }
 
+/**
+ * Hearth's Continue card (its systems page): the game's wide picture over the words "CONTINUE · SNES", its name in the
+ * serif and when it was played. Without a wide picture or a background, only the words, on the kit's tile.
+ */
 @Composable
-private fun ContinueRow(
+private fun ContinueCard(
     st: FlintState,
-    list: List<Game>,
+    g: Game,
     focusRequester: FocusRequester?,
     onFocus: (Game) -> Unit,
+    modifier: Modifier,
 ) {
     val f = LocalFire.current
     val anim = LocalFireAnimate.current
     val ctx = LocalContext.current
-    val first = list.firstOrNull() ?: return
-    // shorter on a compact screen held sideways (4:3, Retroid Classic): the tab row under the header takes the height there
-    val short = LocalCompact.current && !upright()
-    Row(Modifier.fillMaxWidth().height(if (short) 84.dp else 118.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
-        FocusBox(
-            { st.games.onGamePlay(first) },
-            Modifier.weight(1f).fillMaxHeight(),
-            RoundedCornerShape(FireSpec.TILE_RADIUS),
-            focusRequester = focusRequester,
-            onFocus = { onFocus(first) },
-            onLongClick = { st.dialog = Dlg.Options(first) },
-            kind = FireFocusKind.Grow,
-            plain = true,
-        ) {
-            val on = LocalItemFocused.current
-            // the board: "CONTINUE · SNES", the name in the serif 24, when and where under it; A says Play in the bar
-            val system = remember(first.systemId) {
-                MetaSystemID.values().firstOrNull { m -> m.systemIDs.any { it.dbname == first.systemId } }?.let { systemShortName(it) }
-            }
-            FireContinueTile(
-                if (system != null) "Continue \u00B7 $system" else "Continue", first.displayName(), playedLine(ctx, first), f, on, Modifier.fillMaxSize(),
-                titleSize = if (short) 20f else 24f, animate = anim,
-                cover = {
-                    Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current).clip(RoundedCornerShape(10.dp))) { CoverArt(first, 15) }
-                },
-            )
+    Meta.artVersion
+    val art = remember(g.fileUri, Meta.artVersion) { Meta.art(ctx, g) }
+    val picture = remember(art) { listOfNotNull(art.wide, art.hero).map { java.io.File(it) }.firstOrNull { it.exists() } }
+    val system = remember(g.systemId) {
+        MetaSystemID.values().firstOrNull { m -> m.systemIDs.any { it.dbname == g.systemId } }?.let { systemShortName(it) }
+    }
+    val caps = if (system != null) "Continue \u00B7 $system" else "Continue"
+    val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)
+    FocusBox(
+        { st.games.onGamePlay(g) },
+        modifier,
+        shape,
+        focusRequester = focusRequester,
+        onFocus = { onFocus(g) },
+        onLongClick = { st.dialog = Dlg.Options(g) },
+        kind = FireFocusKind.Grow,
+        plain = true,
+    ) {
+        val on = LocalItemFocused.current
+        if (picture == null) {
+            FireContinueTile(caps, g.displayName(), playedLine(ctx, g), f, on, Modifier.fillMaxSize(), titleSize = 22f, animate = anim)
+            return@FocusBox
         }
-        if (!LocalCompact.current) {
-            list.drop(1).forEach { g ->
-                FocusBox(
-                    { st.games.onGamePlay(g) },
-                    Modifier.width(160.dp).fillMaxHeight(),
-                    RoundedCornerShape(FireSpec.TILE_RADIUS),
-                    background = LocalPal.current.surface,
-                    elevate = false,
-                    onFocus = { onFocus(g) },
-                    onLongClick = { st.dialog = Dlg.Options(g) },
-                    kind = FireFocusKind.Grow,
-                    radius = FireSpec.TILE_RADIUS,
-                ) {
-                    val p = LocalPal.current
-                    Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                        androidx.compose.foundation.text.BasicText(stringResource(GameSystem.findById(g.systemId).shortTitleResId).uppercase(), style = fireCaps(p.sub), maxLines = 1)
-                        Column {
-                            androidx.compose.foundation.text.BasicText(g.displayName(), Modifier.fireLongName(LocalItemFocused.current, anim), style = fireTitle(17.sp, p.text, FontWeight.Medium), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                            SubLabel(playedLine(ctx, g).substringBefore(" · ").removePrefix("Played "), size = 12, maxLines = 1)
-                        }
-                    }
+        androidx.compose.foundation.layout.BoxWithConstraints(
+            Modifier.fillMaxSize().fireFocus(on, FireFocusKind.Grow, FireSpec.TILE_RADIUS, f, anim).clip(shape)
+                .fireFocusFill(on, f, shape, anim, Modifier.fireGlass(f, shape)),
+        ) {
+            // the picture as wide as the card, as high as the words below it leave room for
+            val pictureH = minOf(maxWidth / (460f / 215f), maxHeight - 72.dp).coerceAtLeast(0.dp)
+            Column(Modifier.fillMaxSize()) {
+                AsyncImage(picture, null, Modifier.fillMaxWidth().height(pictureH), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.Center) {
+                    androidx.compose.foundation.text.BasicText(caps.uppercase(), style = com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps(fireInk(on, f.onFocusAccent, f.accent, anim)), maxLines = 1)
+                    androidx.compose.foundation.text.BasicText(g.displayName(), Modifier.padding(vertical = 2.dp), style = fireTitle(20.sp, fireInk(on, f.onFocus, f.text, anim)), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    androidx.compose.foundation.text.BasicText(playedLine(ctx, g), style = fireText(FireType.SMALL, fireInk(on, f.onFocusSub, f.sub, anim)), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
         }
@@ -788,9 +782,15 @@ private fun GameGrid(
         horizontalArrangement = Arrangement.spacedBy(if (narrow) 16.dp else FireSpec.GAP),
         verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
     ) {
+        // as on Hearth's systems page: the Continue card is one item of the grid, two covers wide and one cover high
         if (header == 1) {
-            item(span = { GridItemSpan(maxLineSpan) }, key = "continue") {
-                ContinueRow(st, continueList, first, select)
+            item(span = { GridItemSpan(minOf(2, maxLineSpan)) }, key = "continue") {
+                val ratio = LocalCoverRatio.current
+                val gap = if (narrow) 16.dp else FireSpec.GAP
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val coverH = (maxWidth - gap) / 2 / ratio
+                    ContinueCard(st, continueList.first(), first, select, Modifier.fillMaxWidth().height(coverH))
+                }
             }
         }
         itemsIndexed(games, key = { _, g -> g.id }) { i, g ->
