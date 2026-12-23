@@ -72,6 +72,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.focus.onFocusChanged
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot
+import com.swordfish.lemuroid.app.flint.ui.firelight.FirePictureTile
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireMenuPanel
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireMenuScrim
@@ -369,8 +370,11 @@ private fun ResumeDialog(
 }
 
 /**
- * Hearth's picture window: the kind of picture (cover, wide capsule, background, logo), one tab per source,
- * ten pictures at a time with "Load more", your own picture from a file, and Remove.
+ * Hearth's picture window: the kind of picture (cover, wide capsule, background, logo) with a lit ember when it has one,
+ * one tab per source, ten pictures at a time with "Load more", your own picture from a file, and Remove. It stays open
+ * after a choice, so all four can be set in one go; only Done or B closes it. The picture in use has a check mark, and a
+ * picture that is not in the list (uploaded, from before) stands first. What was replaced is deleted only when the window
+ * closes, so a choice can be taken back.
  */
 @Composable
 private fun CoversDialog(
@@ -378,9 +382,11 @@ private fun CoversDialog(
     game: Game,
 ) {
     val ctx = LocalContext.current
-    val p = LocalPal.current
+    val f = LocalFire.current
+    val anim = LocalFireAnimate.current
     val sources = remember { com.swordfish.lemuroid.app.flint.Scrapers.all }
     val order = remember { FlintPrefs.scraperOrder(ctx) }
+    val kinds = listOf("Cover", "Wide capsule", "Background", "Logo")
     // 0 cover, 1 wide capsule, 2 background, 3 logo
     var kind by remember { mutableStateOf(0) }
     var tab by remember { mutableStateOf(sources.indexOfFirst { it.name == order.firstOrNull() }.coerceAtLeast(0)) }
@@ -388,6 +394,7 @@ private fun CoversDialog(
     var shown by remember(tab, kind) { mutableStateOf(10) }
     var focusIdx by remember(tab, kind) { mutableStateOf(-1) }
     val first = rememberAutoFocus()
+    fun codeKind(k: Int) = when (k) { 0 -> "cover"; 1 -> "wide"; 3 -> "logo"; else -> "hero" }
     val artKind = when (kind) { 1 -> "wide"; 3 -> "logo"; else -> "hero" }
     val key = tab * 4 + kind
     val coverRatio = LocalCoverRatio.current
@@ -399,109 +406,170 @@ private fun CoversDialog(
             results = results + (key to r)
         }
     }
-    Meta.artVersion
-    val art = Meta.art(ctx, game)
-    val hasCurrent = when (kind) { 0 -> game.customCoverUri != null; 1 -> art.wide != null; 3 -> art.logo != null; else -> art.hero != null }
+    // what each kind shows now (its file) and which picture of a list that is (its code); the files when the window opened
+    val opened =
+        remember {
+            listOf(
+                game.customCoverUri?.let { android.net.Uri.parse(it).path },
+                Meta.artPath(ctx, game, "wide"),
+                Meta.artPath(ctx, game, "hero"),
+                Meta.artPath(ctx, game, "logo"),
+            )
+        }
+    val inUse = remember { androidx.compose.runtime.mutableStateListOf(*opened.toTypedArray()) }
+    val codes = remember { androidx.compose.runtime.mutableStateListOf(*(0..3).map { Meta.pickedCode(ctx, game, codeKind(it)) }.toTypedArray()) }
+    var saving by remember { mutableStateOf<String?>(null) }
+    // the files that were replaced go once the window closes
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { st.scope.launch { Meta.dropUnused(ctx, st.db, game) } } }
+
+    fun chose(k: Int, path: String?, code: String?) {
+        inUse[k] = path
+        codes[k] = code
+        Meta.setPickedCode(ctx, game, codeKind(k), code)
+    }
 
     DialogTitle("Pictures for " + game.displayName())
-    Segmented(listOf("Cover", "Wide capsule", "Background", "Logo"), kind, Modifier.focusRequester(first)) { kind = it }
-    Segmented(sources.map { it.name }, tab) { tab = it }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        HButton({
-            st.dialog = null
-            st.pickImage { uri ->
-                st.scope.launch {
-                    val ok =
-                        if (kind == 0) {
-                            runCatching { Meta.setCoverFromUri(ctx, st.db, game, uri) }.isSuccess
-                        } else {
-                            Meta.setArtFromUri(ctx, game, artKind, uri)
-                        }
-                    st.say(if (ok) "Picture changed" else "Could not read that picture")
+    // the kinds, each with an ember that is lit when it has a picture
+    Row(Modifier.focusRequester(first), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        kinds.forEachIndexed { i, k ->
+            FocusBox({ kind = i }, Modifier.height(38.dp), RoundedCornerShape(50), background = if (i == kind) f.text.copy(alpha = 0.14f) else Color.Transparent, elevate = false) {
+                Row(Modifier.align(Alignment.Center).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FireEmberDot(inUse[i] != null, f, size = 6.dp)
+                    Label(k, size = 14, weight = if (i == kind) FontWeight.SemiBold else FontWeight.Medium)
                 }
             }
-        }, label = "Upload my own")
-        if (hasCurrent) {
-            HButton({
-                st.dialog = null
-                if (kind == 0) st.scope.launch { Meta.clearCover(ctx, st.db, game) } else Meta.clearArt(ctx, game, artKind)
-            }, label = "Remove", kind = BtnKind.Danger)
         }
-        Spacer(Modifier.weight(1f))
-        HButton({ st.dialog = null }, label = "Close")
     }
+    Segmented(sources.map { it.name }, tab) { tab = it }
     val r = results[key]
     val s = sources[tab]
+    val own = opened[kind]?.takeIf { java.io.File(it).exists() }
     when {
         r == null -> SubLabel("Searching " + s.name + "…", size = 15)
         r.isFailure -> {
             val msg = r.exceptionOrNull()?.message ?: "Something went wrong"
             SubLabel(if (msg == "No API key" || (s.needsKey() && FlintPrefs.key(ctx, s.name).isBlank())) "Add your " + s.name + " key under Settings, Library." else msg, size = 15, maxLines = 3)
         }
+        r.getOrNull().orEmpty().isEmpty() && own == null ->
+            SubLabel(if (kind == 0) "No covers found for this title." else "Nothing found here. SteamGridDB has the most wide capsules, backgrounds and logos.", size = 15, maxLines = 2)
         else -> {
             val all = r.getOrNull().orEmpty()
-            if (all.isEmpty()) {
-                SubLabel(if (kind == 0) "No covers found for this title." else "Nothing found here. SteamGridDB has the most wide capsules, backgrounds and logos.", size = 15, maxLines = 2)
-            } else {
-                val visible = all.take(shown)
-                val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-                // new pictures start below the old ones, out of view: scroll there so the first new one is built and takes the focus
-                LaunchedEffect(focusIdx) { if (focusIdx >= 0) runCatching { gridState.animateScrollToItem(focusIdx) } }
-                LazyVerticalGrid(
-                    GridCells.Adaptive(if (kind == 0) 104.dp else 200.dp),
-                    Modifier.heightIn(max = dlgMax(250.dp)),
-                    state = gridState,
-                    contentPadding = PaddingValues(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    itemsIndexed(visible, key = { i, c -> i.toString() + c.url }) { i, c ->
-                        val itemFr = remember { FocusRequester() }
-                        if (i == focusIdx) {
-                            LaunchedEffect(focusIdx, shown) {
-                                delay(60)
-                                if (runCatching { itemFr.requestFocus() }.isSuccess) focusIdx = -1
-                            }
-                        }
+            val visible = all.take(shown)
+            val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            // new pictures start below the old ones, out of view: scroll there so the first new one is built and takes the focus
+            LaunchedEffect(focusIdx) { if (focusIdx >= 0) runCatching { gridState.animateScrollToItem(focusIdx + (if (own != null) 1 else 0)) } }
+            LazyVerticalGrid(
+                GridCells.Adaptive(if (kind == 0) 104.dp else 200.dp),
+                Modifier.heightIn(max = dlgMax(260.dp)),
+                state = gridState,
+                contentPadding = PaddingValues(FireSpec.EDGE),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                // the picture in use (or the one from before) that is not in this list stands first
+                if (own != null) {
+                    item(key = "own") {
                         FocusBox(
                             {
-                                st.dialog = null
-                                st.scope.launch {
-                                    val ok =
-                                        if (kind == 0) {
-                                            runCatching { Meta.setCover(ctx, st.db, game, c.url) }.isSuccess
-                                        } else {
-                                            Meta.setArtFromUrl(ctx, game, artKind, c.url)
-                                        }
-                                    st.say(if (ok) "Picture changed" else "Could not download that picture")
+                                if (inUse[kind] != own) {
+                                    st.scope.launch {
+                                        if (kind == 0) Meta.useCoverFile(ctx, st.db, game, java.io.File(own)) else Meta.useArtFile(ctx, game, artKind, own)
+                                        chose(kind, own, null)
+                                    }
                                 }
                             },
                             Modifier.fillMaxWidth(),
-                            RoundedCornerShape(10.dp),
+                            RoundedCornerShape(12.dp),
                             elevate = false,
-                            focusRequester = itemFr,
+                            kind = FireFocusKind.Grow,
+                            plain = true,
                         ) {
-                            Box(Modifier.padding(4.dp)) {
-                                AsyncImage(
-                                    model = c.thumb,
-                                    contentDescription = "Picture " + (i + 1),
-                                    contentScale = if (kind == 3) ContentScale.Fit else ContentScale.Crop,
-                                    modifier = Modifier.fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(8.dp)).background(p.surface2),
-                                )
+                            FirePictureTile(f, LocalItemFocused.current, inUse[kind] == own && codes[kind] == null, Modifier.fillMaxWidth().aspectRatio(ratio), animate = anim) {
+                                AsyncImage(model = java.io.File(own), contentDescription = "The picture from before", contentScale = if (kind == 3) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             }
                         }
                     }
-                    if (shown < all.size) {
-                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                            HButton({
-                                focusIdx = shown
-                                shown += 10
-                            }, label = "Load more")
+                }
+                itemsIndexed(visible, key = { i, c -> i.toString() + c.url }) { i, c ->
+                    val itemFr = remember { FocusRequester() }
+                    if (i == focusIdx) {
+                        LaunchedEffect(focusIdx, shown) {
+                            delay(60)
+                            if (runCatching { itemFr.requestFocus() }.isSuccess) focusIdx = -1
                         }
+                    }
+                    val code = remember(c.url) { Meta.artCode(c.url) }
+                    FocusBox(
+                        {
+                            if (codes[kind] == code || saving != null) return@FocusBox
+                            saving = code
+                            val k = kind
+                            st.scope.launch {
+                                val path =
+                                    if (k == 0) {
+                                        runCatching { Meta.setCover(ctx, st.db, game, c.url, keepOld = true) }.getOrNull()?.customCoverUri?.let { android.net.Uri.parse(it).path }
+                                    } else if (Meta.setArtFromUrl(ctx, game, artKind, c.url, keepOld = true)) {
+                                        Meta.artPath(ctx, game, artKind)
+                                    } else {
+                                        null
+                                    }
+                                if (path != null) chose(k, path, code) else st.say("Could not download that picture")
+                                saving = null
+                            }
+                        },
+                        Modifier.fillMaxWidth(),
+                        RoundedCornerShape(12.dp),
+                        elevate = false,
+                        focusRequester = itemFr,
+                        kind = FireFocusKind.Grow,
+                        plain = true,
+                    ) {
+                        FirePictureTile(
+                            f, LocalItemFocused.current, codes[kind] == code, Modifier.fillMaxWidth().aspectRatio(ratio),
+                            note = if (saving == code) "Saving…" else null, animate = anim,
+                        ) {
+                            AsyncImage(model = c.thumb, contentDescription = "Picture " + (i + 1), contentScale = if (kind == 3) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                }
+                if (shown < all.size) {
+                    item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                        HButton({
+                            focusIdx = shown
+                            shown += 10
+                        }, label = "Load more")
                     }
                 }
             }
         }
+    }
+    // the buttons below the pictures; Upload and Remove keep the window open, Done closes it
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        HButton({
+            val k = kind
+            st.pickImage { uri ->
+                st.scope.launch {
+                    val path =
+                        if (k == 0) {
+                            runCatching { Meta.setCoverFromUri(ctx, st.db, game, uri, keepOld = true) }.getOrNull()?.customCoverUri?.let { android.net.Uri.parse(it).path }
+                        } else if (Meta.setArtFromUri(ctx, game, artKind, uri, keepOld = true)) {
+                            Meta.artPath(ctx, game, artKind)
+                        } else {
+                            null
+                        }
+                    if (path != null) chose(k, path, "upload") else st.say("Could not read that picture")
+                }
+            }
+        }, label = "Upload my own")
+        if (inUse[kind] != null) {
+            HButton({
+                val k = kind
+                if (k == 0) st.scope.launch { Meta.clearCover(ctx, st.db, game, keepFiles = true) } else Meta.clearArt(ctx, game, artKind, keepFile = true)
+                chose(k, null, null)
+            }, label = "Remove")
+        }
+        Spacer(Modifier.weight(1f))
+        HButton({ st.dialog = null }, label = "Done", kind = BtnKind.Primary)
     }
 }
 

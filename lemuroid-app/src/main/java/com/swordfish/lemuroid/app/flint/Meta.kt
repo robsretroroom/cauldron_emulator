@@ -184,11 +184,13 @@ object Meta {
         db: RetrogradeDatabase,
         game: Game,
         url: String,
+        /** The window of pictures keeps the replaced file until it closes, so a choice can be taken back. */
+        keepOld: Boolean = false,
     ): Game =
         withContext(Dispatchers.IO) {
             val dest = File(coversDir(ctx), "${game.id}_${System.currentTimeMillis()}.img")
             Net.download(url, dest)
-            useCover(ctx, db, game, dest)
+            useCover(ctx, db, game, dest, keepOld)
         }
 
     /** Copies a picture the player picked into Cauldron's own folder and makes it the cover, so it stays readable. */
@@ -197,21 +199,31 @@ object Meta {
         db: RetrogradeDatabase,
         game: Game,
         uri: Uri,
+        keepOld: Boolean = false,
     ): Game =
         withContext(Dispatchers.IO) {
             val dest = File(coversDir(ctx), "${game.id}_${System.currentTimeMillis()}.img")
             ctx.contentResolver.openInputStream(uri)!!.use { i -> dest.outputStream().use { o -> i.copyTo(o) } }
-            useCover(ctx, db, game, dest)
+            useCover(ctx, db, game, dest, keepOld)
         }
+
+    /** Makes a cover file that is already in Cauldron's folder the cover again (taking a choice back). */
+    suspend fun useCoverFile(
+        ctx: Context,
+        db: RetrogradeDatabase,
+        game: Game,
+        file: File,
+    ): Game = withContext(Dispatchers.IO) { useCover(ctx, db, game, file, keepOld = true) }
 
     private suspend fun useCover(
         ctx: Context,
         db: RetrogradeDatabase,
         game: Game,
         dest: File,
+        keepOld: Boolean = false,
     ): Game {
         // drop older covers of the same game
-        coversDir(ctx).listFiles()?.filter { it.name.startsWith("${game.id}_") && it != dest }?.forEach { it.delete() }
+        if (!keepOld) coversDir(ctx).listFiles()?.filter { it.name.startsWith("${game.id}_") && it != dest }?.forEach { it.delete() }
         val updated = game.copy(customCoverUri = Uri.fromFile(dest).toString())
         db.gameDao().update(updated)
         return updated
@@ -222,9 +234,10 @@ object Meta {
         ctx: Context,
         db: RetrogradeDatabase,
         game: Game,
+        keepFiles: Boolean = false,
     ): Game =
         withContext(Dispatchers.IO) {
-            coversDir(ctx).listFiles()?.filter { it.name.startsWith("${game.id}_") }?.forEach { it.delete() }
+            if (!keepFiles) coversDir(ctx).listFiles()?.filter { it.name.startsWith("${game.id}_") }?.forEach { it.delete() }
             val updated = game.copy(customCoverUri = null)
             db.gameDao().update(updated)
             updated
@@ -332,6 +345,7 @@ object Meta {
         kind: String,
         url: String,
         picked: Boolean = true,
+        keepOld: Boolean = false,
     ): Boolean =
         withContext(Dispatchers.IO) {
             val dest = newArtFile(ctx, game, kind)
@@ -341,7 +355,7 @@ object Meta {
             }
             val old = art(ctx, game).of(kind)
             withContext(Dispatchers.Main) { editArt(ctx, game) { it.with(kind, dest.path).copy(tried = true, picked = it.picked || picked) } }
-            if (old != null && old != dest.path) File(old).delete()
+            if (!keepOld && old != null && old != dest.path) File(old).delete()
             true
         }
 
@@ -350,6 +364,7 @@ object Meta {
         game: Game,
         kind: String,
         uri: Uri,
+        keepOld: Boolean = false,
     ): Boolean =
         withContext(Dispatchers.IO) {
             val dest = newArtFile(ctx, game, kind)
@@ -360,7 +375,7 @@ object Meta {
             }
             val old = art(ctx, game).of(kind)
             withContext(Dispatchers.Main) { editArt(ctx, game) { it.with(kind, dest.path).copy(tried = true, picked = true) } }
-            if (old != null && old != dest.path) File(old).delete()
+            if (!keepOld && old != null && old != dest.path) File(old).delete()
             true
         }
 
@@ -368,9 +383,58 @@ object Meta {
         ctx: Context,
         game: Game,
         kind: String,
+        keepFile: Boolean = false,
     ) {
-        art(ctx, game).of(kind)?.let { File(it).delete() }
+        if (!keepFile) art(ctx, game).of(kind)?.let { File(it).delete() }
         editArt(ctx, game) { it.with(kind, null) }
+    }
+
+    /** The file of a game's picture of [kind] (hero, wide, logo), or null. */
+    fun artPath(
+        ctx: Context,
+        game: Game,
+        kind: String,
+    ): String? = art(ctx, game).of(kind)
+
+    /** Makes a picture file that is already in Cauldron's folder the game's [kind] picture again (taking a choice back). */
+    fun useArtFile(
+        ctx: Context,
+        game: Game,
+        kind: String,
+        path: String,
+    ) = editArt(ctx, game) { it.with(kind, path).copy(picked = true) }
+
+    /**
+     * A short code of a picture's address, kept to know which picture of a list is the one in use. Never the address itself:
+     * it can carry a login (ScreenScraper).
+     */
+    fun artCode(url: String): String =
+        java.security.MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }.take(12)
+
+    fun pickedCode(
+        ctx: Context,
+        game: Game,
+        kind: String,
+    ): String? = FlintPrefs.p(ctx).getString("cauldron_pick_${game.id}_$kind", null)
+
+    fun setPickedCode(
+        ctx: Context,
+        game: Game,
+        kind: String,
+        code: String?,
+    ) = FlintPrefs.p(ctx).edit().apply { if (code == null) remove("cauldron_pick_${game.id}_$kind") else putString("cauldron_pick_${game.id}_$kind", code) }.apply()
+
+    /** When the window of pictures closes: the files of [game] that are no longer in use go. */
+    suspend fun dropUnused(
+        ctx: Context,
+        db: RetrogradeDatabase,
+        game: Game,
+    ) = withContext(Dispatchers.IO) {
+        val cover = db.gameDao().selectById(game.id)?.customCoverUri?.let { Uri.parse(it).path }
+        coversDir(ctx).listFiles()?.filter { it.name.startsWith("${game.id}_") && it.path != cover }?.forEach { it.delete() }
+        val a = art(ctx, game)
+        val keep = setOfNotNull(a.hero, a.logo, a.wide)
+        artDir(ctx).listFiles()?.filter { it.name.startsWith("${game.id}-") && it.path !in keep }?.forEach { it.delete() }
     }
 
     /** Looks up hero, logo and wide capsule of one game along the art chain and keeps what it finds. True when something was found. */

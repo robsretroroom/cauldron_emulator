@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSolid
+import androidx.compose.foundation.layout.Row
 import android.content.Context
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -85,21 +87,22 @@ fun LicencesPopup(onClose: () -> Unit) {
         delay(80)
         runCatching { (if (touch) body else close).requestFocus() }
     }
-    Box(
-        Modifier.fillMaxSize().background(Color(0x99000000)).clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-        ) { onClose() },
-        contentAlignment = Alignment.Center,
-    ) {
+    val f = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current
+    val card = RoundedCornerShape(com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.CARD_RADIUS)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        // the dimmed layer that closes it is a box of its own, behind the card
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireScrim(
+            f,
+            Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClose() },
+        )
         Column(
             Modifier
                 .padding(if (LocalCompact.current) 12.dp else 24.dp)
                 .widthIn(max = 640.dp)
+                .fillMaxWidth()
                 .heightIn(max = LocalScreenSize.current.height - 16.dp)
-                .lift(12.dp, RoundedCornerShape(24.dp))
-                .clip(RoundedCornerShape(24.dp))
-                .background(p.surface)
+                .clip(card)
+                .fireSolid(f, card)
                 .onPreviewKeyEvent { e ->
                     val dir =
                         when (e.key) {
@@ -121,7 +124,7 @@ fun LicencesPopup(onClose: () -> Unit) {
                 .padding(if (LocalCompact.current) 18.dp else 22.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Label("Licences", size = 20, weight = FontWeight.SemiBold)
+            androidx.compose.foundation.text.BasicText("Licences", style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(22.sp, f.text), maxLines = 1)
             LazyColumn(
                 Modifier.weight(1f).fillMaxWidth().focusRequester(body).focusable(),
                 state = list,
@@ -135,8 +138,10 @@ fun LicencesPopup(onClose: () -> Unit) {
                     }
                 }
             }
-            // on the left, as in Hearth's popup
-            HButton(onClose, label = "Close", kind = BtnKind.Primary, focusRequester = close)
+            // at the bottom right, as Firelight's dialogs; no main action, so no accent
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                HButton(onClose, label = "Close", focusRequester = close)
+            }
         }
     }
 }
