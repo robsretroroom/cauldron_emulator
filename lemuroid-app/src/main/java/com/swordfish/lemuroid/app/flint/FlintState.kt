@@ -97,6 +97,8 @@ class FlintState(
 
     init {
         FlintPrefs.settleHearthButtons(context)
+        // pictures are never lost: what is noted is compared with the files at every start (Pictures.kt)
+        scope.launch { Meta.checkOnStart(context, db) }
     }
 
     private val stack = mutableStateListOf<Screen>(if (FlintPrefs.setupDone(context)) Screen.Library else Screen.Setup)

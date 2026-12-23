@@ -241,6 +241,13 @@ private fun LibraryPage(st: FlintState) {
             FlintPrefs.setScraperFallback(ctx, it)
             changed()
         }
+        // what happened to the pictures, without web addresses, to paste where help is asked for
+        SettingRow("Copy the pictures log", "When pictures were saved, replaced, linked again, lost or removed", icon = FlintIcons.details) {
+            val text = com.swordfish.lemuroid.app.flint.PictureLog.text().ifBlank { "Nothing has happened to the pictures yet." }
+            val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+            cm?.setPrimaryClip(android.content.ClipData.newPlainText("Cauldron pictures log", text))
+            st.say("Pictures log copied")
+        }
         SectionTitle("Details")
         val detailSrc = Meta.detailSources(ctx).map { it.name }
         SettingRow(
@@ -893,6 +900,7 @@ private val entries =
         Entry("Background blur", "Look and sound", SettingsPage.LOOK),
         Entry("Pictures for Showcase", "Look and sound", SettingsPage.LOOK),
         Entry("Animations", "Look and sound", SettingsPage.LOOK),
+        Entry("Copy the pictures log", "Library", SettingsPage.LIBRARY),
         Entry("Interface sounds", "Look and sound", SettingsPage.LOOK),
         Entry("Sound volume", "Look and sound", SettingsPage.LOOK),
         Entry("Cores and BIOS", "Playing", SettingsPage.PLAYING),
