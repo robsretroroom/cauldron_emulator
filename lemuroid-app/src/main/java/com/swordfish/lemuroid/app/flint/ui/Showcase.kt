@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -152,8 +153,10 @@ fun ShowcaseBackground(game: Game?) {
 @Composable
 private fun LastPlayedChip(modifier: Modifier = Modifier) {
     val f = LocalFire.current
-    Box(modifier.clip(RoundedCornerShape(50)).background(f.accent).padding(horizontal = 10.dp, vertical = 3.dp)) {
-        Label("Last played", size = 12, color = f.onAccent, weight = FontWeight.SemiBold)
+    // the board: a filled chip 20 high, dark words on the accent
+    val ink = if (f.accent.luminance() > 0.3f) f.onFocus else androidx.compose.ui.graphics.Color.White
+    Box(modifier.height(20.dp).clip(RoundedCornerShape(50)).background(f.accent).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+        Label("Last played", size = 11, color = ink, weight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -185,31 +188,27 @@ fun ShowcaseRow(
             (at + 1).toString() + " / " + games.size,
             systemName(g),
             g.lastPlayedAt?.let { playedLine(ctx, g) },
-        ).joinToString("  ·  ")
+        ).joinToString(" \u00B7 ")
 
     val f = LocalFire.current
     val anim = LocalFireAnimate.current
     val input = androidx.compose.ui.platform.LocalInputModeManager.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val boxH = maxHeight
-        val rowH = (boxH * 0.5f).coerceIn(120.dp, 210.dp)
-        Column(Modifier.fillMaxSize().padding(vertical = 6.dp), verticalArrangement = Arrangement.Bottom) {
-            Column(Modifier.padding(horizontal = sidePad())) {
+        // the board: the words just under the header, the covers (160 high on the test screen) under them
+        val rowH = (boxH * 0.46f).coerceIn(120.dp, 210.dp)
+        Column(Modifier.fillMaxSize().padding(top = 14.dp, bottom = 6.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.padding(horizontal = sidePad()).fillMaxWidth(0.78f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // the name in words: the cover right below already carries the logo
                 androidx.compose.foundation.text.BasicText(
                     g.displayName(),
-                    Modifier.padding(bottom = 6.dp),
-                    style = fireTitle(36.sp, f.text).copy(lineHeight = 36.sp),
-                    maxLines = if (boxH > 290.dp) 2 else 1,
+                    style = fireTitle(34.sp, f.text).copy(lineHeight = 37.sp),
+                    maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
-                SubLabel(info, Modifier.padding(bottom = 4.dp), 14, 1)
+                SubLabel(info, size = 15, maxLines = 1)
                 val summary = details?.summary
-                if (!summary.isNullOrBlank() && boxH > 330.dp) {
-                    Label(summary, Modifier.fillMaxWidth(0.7f).padding(bottom = 8.dp), 14, p.text.copy(alpha = 0.85f), maxLines = 2)
-                } else {
-                    Spacer(Modifier.height(6.dp))
-                }
+                if (!summary.isNullOrBlank() && boxH > 300.dp) Label(summary, size = 15, color = p.text, maxLines = 1)
             }
             Box(
                 Modifier.fillMaxWidth()
@@ -242,12 +241,12 @@ fun ShowcaseRow(
                     Modifier.fillMaxWidth().height(rowH + FireSpec.EDGE * 2),
                     state = rowState,
                     contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP),
                 ) {
                     itemsIndexed(games, key = { _, x -> x.id }) { i, x ->
                         val on = i == at
-                        val shape = RoundedCornerShape(14.dp)
-                        val ring = Modifier.fireFocus(on && rowFocused, FireFocusKind.Grow, 14.dp, f, anim)
+                        val shape = RoundedCornerShape(12.dp)
+                        val ring = Modifier.fireFocus(on && rowFocused, FireFocusKind.Grow, 12.dp, f, anim)
                         // a finger selects and opens a game in one tap
                         val tap =
                             Modifier.clickable {
@@ -260,8 +259,8 @@ fun ShowcaseRow(
                         Box(Modifier.height(rowH).then(ring).clip(shape).then(tap)) {
                             Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current)) {
                                 CoverArt(x, 34)
-                                if (x.id == lastId && i == 0) LastPlayedChip(Modifier.align(Alignment.TopStart).padding(8.dp))
-                                if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
+                                if (x.id == lastId && i == 0) LastPlayedChip(Modifier.align(Alignment.TopStart).padding(7.dp))
+                                if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(7.dp))
                             }
                         }
                     }
