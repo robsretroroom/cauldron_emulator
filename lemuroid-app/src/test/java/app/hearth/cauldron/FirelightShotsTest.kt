@@ -267,6 +267,10 @@ class FirelightShotsTest {
             settle()
         }
         a.window.decorView.captureRoboImage("build/screens/firelight/$name.png")
+        // TEMPORARY: focus and images while this picture was made
+        val t = com.swordfish.lemuroid.app.flint.ui.TestInput
+        java.io.File("build/screens/firelight/dbg_${name}_f${t.focusEvents}_ok${t.imagesOk}_err${t.imagesFailed}_${t.lastError}_wf${a.window.decorView.hasWindowFocus()}_tm${a.window.decorView.isInTouchMode}.png").writeBytes(ByteArray(0))
+        t.focusEvents = 0; t.imagesOk = 0; t.imagesFailed = 0; t.lastError = ""
     }
 
     // MainActivity is injected by Dagger, so this one test runs with Cauldron's own application instead of the plain one

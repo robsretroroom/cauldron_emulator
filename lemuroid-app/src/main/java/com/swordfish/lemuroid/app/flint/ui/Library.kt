@@ -565,8 +565,15 @@ fun androidx.compose.foundation.layout.BoxScope.CoverArt(
             model = url,
             contentDescription = game.displayName(),
             contentScale = ContentScale.Crop,
-            onError = { failed = true },
-            onSuccess = { failed = false },
+            onError = {
+                failed = true
+                TestInput.imagesFailed++
+                TestInput.lastError = it.result.throwable.javaClass.simpleName
+            },
+            onSuccess = {
+                failed = false
+                TestInput.imagesOk++
+            },
             modifier = Modifier.fillMaxSize(),
         )
     }
