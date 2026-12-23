@@ -256,9 +256,10 @@ fun LibraryScreen(st: FlintState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FireMark(FireApp.Cauldron, fire, 34.dp, label = null)
                 Spacer(Modifier.width(12.dp))
-                if (compact) {
-                    androidx.compose.foundation.text.BasicText("Cauldron", style = fireTitle(FireType.CARD_TITLE, fire.text), maxLines = 1)
-                } else if (tabs.isNotEmpty()) {
+                if (compact || tabs.isEmpty()) {
+                    // the board "Empty library": with no tabs the header shows the name in the serif
+                    androidx.compose.foundation.text.BasicText("Cauldron", style = fireTitle(if (compact) FireType.CARD_TITLE else FireType.SCREEN_TITLE, fire.text), maxLines = 1)
+                } else {
                     Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically) {
                         Tabs(tabs, tab, onPick = {
                             tabKey = it.key
@@ -295,6 +296,9 @@ fun LibraryScreen(st: FlintState) {
                     val a = if (showcase && FlintPrefs.gamePageFirst(ctx)) "Open" else "Play"
                     Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to a, "X" to "Options", "Y" to "Favorite")) }
                     HintItems(listOf("Start" to "Menu"))
+                } else if (tabs.isEmpty()) {
+                    Spacer(Modifier.weight(1f))
+                    HintItems(listOf("A" to "Select", "Start" to "Menu"))
                 } else {
                     // on a narrow screen (4:3, Retroid Classic) only the four button hints fit: the letter-jump hint is left out
                     if (alphabetical && games.isNotEmpty() && wideBar) HintItems(listOf("L2" to "", "R2" to "Jump to a letter"))
@@ -952,12 +956,12 @@ private fun EmptyLibrary(
     val f = LocalFire.current
     FireStateScreen(
         if (scanning) "Looking for your games" else "No games yet",
-        "Choose your ROM folder. Cauldron finds the games in one folder per system, like Hearth's Hearth/roms.",
+        "Copy your games into one folder per system, like Hearth's Hearth/roms, then press Rescan. Cauldron adds every system it finds games for.",
         f,
         mark = { FireDimMark(FireApp.Cauldron, f) },
     ) {
-        HButton({ FolderActions.useHearthFolders(st) }, label = "Use Hearth's folders", kind = BtnKind.Primary, focusRequester = first)
-        HButton({ FolderActions.chooseFolder(st) }, label = "Choose a folder")
+        HButton({ FolderActions.useHearthFolders(st) }, label = "Use Hearth's folders", focusRequester = first)
+        HButton({ FolderActions.chooseFolder(st) }, icon = FlintIcons.folder, label = "Choose a folder")
         HButton({ FolderActions.rescan(st) }, icon = FlintIcons.rescan, label = "Rescan")
     }
 }
