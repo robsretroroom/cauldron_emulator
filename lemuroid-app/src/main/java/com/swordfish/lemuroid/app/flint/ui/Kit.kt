@@ -548,14 +548,18 @@ fun HButton(
         onFocus = onFocus,
         sound = sound,
     ) {
-        val fg = LocalPal.current.text
+        // the boards: Delete and Save filled with the accent and dark text (cream on the orange is too faint); a dark accent
+        // keeps white. Focused, the button is cream with the focus colours like every other.
+        val focused = LocalItemFocused.current
+        val onFill = if (p.accent.luminance() > 0.3f) LocalFire.current.onFocus else Color.White
+        val fg = if (kind == BtnKind.Primary && !focused) onFill else LocalPal.current.text
         Row(
             Modifier.align(Alignment.Center).padding(horizontal = if (iconOnly) 0.dp else 18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (icon != null) Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(20.dp))
-            if (label != null) Label(label, size = 15, color = fg, weight = FontWeight.Medium)
+            if (label != null) Label(label, size = 15, color = fg, weight = if (kind == BtnKind.Primary) FontWeight.SemiBold else FontWeight.Medium)
         }
     }
 }

@@ -63,6 +63,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -131,7 +132,8 @@ fun DialogHost(st: FlintState) {
         Column(
             Modifier
                 .padding(if (LocalCompact.current) 12.dp else 24.dp)
-                .widthIn(max = if (d is Dlg.Covers) 720.dp else 560.dp)
+                // the boards, as Hearth: a pick list 420 wide, a question 500, a slider 460, a text field 390, a message 300 to 420
+                .widthIn(max = dialogWidth(d))
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(FireSpec.CARD_RADIUS))
                 .fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS))
@@ -139,7 +141,7 @@ fun DialogHost(st: FlintState) {
                 .holdFocus(d)
                 .focusGroup()
                 .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(if (LocalCompact.current) 18.dp else 24.dp),
+                .padding(horizontal = if (LocalCompact.current) 18.dp else 22.dp, vertical = if (LocalCompact.current) 18.dp else 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (d) {
@@ -157,6 +159,18 @@ fun DialogHost(st: FlintState) {
         }
     }
 }
+
+/** How wide a dialog gets, as on the boards. */
+private fun dialogWidth(d: Dlg): Dp =
+    when (d) {
+        is Dlg.Covers -> 720.dp
+        is Dlg.Pick -> 420.dp
+        is Dlg.Confirm, is Dlg.Resume -> 500.dp
+        is Dlg.Slider -> 460.dp
+        is Dlg.Text -> 390.dp
+        is Dlg.Info -> if (d.body.length > 90) 420.dp else 300.dp
+        else -> 500.dp
+    }
 
 /**
  * A pick list over the pause menu, which has no dialogs of its own: the same card, dimmed layer and rows as in the library.
@@ -193,9 +207,10 @@ private fun DialogTitle(
     title: String,
     sub: String? = null,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        androidx.compose.foundation.text.BasicText(title, style = fireTitle(22.sp, LocalFire.current.text), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        if (sub != null) SubLabel(sub, size = 14, maxLines = 4)
+    // the kit's dialog title (the serif 26) and body (15), as FireDialogCard draws them
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        androidx.compose.foundation.text.BasicText(title, style = fireTitle(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.DIALOG_TITLE, LocalFire.current.text), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        if (sub != null) androidx.compose.foundation.text.BasicText(sub, style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.BODY, LocalFire.current.sub).copy(lineHeight = 22.sp), maxLines = 14)
     }
 }
 
@@ -208,14 +223,16 @@ private fun GameSheetHost(
     val f = LocalFire.current
     Box(Modifier.fillMaxSize()) {
         FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null })
-        // the side panel stops above the hint bar, whose hints say what A and B do; what doesn't fit scrolls inside
-        val shape = RoundedCornerShape(topStart = FireSpec.CARD_RADIUS, bottomStart = FireSpec.CARD_RADIUS)
+        // the board "Game sheet", as Hearth's game menu: a card 372 wide at the right, 12 from the header's top and from the
+        // hint bar, whose hints say what A and B do; what doesn't fit scrolls inside
+        val upright = upright()
+        val shape = if (upright) RoundedCornerShape(topStart = FireSpec.CARD_RADIUS, topEnd = FireSpec.CARD_RADIUS) else RoundedCornerShape(FireSpec.CARD_RADIUS)
         Column(
             Modifier
                 .align(Alignment.TopEnd)
-                .padding(bottom = FireSpec.BAR)
+                .padding(top = if (upright) 0.dp else 12.dp, end = if (upright) 0.dp else 16.dp, bottom = FireSpec.BAR + if (upright) 0.dp else 12.dp)
                 .fillMaxHeight()
-                .width(sheetWidth(480.dp, 360.dp))
+                .width(if (upright) sheetWidth(372.dp, 300.dp) else minOf(372.dp, LocalScreenSize.current.width - 32.dp))
                 .clip(shape)
                 .fireSolid(f, shape)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
@@ -239,28 +256,28 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
     val shaderValues = ctx.resources.getStringArray(com.swordfish.lemuroid.R.array.pref_key_shader_filter_values).toList()
     val shaderNames = ctx.resources.getStringArray(com.swordfish.lemuroid.R.array.pref_key_shader_filter_display_names).toList()
     var fav by remember(game.id) { mutableStateOf(game.isFavorite) }
-    Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Cover(game, Modifier.height(66.dp), letterSize = 16)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            androidx.compose.foundation.text.BasicText(game.displayName(), style = fireTitle(22.sp, LocalFire.current.text), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            SubLabel(androidx.compose.ui.res.stringResource(system.shortTitleResId) + " · " + playedLine(ctx, game), size = 14, maxLines = 1)
+    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Cover(game, Modifier.height(60.dp), letterSize = 14)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            androidx.compose.foundation.text.BasicText(game.displayName(), style = fireTitle(24.sp, LocalFire.current.text), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            SubLabel(androidx.compose.ui.res.stringResource(system.shortTitleResId) + " · " + playedLine(ctx, game), size = 13, maxLines = 1)
         }
     }
+    // plain rows without icons, as Hearth's game menu
     Column(
-        Modifier.weight(1f).fillMaxWidth().clipToBounds().fireBarFade().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = FireSpec.EDGE),
+        Modifier.weight(1f).fillMaxWidth().clipToBounds().fireBarFade().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 10.dp, end = 10.dp, bottom = FireSpec.EDGE),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        SectionTitle("This game")
-        SettingRow("Start fresh", "Ignore the auto save and start from the beginning", icon = FlintIcons.play, focusRequester = first) {
+        SettingRow("Start fresh", "Ignore the auto save and start from the beginning", focusRequester = first) {
             st.dialog = null
             st.games.onGameRestart(game)
         }
-        SettingRow("Favorite", null, icon = FlintIcons.favorite, trailing = { Switch(fav) }) {
+        SettingRow(if (fav) "Remove from favorites" else "Add to favorites", null) {
             fav = !fav
             st.games.onFavoriteToggle(game, fav)
         }
-        SettingRow("Cover and details", "Pick another cover, rename, get details again", icon = FlintIcons.art) {
+        SettingRow("Cover and details", "Pick another cover, rename, get details again") {
             st.dialog =
                 Dlg.Pick("Cover and details", listOf("Pick another cover", "Get details again", "Rename") + (if (game.customName != null) listOf("Use the original name") else emptyList()), -1) { i ->
                     when (i) {
@@ -268,19 +285,19 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
                         1 -> st.scrape(listOf(game), replace = true)
                         2 ->
                             st.dialog =
-                                Dlg.Text("Rename", game.displayName()) { name ->
+                                Dlg.Text("Name of the game", game.displayName()) { name ->
                                     if (name.isBlank()) st.games.onClearCustomName(game) else st.games.onSetCustomName(game, name)
                                 }
                         else -> st.games.onClearCustomName(game)
                     }
                 }
         }
-        SettingRow(if (st.isHidden(game)) "Show this game again" else "Hide game", "Shown again from Settings, Library, Hidden games", icon = FlintIcons.hide, sound = if (st.isHidden(game)) com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select else com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) {
+        SettingRow(if (st.isHidden(game)) "Show this game again" else "Hide game", "Shown again from Settings \u203A Library \u203A Hidden games", sound = if (st.isHidden(game)) com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select else com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) {
             st.dialog = null
             st.setHidden(game, !st.isHidden(game))
         }
         if (st.games.supportShortcuts()) {
-            SettingRow("Add to the home screen", null, icon = FlintIcons.shortcuts) {
+            SettingRow("Add to the home screen", null) {
                 st.dialog = null
                 st.games.onCreateShortcut(game)
             }
@@ -290,10 +307,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
             val cur = FlintPrefs.gameCore(ctx, game.id)
             SegRow(
                 "Core",
-                "Default follows Settings, Playing. Fastest: " + com.swordfish.lemuroid.app.flint.CoreSpeed.fastest(system).coreDisplayName,
+                null,
                 listOf("Default") + cores.map { it.coreDisplayName },
                 (cores.indexOfFirst { it.name == cur } + 1).coerceAtLeast(0),
-                FlintIcons.chip,
             ) { i ->
                 FlintPrefs.setGameCore(ctx, game.id, if (i == 0) "" else cores[i - 1].name)
                 SettingsVersion.value++
@@ -301,16 +317,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
         }
         val curShader = FlintPrefs.gameShader(ctx, game.id)
         val idx = (shaderValues.indexOf(curShader) + 1).coerceAtLeast(0)
-        SettingRow("Shader", "Default follows Settings, Playing", (listOf("Default") + shaderNames).getOrElse(idx) { "Default" }, icon = FlintIcons.display) {
+        SettingRow("Shader", null, (listOf("Default") + shaderNames).getOrElse(idx) { "Default" }) {
             st.dialog =
                 Dlg.Pick("Shader for " + game.displayName(), listOf("System default") + shaderNames, idx) { i ->
                     FlintPrefs.setGameShader(ctx, game.id, if (i == 0) "" else shaderValues[i - 1])
                     st.dialog = Dlg.Options(game)
                 }
         }
-        SettingRow("Delete saves", "The auto save and the four save slots", icon = FlintIcons.delete) {
+        SettingRow("Delete saves", "The auto save and the four save slots") {
             st.dialog =
-                Dlg.Confirm("Delete the saves of " + game.displayName() + "?", "The auto save and the four save slots go. Progress the game keeps by itself (in-game saves) stays.", "Delete", danger = true) {
+                Dlg.Confirm("Delete the saves?", "The auto save and the four save slots of " + game.displayName() + " are deleted. Progress the game keeps by itself stays. This can't be undone.", "Delete", danger = true) {
                     st.deleteSaves(game)
                 }
         }
@@ -799,7 +815,7 @@ private fun SliderDialog(
             Label(if (v == d.min && d.min == 0 && d.unit.isBlank()) "Off" else v.toString() + d.unit, Modifier.width(56.dp), 17, weight = FontWeight.Medium)
         }
     }
-    SubLabel("Left and right change the value.", Modifier.padding(top = 2.dp), 13, 1)
+    SubLabel("Left and right change the value" + (if (d.step > 1) ", in steps of ${d.step}." else "."), Modifier.padding(top = 2.dp), 13, 1)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Spacer(Modifier.weight(1f))
         HButton({ st.dialog = null }, label = "Cancel", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
@@ -839,8 +855,7 @@ private fun InfoDialog(
     d: Dlg.Info,
 ) {
     val fr = rememberAutoFocus()
-    DialogTitle(d.title)
-    Text(d.body, color = LocalPal.current.sub, fontSize = 15.sp, lineHeight = 22.sp)
+    DialogTitle(d.title, d.body)
     Row {
         Spacer(Modifier.weight(1f))
         HButton({ st.dialog = null }, label = "Close", focusRequester = fr, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
