@@ -98,7 +98,13 @@ class FlintState(
     init {
         FlintPrefs.settleHearthButtons(context)
         // pictures are never lost: what is noted is compared with the files at every start (Pictures.kt)
-        scope.launch { Meta.checkOnStart(context, db) }
+        scope.launch {
+            val lost = Meta.checkOnStart(context, db)
+            // as Hearth: with automatic artwork on, only the pictures that are really gone are fetched again
+            if (lost.isNotEmpty() && FlintPrefs.autoScrape(context) && FlintPrefs.setupDone(context) && Meta.usableScrapers(context).isNotEmpty()) {
+                scrape(lost, replace = false, quiet = true)
+            }
+        }
     }
 
     private val stack = mutableStateListOf<Screen>(if (FlintPrefs.setupDone(context)) Screen.Library else Screen.Setup)

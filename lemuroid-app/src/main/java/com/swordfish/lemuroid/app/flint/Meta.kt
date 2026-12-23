@@ -505,7 +505,8 @@ object Meta {
         game: Game,
     ) {
         val key = keyOf(game)
-        if (key in artLooked || !canFetchArt(ctx)) return
+        // by itself only while artwork comes automatically (Settings, Library: "Get artwork after a scan")
+        if (key in artLooked || !canFetchArt(ctx) || !FlintPrefs.autoScrape(ctx)) return
         if (book(ctx).wanted(key).isEmpty()) return
         artLooked.add(key)
         scope.launch {
@@ -523,7 +524,7 @@ object Meta {
     suspend fun checkOnStart(
         ctx: Context,
         db: RetrogradeDatabase,
-    ) = withContext(Dispatchers.IO) {
+    ): List<Game> = withContext(Dispatchers.IO) {
         runCatching {
             val games = db.gameDao().flintAll()
             val fixes = book(ctx).check(games.map { PictureGame(it.id, keyOf(it), it.displayName(), it.customCoverUri?.let { u -> Uri.parse(u).path }) })
@@ -532,7 +533,10 @@ object Meta {
                 db.gameDao().update(g.copy(customCoverUri = path?.let { Uri.fromFile(File(it)).toString() }))
             }
             if (fixes.isNotEmpty()) changed()
-        }.onFailure { PictureLog.add("The check at the start stopped: " + it.javaClass.simpleName) }
+            // the games that lost a picture, freshly read: what the database has now
+            val lost = book(ctx).lastLost
+            db.gameDao().flintAll().filter { keyOf(it) in lost }
+        }.onFailure { PictureLog.add("The check at the start stopped: " + it.javaClass.simpleName) }.getOrDefault(emptyList())
     }
 
     /** A game whose file moved or was renamed (by Cauldron, when the player asks): its pictures and details go with it. */

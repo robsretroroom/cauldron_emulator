@@ -267,7 +267,7 @@ private fun LibraryPage(st: FlintState) {
                     }
             }
         }
-        ToggleRow("Get artwork after a scan", "New games get covers, backgrounds, logos and details by themselves", FlintPrefs.autoScrape(ctx)) {
+        ToggleRow("Get artwork after a scan", "New games, and pictures that got lost, get covers, backgrounds, logos and details by themselves", FlintPrefs.autoScrape(ctx)) {
             FlintPrefs.setAutoScrape(ctx, it)
             changed()
         }

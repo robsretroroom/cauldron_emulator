@@ -254,6 +254,10 @@ class PictureBook(private val file: File, val artDir: File, val coversDir: File)
     @Volatile var damaged = false
         private set
 
+    /** The games whose pictures the last [check] found lost (by file), to fetch again when automatic artwork is on. */
+    @Volatile var lastLost: Set<String> = emptySet()
+        private set
+
     /** Player changes per game and kind, so a search that began before one doesn't overwrite it. */
     private val stamps = HashMap<String, Int>()
 
@@ -472,6 +476,7 @@ class PictureBook(private val file: File, val artDir: File, val coversDir: File)
     fun check(games: List<PictureGame>): Map<Int, String?> {
         val covers = HashMap<Int, String?>()
         val changes = HashMap<String, Pair<ArtFiles, ArtFiles>>()
+        val lost = HashSet<String>()
         for (g in games) {
             val key = g.fileUri
             val a = get(key)
@@ -489,6 +494,7 @@ class PictureBook(private val file: File, val artDir: File, val coversDir: File)
                     PictureLog.add((if (path == null) "Linked again" else "Lost, linked again") + ": the $k of ${g.title}")
                 } else if (path != null) {
                     n = n.with(k, null)
+                    lost += key
                     PictureLog.add("Lost: the $k of ${g.title} (the file is gone or empty)")
                 }
             }
@@ -511,12 +517,14 @@ class PictureBook(private val file: File, val artDir: File, val coversDir: File)
                     } else if (own != null || n.cover != null) {
                         if (own != null) covers[g.id] = null
                         n = n.copy(cover = null)
+                        lost += key
                         PictureLog.add("Lost: the cover of ${g.title} (the file is gone or empty)")
                     }
                 }
             }
             if (n != a) changes[key] = a to n
         }
+        lastLost = lost
         // saved once for all games; an entry the player changed while this looked stays as the player left it
         if (changes.isNotEmpty()) {
             synchronized(this) {
