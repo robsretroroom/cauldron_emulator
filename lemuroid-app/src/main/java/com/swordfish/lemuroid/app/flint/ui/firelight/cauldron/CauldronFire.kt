@@ -336,18 +336,24 @@ fun FireCauldronMenuPage(
     aboutText: String,
     modifier: Modifier = Modifier,
     hints: List<FireHint> = listOf(FireHint("A", "Change"), FireHint("B", "Back to the menu")),
+    /** 28 from the sides; 16 on compact screens. */
+    side: Dp = 28.dp,
+    /** The About panel; left out where the screen is too narrow for it beside the list. */
+    about: Boolean = true,
+    /** Under the description in the About panel (the Picture page's live picture of the game). */
+    aboutExtra: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize()) {
-        FireHeader { FireBrand(FireApp.Cauldron, title, pal, sub = sub) }
-        Row(Modifier.weight(1f).padding(horizontal = 28.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+        FireHeader(side = side) { FireBrand(FireApp.Cauldron, title, pal, sub = sub) }
+        Row(Modifier.weight(1f).padding(horizontal = side, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             Column(
                 Modifier.weight(1f).fillMaxHeight().fireSolid(pal, RoundedCornerShape(FireSpec.TILE_RADIUS)).verticalScroll(rememberScrollState()).padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 content = content,
             )
-            FireAboutPanel(aboutTitle, aboutText, pal, solid = true)
+            if (about) FireAboutPanel(aboutTitle, aboutText, pal, solid = true, extra = aboutExtra)
         }
-        FireBottomBar(pal, hints, band = true) // over the game: the hints have to stay readable
+        FireBottomBar(pal, hints, side = side, band = true) // over the game: the hints have to stay readable
     }
 }

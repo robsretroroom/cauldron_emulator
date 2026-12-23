@@ -62,7 +62,6 @@ import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.app.flint.Meta
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.draw.drawBehind
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireApp
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireBottomBar
@@ -73,6 +72,9 @@ import com.swordfish.lemuroid.app.flint.ui.firelight.FireLogoSpec
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireMark
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSolid
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.FireCauldronMenuPage
+import androidx.compose.ui.unit.sp
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalItemFocused
@@ -116,18 +118,21 @@ fun FlintGameMenu(
             }
         }
         // the still of the game, blurred, reaches every edge; only what is on it keeps clear of the camera
+        val stillPictures = rememberPauseStill()
+        CompositionLocalProvider(LocalPauseStill provides stillPictures) {
         PauseStill()
         Box(Modifier.fillMaxSize().displayCutoutPadding()) {
           HearthScale {
             val compact = LocalCompact.current
             CompositionLocalProvider(LocalBack provides { if (!nav.back()) onClose() }) {
                 when (nav.page) {
-                    "settings" -> SidePanel(compact) { SettingsPanel(req, nav, onResult) }
+                    "settings" -> SettingsPanel(req, nav, onResult)
                     "disk" -> SidePanel(compact) { DiskPanel(req, onResult) }
                     else -> HomePage(req, nav, loadStates, onResult, onClose, onDeleteSlot)
                 }
             }
           }
+        }
         }
         ctx.hashCode()
     } }
@@ -137,23 +142,27 @@ fun FlintGameMenu(
  * Behind the pause menu: a still of the game taken as the menu opened, blurred once and darkened (the live game is never
  * blurred). Until the still is there, a dark layer over the game.
  */
+/** The still of the game, sharp (the Picture page shows it) and blurred (behind the menu); null until it is read. */
+class PauseStillPictures(val sharp: androidx.compose.ui.graphics.ImageBitmap, val blurred: androidx.compose.ui.graphics.ImageBitmap)
+
+private val LocalPauseStill = androidx.compose.runtime.staticCompositionLocalOf<PauseStillPictures?> { null }
+
+/** Reads the still the game saved as the menu opened, once, away from the screen's thread. */
 @Composable
-private fun PauseStill() {
+private fun rememberPauseStill(): PauseStillPictures? {
     val ctx = LocalContext.current
-    val f = LocalFire.current
     val path = remember { (ctx as? android.app.Activity)?.intent?.getStringExtra("cauldron_still") }
-    var still by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var still by remember { mutableStateOf<PauseStillPictures?>(null) }
     androidx.compose.runtime.LaunchedEffect(path) {
         if (path == null) return@LaunchedEffect
         repeat(40) {
             val file = java.io.File(path)
             if (file.exists() && file.length() > 0) {
-                // read and blurred once, away from the screen's thread
                 still =
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         runCatching {
                             val bmp = android.graphics.BitmapFactory.decodeFile(file.path)
-                            BlurTransformation(16).transform(bmp, coil.size.Size.ORIGINAL).asImageBitmap()
+                            PauseStillPictures(bmp.asImageBitmap(), BlurTransformation(16).transform(bmp, coil.size.Size.ORIGINAL).asImageBitmap())
                         }.getOrNull()
                     }
                 return@LaunchedEffect
@@ -161,6 +170,13 @@ private fun PauseStill() {
             kotlinx.coroutines.delay(50)
         }
     }
+    return still
+}
+
+@Composable
+private fun PauseStill() {
+    val f = LocalFire.current
+    val still = LocalPauseStill.current?.blurred
     val shown by androidx.compose.animation.core.animateFloatAsState(if (still != null) 1f else 0f, androidx.compose.animation.core.tween(if (LocalFireAnimate.current) 220 else 0), label = "still")
     Box(Modifier.fillMaxSize().background(f.bg.copy(alpha = 0.86f))) {
         val picture = still
@@ -550,13 +566,13 @@ private fun SidePanel(
     compact: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val p = LocalPal.current
-    Box(Modifier.fillMaxSize().background(Color(0x40000000)), contentAlignment = Alignment.CenterEnd) {
+    val f = LocalFire.current
+    val shape = RoundedCornerShape(topStart = FireSpec.CARD_RADIUS, bottomStart = FireSpec.CARD_RADIUS)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterEnd) {
         Column(
             Modifier.fillMaxHeight().width(sheetWidth(560.dp, 420.dp))
-                .lift(16.dp, RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
-                .clip(RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp))
-                .background(p.surface.copy(alpha = 0.97f))
+                .clip(shape)
+                .fireSolid(f, shape)
                 .holdFocus(Unit)
                 .focusGroup(),
         ) { content() }
@@ -568,37 +584,136 @@ private object MenuVersion {
     var value by mutableIntStateOf(0)
 }
 
+/**
+ * Picture, Controls and Core options: a page over the still of the game (FireCauldronMenuPage), the settings on the left
+ * and what the focused one does at the right. L1 and R1 switch pages; B goes back to the menu.
+ */
 @Composable
-private fun ColumnScope.SettingsPanel(
+private fun SettingsPanel(
     req: GameMenuActivity.GameMenuRequest,
     nav: GameMenuNav,
     onResult: (Intent.() -> Unit) -> Unit,
 ) {
     val ctx = LocalContext.current
-    val back = LocalBack.current
+    val f = LocalFire.current
     MenuVersion.value
-    Row(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (back != null) HButton(back, icon = FlintIcons.back)
-        // L1/R1 only where the panel has room for them beside the back button and the three tabs (not on the Retroid Classic)
-        val roomForKeys = showHints() && sheetWidth(560.dp, 420.dp) >= 460.dp
-        if (roomForKeys) HintKey("L1")
-        Segmented(settingTabs, nav.tab, Modifier.weight(1f, fill = false)) { nav.tab = it }
-        if (roomForKeys) HintKey("R1")
-    }
-    Column(
-        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        val first = rememberAutoFocus(nav.tab)
-        when (nav.tab) {
-            0 -> PicturePage(req, ctx, first)
-            1 -> ControlsPage(req, ctx, first, onResult)
-            else -> CorePage(req, ctx, first)
+    val titles = listOf("Picture", "Controls", "Core options")
+    val intro =
+        listOf(
+            "Picture changes apply the next time the game starts.",
+            "Controls for this game: on-screen controls, buttons and controllers.",
+            req.coreConfig.coreID.coreDisplayName + ". Changes apply the next time the game starts.",
+        )
+    var aboutTitle by remember(nav.tab) { mutableStateOf(titles[nav.tab]) }
+    var aboutText by remember(nav.tab) { mutableStateOf(intro[nav.tab]) }
+    val coreLine = "A setting of the " + req.coreConfig.coreID.coreDisplayName + " core. It takes effect the next time the game starts."
+    val fallback: (String) -> String? = { title ->
+        when {
+            nav.tab == 2 -> coreLine
+            title == "Rumble" -> "The controller shakes when the game asks for it, where the controller can."
+            title == "HD mode" -> "Sharper picture for 3D systems; it needs more power."
+            title.startsWith("Tilt: ") -> "Tilting the device presses these buttons in this game. Choose it to use it."
+            else -> null
         }
     }
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-        Spacer(Modifier.weight(1f))
-        HintItems(listOf("A" to "Change", "B" to "Back"))
+    val sink = remember(nav.tab) { AboutSink(fallback) { t, d -> aboutTitle = t; aboutText = d } }
+    val wide = LocalScreenSize.current.width >= 700.dp
+    val picture: (@Composable ColumnScope.() -> Unit)? = if (nav.tab == 0) { { GamePicture(req) } } else { null }
+    FireCauldronMenuPage(
+        titles[nav.tab],
+        req.game.displayName() + " · Paused",
+        f,
+        aboutTitle,
+        aboutText,
+        Modifier.holdFocus(nav.tab).focusGroup(),
+        hints = fireHints(listOf("L1" to "", "R1" to "Page", "A" to "Change", "B" to "Back to the menu")),
+        side = sidePad(),
+        about = wide,
+        aboutExtra = picture,
+    ) {
+        val first = rememberAutoFocus(nav.tab)
+        CompositionLocalProvider(LocalAbout provides sink) {
+            when (nav.tab) {
+                0 -> PicturePage(req, ctx, first)
+                1 -> ControlsPage(req, ctx, first, onResult)
+                else -> CorePage(req, ctx, first)
+            }
+        }
+    }
+}
+
+/**
+ * The paused game on the Picture page: sharp, 16:9, the width of the panel, drawn with the shader chosen here, so a change
+ * shows at once. The shader is drawn over the still the way it looks (scan lines, the LCD grid, sharp or smooth pixels);
+ * the game itself uses it from its next start.
+ */
+@Composable
+private fun GamePicture(req: GameMenuActivity.GameMenuRequest) {
+    val ctx = LocalContext.current
+    val f = LocalFire.current
+    MenuVersion.value
+    val still = LocalPauseStill.current?.sharp
+    val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)
+    val own = FlintPrefs.gameShader(ctx, req.game.id)
+    val every = FlintPrefs.string(ctx, ctx.getString(R.string.pref_key_shader_filter), "auto")
+    val chosen = own.ifBlank { every }
+    val system = remember(req.game.systemId) { GameSystem.findById(req.game.systemId) }
+    val shader =
+        when (chosen) {
+            "crt", "lcd", "sharp", "smooth" -> chosen
+            // Auto: what the system uses
+            else ->
+                when (system.id) {
+                    com.swordfish.lemuroid.lib.library.SystemID.GBA, com.swordfish.lemuroid.lib.library.SystemID.GBC, com.swordfish.lemuroid.lib.library.SystemID.GB,
+                    com.swordfish.lemuroid.lib.library.SystemID.PSP, com.swordfish.lemuroid.lib.library.SystemID.NDS, com.swordfish.lemuroid.lib.library.SystemID.GG,
+                    com.swordfish.lemuroid.lib.library.SystemID.LYNX, com.swordfish.lemuroid.lib.library.SystemID.NGP, com.swordfish.lemuroid.lib.library.SystemID.NGC,
+                    com.swordfish.lemuroid.lib.library.SystemID.WS, com.swordfish.lemuroid.lib.library.SystemID.WSC, com.swordfish.lemuroid.lib.library.SystemID.NINTENDO_3DS,
+                    -> "lcd"
+                    else -> "crt"
+                }
+        }
+    Spacer(Modifier.height(6.dp))
+    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(shape).background(f.bg)) {
+        if (still != null) {
+            Image(
+                still,
+                "The paused game",
+                Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+                filterQuality = if (shader == "smooth") androidx.compose.ui.graphics.FilterQuality.Medium else androidx.compose.ui.graphics.FilterQuality.None,
+            )
+            when (shader) {
+                // dark lines between the rows, as on a tube
+                "crt" ->
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        val step = 3.dp.toPx()
+                        var y = 0f
+                        while (y < size.height) {
+                            drawRect(Color.Black.copy(alpha = 0.28f), topLeft = androidx.compose.ui.geometry.Offset(0f, y + step * 0.55f), size = androidx.compose.ui.geometry.Size(size.width, step * 0.45f))
+                            y += step
+                        }
+                    }
+                // a fine grid between the cells, as on a handheld's screen
+                "lcd" ->
+                    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                        val step = 2.5.dp.toPx()
+                        val line = Color.Black.copy(alpha = 0.18f)
+                        var x = 0f
+                        while (x < size.width) {
+                            drawLine(line, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 0.6f)
+                            x += step
+                        }
+                        var y = 0f
+                        while (y < size.height) {
+                            drawLine(line, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 0.6f)
+                            y += step
+                        }
+                    }
+                else -> {}
+            }
+        } else {
+            SubLabel("The picture of the game is not there yet.", Modifier.align(Alignment.Center).padding(12.dp), 13, 2)
+        }
     }
 }
 
@@ -612,7 +727,7 @@ private fun PicturePage(
     val values = ctx.resources.getStringArray(R.array.pref_key_shader_filter_values).toList()
     val names = ctx.resources.getStringArray(R.array.pref_key_shader_filter_display_names).toList()
     val system = remember(req.game.systemId) { GameSystem.findById(req.game.systemId) }
-    SubLabel("Picture changes apply the next time the game starts.", Modifier.padding(4.dp), 13, 2)
+    if (LocalScreenSize.current.width < 700.dp) SubLabel("Picture changes apply the next time the game starts.", Modifier.padding(4.dp), 13, 2)
     val own = FlintPrefs.gameShader(ctx, req.game.id)
     val ownIdx = (values.indexOf(own) + 1).coerceAtLeast(0)
     SettingRow("Shader for this game", "Default follows the shader for every game", (listOf("Default") + names).getOrElse(ownIdx) { "Default" }, icon = FlintIcons.display, focusRequester = first) {
@@ -640,6 +755,7 @@ private fun ControlsPage(
     onResult: (Intent.() -> Unit) -> Unit,
 ) {
     val modes = listOf("auto", "always", "never")
+    SectionTitle("On-screen")
     SegRow(
         "On-screen controls",
         "Auto hides them while a controller is connected",
@@ -654,6 +770,7 @@ private fun ControlsPage(
     SettingRow("Edit on-screen layout", "Move, resize and link single buttons", icon = FlintIcons.edit) {
         onResult { putExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, true) }
     }
+    SectionTitle("Controllers")
     if (hearthSetsButtons(ctx)) {
         SetByHearthRow("Button layout", confirmText(ctx), FlintIcons.confirm)
     } else {
@@ -679,7 +796,7 @@ private fun ControlsPage(
     if (req.allTiltConfigurations.isNotEmpty()) {
         req.allTiltConfigurations.map { TiltConfigurationMenuEntry.fromTiltConfiguration(it) }.forEach { e ->
             val cur = e.configuration == req.currentTiltConfiguration
-            SettingRow("Tilt: " + ctx.getString(e.descriptionId), null, trailing = { if (cur) Icon(FlintIcons.check, null, tint = LocalPal.current.accent) }) {
+            SettingRow("Tilt: " + ctx.getString(e.descriptionId), null, trailing = { if (cur) FireEmberDot(true, LocalFire.current) }) {
                 onResult { putExtra(GameMenuContract.RESULT_CHANGE_TILT_CONFIG, e.configuration) }
             }
         }
@@ -693,7 +810,7 @@ private fun CorePage(
     first: androidx.compose.ui.focus.FocusRequester,
 ) {
     val all = req.coreOptions + req.advancedCoreOptions
-    SubLabel(req.coreConfig.coreID.coreDisplayName + ". Changes apply the next time the game starts.", Modifier.padding(4.dp), 13, 2)
+    if (LocalScreenSize.current.width < 700.dp) SubLabel(req.coreConfig.coreID.coreDisplayName + ". Changes apply the next time the game starts.", Modifier.padding(4.dp), 13, 2)
     if (all.isEmpty()) {
         SettingRow("This core has no options", null, focusRequester = first) {}
         return
@@ -734,7 +851,7 @@ private fun ColumnScope.DiskPanel(
     Row(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         if (back != null) HButton(back, icon = FlintIcons.back)
         Spacer(Modifier.width(12.dp))
-        Label("Swap disc", size = 20, weight = FontWeight.SemiBold)
+        androidx.compose.foundation.text.BasicText("Swap disc", style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(22.sp, LocalFire.current.text), maxLines = 1)
     }
     Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val first = rememberAutoFocus()
@@ -744,7 +861,7 @@ private fun ColumnScope.DiskPanel(
                 if (i == req.currentDisk) "In the drive now" else null,
                 icon = FlintIcons.disk,
                 focusRequester = if (i == req.currentDisk) first else null,
-                trailing = { if (i == req.currentDisk) Icon(FlintIcons.check, null, tint = LocalPal.current.accent) },
+                trailing = { if (i == req.currentDisk) FireEmberDot(true, LocalFire.current) },
             ) { onResult { putExtra(GameMenuContract.RESULT_CHANGE_DISK, i) } }
         }
     }
