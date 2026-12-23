@@ -32,11 +32,13 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.sp
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireBarFade
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireGlass
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +53,9 @@ import com.swordfish.lemuroid.app.flint.Screen
 import com.swordfish.lemuroid.app.flint.Scrapers
 
 private val steps = listOf("Welcome", "Games", "Hearth", "Done")
+
+/** The steps as the side card names them. */
+private val stepNames = listOf("Welcome", "Games", "Controls", "Done")
 
 @Composable
 fun SetupScreen(st: FlintState) {
@@ -97,18 +102,23 @@ fun SetupScreen(st: FlintState) {
                     androidx.compose.animation.core.tween(if (FlintPrefs.animations(ctx)) 500 else 0),
                     label = "setupFlame",
                 )
-                Column(
-                    Modifier.width(setupPanelWidth()).fillMaxHeight()
-                        .background(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.10f + 0.05f * step), Color.Transparent))),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    // the Firelight logo, as in the splash; its flame grows with each step
-                    com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron, LocalFire.current, 150.dp, flame = flame, label = null)
-                    Spacer(Modifier.height(22.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        steps.indices.forEach { i ->
-                            Box(Modifier.size(width = if (i == step) 26.dp else 8.dp, height = 8.dp).clip(RoundedCornerShape(4.dp)).background(if (i <= step) p.accent else p.line))
+                // the board "Setup, welcome": a glass card at the left with the logo, its flame growing with each step, and
+                // the steps with an ember: lit for the step you are on, a coal for the others
+                val f = LocalFire.current
+                Box(Modifier.width(setupPanelWidth()).fillMaxHeight().padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = FireSpec.BAR + 12.dp)) {
+                    Column(
+                        Modifier.fillMaxSize().fireGlass(f, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(top = 44.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(30.dp),
+                    ) {
+                        com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron, f, SETUP_MARK, flame = flame, label = null)
+                        Column(Modifier.width(110.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            stepNames.forEachIndexed { i, name ->
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Box(Modifier.width(10.dp), contentAlignment = Alignment.Center) { FireEmberDot(i == step, f) }
+                                    Label(name, size = 14, color = if (i == step) f.text else f.sub, weight = if (i == step) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+                                }
+                            }
                         }
                     }
                 }
@@ -118,12 +128,12 @@ fun SetupScreen(st: FlintState) {
               androidx.compose.runtime.CompositionLocalProvider(LocalSetupButtons provides buttons) {
                 Column(
                     Modifier.weight(1f).fillMaxWidth().clipToBounds().fireBarFade().verticalScroll(rememberScrollState())
-                        .padding(start = if (compact) 20.dp else 12.dp, end = if (compact) 20.dp else 44.dp, top = 20.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.Center,
+                        .padding(start = if (compact) 20.dp else 20.dp, end = if (compact) 20.dp else 24.dp, top = if (compact) 20.dp else 40.dp, bottom = 12.dp),
+                    verticalArrangement = if (compact) Arrangement.Center else Arrangement.Top,
                 ) {
                     if (compact) com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron, LocalFire.current, 64.dp, flame = 0.32f + 0.68f * step / (steps.size - 1), label = null)
-                    Label("STEP ${step + 1} OF ${steps.size}", size = 13, color = p.accent, weight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
+                    androidx.compose.foundation.text.BasicText("Step ${step + 1} of ${steps.size}".uppercase(), style = com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps(p.accent), maxLines = 1)
+                    Spacer(Modifier.height(10.dp))
                     when (step) {
                         0 -> Welcome { step = 1 }
                         1 -> Games(st) { step = 2 }
@@ -134,7 +144,7 @@ fun SetupScreen(st: FlintState) {
               }
                 // the step's buttons stay above the hint bar, whatever the step holds
                 buttons.value?.let { (_, content) ->
-                    Row(Modifier.fillMaxWidth().padding(start = if (compact) 20.dp else 12.dp, end = if (compact) 20.dp else 44.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = if (compact) 20.dp else 24.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { content() }
                 }
                 HintBar(listOf("A" to "Select", "B" to "Back"))
             }
@@ -150,11 +160,11 @@ private fun StepText(
     // titles in the serif
     androidx.compose.foundation.text.BasicText(
         title,
-        style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(30.sp, LocalPal.current.text),
+        style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(34.sp, LocalPal.current.text).copy(lineHeight = 37.sp),
         maxLines = 2,
         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
     )
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(10.dp))
     SubLabel(body, size = 15, maxLines = 6)
     Spacer(Modifier.height(14.dp))
 }
@@ -188,27 +198,26 @@ private fun Welcome(next: () -> Unit) {
     val hearth = folder || HearthTheme.answer == HearthTheme.Answer.FOUND
     var layoutVersion by remember { mutableIntStateOf(0) }
     StepText("Welcome to Cauldron", "Plays your games with the look of Hearth. Three short steps, all changeable later in Settings.")
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // the board: the rows in one glass panel, without icons; "Found" as the row's value
+    Column(Modifier.fillMaxWidth().fireGlass(LocalFire.current, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         layoutVersion
         val swapped = FlintPrefs.nintendoLayout(ctx)
-        SegRow("Button layout", confirmText(ctx), listOf("Standard", "Swapped"), if (swapped) 1 else 0, FlintIcons.confirm, focusRequester = fr) {
+        SegRow("Button layout", confirmText(ctx), listOf("Standard", "Swapped"), if (swapped) 1 else 0, focusRequester = fr) {
             chooseConfirm(ctx, it == 1)
             layoutVersion++
         }
-        SettingRow("Learn the confirm button", "Press the button you use to confirm", icon = FlintIcons.learn) {
+        SettingRow("Learn the confirm button", "Press the button you use to confirm") {
             com.swordfish.lemuroid.app.flint.ConfirmLearn.onKey = { code ->
                 chooseConfirm(ctx, code == android.view.KeyEvent.KEYCODE_BUTTON_B)
                 layoutVersion++
             }
         }
-        // icons in every row or in none
-        if (hearth) SettingRow("Hearth is on this device", "Cauldron can use the same folders, look and covers", icon = FlintIcons.hearth, trailing = { Pill("Found", true) }) {}
+        if (hearth) SettingRow("Hearth is on this device", "Cauldron uses the same folders, look and covers", "Found") {}
     }
-    SubLabel("About two minutes. Nothing is downloaded until you start a game. Android asks once to allow notifications: a running game shows one.", Modifier.padding(top = 10.dp), 13, 3)
     Buttons {
         HButton({
             if (!granted() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) launcher.launch(Manifest.permission.POST_NOTIFICATIONS) else next()
-        }, label = "Start", kind = BtnKind.Primary)
+        }, label = "Start")
     }
 }
 

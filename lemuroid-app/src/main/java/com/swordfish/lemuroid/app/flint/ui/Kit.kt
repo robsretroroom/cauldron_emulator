@@ -272,7 +272,7 @@ fun sheetWidth(wanted: Dp, least: Dp): Dp {
 @Composable
 fun upright(): Boolean = LocalScreenSize.current.let { it.height > it.width * ScaleSpec.UPRIGHT_RATIO }
 
-/** The setup's side panel with the pot: at most 45% of the screen, as in Hearth. */
+/** The setup's side card with the pot and the steps, with its margins: at most 45% of the screen. */
 @Composable
 fun setupPanelWidth(): Dp = minOf(SETUP_PANEL, LocalScreenSize.current.width * 0.45f)
 

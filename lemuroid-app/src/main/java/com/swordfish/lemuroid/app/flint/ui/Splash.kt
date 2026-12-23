@@ -123,12 +123,12 @@ fun SetupAnimation(onDone: () -> Unit) {
     val word = seg(t, 1.8f, 2.4f)
     BoxWithConstraints(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { detectTapGestures { onDone() } }) {
         val compact = LocalCompact.current
-        // where the Done step leaves the pot: the middle of the setup's side panel
+        // where the Done step leaves the pot: the logo at the top of the setup's side card
         val startX: Dp = if (compact) maxWidth / 2 else setupPanelWidth() / 2
-        val startY: Dp = if (compact) 120.dp else maxHeight / 2 - 15.dp
+        val startY: Dp = if (compact) 120.dp else SETUP_MARK_Y
         val endX: Dp = maxWidth / 2
         val endY: Dp = maxHeight / 2 - 30.dp
-        val startSize = if (compact) 96f else 150f
+        val startSize = if (compact) 96f else SETUP_MARK.value
         val size = lerp(startSize, 190f, glide)
         val cx = startX + (endX - startX) * glide
         val cy = startY + (endY - startY) * glide
@@ -155,7 +155,12 @@ fun SetupAnimation(onDone: () -> Unit) {
 }
 
 /** Width of the setup's side panel, where the pot sits during the setup. */
-val SETUP_PANEL = 330.dp
+/** The setup's side card with the logo and the steps (the board "Setup, welcome": 200 wide, 16 from the edges). */
+val SETUP_PANEL = 232.dp
+
+/** Where the logo sits in that card: its size, and its middle from the top of the screen. */
+val SETUP_MARK = 96.dp
+val SETUP_MARK_Y = 16.dp + 44.dp + SETUP_MARK / 2
 
 /**
  * The screen while a game starts: the mark, "Starting" and the game's name, then "Loading the game" with a bar.
