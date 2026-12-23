@@ -984,15 +984,30 @@ private fun EmptyLibrary(
 ) {
     val first = rememberAutoFocus()
     val f = LocalFire.current
-    FireStateScreen(
-        if (scanning) "Looking for your games" else "No games yet",
-        "Copy your games into one folder per system, like Hearth's Hearth/roms, then press Rescan. Cauldron adds every system it finds games for.",
-        f,
-        mark = { FireDimMark(FireApp.Cauldron, f) },
-    ) {
-        HButton({ FolderActions.useHearthFolders(st) }, label = "Use Hearth's folders", focusRequester = first)
-        HButton({ FolderActions.chooseFolder(st) }, icon = FlintIcons.folder, label = "Choose a folder")
-        HButton({ FolderActions.rescan(st) }, icon = FlintIcons.rescan, label = "Rescan")
+    val folder = FolderActions.currentFolder(st)
+    // Hearth's empty start page, with Cauldron's logo: Rescan and the folder buttons
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        // the dimmed logo only where the text and the buttons leave room for it
+        val roomy = maxHeight > 300.dp
+        FireStateScreen(
+            if (scanning) "Looking for your games" else "No systems yet",
+            if (folder == null) {
+                "Choose the folder that holds your games."
+            } else {
+                "Copy your games into the system folders in " + (if (folder.contains("/")) "…/$folder" else folder) + ", then press Rescan. Cauldron adds each system it finds games for."
+            },
+            f,
+            mark = { if (roomy) FireDimMark(FireApp.Cauldron, f) },
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HButton({ FolderActions.rescan(st) }, label = "Rescan", kind = BtnKind.Page, size = 44.dp, focusRequester = first)
+                    HButton({ FolderActions.useHearthFolders(st) }, icon = FlintIcons.hearth, label = "Use Hearth's folders", size = 44.dp)
+                }
+                Spacer(Modifier.height(4.dp))
+                HButton({ FolderActions.chooseFolder(st) }, label = "Choose another folder", size = 44.dp)
+            }
+        }
     }
 }
 
