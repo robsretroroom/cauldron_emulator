@@ -17,6 +17,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -880,6 +881,8 @@ fun Frame(
     bar: (@Composable () -> Unit)? = null,
     /** A quiet word beside the title, as Hearth's settings: "Look and sound  Settings". */
     titleSub: String? = null,
+    /** The words lie right on a sharp picture (a game page held sideways): the clock sits on a label of its own. */
+    onArt: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val back = LocalBack.current
@@ -919,7 +922,7 @@ fun Frame(
             // the clock and battery on every screen held sideways (a narrow handheld too), not on a phone held upright
             if (status && !upright()) {
                 Spacer(Modifier.width(16.dp))
-                StatusBar()
+                if (onArt) com.swordfish.lemuroid.app.flint.ui.firelight.FireArtLabel(LocalFire.current) { Box(Modifier.offset(x = (-4).dp)) { StatusBar() } } else StatusBar()
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }

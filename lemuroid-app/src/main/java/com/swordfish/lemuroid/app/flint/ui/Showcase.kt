@@ -1,5 +1,13 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.onArt
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -452,23 +460,37 @@ fun GamePageScreen(
         ).joinToString("  ·  ")
     val canContinue = autoSave != null
 
-    val f = LocalFire.current
     val played = g.lastPlayedAt != null
+    // as Hearth's game page held sideways: the words lie right on the sharp picture, in the kit's palette for that (onArt)
+    val onArt = hero != null && !upright()
+    val room = LocalPal.current
+    val f = if (onArt) LocalFire.current.onArt() else LocalFire.current
+    val artPal = if (onArt) Pal(room.bg, f.glass, room.surface2, room.text, f.sub, room.line, room.accent, room.onAccent, room.dark, f.glass) else room
+    // where the name or the logo begins, as a share of the height: the fade over the picture starts just above it
+    var nameTop by remember(g.id) { mutableStateOf(0.46f) }
+    val atName = Modifier.onGloballyPositioned { nameTop = it.positionInRoot().y / it.findRootCoordinates().size.height.coerceAtLeast(1) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalPal provides artPal, LocalFire provides f) {
     Box(Modifier.fillMaxSize()) {
         // held upright only a narrow strip of the wide picture would show, blown up to pixels: there it is the soft one of Showcase
         if (upright()) {
             ShowcaseBackdrop(hero, FlintPrefs.showcaseBlur(ctx))
         } else {
-            // held sideways it is sharp and in its own colours, toned down only behind the words
+            // held sideways it is sharp and in its own colours, toned down only behind the words: one fade from just above the name
             ShowcaseBackdrop(hero, 0, clear = true)
-            if (hero != null) FireSidewaysVeil(f, wide = !details?.summary.isNullOrBlank())
+            if (hero != null) FireSidewaysVeil(f, nameTop = { nameTop })
         }
         Frame(
             "",
             // the board "Game page": A, Y and B; X still opens the game's sheet, as the more button does
             listOf((if (canContinue) "A" to "Continue" else "A" to "Play"), "Y" to "Favorite", "B" to "Back"),
-            headerCenter = { Label(systemName(g) ?: "", size = 15, maxLines = 1) },
+            // on the picture the system's name and the clock each sit on a label of their own (FireArtLabel)
+            headerCenter = {
+                Row {
+                    if (onArt) com.swordfish.lemuroid.app.flint.ui.firelight.FireArtLabel(f) { Label(systemName(g) ?: "", size = 15, maxLines = 1) } else Label(systemName(g) ?: "", size = 15, maxLines = 1)
+                }
+            },
             status = !compact && !upright(),
+            onArt = onArt,
         ) {
             @Composable
             fun Title() {
@@ -481,20 +503,47 @@ fun GamePageScreen(
                     val h = (kotlin.math.sqrt(area / ratio) * k).coerceIn(36f * k, 150f * k)
                     val edge = 7f
                     val w = (h * ratio).coerceAtMost(actionsDp + 2 * edge)
-                    AsyncImage(
-                        coil.request.ImageRequest.Builder(ctx).data(logo).transformations(TrimTransformation).build(),
-                        g.displayName(),
-                        Modifier.offset(x = (-edge).dp).height((w / ratio).dp).width(w.dp),
-                        contentScale = ContentScale.Fit,
-                        alignment = Alignment.CenterStart,
-                    )
+                    Box(atName.offset(x = (-edge).dp).height((w / ratio).dp).width(w.dp), contentAlignment = Alignment.Center) {
+                        // the same soft halo as behind a written name, in the logo's own shape (Hearth's HaloTransformation)
+                        if (onArt) {
+                            val lh = w / ratio
+                            val tint = f.bg.toArgb()
+                            AsyncImage(
+                                remember(logo, tint) { coil.request.ImageRequest.Builder(ctx).data(logo).transformations(TrimTransformation, HaloTransformation(tint)).build() },
+                                null,
+                                Modifier.requiredSize((w + 2 * HaloTransformation.PAD * lh).dp, (lh * (1 + 2 * HaloTransformation.PAD)).dp),
+                                contentScale = ContentScale.Fit,
+                            )
+                        }
+                        AsyncImage(
+                            coil.request.ImageRequest.Builder(ctx).data(logo).transformations(TrimTransformation).build(),
+                            g.displayName(),
+                            Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit,
+                            alignment = Alignment.CenterStart,
+                        )
+                    }
                 } else {
-                    androidx.compose.foundation.text.BasicText(
-                        g.displayName(),
-                        style = fireTitle(if (compact) 28.sp else 44.sp, f.text),
-                        maxLines = 2,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    )
+                    // the name with the kit's soft halo on the picture, drawn twice: first only for its wide halo (fireHalos)
+                    val halos = if (onArt) com.swordfish.lemuroid.app.flint.ui.firelight.fireHalos(f) else null
+                    val style = fireTitle(if (compact) 28.sp else 44.sp, f.text)
+                    Box(atName) {
+                        if (halos != null) {
+                            androidx.compose.foundation.text.BasicText(
+                                g.displayName(),
+                                Modifier.clearAndSetSemantics { },
+                                style = style.copy(shadow = halos.first),
+                                maxLines = 2,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                        }
+                        androidx.compose.foundation.text.BasicText(
+                            g.displayName(),
+                            style = style.copy(shadow = halos?.second),
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
 
@@ -506,17 +555,19 @@ fun GamePageScreen(
             @Composable
             fun Actions() {
                 Row(Modifier.onSizeChanged { actionsPx = it.width }, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // the board: buttons 40 high, Play as a pill, the star and more as round buttons
-                    HButton({ st.playNow(g, fresh = false) }, focusRequester = fr, icon = FlintIcons.play, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Page, size = 40.dp)
-                    if (canContinue) HButton({ st.playNow(g, fresh = true) }, icon = FlintIcons.restart, label = if (compact) null else "Start fresh", size = 40.dp)
-                    FavButton(40.dp)
-                    HButton({ st.dialog = Dlg.Options(g) }, icon = FlintIcons.more, size = 40.dp)
+                    // as Hearth's game page: buttons 48 high, Play as a cream pill, the star and more as round buttons
+                    HButton({ st.playNow(g, fresh = false) }, focusRequester = fr, icon = FlintIcons.play, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Page, size = 48.dp)
+                    if (canContinue) HButton({ st.playNow(g, fresh = true) }, icon = FlintIcons.restart, label = if (compact) null else "Start fresh", size = 48.dp)
+                    FavButton(48.dp)
+                    HButton({ st.dialog = Dlg.Options(g) }, icon = FlintIcons.more, size = 48.dp)
                 }
             }
 
             @Composable
             fun Status() {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // on a picture this line stands beside the hints, so it ends before them (Hearth)
+                val most = if (onArt && !compact) LocalScreenSize.current.width - 28.dp * 2 - 290.dp else 2000.dp
+                Row(Modifier.widthIn(max = most), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     FireEmberDot(played, f)
                     SubLabel(last, size = 13, maxLines = 1)
                 }
@@ -545,7 +596,7 @@ fun GamePageScreen(
                             }
                         }
                     }
-                    if (!details?.summary.isNullOrBlank()) Label(details?.summary ?: "", size = 15, color = f.text, maxLines = if (compact) 6 else 3)
+                    if (!details?.summary.isNullOrBlank()) Label(details?.summary ?: "", size = 15, color = f.text.copy(alpha = 0.88f), maxLines = if (compact) 6 else 3)
                     Status()
                     if (info.isNotBlank()) SubLabel(info, size = 13, maxLines = 1)
                 }
@@ -592,7 +643,8 @@ fun GamePageScreen(
                     if (hero == null) {
                         Box(Modifier.fillMaxHeight(0.8f).aspectRatio(LocalCoverRatio.current).align(Alignment.Bottom).clip(RoundedCornerShape(20.dp))) { CoverArt(g, 34) }
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // on a picture the words stand lower, down to the height of the hints, so more of it stays free (Hearth)
+                    Column(Modifier.weight(1f).offset(y = if (onArt) 36.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Title()
                         Actions()
                         // no further than the picture is toned down
@@ -601,6 +653,38 @@ fun GamePageScreen(
                 }
             }
         }
+    }
+    }
+}
+
+/** A soft halo in the shape of a logo (Hearth's code): a wide one and a close one in [tint], around the picture. */
+private class HaloTransformation(private val tint: Int) : coil.transform.Transformation {
+    override val cacheKey: String = "halo-v1-$tint"
+
+    override suspend fun transform(
+        input: android.graphics.Bitmap,
+        size: coil.size.Size,
+    ): android.graphics.Bitmap {
+        val pad = Math.round(input.height * PAD)
+        val out = android.graphics.Bitmap.createBitmap(input.width + 2 * pad, input.height + 2 * pad, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(out)
+        val shape = input.extractAlpha()
+        // the wide one, then the close one
+        for ((share, strength) in listOf(0.55f to 0.75f, 0.18f to 0.45f)) {
+            c.drawBitmap(
+                shape, pad.toFloat(), pad.toFloat(),
+                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = tint
+                    alpha = (strength * 255).toInt()
+                    maskFilter = android.graphics.BlurMaskFilter(pad * share, android.graphics.BlurMaskFilter.Blur.NORMAL)
+                },
+            )
+        }
+        return out
+    }
+
+    companion object {
+        const val PAD = 0.3f
     }
 }
 
