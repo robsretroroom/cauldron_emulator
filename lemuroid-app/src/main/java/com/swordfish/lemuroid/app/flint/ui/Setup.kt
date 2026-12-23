@@ -28,6 +28,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.unit.sp
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireBarFade
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -99,7 +103,8 @@ fun SetupScreen(st: FlintState) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    CauldronMark(150.dp, flame = flame, bubbles = if (step == steps.size - 1) logoBubbles else emptyList())
+                    // the Firelight logo, as in the splash; its flame grows with each step
+                    com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron, LocalFire.current, 150.dp, flame = flame, label = null)
                     Spacer(Modifier.height(22.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         steps.indices.forEach { i ->
@@ -108,12 +113,15 @@ fun SetupScreen(st: FlintState) {
                     }
                 }
             }
+            val buttons = remember { androidx.compose.runtime.mutableStateOf<Pair<Any, @Composable () -> Unit>?>(null) }
             Column(Modifier.weight(1f).fillMaxHeight()) {
+              androidx.compose.runtime.CompositionLocalProvider(LocalSetupButtons provides buttons) {
                 Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = if (compact) 20.dp else 12.dp, end = if (compact) 20.dp else 44.dp, top = 24.dp),
+                    Modifier.weight(1f).fillMaxWidth().clipToBounds().fireBarFade().verticalScroll(rememberScrollState())
+                        .padding(start = if (compact) 20.dp else 12.dp, end = if (compact) 20.dp else 44.dp, top = 20.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    if (compact) CauldronMark(64.dp, flame = 0.32f + 0.68f * step / (steps.size - 1), bubbles = emptyList())
+                    if (compact) com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron, LocalFire.current, 64.dp, flame = 0.32f + 0.68f * step / (steps.size - 1), label = null)
                     Label("STEP ${step + 1} OF ${steps.size}", size = 13, color = p.accent, weight = FontWeight.SemiBold)
                     Spacer(Modifier.height(6.dp))
                     when (step) {
@@ -122,6 +130,11 @@ fun SetupScreen(st: FlintState) {
                         2 -> if (hearthHere) HearthStep(st, version, { version++ }) { step = 3 } else Artwork(st, version, { version++ }) { step = 3 }
                         else -> Done(st) { finish() }
                     }
+                }
+              }
+                // the step's buttons stay above the hint bar, whatever the step holds
+                buttons.value?.let { (_, content) ->
+                    Row(Modifier.fillMaxWidth().padding(start = if (compact) 20.dp else 12.dp, end = if (compact) 20.dp else 44.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { content() }
                 }
                 HintBar(listOf("A" to "Select", "B" to "Back"))
             }
@@ -134,16 +147,33 @@ private fun StepText(
     title: String,
     body: String,
 ) {
-    Label(title, size = 30, weight = FontWeight.SemiBold, maxLines = 2)
+    // titles in the serif
+    androidx.compose.foundation.text.BasicText(
+        title,
+        style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(30.sp, LocalPal.current.text),
+        maxLines = 2,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+    )
     Spacer(Modifier.height(8.dp))
     SubLabel(body, size = 15, maxLines = 6)
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(14.dp))
 }
+
+/** Where a step's buttons go: under the step, above the hint bar, never scrolled away. */
+private val LocalSetupButtons =
+    androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableState<Pair<Any, @Composable () -> Unit>?>?> { null }
 
 @Composable
 private fun Buttons(content: @Composable () -> Unit) {
-    Spacer(Modifier.height(16.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+    val slot = LocalSetupButtons.current
+    if (slot == null) {
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+        return
+    }
+    val token = remember { Any() }
+    androidx.compose.runtime.SideEffect { slot.value = token to content }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (slot.value?.first === token) slot.value = null } }
 }
 
 @Composable
