@@ -390,6 +390,12 @@ class FirelightShotsTest {
     @Test fun realShowcaseUpright() = real("real_showcase_upright", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(showcase = true) })
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSearch() =
+        real("real_search", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Search)
+        })
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realLibraryLight() =
         real("real_library_light", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(theme = com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT) })
 }

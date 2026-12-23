@@ -45,6 +45,16 @@ import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireField
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireKey
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireGlass
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalItemFocused
 
 /** The keys of Hearth's search: a full QWERTY with digits and symbols, each with its shifted partner. */
 private val plainRows = listOf("1234567890", "qwertyuiop", "asdfghjkl;", "zxcvbnm,./", "-=[]\\'`")
@@ -56,10 +66,7 @@ fun SearchField(
     text: String,
     hint: String,
 ) {
-    val p = LocalPal.current
-    Box(Modifier.fillMaxWidth().height(40.dp).lift(2.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(p.surface).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
-        Label(if (text.isEmpty()) hint else text, size = 18, color = if (text.isEmpty()) p.sub else p.text)
-    }
+    FireField(text, hint, LocalFire.current, focused = false, modifier = Modifier.fillMaxWidth(), height = 42.dp, textSize = 17f, animate = LocalFireAnimate.current)
 }
 
 /**
@@ -87,12 +94,16 @@ fun HearthKeyboard(
                 }
             }
         }
-        Spacer(Modifier.height(1.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            HButton(onShift, label = "Shift", kind = if (shift) BtnKind.Primary else BtnKind.Normal, size = 36.dp)
-            HButton({ onType(" ") }, label = "Space", size = 36.dp)
-            HButton(onDelete, label = "Delete", size = 36.dp)
-            HButton(onClear, label = "Clear", size = 36.dp)
+        // Shift, Space, Delete and Clear as wide keys across the width of the rows; Shift lit while it is on
+        val key = if (small) 30.dp else 33.dp
+        val width = key * 10 + gap * 9
+        val wide = listOf(1.4f, 3f, 1.4f, 1.2f)
+        val total = wide.sum()
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            WideKey("Shift", (width - gap * 3) * (wide[0] / total), key, shift, onShift)
+            WideKey("Space", (width - gap * 3) * (wide[1] / total), key, false) { onType(" ") }
+            WideKey("Delete", (width - gap * 3) * (wide[2] / total), key, false, onDelete)
+            WideKey("Clear", (width - gap * 3) * (wide[3] / total), key, false, onClear)
         }
     }
 }
@@ -104,9 +115,22 @@ private fun KeyButton(
     size: Dp,
     onClick: () -> Unit,
 ) {
-    val p = LocalPal.current
-    FocusBox(onClick, Modifier.size(size), RoundedCornerShape(50), background = p.btn, focusRequester = fr) {
-        Label(glyph, Modifier.align(Alignment.Center), 15, weight = FontWeight.Medium)
+    // Hearth's keys, drawn by the kit; the focus stays this app's own
+    FocusBox(onClick, Modifier.size(size), RoundedCornerShape(10.dp), focusRequester = fr, plain = true) {
+        FireKey(glyph, LocalFire.current, LocalItemFocused.current, size = size, animate = LocalFireAnimate.current)
+    }
+}
+
+@Composable
+private fun WideKey(
+    label: String,
+    width: Dp,
+    height: Dp,
+    lit: Boolean,
+    onClick: () -> Unit,
+) {
+    FocusBox(onClick, Modifier.size(width, height), RoundedCornerShape(10.dp), plain = true) {
+        FireKey(label, LocalFire.current, LocalItemFocused.current, size = height, width = width, lit = lit, animate = LocalFireAnimate.current)
     }
 }
 
@@ -149,19 +173,25 @@ fun SearchScreen(st: FlintState) {
             visible.groupBy { it.systemId }.toList().sortedBy { (sid, _) -> sid }
         }
 
-    val results2 = @Composable { mod: Modifier ->
+    val fire = LocalFire.current
+    val results2 = @Composable { m: Modifier ->
+      Column(m.clip(RoundedCornerShape(FireSpec.TILE_RADIUS)).fireGlass(fire, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(10.dp)) {
+        if (visible.isNotEmpty()) {
+            androidx.compose.foundation.text.BasicText((visible.size.toString() + if (visible.size == 1) " game" else " games").uppercase(), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = fireCaps(fire.sub), maxLines = 1)
+        }
+        val mod = Modifier.weight(1f).fillMaxWidth()
         when {
             query.isBlank() ->
                 Box(mod, contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Label("Search every system", size = 22, weight = FontWeight.SemiBold)
+                        androidx.compose.foundation.text.BasicText("Search every system", style = fireTitle(FireType.CARD_TITLE, fire.text), maxLines = 1)
                         SubLabel(if (compact) "Type a title above." else "Pick letters on the left. Results show up here.", size = 16, maxLines = 3)
                     }
                 }
             visible.isEmpty() ->
                 Box(mod, contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Label("Nothing found", size = 22, weight = FontWeight.SemiBold)
+                        androidx.compose.foundation.text.BasicText("Nothing found", style = fireTitle(FireType.CARD_TITLE, fire.text), maxLines = 1)
                         SubLabel("No game title contains \"$query\".", size = 16)
                     }
                 }
@@ -222,6 +252,7 @@ fun SearchScreen(st: FlintState) {
                 }
               }
         }
+      }
     }
 
     Frame(
@@ -236,14 +267,14 @@ fun SearchScreen(st: FlintState) {
                 runCatching { field.requestFocus() }
             }
             Column(Modifier.fillMaxSize().padding(horizontal = sidePad())) {
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surface).padding(14.dp)) {
-                    if (query.isEmpty()) Label("Type a title", size = 18, color = p.sub)
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).fireGlass(fire, RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 12.dp)) {
+                    if (query.isEmpty()) Label("Type a title", size = 17, color = p.sub)
                     BasicTextField(
                         query,
                         { query = it },
                         singleLine = true,
-                        textStyle = TextStyle(color = p.text, fontSize = 18.sp),
-                        cursorBrush = SolidColor(p.accent),
+                        textStyle = TextStyle(color = p.text, fontSize = 17.sp),
+                        cursorBrush = SolidColor(fire.accent),
                         modifier = Modifier.fillMaxWidth().focusRequester(field),
                     )
                 }

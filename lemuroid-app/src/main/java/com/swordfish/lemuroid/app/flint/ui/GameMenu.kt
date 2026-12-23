@@ -142,13 +142,20 @@ private fun PauseStill() {
     val ctx = LocalContext.current
     val f = LocalFire.current
     val path = remember { (ctx as? android.app.Activity)?.intent?.getStringExtra("cauldron_still") }
-    var still by remember { mutableStateOf<java.io.File?>(null) }
+    var still by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     androidx.compose.runtime.LaunchedEffect(path) {
         if (path == null) return@LaunchedEffect
         repeat(40) {
             val file = java.io.File(path)
             if (file.exists() && file.length() > 0) {
-                still = file
+                // read and blurred once, away from the screen's thread
+                still =
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching {
+                            val bmp = android.graphics.BitmapFactory.decodeFile(file.path)
+                            BlurTransformation(16).transform(bmp, coil.size.Size.ORIGINAL).asImageBitmap()
+                        }.getOrNull()
+                    }
                 return@LaunchedEffect
             }
             kotlinx.coroutines.delay(50)
@@ -156,15 +163,10 @@ private fun PauseStill() {
     }
     val shown by androidx.compose.animation.core.animateFloatAsState(if (still != null) 1f else 0f, androidx.compose.animation.core.tween(if (LocalFireAnimate.current) 220 else 0), label = "still")
     Box(Modifier.fillMaxSize().background(f.bg.copy(alpha = 0.86f))) {
-        val file = still
-        if (file != null) {
+        val picture = still
+        if (picture != null) {
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown }) {
-                coil.compose.AsyncImage(
-                    coil.request.ImageRequest.Builder(ctx).data(file).allowHardware(false).transformations(BlurTransformation(16)).build(),
-                    null,
-                    Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop,
-                )
+                Image(picture, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 Box(Modifier.fillMaxSize().background(f.bg.copy(alpha = if (f.isDark) 0.62f else 0.76f)))
             }
         }
@@ -364,7 +366,7 @@ private fun SlotCard(
     val p = LocalPal.current
     FocusBox(
         onClick,
-        Modifier.width(190.dp).onFocusChanged { if (it.hasFocus) onFocus() else onBlur() },
+        Modifier.width(slotWidth()).onFocusChanged { if (it.hasFocus) onFocus() else onBlur() },
         RoundedCornerShape(18.dp),
         background = p.surface,
         elevate = false,
@@ -407,6 +409,11 @@ private fun SlotCard(
         }
     }
 }
+
+/** Four save slots share the width of the menu, each between 150 and 220 wide (a narrow screen scrolls them). */
+@Composable
+private fun slotWidth(): androidx.compose.ui.unit.Dp =
+    ((LocalScreenSize.current.width - sidePad() * 2 - 14.dp * 3) / 4).coerceIn(150.dp, 220.dp)
 
 /** Tiles in rows of [cols], equal widths; a short last row keeps the same tile width. */
 @Composable
