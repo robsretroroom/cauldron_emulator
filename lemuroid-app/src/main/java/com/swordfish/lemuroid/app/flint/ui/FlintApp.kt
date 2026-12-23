@@ -46,7 +46,9 @@ fun FlintApp(st: FlintState) {
             onDispose { owner.lifecycle.removeObserver(obs) }
         }
         // the background reaches every edge; only what is on it keeps clear of the camera
-        Box(Modifier.fillMaxSize().background(p.bg)) {
+        // Firelight's room: the background with the warm light from below, to every edge of the screen
+        Box(Modifier.fillMaxSize()) {
+         com.swordfish.lemuroid.app.flint.ui.firelight.FireBackdrop(com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current)
          Box(Modifier.fillMaxSize().displayCutoutPadding()) {
           HearthScale {
             // a turned phone lays the screen out again: forget where the tour's parts were before (they are set again while drawing)

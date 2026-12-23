@@ -91,6 +91,9 @@ import com.swordfish.lemuroid.app.flint.LongPress
 import com.swordfish.lemuroid.app.flint.Pad
 import kotlinx.coroutines.delay
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.layout.onSizeChanged
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireHintKey
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireStatus
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireSwitch
@@ -414,6 +417,8 @@ fun FocusBox(
     kind: FireFocusKind = FireFocusKind.Dense,
     /** The corner of the focus ring; a pill ([RoundedCornerShape] 50) needs none. */
     radius: Dp? = null,
+    /** Draws nothing itself: a part of the Firelight kit inside draws the item and its focus, reading [LocalItemFocused]. */
+    plain: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val p = LocalPal.current
@@ -427,12 +432,26 @@ fun FocusBox(
             background == null || background == Color.Transparent -> FireSurface.None
             else -> LocalItemSurface.current
         }
+    // the app's surfaces become glass (solid over a game); another colour is the item's own rest fill (a quiet active tab)
+    val ownRest = background != null && !accentFill && background != Color.Transparent && background != p.surface && background != p.surface2 && background != p.btn
     val corner = radius ?: if (shape == RoundedCornerShape(50) || shape == CircleShape) 999.dp else 12.dp
     val longClick by rememberUpdatedState(onLongClick)
     SideEffect { if (focused) LongPress.current = longClick }
+    // a growing item is scrolled into view with room for its glow (FireSpec.REACH) on every side
+    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var itemSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val airPx = with(androidx.compose.ui.platform.LocalDensity.current) { FireSpec.REACH.toPx() }
+    val grows = kind == FireFocusKind.Grow
+    LaunchedEffect(focused) {
+        if (focused && grows && itemSize.width > 0) {
+            delay(16)
+            runCatching { bring.bringIntoView(androidx.compose.ui.geometry.Rect(-airPx, -airPx, itemSize.width + airPx, itemSize.height + airPx)) }
+        }
+    }
     Box(
         modifier
-            .fireItem(focused, kind, corner, surface, rest = if (accentFill) p.accent else null)
+            .then(if (grows) Modifier.bringIntoViewRequester(bring).onSizeChanged { itemSize = it } else Modifier)
+            .then(if (plain) Modifier else Modifier.fireItem(focused, kind, corner, surface, rest = if (accentFill) p.accent else if (ownRest) background else null))
             .focusRequester(own)
             .onFocusChanged {
                 focused = it.isFocused
@@ -881,16 +900,21 @@ fun PadEffect(
     }
 }
 
+/** A fixed clock and battery for the picture tests, so their pictures don't change by themselves. Null on a device. */
+object StatusFixed {
+    @Volatile var time: String? = null
+    @Volatile var battery: Int? = null
+}
+
 @Composable
 fun StatusBar() {
     val ctx = LocalContext.current
-    val p = LocalPal.current
     var time by remember { mutableStateOf("") }
     var level by remember { mutableStateOf(-1) }
     LaunchedEffect(Unit) {
         while (true) {
-            time = android.text.format.DateFormat.getTimeFormat(ctx).format(Date())
-            level = batteryLevel(ctx)
+            time = StatusFixed.time ?: android.text.format.DateFormat.getTimeFormat(ctx).format(Date())
+            level = StatusFixed.battery ?: batteryLevel(ctx)
             delay(30_000)
         }
     }

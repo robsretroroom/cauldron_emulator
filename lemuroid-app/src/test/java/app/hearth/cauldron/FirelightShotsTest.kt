@@ -241,4 +241,45 @@ class FirelightShotsTest {
     // the boards use.
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realStart() = real("real_start", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java)
+
+    /**
+     * Cauldron after the setup, with sample games: no splash or tour, animations off, a fixed clock and battery, and the
+     * canvas's games (Super Metroid played last, Minish Cap and Spyro 2 before it), none with a cover yet.
+     */
+    private fun seedLibrary() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        com.swordfish.lemuroid.app.flint.ui.StatusFixed.time = "9:41"
+        com.swordfish.lemuroid.app.flint.ui.StatusFixed.battery = 82
+        com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit()
+            .putBoolean("flint_setup_done", true)
+            .putBoolean("cauldron_tour_done", true)
+            .putBoolean("flint_animations", false)
+            .putBoolean("cauldron_tip_art", true)
+            .putBoolean("cauldron_tip_bios", true)
+            .commit()
+        val db = androidx.room.Room.databaseBuilder(app, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase::class.java, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase.DB_NAME)
+            .allowMainThreadQueries().fallbackToDestructiveMigration().build()
+        val now = 1_766_400_000_000L
+        val snes = listOf(
+            "Chrono Trigger", "Donkey Kong Country 2", "EarthBound", "F-Zero", "Final Fantasy VI", "Kirby Super Star", "Mega Man X",
+            "Secret of Mana", "Star Fox", "Super Mario Kart", "Super Mario World", "Super Metroid", "Yoshi's Island", "A Link to the Past",
+        )
+        fun game(system: String, title: String, played: Long? = null, fav: Boolean = false) =
+            com.swordfish.lemuroid.lib.library.db.entity.Game(
+                fileName = "$title.rom", fileUri = "file:///storage/emulated/0/Hearth/Roms/$system/$title.rom", title = title, systemId = system,
+                developer = null, coverFrontUrl = null, lastIndexedAt = now, lastPlayedAt = played, isFavorite = fav,
+            )
+        db.gameDao().insert(
+            snes.map { t -> game("snes", t, if (t == "Super Metroid") now - 2 * 3_600_000L else null, fav = t == "Chrono Trigger") } +
+                game("gba", "Minish Cap", now - 86_400_000L) + game("psx", "Spyro 2", now - 3 * 86_400_000L),
+        )
+        db.close()
+        com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putString("flint_last_tab", "SNES").commit()
+    }
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLibrary() {
+        seedLibrary()
+        real("real_library", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java)
+    }
 }
