@@ -298,14 +298,14 @@ private fun HomePage(
         }
     quick +=
         { m ->
-            NavCard(m, FlintIcons.display, "Picture", FlintPrefs.gameShader(ctx, req.game.id).ifBlank { null }?.let { "Shader: $it" } ?: "Shader and screen") {
+            NavCard(m, FlintIcons.display, "Picture", FlintPrefs.gameShader(ctx, req.game.id).ifBlank { null }?.let { "Shader: $it" } ?: "Shader: Default") {
                 nav.tab = 0
                 nav.page = "settings"
             }
         }
     quick +=
         { m ->
-            NavCard(m, FlintIcons.pad, "Controls", "Buttons and layout") {
+            NavCard(m, FlintIcons.pad, "Controls", "Buttons") {
                 nav.tab = 1
                 nav.page = "settings"
             }
@@ -337,13 +337,13 @@ private fun HomePage(
     val sideBySide = !compact && !upright()
     Column(Modifier.fillMaxSize()) {
         // PAUSED · 14 H PLAYED and the game's logo (or its name in the serif); the clock, the battery and Cauldron's logo at the top right
-        Row(Modifier.fillMaxWidth().padding(start = sidePad(), end = sidePad(), top = 12.dp), verticalAlignment = Alignment.Top) {
+        // as on the board "Pause menu": 14 from the top, the name in the serif 30 (or the game's logo as high)
+        Row(Modifier.fillMaxWidth().padding(start = sidePad(), end = sidePad(), top = 14.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 androidx.compose.foundation.text.BasicText(("Paused" + (if (played != null) " · $played played" else "")).uppercase(), style = fireCaps(f.sub), maxLines = 1)
-                Spacer(Modifier.height(4.dp))
-                // a little lower than the board's 56 held sideways, so the slots and quick tiles fit with room to spare
+                Spacer(Modifier.height(2.dp))
                 FireLogoBox(
-                    req.game.displayName(), f, minOf(FireLogoSpec.PAUSE_W, LocalScreenSize.current.width - sidePad() * 2 - 64.dp), if (sideBySide) 44.dp else FireLogoSpec.PAUSE_H,
+                    req.game.displayName(), f, minOf(FireLogoSpec.PAUSE_W, LocalScreenSize.current.width - sidePad() * 2 - 64.dp), if (sideBySide) 36.dp else FireLogoSpec.PAUSE_H,
                     titleSize = if (sideBySide) 30f else 34f, logoAspect = logoAspect, minAspect = FireLogoSpec.PAUSE_MIN_ASPECT,
                     logo = logoArt,
                 )
@@ -356,7 +356,7 @@ private fun HomePage(
         }
         Column(
             Modifier.weight(1f).fillMaxWidth().clipToBounds().verticalScroll(rememberScrollState()).padding(start = sidePad(), end = sidePad(), top = 10.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (sideBySide) 18.dp else 12.dp),
         ) {
             // the buttons wrap to a second row where they don't fit (a phone held upright, the Retroid Classic, multi-disc games)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -374,13 +374,14 @@ private fun HomePage(
             }
             SpeedTip(req)
             if (sideBySide) {
+                // the board: the four slots two by two in a column 296 wide, the quick tiles in two columns beside them
                 Row(horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
                     if (req.coreConfig.statesSupported) {
-                        Column(Modifier.weight(0.6f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.width(296.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             BlockTitle("Saves")
-                            Column(verticalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 state.entries.take(4).chunked(2).forEachIndexed { r, pair ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         pair.forEachIndexed { c, e -> slots(r * 2 + c, e, Modifier.weight(1f), true) }
                                         repeat(2 - pair.size) { Spacer(Modifier.weight(1f)) }
                                     }
@@ -388,7 +389,7 @@ private fun HomePage(
                             }
                         }
                     }
-                    Column(Modifier.weight(0.4f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         BlockTitle("Quick")
                         TileRows(quick, 2, gap = 8.dp)
                     }
@@ -454,19 +455,19 @@ private fun SlotCard(
     FocusBox(
         onClick,
         modifier.onFocusChanged { if (it.hasFocus) onFocus() else onBlur() },
-        RoundedCornerShape(18.dp),
+        RoundedCornerShape(16.dp),
         background = p.surface,
         elevate = false,
         onFocus = onFocus,
         kind = FireFocusKind.Grow,
-        radius = 18.dp,
+        radius = 16.dp,
     ) {
         val inside = LocalPal.current
         val f = LocalFire.current
-        val pic = RoundedCornerShape(12.dp)
+        val pic = RoundedCornerShape(if (row) 10.dp else 12.dp)
         val picture: @Composable (Modifier) -> Unit = { m ->
             Box(
-                m.aspectRatio(16f / 9f).clip(pic)
+                (if (row) m else m.aspectRatio(16f / 9f)).clip(pic)
                     .then(
                         if (used) {
                             Modifier.background(f.bg)
@@ -491,11 +492,12 @@ private fun SlotCard(
             }
         }
         if (row) {
-            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                picture(Modifier.height(64.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // the board's slot in the 2×2 grid: the picture 66 high across the card, "Slot n" and when under it
+            Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                picture(Modifier.fillMaxWidth().height(66.dp))
+                Column(Modifier.padding(horizontal = 4.dp).padding(bottom = 2.dp)) {
                     Label(title, size = 14, weight = FontWeight.SemiBold)
-                    Label(sub, size = 12, color = inside.sub, maxLines = 2)
+                    Label(sub, size = 12, color = inside.sub, maxLines = 1)
                 }
             }
         } else {
@@ -599,19 +601,15 @@ private fun QuickTile(
     onClick: () -> Unit,
 ) {
     val p = LocalPal.current
-    FocusBox(onClick, modifier.height(40.dp), RoundedCornerShape(16.dp), background = p.surface, elevate = false, kind = FireFocusKind.Dense, radius = 16.dp) {
+    // the board: one line 36 high, the icon, the name and at the right its state, with a lit ember when it is on
+    FocusBox(onClick, modifier.height(36.dp), RoundedCornerShape(18.dp), background = p.surface, elevate = false, kind = FireFocusKind.Dense, radius = 18.dp) {
         val inside = LocalPal.current
         val f = LocalFire.current
-        Row(Modifier.align(Alignment.CenterStart).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = if (LocalItemFocused.current) inside.accent else if (on) f.accent else f.sub.copy(alpha = 0.75f), modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Label(title, size = 13, weight = FontWeight.SemiBold)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (on) FireEmberDot(true, f, size = 6.dp)
-                    Label(value, size = 11, color = inside.sub, maxLines = 1)
-                }
-            }
+        Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(icon, null, tint = if (LocalItemFocused.current) inside.accent else if (on) f.accent else f.sub.copy(alpha = 0.75f), modifier = Modifier.size(16.dp))
+            Label(title, Modifier.weight(1f), 14, weight = FontWeight.Medium)
+            if (on) FireEmberDot(true, f)
+            Label(value, size = 13, color = inside.sub, maxLines = 1)
         }
     }
 }
