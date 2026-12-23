@@ -1,10 +1,5 @@
 package com.swordfish.lemuroid.app.flint.ui
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,7 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import com.swordfish.lemuroid.app.flint.Dlg
 import com.swordfish.lemuroid.app.flint.FlintPrefs
 import com.swordfish.lemuroid.app.flint.FlintState
@@ -135,7 +129,7 @@ fun SetupScreen(st: FlintState) {
                     androidx.compose.foundation.text.BasicText("Step ${step + 1} of ${steps.size}".uppercase(), style = com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps(p.accent), maxLines = 1)
                     Spacer(Modifier.height(10.dp))
                     when (step) {
-                        0 -> Welcome { step = 1 }
+                        0 -> Welcome(st) { step = 1 }
                         1 -> Games(st) { step = 2 }
                         2 -> if (hearthHere) HearthStep(st, version, { version++ }) { step = 3 } else Artwork(st, version, { version++ }) { step = 3 }
                         else -> Done(st) { finish() }
@@ -187,12 +181,11 @@ private fun Buttons(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Welcome(next: () -> Unit) {
+private fun Welcome(
+    st: FlintState,
+    next: () -> Unit,
+) {
     val ctx = LocalContext.current
-    fun granted() =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { next() }
     val fr = rememberAutoFocus()
     val folder = remember { FolderActions.hearthFolderExists() }
     val hearth = folder || HearthTheme.answer == HearthTheme.Answer.FOUND
@@ -215,8 +208,9 @@ private fun Welcome(next: () -> Unit) {
         if (hearth) SettingRow("Hearth is on this device", "Cauldron uses the same folders, look and covers", "Found") {}
     }
     Buttons {
+        // the notification question in Cauldron's own dialog first, then Android's (guide: Permissions); either answer goes on
         HButton({
-            if (!granted() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) launcher.launch(Manifest.permission.POST_NOTIFICATIONS) else next()
+            if (!FlintPrefs.notificationsAllowed(ctx)) st.dialog = com.swordfish.lemuroid.app.flint.Dlg.Notifications(next) else next()
         }, label = "Start")
     }
 }

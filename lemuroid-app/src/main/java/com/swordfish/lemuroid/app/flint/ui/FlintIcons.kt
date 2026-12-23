@@ -85,6 +85,8 @@ object FlintIcons {
     val restore = icon("restore", "M3 4h18v4H3z", "M5 8v12h14V8", "M12 11v6M9.5 14.5L12 17l2.5-2.5")
     val sync = icon("sync", "M20 11a8 8 0 0 0-14-5l-2 2", "M4 13a8 8 0 0 0 14 5l2-2", "M4 4v4h4", "M20 20v-4h-4")
     val motion = icon("motion", "M4 12h10", "M4 7h6", "M4 17h6", "M14 7l6 5-6 5")
+    /** A bell, as Hearth's quick menu draws notifications. */
+    val bell = icon("bell", "M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9", "M10 20a2 2 0 0 0 4 0")
     val sound = icon("sound", "M4 9.5h3.5L12 6v12l-4.5-3.5H4z", "M16 9.5a3.5 3.5 0 0 1 0 5")
     val soundStyle = icon("soundStyle", "M9 18V6l10-2v12", "M5 18a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0")
     val mute = icon("mute", "M4 9.5h3.5L12 6v12l-4.5-3.5H4z", "M16 9.5l5 5M21 9.5l-5 5")

@@ -79,6 +79,9 @@ sealed class Dlg {
     data object Licences : Dlg()
 
     data class Resume(val game: Game, val savedAt: Long) : Dlg()
+
+    /** Our own question before Android's about the notification (guide: Permissions). [then] runs after either answer. */
+    data class Notifications(val then: () -> Unit) : Dlg()
 }
 
 /** Everything the Cauldron screens share: where you are, the open dialog, messages and background jobs. */
@@ -97,6 +100,8 @@ class FlintState(
 
     init {
         FlintPrefs.settleHearthButtons(context)
+        // starting a game without the notification allowed asks once, in Cauldron's own dialog
+        games.askNotifications = { start -> dialog = Dlg.Notifications(start) }
         // pictures are never lost: what is noted is compared with the files at every start (Pictures.kt)
         scope.launch {
             val lost = Meta.checkOnStart(context, db)

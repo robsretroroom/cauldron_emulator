@@ -24,11 +24,17 @@ class GameInteractor(
     private val gameLauncher: GameLauncher,
     private val customCoverManager: CustomCoverManager,
 ) {
+    /**
+     * Cauldron: asks about the notification in its own dialog first (the Firelight guide's Permissions rule) and runs
+     * the given start when the question is answered, either way. Null: the game starts without asking.
+     */
+    var askNotifications: ((start: () -> Unit) -> Unit)? = null
+
     fun onGamePlay(game: Game) {
         if (!ensureNotBusy()) {
             return
         }
-        if (!ensureNotificationsPermissionAvailable()) {
+        if (!ensureNotificationsPermissionAvailable { onGamePlay(game) }) {
             return
         }
         // started from Cauldron's own library: Cauldron plays the launch (never when Hearth started the game)
@@ -40,7 +46,7 @@ class GameInteractor(
         if (!ensureNotBusy()) {
             return
         }
-        if (!ensureNotificationsPermissionAvailable()) {
+        if (!ensureNotificationsPermissionAvailable { onGameRestart(game) }) {
             return
         }
         com.swordfish.lemuroid.app.flint.Sounds.launch()
@@ -103,7 +109,11 @@ class GameInteractor(
         }
     }
 
-    private fun ensureNotificationsPermissionAvailable(): Boolean {
+    /**
+     * True when the game may start now. Without the permission Cauldron asks once in its own dialog and then starts the
+     * game (again) whatever the answer: the notification is only shown when allowed, the game runs either way.
+     */
+    private fun ensureNotificationsPermissionAvailable(start: () -> Unit): Boolean {
         if (useLeanback || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return true
         }
@@ -118,7 +128,11 @@ class GameInteractor(
             return true
         }
 
-        activity.activity().displayToast(R.string.game_interactor_notification_permission_required)
+        val ctx = activity.activity()
+        val ask = askNotifications
+        if (ask == null || com.swordfish.lemuroid.app.flint.FlintPrefs.notificationsAsked(ctx)) return true
+        com.swordfish.lemuroid.app.flint.FlintPrefs.setNotificationsAsked(ctx, true)
+        ask(start)
         return false
     }
 

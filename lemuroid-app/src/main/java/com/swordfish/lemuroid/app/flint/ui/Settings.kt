@@ -508,8 +508,39 @@ private fun PlayingPage(st: FlintState) {
     val ctx = LocalContext.current
     SettingsVersion.value
     val first = rememberAutoFocus()
+    // read again whenever Cauldron comes back to the front (from Android's settings)
+    var resumed by remember { mutableIntStateOf(0) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) resumed++ }
+        owner.lifecycle.addObserver(o)
+        onDispose { owner.lifecycle.removeObserver(o) }
+    }
     Page(st, "Playing") {
-        SettingRow("Cores and BIOS", "Which core each system uses, and the BIOS files Cauldron found", icon = FlintIcons.chip, focusRequester = first) { st.open(Screen.Cores) }
+        resumed
+        // as the guide's Permissions rule: a coal and "Allow in Android settings" while it is off, a lit ember and "On" when allowed
+        val allowed = FlintPrefs.notificationsAllowed(ctx)
+        SettingRow(
+            "Notifications",
+            "Shows a running game, tap it to go back",
+            icon = FlintIcons.bell,
+            focusRequester = first,
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(allowed, com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current)
+                    Label(if (allowed) "On" else "Allow in Android settings", size = 15, color = LocalPal.current.sub, maxLines = 1)
+                }
+            },
+        ) {
+            runCatching {
+                ctx.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }
+        SettingRow("Cores and BIOS", "Which core each system uses, and the BIOS files Cauldron found", icon = FlintIcons.chip) { st.open(Screen.Cores) }
         val shaderKey = ctx.getString(R.string.pref_key_shader_filter)
         val values = ctx.resources.getStringArray(R.array.pref_key_shader_filter_values).toList()
         val names = ctx.resources.getStringArray(R.array.pref_key_shader_filter_display_names).toList()

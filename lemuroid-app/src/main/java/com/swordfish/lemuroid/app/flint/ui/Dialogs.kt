@@ -154,6 +154,7 @@ fun DialogHost(st: FlintState) {
                 is Dlg.Slider -> SliderDialog(st, d)
                 Dlg.StartMenu -> {}
                 is Dlg.Resume -> ResumeDialog(st, d)
+                is Dlg.Notifications -> NotificationsDialog(st, d)
             }
         }
         }
@@ -166,6 +167,7 @@ private fun dialogWidth(d: Dlg): Dp =
         is Dlg.Covers -> 720.dp
         is Dlg.Pick -> 420.dp
         is Dlg.Confirm, is Dlg.Resume -> 500.dp
+        is Dlg.Notifications -> 480.dp
         is Dlg.Slider -> 460.dp
         is Dlg.Text -> 390.dp
         is Dlg.Info -> if (d.body.length > 90) 420.dp else 300.dp
@@ -864,6 +866,37 @@ private fun ConfirmDialog(
             st.dialog = null
             d.onYes()
         }, label = d.action, kind = BtnKind.Primary, focusRequester = if (d.danger) null else fr, sound = if (d.danger) com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back else com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select)
+    }
+}
+
+/**
+ * The notification question, as the guide's Permissions rule and Hearth's notification access: our dialog says why first,
+ * then Android asks. Either answer goes on with what asked ([Dlg.Notifications.then]); the dialog stays until Android's
+ * answer is back.
+ */
+@Composable
+private fun NotificationsDialog(
+    st: FlintState,
+    d: Dlg.Notifications,
+) {
+    val fr = rememberAutoFocus()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    fun done() {
+        com.swordfish.lemuroid.app.flint.FlintPrefs.setNotificationsAsked(ctx, true)
+        st.dialog = null
+        d.then()
+    }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { done() }
+    DialogTitle(
+        "Let Cauldron show a notification?",
+        "While a game runs, Cauldron shows a notification you can tap to go back to it. Nothing leaves your device. Android asks next.",
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Spacer(Modifier.weight(1f))
+        HButton({ done() }, label = "Not now", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+        HButton({
+            if (android.os.Build.VERSION.SDK_INT >= 33) launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS) else done()
+        }, label = "Continue", kind = BtnKind.Primary, focusRequester = fr)
     }
 }
 

@@ -372,6 +372,19 @@ object FlintPrefs {
         v: String,
     ) = p(ctx).edit().putString("flint_game_shader_$gameId", v).apply()
 
+    /** The notification question was answered once (setup or the first game): games start without asking again. */
+    fun notificationsAsked(ctx: Context) = p(ctx).getBoolean("cauldron_notifications_asked", false)
+
+    fun setNotificationsAsked(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("cauldron_notifications_asked", v).apply()
+
+    /** True while Android lets Cauldron show its notification (always below Android 13). */
+    fun notificationsAllowed(ctx: Context): Boolean =
+        android.os.Build.VERSION.SDK_INT < 33 ||
+            androidx.core.content.ContextCompat.checkSelfPermission(ctx, "android.permission.POST_NOTIFICATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED
+
     /** Cauldron updates: true offers pre-releases (rc, beta) too, as Hearth's "Include pre-releases". */
     fun includePrereleases(ctx: Context) = p(ctx).getBoolean("flint_update_prereleases", false)
 
