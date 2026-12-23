@@ -262,29 +262,11 @@ fun ShowcaseRow(
                                 if (!on) onAt(i)
                                 if (on || touch) st.openGame(x)
                             }.then(if (i == 0) Modifier.tourTarget("game") else Modifier)
-                        if (x.id == lastId && i == 0) {
-                            // the wide capsule of the game played last; without one the cover sits on its own blurred copy
-                            val a = Meta.art(ctx, x)
-                            val wide = fileOf(a.wide) ?: fileOf(a.hero)
-                            Box(Modifier.height(rowH).aspectRatio(WIDE).then(ring).clip(shape).background(f.solid).then(tap)) {
-                                if (wide != null) {
-                                    AsyncImage(wide, x.displayName(), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                } else {
-                                    val url = x.displayCoverUrl()
-                                    if (url != null) {
-                                        val req = coil.request.ImageRequest.Builder(ctx).data(url).allowHardware(false).transformations(BlurTransformation(20)).build()
-                                        AsyncImage(req, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                    }
-                                    Cover(x, Modifier.fillMaxHeight().align(Alignment.Center))
-                                }
-                                LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(10.dp))
-                                if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(10.dp))
-                            }
-                        } else {
-                            Box(Modifier.height(rowH).then(ring).clip(shape).then(tap)) {
-                                Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current)) { CoverArt(x, 34) }
-                                if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
-                            }
+                        // every cover the same shape, as in Hearth; the game played last says so on its cover
+                        Box(Modifier.height(rowH).then(ring).clip(shape).then(tap)) {
+                            Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current)) { CoverArt(x, 34) }
+                            if (x.id == lastId && i == 0) LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(8.dp))
+                            if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
                         }
                     }
                 }

@@ -298,9 +298,19 @@ object ScaleOverride {
  * With a simulated screen (Settings, System) the app is drawn in a box of exactly that many units, as large as fits.
  * The on-screen controls are not inside this, so their saved sizes stay as they are.
  */
+/** For the picture tests: start in controller mode, as a device does once a button is pressed, so focus shows. */
+object TestInput {
+    @Volatile var keyboard = false
+}
+
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun HearthScale(content: @Composable () -> Unit) {
     val ctx = LocalContext.current
+    if (TestInput.keyboard) {
+        val im = androidx.compose.ui.platform.LocalInputModeManager.current
+        LaunchedEffect(Unit) { runCatching { im.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) } }
+    }
     remember { com.swordfish.lemuroid.app.flint.Controller.start(ctx) }
     SettingsVersion.value
     val sim = ScaleOverride.sim ?: FlintPrefs.simScreen(ctx)
@@ -526,6 +536,14 @@ fun HButton(
     }
 }
 
+/**
+ * Told which setting has the focus, so a page with "About this setting" can say what it does: the row's description, or
+ * [fallback] for a row without one.
+ */
+class AboutSink(val fallback: (String) -> String?, val onAbout: (String, String) -> Unit)
+
+val LocalAbout = staticCompositionLocalOf<AboutSink?> { null }
+
 @Composable
 fun SettingRow(
     title: String,
@@ -543,7 +561,14 @@ fun SettingRow(
     onClick: () -> Unit,
 ) {
     val p = LocalPal.current
-    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), background = p.surface, elevate = false, focusRequester = focusRequester, onFocus = onFocus) {
+    val about = LocalAbout.current
+    // beside an About panel the second line stays one line, so rows aren't squeezed
+    val subLines = if (about != null) 1 else 2
+    val focusAll: () -> Unit = {
+        onFocus?.invoke()
+        about?.let { a -> a.onAbout(title, sub ?: a.fallback(title) ?: "") }
+    }
+    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), background = p.surface, elevate = false, focusRequester = focusRequester, onFocus = focusAll) {
         val p = LocalPal.current
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
             // measured on this row's own width: the same row stacks in a narrow sheet but not on a wide settings page
@@ -560,7 +585,7 @@ fun SettingRow(
                         head()
                         Column(Modifier.weight(1f)) {
                             Label(title, size = 16, weight = FontWeight.Medium, maxLines = 2)
-                            if (sub != null) SubLabel(sub, size = 13)
+                            if (sub != null) SubLabel(sub, size = 13, maxLines = subLines)
                             if (below != null) below()
                         }
                     }
@@ -574,7 +599,7 @@ fun SettingRow(
                     head()
                     Column(Modifier.weight(1f)) {
                         Label(title, size = 16, weight = FontWeight.Medium)
-                        if (sub != null) SubLabel(sub, size = 13)
+                        if (sub != null) SubLabel(sub, size = 13, maxLines = subLines)
                         if (below != null) below()
                     }
                     if (value != null) {

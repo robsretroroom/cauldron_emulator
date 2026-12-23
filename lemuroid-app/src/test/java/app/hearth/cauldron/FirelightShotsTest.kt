@@ -240,6 +240,8 @@ class FirelightShotsTest {
         then: ((com.swordfish.lemuroid.app.flint.FlintState) -> Unit)? = null,
         /** What the activity is started with, made after [prepare]. */
         intent: (() -> android.content.Intent)? = null,
+        /** Runs once the first screen is there, with the activity itself (the pause menu's pages). */
+        onActivity: ((android.app.Activity) -> Unit)? = null,
     ) {
         freshInstall()
         prepare()
@@ -255,6 +257,10 @@ class FirelightShotsTest {
             }
         }
         settle()
+        if (onActivity != null) {
+            onActivity(a)
+            settle()
+        }
         if (then != null) {
             val st = a.javaClass.getDeclaredField("flint").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.FlintState
             then(st)
@@ -276,6 +282,8 @@ class FirelightShotsTest {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.time = "9:41"
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.battery = 82
+        // controller mode, as on a handheld: the focused item shows
+        com.swordfish.lemuroid.app.flint.ui.TestInput.keyboard = true
         com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit()
             .putBoolean("flint_setup_done", false)
             .putBoolean("cauldron_tour_done", false)
@@ -315,16 +323,101 @@ class FirelightShotsTest {
                 fileName = "$title.rom", fileUri = "file:///storage/emulated/0/Hearth/Roms/$system/$title.rom", title = title, systemId = system,
                 developer = null, coverFrontUrl = null, lastIndexedAt = now, lastPlayedAt = played, isFavorite = fav,
             )
-        db.gameDao().insert(
+        val all =
             snes.map { t -> game("snes", t, if (t == "Super Metroid") now - 2 * 3_600_000L else null, fav = t == "Chrono Trigger") } +
-                game("gba", "Minish Cap", now - 86_400_000L) + game("psx", "Spyro 2", now - 3 * 86_400_000L),
-        )
+                game("gba", "Minish Cap", now - 86_400_000L) + game("psx", "Spyro 2", now - 3 * 86_400_000L)
+        // every game with a cover drawn here; the first ones with a background, a wide picture, a logo and details too
+        val withCovers = all.mapIndexed { i, g -> g.copy(customCoverUri = android.net.Uri.fromFile(sampleCover(app, g.title, i)).toString()) }
+        db.gameDao().insert(withCovers)
+        val stored = withCovers.map { g -> db.gameDao().selectByFileUri(g.fileUri)!! }
         db.close()
+        stored.forEachIndexed { i, g ->
+            if (i < 6 || g.title == "Super Metroid") {
+                com.swordfish.lemuroid.app.flint.Meta.useArtFile(app, g, "hero", sampleScene(app, g.title, i, 1280, 720, "hero").path)
+                com.swordfish.lemuroid.app.flint.Meta.useArtFile(app, g, "wide", sampleScene(app, g.title, i, 920, 430, "wide").path)
+                com.swordfish.lemuroid.app.flint.Meta.useArtFile(app, g, "logo", sampleLogo(app, g.title).path)
+                com.swordfish.lemuroid.app.flint.Meta.setDetails(app, g, sampleDetails[g.title] ?: sampleDetails.getValue("Super Metroid"))
+            }
+        }
         com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putString("flint_last_tab", "SNES").commit()
     }
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realLibrary() = real("real_library", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() })
+
+    private val coverColors = listOf(0xFF4B2A5A, 0xFF2E4A3A, 0xFF6A3A26, 0xFF2C3E5E, 0xFF5E2A3C, 0xFF4A4A26, 0xFF2A5056, 0xFF5A3A6A)
+
+    private val sampleDetails =
+        mapOf(
+            "Super Metroid" to com.swordfish.lemuroid.app.flint.GameDetails(
+                released = "1994", genre = "Action", developer = "Nintendo R&D1", publisher = "Nintendo",
+                summary = "Samus Aran returns to Zebes to recover the last Metroid. Explore a vast, interconnected world, find new powers and open the way back to places you already passed.",
+            ),
+            "Chrono Trigger" to com.swordfish.lemuroid.app.flint.GameDetails(
+                released = "1995", genre = "Role-playing", developer = "Square", publisher = "Square",
+                summary = "A fair, a broken teleporter and a trip through time: Crono and his friends travel between eras to stop a disaster that ends the world.",
+            ),
+        )
+
+    /** A cover drawn for the tests: a deep colour, a lighter shape, the title in large letters at the bottom. */
+    private fun sampleCover(app: android.content.Context, title: String, i: Int): java.io.File {
+        val w = 300
+        val h = 420
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        val base = coverColors[i % coverColors.size].toInt()
+        c.drawColor(base)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        paint.color = android.graphics.Color.argb(90, 255, 220, 180)
+        c.drawCircle(w * 0.7f, h * 0.32f, w * 0.34f, paint)
+        paint.color = android.graphics.Color.argb(120, 0, 0, 0)
+        c.drawRect(0f, h * 0.68f, w.toFloat(), h.toFloat(), paint)
+        paint.color = android.graphics.Color.WHITE
+        paint.textSize = 30f
+        paint.isFakeBoldText = true
+        title.split(" ").chunked(2).take(3).forEachIndexed { r, words -> c.drawText(words.joinToString(" "), 18f, h * 0.78f + r * 34f, paint) }
+        val f = java.io.File(app.filesDir, "sample_cover_$i.png")
+        f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        return f
+    }
+
+    /** A wide scene drawn for the tests: sky, hills and a sun, in the game's colour. */
+    private fun sampleScene(app: android.content.Context, title: String, i: Int, w: Int, h: Int, kind: String): java.io.File {
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        val base = coverColors[i % coverColors.size].toInt()
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        paint.shader = android.graphics.LinearGradient(0f, 0f, 0f, h.toFloat(), base, android.graphics.Color.rgb(20, 14, 24), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+        paint.shader = null
+        paint.color = android.graphics.Color.argb(200, 230, 150, 90)
+        c.drawCircle(w * 0.72f, h * 0.34f, h * 0.16f, paint)
+        paint.color = android.graphics.Color.argb(255, 30, 22, 36)
+        val hills = android.graphics.Path().apply {
+            moveTo(0f, h * 0.75f); quadTo(w * 0.25f, h * 0.55f, w * 0.5f, h * 0.72f); quadTo(w * 0.75f, h * 0.88f, w.toFloat(), h * 0.66f)
+            lineTo(w.toFloat(), h.toFloat()); lineTo(0f, h.toFloat()); close()
+        }
+        c.drawPath(hills, paint)
+        val f = java.io.File(app.filesDir, "sample_${kind}_$i.png")
+        f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        return f
+    }
+
+    /** A logo drawn for the tests: the title in bold capitals on a see-through background. */
+    private fun sampleLogo(app: android.content.Context, title: String): java.io.File {
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        paint.textSize = 72f
+        paint.isFakeBoldText = true
+        paint.textSkewX = -0.2f
+        paint.color = android.graphics.Color.WHITE
+        val text = title.uppercase()
+        val w = paint.measureText(text).toInt() + 40
+        val bmp = android.graphics.Bitmap.createBitmap(w, 110, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(bmp).drawText(text, 20f, 82f, paint)
+        val f = java.io.File(app.filesDir, "sample_logo_" + title.hashCode() + ".png")
+        f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        return f
+    }
 
     /** The id of a sample game, by its title. */
     private fun sampleId(title: String): Int {
@@ -382,6 +475,23 @@ class FirelightShotsTest {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realPause() =
         real("real_pause", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() })
+
+    /** Opens a page of the pause menu's game settings: 0 Picture, 1 Controls, 2 Core options. */
+    private fun ingame(name: String, tab: Int) =
+        real(name, com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() }, onActivity = { a ->
+            val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.ui.GameMenuNav
+            nav.tab = tab
+            nav.page = "settings"
+        })
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realIngamePicture() = ingame("real_ingame_picture", 0)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realIngameControls() = ingame("real_ingame_controls", 1)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realIngameCore() = ingame("real_ingame_core", 2)
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realShowcase() = real("real_showcase", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(showcase = true) })
