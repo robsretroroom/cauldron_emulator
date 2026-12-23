@@ -57,6 +57,13 @@ class LocalStorageProvider(
     override fun listBaseStorageFiles(): Flow<List<BaseStorageFile>> =
         walkDirectory(getExternalFolder() ?: directoriesManager.getInternalRomsDirectory())
 
+    /** Cauldron: the folder of the games is there and can be listed (an SD card that is out cannot). */
+    override fun canReadRoot(): Boolean =
+        runCatching {
+            val root = getExternalFolder() ?: directoriesManager.getInternalRomsDirectory()
+            root.isDirectory && root.canRead() && root.listFiles() != null
+        }.getOrDefault(false)
+
     override fun getStorageFile(baseStorageFile: BaseStorageFile): StorageFile? {
         return DocumentFileParser.parseDocumentFile(context, baseStorageFile)
     }

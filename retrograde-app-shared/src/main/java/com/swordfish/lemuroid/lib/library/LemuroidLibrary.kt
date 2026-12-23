@@ -55,12 +55,28 @@ class LemuroidLibrary(
     suspend fun indexLibrary() {
         val startedAtMs = System.currentTimeMillis()
 
+        // Cauldron: when a folder of the games can't be read (the SD card is out), the scan changes nothing: Lemuroid's
+        // clean-up would take every game it didn't see out of the library, and their custom covers with them
+        val providers = storageProviderRegistry.get().enabledProviders.toList()
+        val unreadable = providers.filterNot { runCatching { it.canReadRoot() }.getOrDefault(false) }
+        if (unreadable.isNotEmpty()) {
+            Timber.w("Library indexing skipped: cannot read " + unreadable.joinToString { it.id })
+            return
+        }
+
+        var complete = false
         try {
             indexProviders(startedAtMs)
+            complete = true
         } catch (e: Throwable) {
             Timber.e(e, "Library indexing stopped due to exception")
         } finally {
-            cleanUp(startedAtMs)
+            // only a scan that read everything may remove what it didn't find
+            if (complete && providers.none { it.listingFailed }) {
+                cleanUp(startedAtMs)
+            } else {
+                Timber.w("Library indexing incomplete: nothing removed")
+            }
         }
 
         val executionTime = System.currentTimeMillis() - startedAtMs

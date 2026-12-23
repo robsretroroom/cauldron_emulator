@@ -39,6 +39,15 @@ interface StorageProvider {
 
     fun listBaseStorageFiles(): Flow<List<BaseStorageFile>>
 
+    /**
+     * Cauldron: whether the folder of the games can be read now. False when, for example, the SD card it is on is out:
+     * then the scan changes nothing, so no game and no cover is removed.
+     */
+    fun canReadRoot(): Boolean = true
+
+    /** Cauldron: true when the last listing could not read a folder inside; the scan then removes nothing. */
+    val listingFailed: Boolean get() = false
+
     fun getInputStream(uri: Uri): InputStream?
 
     fun getStorageFile(baseStorageFile: BaseStorageFile): StorageFile?
