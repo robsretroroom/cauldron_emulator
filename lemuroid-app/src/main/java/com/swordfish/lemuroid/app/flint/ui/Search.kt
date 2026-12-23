@@ -85,18 +85,20 @@ fun HearthKeyboard(
     small: Boolean = false,
 ) {
     val rows = if (shift) shiftedRows else plainRows
-    val gap = if (small) 2.dp else 3.dp
+    // the board "Search": keys 36 wide and 34 high with 5 between them
+    val gap = if (small) 2.dp else 5.dp
+    val keyW = if (small) 30.dp else 36.dp
+    val key = if (small) 30.dp else 34.dp
     Column(verticalArrangement = Arrangement.spacedBy(gap)) {
         rows.forEachIndexed { r, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                 row.forEachIndexed { c, ch ->
-                    KeyButton(ch.toString(), if (r == 0 && c == 0) first else null, if (small) 30.dp else 33.dp) { onType(ch.toString()) }
+                    KeyButton(ch.toString(), if (r == 0 && c == 0) first else null, key, keyW) { onType(ch.toString()) }
                 }
             }
         }
         // Shift, Space, Delete and Clear as wide keys across the width of the rows; Shift lit while it is on
-        val key = if (small) 30.dp else 33.dp
-        val width = key * 10 + gap * 9
+        val width = keyW * 10 + gap * 9
         val wide = listOf(1.4f, 3f, 1.4f, 1.2f)
         val total = wide.sum()
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
@@ -113,11 +115,12 @@ private fun KeyButton(
     glyph: String,
     fr: FocusRequester?,
     size: Dp,
+    width: Dp = size,
     onClick: () -> Unit,
 ) {
     // Hearth's keys, drawn by the kit; the focus stays this app's own
-    FocusBox(onClick, Modifier.size(size), RoundedCornerShape(10.dp), focusRequester = fr, plain = true) {
-        FireKey(glyph, LocalFire.current, LocalItemFocused.current, size = size, animate = LocalFireAnimate.current)
+    FocusBox(onClick, Modifier.size(width, size), RoundedCornerShape(10.dp), focusRequester = fr, plain = true) {
+        FireKey(glyph, LocalFire.current, LocalItemFocused.current, size = size, width = width, animate = LocalFireAnimate.current)
     }
 }
 
@@ -175,9 +178,9 @@ fun SearchScreen(st: FlintState) {
 
     val fire = LocalFire.current
     val results2 = @Composable { m: Modifier ->
-      Column(m.clip(RoundedCornerShape(FireSpec.TILE_RADIUS)).fireGlass(fire, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(10.dp)) {
+      Column(m.clip(RoundedCornerShape(FireSpec.CARD_RADIUS)).fireGlass(fire, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(horizontal = 12.dp, vertical = 14.dp)) {
         if (visible.isNotEmpty()) {
-            androidx.compose.foundation.text.BasicText((visible.size.toString() + if (visible.size == 1) " game" else " games").uppercase(), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = fireCaps(fire.sub), maxLines = 1)
+            androidx.compose.foundation.text.BasicText((visible.size.toString() + if (visible.size == 1) " game" else " games").uppercase(), Modifier.padding(start = 10.dp, end = 10.dp, bottom = 6.dp), style = fireCaps(fire.sub), maxLines = 1)
         }
         val mod = Modifier.weight(1f).fillMaxWidth()
         when {
@@ -220,29 +223,27 @@ fun SearchScreen(st: FlintState) {
                         Label(sys ?: "${visible.size} games", Modifier.padding(top = 6.dp, start = 4.dp), 13, p.sub)
                     }
                 } else {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // the board: one list, each result with its small cover, its name and its system under it
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     groups.forEach { (sid, list) ->
-                        item(key = "h-$sid") {
-                            val ctx = androidx.compose.ui.platform.LocalContext.current
-                            val name = remember(sid) { runCatching { ctx.getString(GameSystem.findById(sid).titleResId) }.getOrDefault(sid) }
-                            SectionTitle("$name  ·  ${list.size}")
-                        }
                         items(list, key = { it.id }) { g ->
+                            val ctx = androidx.compose.ui.platform.LocalContext.current
+                            val system = remember(sid) { runCatching { ctx.getString(GameSystem.findById(sid).shortTitleResId) }.getOrDefault(sid) }
                             FocusBox(
                                 { st.play(g) },
-                                Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                                RoundedCornerShape(14.dp),
+                                Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                                RoundedCornerShape(FireSpec.ROW_RADIUS),
                                 elevate = false,
                                 onFocus = { focused = g },
                                 onLongClick = { st.dialog = Dlg.Options(g) },
                             ) {
-                                Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    if (compact) {
-                                        Cover(g, Modifier.height(40.dp), letterSize = 14)
-                                        Spacer(Modifier.width(12.dp))
+                                Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Cover(g, Modifier.height(34.dp), letterSize = 10)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Label(g.displayName(), size = 15, weight = FontWeight.Medium, maxLines = 1)
+                                        Label(system, size = 12, color = LocalPal.current.sub, maxLines = 1)
                                     }
-                                    // names of games in the serif
-                                    androidx.compose.foundation.text.BasicText(g.displayName(), Modifier.weight(1f), style = fireTitle(18.sp, LocalPal.current.text, FontWeight.Medium), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -299,22 +300,14 @@ fun SearchScreen(st: FlintState) {
                 results2(Modifier.weight(1f).fillMaxWidth())
             }
         } else {
-            Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                // from 800 units: 33-unit keys and the cover of the result; below: 30-unit keys, no cover, more room for the results
+            Row(Modifier.fillMaxSize().padding(start = sidePad(), end = sidePad(), bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                // from 800 units the board's keys (405 wide); below, 30-unit keys and more room for the results
                 val wideSearch = LocalScreenSize.current.width >= 800.dp
-                Column(Modifier.width(if (wideSearch) 357.dp else 318.dp).padding(top = 6.dp)) {
+                Column(Modifier.width(if (wideSearch) 405.dp else 318.dp).padding(top = 6.dp)) {
                     HearthKeyboard(onType = ::type, onDelete = { query = query.dropLast(1) }, onClear = { query = "" }, shift = shift, onShift = { shift = !shift }, first = first, small = !wideSearch)
                 }
                 results2(Modifier.weight(1f).fillMaxHeight())
-                // only the cover of the highlighted result
-                val shown = focused?.takeIf { f -> visible.any { it.id == f.id } }
-                if (shown != null && wideSearch) {
-                    Column(Modifier.width(112.dp).fillMaxHeight().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Cover(shown, Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(6.dp))
-                        Label(shown.displayName(), size = 13, maxLines = 2, weight = FontWeight.Medium)
-                    }
-                }
+
             }
         }
     }
