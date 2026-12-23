@@ -272,9 +272,6 @@ class FirelightShotsTest {
             settle()
         }
         a.window.decorView.captureRoboImage("build/screens/firelight/$name.png")
-        // TEMPORARY: which view has the focus, and touch mode, when the picture is taken
-        val focusedView = a.window.decorView.findFocus()?.javaClass?.simpleName ?: "none"
-        java.io.File("build/screens/firelight/dbg_${name}_focus-${focusedView}_tm${a.window.decorView.isInTouchMode}_wf${a.window.decorView.hasWindowFocus()}.png").writeBytes(ByteArray(0))
     }
 
     // MainActivity is injected by Dagger, so this one test runs with Cauldron's own application instead of the plain one

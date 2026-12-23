@@ -107,6 +107,7 @@ import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.fireItem
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.inside
 import java.util.Date
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
@@ -487,6 +488,8 @@ fun FocusBox(
                     onFocus?.invoke()
                 }
             }
+            // the picture tests only: Robolectric keeps Compose's touch mode, where clickable items take no focus
+            .then(if (TestImages.controller) Modifier.focusable() else Modifier)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
