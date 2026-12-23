@@ -298,6 +298,7 @@ class FirelightShotsTest {
             .putInt("flint_theme", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_DARK)
             .putInt("cauldron_library_style", 0)
             .remove("flint_last_tab")
+            .remove("flint_grid_view")
             .commit()
     }
 
@@ -375,12 +376,12 @@ class FirelightShotsTest {
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         paint.color = android.graphics.Color.argb(90, 255, 220, 180)
         c.drawCircle(w * 0.7f, h * 0.32f, w * 0.34f, paint)
-        paint.color = android.graphics.Color.argb(120, 0, 0, 0)
-        c.drawRect(0f, h * 0.68f, w.toFloat(), h.toFloat(), paint)
-        paint.color = android.graphics.Color.WHITE
-        paint.textSize = 30f
-        paint.isFakeBoldText = true
-        title.split(" ").chunked(2).take(3).forEachIndexed { r, words -> c.drawText(words.joinToString(" "), 18f, h * 0.78f + r * 34f, paint) }
+        // no name painted in: the app's own name bar is what the pictures check
+        paint.color = android.graphics.Color.argb(70, 0, 0, 0)
+        val hill = android.graphics.Path().apply {
+            moveTo(0f, h * 0.8f); quadTo(w * 0.4f, h * 0.62f, w.toFloat(), h * 0.76f); lineTo(w.toFloat(), h.toFloat()); lineTo(0f, h.toFloat()); close()
+        }
+        c.drawPath(hill, paint)
         val f = java.io.File(app.filesDir, "sample_cover_$i.png")
         f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         return f
@@ -536,6 +537,14 @@ class FirelightShotsTest {
     @Test fun realConfirm() =
         real("real_confirm", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
             it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Confirm("Delete the saves of Super Metroid?", "The auto save and the four save slots go. Progress the game keeps by itself (in-game saves) stays.", "Delete", danger = true) {}
+        })
+
+    /** The list view, as Hearth's: plain rows in one panel, the focused row with its details, the cover at the right. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLibraryList() =
+        real("real_library_list", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
+            seedLibrary()
+            com.swordfish.lemuroid.app.flint.FlintPrefs.setGridView(org.robolectric.RuntimeEnvironment.getApplication(), false)
         })
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
