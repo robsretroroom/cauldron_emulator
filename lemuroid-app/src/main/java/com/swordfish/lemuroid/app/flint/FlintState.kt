@@ -519,7 +519,7 @@ class FlintState(
 
     fun checkUpdate(manual: Boolean) {
         scope.launch {
-            val r = kotlinx.coroutines.withContext(Dispatchers.IO) { Updates.latest() }
+            val r = kotlinx.coroutines.withContext(Dispatchers.IO) { Updates.latest(FlintPrefs.includePrereleases(context)) }
             FlintPrefs.setLastUpdateCheck(context, System.currentTimeMillis())
             when {
                 r == null -> if (manual) say("Could not reach GitHub")

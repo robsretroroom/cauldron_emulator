@@ -18,7 +18,7 @@ object Updates {
 
     private const val API = "https://api.github.com/repos/$REPO/releases?per_page=20"
 
-    fun latest(): Release? =
+    fun latest(prereleases: Boolean = false): Release? =
         // the Firelight alpha is its own app: the normal releases are not updates of it
         if (com.swordfish.lemuroid.BuildConfig.FIRELIGHT) null else runCatching {
             val arr = org.json.JSONArray(Net.get(API, mapOf("Accept" to "application/vnd.github+json")))
@@ -28,8 +28,8 @@ object Updates {
                 val tag = r.optString("tag_name")
                 if (!tag.startsWith("v")) continue
                 val version = tag.removePrefix("v")
-                // pre-releases (rc, beta, alpha) are only offered to someone already on a pre-release
-                if (r.optBoolean("prerelease") && !isPre(com.swordfish.lemuroid.BuildConfig.VERSION_NAME)) continue
+                // pre-releases (rc, beta, alpha) are offered with "Include pre-releases" on, or to someone already on one
+                if (r.optBoolean("prerelease") && !prereleases && !isPre(com.swordfish.lemuroid.BuildConfig.VERSION_NAME)) continue
                 val assets = r.optJSONArray("assets") ?: continue
                 var apk: String? = null
                 for (j in 0 until assets.length()) {
@@ -44,18 +44,24 @@ object Updates {
 
     private fun isPre(v: String) = Regex("(?i)rc|beta|alpha").containsMatchIn(v)
 
-    /** True when [a] is a higher version number than [b] (0.3.0 > 0.2.10 > 0.2.9). */
+    /**
+     * True when [a] is a higher version than [b] (0.3.0 > 0.2.10 > 0.2.9). A pre-release comes before its release and after
+     * the one before it: 0.2.1 < 0.3.0-rc1 < 0.3.0-rc2 < 0.3.0, as in Hearth's updater.
+     */
     fun isNewer(
         a: String,
         b: String,
     ): Boolean {
-        val x = a.split('.', '-').map { it.toIntOrNull() ?: 0 }
-        val y = b.split('.', '-').map { it.toIntOrNull() ?: 0 }
+        fun base(v: String) = v.removePrefix("v").substringBefore('-').split('.').map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+        // the number of the pre-release (rc2: 2); a release has none and comes after all of them
+        fun pre(v: String) = v.substringAfter('-', "").removeSuffix("-debug").let { s -> if (s.isEmpty() || s == "debug") Int.MAX_VALUE else s.filter(Char::isDigit).toIntOrNull() ?: 0 }
+        val x = base(a)
+        val y = base(b)
         for (i in 0 until maxOf(x.size, y.size)) {
             val d = (x.getOrElse(i) { 0 }) - (y.getOrElse(i) { 0 })
             if (d != 0) return d > 0
         }
-        return false
+        return pre(a) > pre(b)
     }
 
     /** Opens the APK download; Android takes it from there and asks before installing. */

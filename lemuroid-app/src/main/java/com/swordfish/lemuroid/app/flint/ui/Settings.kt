@@ -786,6 +786,10 @@ private fun SystemPage(st: FlintState) {
             FlintPrefs.setAutoUpdateCheck(ctx, it)
             changed()
         }
+        ToggleRow("Include pre-releases", "Release candidates and betas, before the release", FlintPrefs.includePrereleases(ctx)) {
+            FlintPrefs.setIncludePrereleases(ctx, it)
+            changed()
+        }
         SettingRow("Update cores", "Gets the newest build of every core that is downloaded", icon = FlintIcons.chip) { updateCores(st) }
         SettingRow("Back up", "Settings, keys, playtime and on-screen layouts to a file you pick", icon = FlintIcons.backup) { st.backUp() }
         SettingRow("Restore", "From a Cauldron backup file", icon = FlintIcons.restore) { st.restore() }

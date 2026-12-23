@@ -372,6 +372,14 @@ object FlintPrefs {
         v: String,
     ) = p(ctx).edit().putString("flint_game_shader_$gameId", v).apply()
 
+    /** Cauldron updates: true offers pre-releases (rc, beta) too, as Hearth's "Include pre-releases". */
+    fun includePrereleases(ctx: Context) = p(ctx).getBoolean("flint_update_prereleases", false)
+
+    fun setIncludePrereleases(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("flint_update_prereleases", v).apply()
+
     /** Cauldron updates: true checks GitHub by itself once a day. */
     fun autoUpdateCheck(ctx: Context) = p(ctx).getBoolean("flint_update_check", true)
 
