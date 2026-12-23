@@ -313,7 +313,11 @@ fun HearthScale(content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     if (TestImages.controller) {
         val im = androidx.compose.ui.platform.LocalInputModeManager.current
-        LaunchedEffect(Unit) { runCatching { im.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) } }
+        LaunchedEffect(Unit) {
+            // after the test has taken the window out of touch mode, before the screen's first item asks for the focus
+            delay(30)
+            runCatching { im.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
+        }
     }
     remember { com.swordfish.lemuroid.app.flint.Controller.start(ctx) }
     SettingsVersion.value
