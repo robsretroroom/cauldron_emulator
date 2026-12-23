@@ -855,13 +855,13 @@ private fun GameList(
     val anim = LocalFireAnimate.current
     // Hearth's list: plain rows in one panel, the names in the serif, the details only on the focused row; the cover of that
     // game at the right with when it was played. Starting fresh stays in the game's sheet and the question about resuming.
-    Row(Modifier.fillMaxSize().padding(start = sidePad(), end = sidePad(), top = 10.dp, bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
-        val panel = RoundedCornerShape(FireSpec.CARD_RADIUS)
+    Row(Modifier.fillMaxSize().padding(start = sidePad(), end = sidePad(), top = 6.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        val panel = RoundedCornerShape(FireSpec.TILE_RADIUS)
         LazyColumn(
             Modifier.weight(1f).fillMaxHeight().fireGlass(f, panel).clip(panel),
             state = state,
-            contentPadding = PaddingValues(12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            contentPadding = PaddingValues(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             itemsIndexed(games, key = { _, g -> g.id }) { i, g ->
                 val fr = requesters.getOrPut(g.id) { if (i == 0) first else FocusRequester() }
@@ -875,14 +875,14 @@ private fun GameList(
                     }
                 FocusBox(
                     { tap(g) },
-                    (if (i == 0) Modifier.tourTarget("game") else Modifier).fillMaxWidth().heightIn(min = 44.dp),
+                    (if (i == 0) Modifier.tourTarget("game") else Modifier).fillMaxWidth().heightIn(min = 46.dp),
                     focusRequester = fr,
                     onFocus = { select(g) },
                     onLongClick = { st.dialog = Dlg.Options(g) },
                 ) {
                     val q = LocalPal.current
                     Row(
-                        Modifier.padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (tall && details.isNotEmpty()) 10.dp else 8.dp),
+                        Modifier.padding(horizontal = if (compact) 12.dp else 18.dp, vertical = if (tall && details.isNotEmpty()) 12.dp else 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -890,21 +890,21 @@ private fun GameList(
                             Cover(g, Modifier.height(40.dp), letterSize = 12)
                             Spacer(Modifier.width(4.dp))
                         }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            // the board: only the focused row's name in the serif (21), the others plain 17; a
-                            // favorite's star at the end of the row
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            // as Hearth's list: a favorite's star before the name, only the focused row's name in the
+                            // serif (21), the others plain 17
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (g.isFavorite) {
+                                    FavStar(size = 15.dp)
+                                    Spacer(Modifier.width(8.dp))
+                                }
                                 androidx.compose.foundation.text.BasicText(
                                     g.displayName(),
-                                    Modifier.weight(1f).fireLongName(LocalItemFocused.current, anim),
-                                    style = if (tall) fireTitle(21.sp, q.text, FontWeight.SemiBold) else fireText(17.sp, q.text, FontWeight.Medium),
+                                    Modifier.weight(1f, fill = false).fireLongName(LocalItemFocused.current, anim),
+                                    style = if (tall) fireTitle(21.sp, q.text) else fireText(17.sp, q.text),
                                     maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 )
-                                if (g.isFavorite && !tall) {
-                                    Spacer(Modifier.width(8.dp))
-                                    FavStar(size = 15.dp)
-                                }
                             }
                             if (details.isNotEmpty()) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -923,7 +923,7 @@ private fun GameList(
                 val room = LocalScreenSize.current.height - FireSpec.HEADER - FireSpec.BAR - 14.dp - 32.dp
                 val r = LocalCoverRatio.current
                 val coverW = minOf(room * r, 240.dp)
-                Column(Modifier.width(coverW), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.width(coverW), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Cover(g, Modifier.width(coverW), letterSize = 30)
                     val last = g.lastPlayedAt
                     Row(verticalAlignment = Alignment.CenterVertically) {
