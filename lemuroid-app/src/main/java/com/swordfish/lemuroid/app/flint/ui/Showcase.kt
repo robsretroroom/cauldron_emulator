@@ -86,7 +86,9 @@ import com.swordfish.lemuroid.app.flint.ui.firelight.FireGameUpright
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireGameWords
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireLogoBox
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireLogoSpec
-import com.swordfish.lemuroid.app.flint.ui.firelight.FireSidewaysVeil
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireBanner
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireBannerSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireGlow
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps
@@ -109,8 +111,6 @@ private fun fileOf(path: String?): File? = path?.let { File(it) }?.takeIf { it.e
 fun ShowcaseBackdrop(
     hero: File?,
     blur: Int,
-    /** A game's own page held sideways: the picture in its own colours, toned down only behind the words (FireSidewaysVeil). */
-    clear: Boolean = false,
 ) {
     val f = LocalFire.current
     val ctx = LocalContext.current
@@ -132,10 +132,9 @@ fun ShowcaseBackdrop(
                         modifier = Modifier.fillMaxSize(),
                     )
                     // one even veil over the whole picture, so text reads on any artwork; stronger on Light
-                    if (!clear) Box(Modifier.fillMaxSize().background(f.bg.copy(alpha = if (f.isDark) 0.42f else 0.72f)))
+                    Box(Modifier.fillMaxSize().background(f.bg.copy(alpha = if (f.isDark) 0.42f else 0.72f)))
                 }
             },
-        clear = clear,
     )
 }
 
@@ -515,9 +514,34 @@ fun GamePageScreen(
         if (upright()) {
             ShowcaseBackdrop(hero, FlintPrefs.showcaseBlur(ctx))
         } else {
-            // held sideways it is sharp and in its own colours, toned down only behind the words: one fade from just above the name
-            ShowcaseBackdrop(hero, 0, clear = true)
-            if (hero != null) FireSidewaysVeil(f, nameTop = { nameTop })
+            // held sideways, as Hearth's game page: the kit's banner. The picture sharp and in its own colours at the top, more
+            // transparent on its way down from just above the name or logo, its colours shining on behind the words (the glow);
+            // the plain room behind it. A game without a wide picture keeps the plain room
+            ShowcaseBackdrop(null, 0)
+            if (hero != null) {
+                val dark = room.dark
+                FireBanner(
+                    nameTop = { nameTop },
+                    glow = {
+                        AsyncImage(
+                            remember(hero, dark) { coil.request.ImageRequest.Builder(ctx).data(hero).allowHardware(false).size(640).transformations(GlowTransformation(dark)).build() },
+                            null,
+                            Modifier.fillMaxSize(),
+                            contentScale = ContentScale.FillBounds,
+                            filterQuality = FilterQuality.High,
+                        )
+                    },
+                ) {
+                    AsyncImage(
+                        remember(hero) { coil.request.ImageRequest.Builder(ctx).data(hero).allowHardware(false).size(coil.size.Size.ORIGINAL).build() },
+                        null,
+                        Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                        alignment = FireBannerSpec.ALIGN,
+                        filterQuality = FilterQuality.High,
+                    )
+                }
+            }
         }
         Frame(
             "",
@@ -875,4 +899,14 @@ internal object TrimTransformation : coil.transform.Transformation {
         if (v[0] == 0 && v[1] == 0 && v[2] == input.width && v[3] == input.height) return input
         return android.graphics.Bitmap.createBitmap(input, v[0], v[1], v[2] - v[0], v[3] - v[1])
     }
+}
+
+/** A picture's own colours without its shapes, see the kit's fireGlow (as Hearth's GlowTransformation). */
+private class GlowTransformation(private val dark: Boolean) : coil.transform.Transformation {
+    override val cacheKey: String = "glow-v1-$dark"
+
+    override suspend fun transform(
+        input: android.graphics.Bitmap,
+        size: coil.size.Size,
+    ): android.graphics.Bitmap = fireGlow(input, dark)
 }
