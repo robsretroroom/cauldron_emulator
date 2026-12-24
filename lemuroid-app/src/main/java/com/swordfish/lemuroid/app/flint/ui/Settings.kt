@@ -118,12 +118,12 @@ private fun SettingsHome(st: FlintState) {
     val hearth = FlintPrefs.hearthFolder(ctx) != null
     val tiles =
         listOf(
-            Tile(FlintIcons.folder, "Library", "Games folder, covers, hidden games", SettingsPage.LIBRARY),
+            Tile(KitIcons.folder, "Library", "Games folder, covers, hidden games", SettingsPage.LIBRARY),
             Tile(FlintIcons.hearth, "Hearth", if (hearth) "Folder connected" else "Theme, buttons, favorites, folders", SettingsPage.HEARTH),
-            Tile(FlintIcons.theme, "Look and sound", (if (FlintPrefs.followHearth(ctx)) "Matches Hearth · " else "") + (if (FlintPrefs.uiSounds(ctx)) "Sounds " + com.swordfish.lemuroid.app.flint.Sounds.volumeNow(ctx) + " %" else "Sounds off"), SettingsPage.LOOK),
-            Tile(FlintIcons.chip, "Playing", "Cores, shaders, saves, speed", SettingsPage.PLAYING),
-            Tile(FlintIcons.pad, "Controls", "Buttons, controllers, on-screen controls", SettingsPage.CONTROLS),
-            Tile(FlintIcons.flint, "System", "Backup, updates, about", SettingsPage.SYSTEM, if (st.update != null) "Update" else null),
+            Tile(KitIcons.theme, "Look and sound", (if (FlintPrefs.followHearth(ctx)) "Matches Hearth · " else "") + (if (FlintPrefs.uiSounds(ctx)) "Sounds " + com.swordfish.lemuroid.app.flint.Sounds.volumeNow(ctx) + " %" else "Sounds off"), SettingsPage.LOOK),
+            Tile(KitIcons.play, "Playing", "Cores, shaders, saves, speed", SettingsPage.PLAYING),
+            Tile(KitIcons.pad, "Controls", "Buttons, controllers, on-screen controls", SettingsPage.CONTROLS),
+            Tile(KitIcons.system, "System", "Backup, updates, about", SettingsPage.SYSTEM, if (st.update != null) "Update" else null),
         )
     Frame(
         "Settings",
@@ -210,26 +210,26 @@ private fun LibraryPage(st: FlintState) {
     val first = rememberAutoFocus()
     val scanning by remember { com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor(ctx).isDirectoryScanInProgress() }.collectAsState(initial = false)
     Page(st, "Library") {
-        SettingRow("Games folder", "One folder per system inside it, like Hearth/Roms", FolderActions.currentFolder(st) ?: "Not set", icon = FlintIcons.folder, focusRequester = first) {
+        SettingRow("Games folder", "One folder per system inside it, like Hearth/Roms", FolderActions.currentFolder(st) ?: "Not set", icon = KitIcons.folder, focusRequester = first) {
             FolderActions.chooseFolder(st) { changed() }
         }
         if (scanning) {
-            SettingRow("Stop looking for games", "A scan is running", icon = FlintIcons.stop) { FolderActions.stopScan(st) }
+            SettingRow("Stop looking for games", "A scan is running", icon = null) { FolderActions.stopScan(st) }
         } else {
-            SettingRow("Look for new games", "Finds new and removed games in the games folder", icon = FlintIcons.rescan) { FolderActions.rescan(st) }
+            SettingRow("Look for new games", "Finds new and removed games in the games folder", icon = KitIcons.restart) { FolderActions.rescan(st) }
         }
-        SettingRow("Import from Hearth", "Hearth's games folder and each system's folder", icon = FlintIcons.sync) { st.open(Screen.Settings(SettingsPage.IMPORT)) }
-        SettingRow("Make Hearth's folder layout", "Hearth/Roms with one folder per system and Roms/bios, on the SD card or internal storage", icon = FlintIcons.newFolder) {
+        SettingRow("Import from Hearth", "Hearth's games folder and each system's folder", icon = null) { st.open(Screen.Settings(SettingsPage.IMPORT)) }
+        SettingRow("Make Hearth's folder layout", "Hearth/Roms with one folder per system and Roms/bios, on the SD card or internal storage", icon = null) {
             FolderActions.createHearthFolders(st) { changed() }
         }
         SectionTitle("Artwork")
         if (st.scraping()) {
-            SettingRow("Stop getting artwork", st.activity, icon = FlintIcons.stop) { st.stopScrape() }
+            SettingRow("Stop getting artwork", st.activity, icon = null) { st.stopScrape() }
         } else {
-            SettingRow("Get missing artwork", "Covers, backgrounds, logos and details for games that have none", icon = FlintIcons.art) { st.scrape() }
+            SettingRow("Get missing artwork", "Covers, backgrounds, logos and details for games that have none", icon = KitIcons.image) { st.scrape() }
         }
         val order = FlintPrefs.scraperOrder(ctx)
-        SettingRow("Preferred source", "Covers come from here first", order.first(), icon = FlintIcons.order) {
+        SettingRow("Preferred source", "Covers come from here first", order.first(), icon = null) {
             st.dialog =
                 Dlg.Pick("Preferred source", order, 0) { i ->
                     val picked = order[i]
@@ -242,7 +242,7 @@ private fun LibraryPage(st: FlintState) {
             changed()
         }
         // what happened to the pictures, without web addresses, to paste where help is asked for
-        SettingRow("Copy the pictures log", "When pictures were saved, replaced, linked again, lost or removed", icon = FlintIcons.details) {
+        SettingRow("Copy the pictures log", "When pictures were saved, replaced, linked again, lost or removed", icon = null) {
             val text = com.swordfish.lemuroid.app.flint.PictureLog.text().ifBlank { "Nothing has happened to the pictures yet." }
             val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
             cm?.setPrimaryClip(android.content.ClipData.newPlainText("Cauldron pictures log", text))
@@ -254,12 +254,12 @@ private fun LibraryPage(st: FlintState) {
             "Where details come from",
             "TheGamesDB, then IGDB, then ScreenScraper. Later ones fill in what the first left empty",
             if (detailSrc.isEmpty()) "No key yet" else detailSrc.joinToString(", "),
-            icon = FlintIcons.details,
+            icon = null,
         ) {}
         SectionTitle("Keys")
         Scrapers.all.filter { it.needsKey() }.forEach { s ->
             val set = FlintPrefs.key(ctx, s.name).isNotBlank()
-            SettingRow(s.name + " key", keyHelp(s.name), icon = FlintIcons.key, trailing = { Pill(if (set) "Set" else "Not set", set) }) {
+            SettingRow(s.name + " key", keyHelp(s.name), icon = null, trailing = { Pill(if (set) "Set" else "Not set", set) }) {
                 st.dialog =
                     Dlg.Text(s.name + " key", FlintPrefs.key(ctx, s.name), keyHelp(s.name) + (if (s === Scrapers.SteamGridDb) ". Once it is saved, Cauldron gets the missing covers, backgrounds and logos of all systems" else "")) {
                         st.saveKey(s.name, it)
@@ -276,12 +276,12 @@ private fun LibraryPage(st: FlintState) {
             changed()
         }
         val shapes = FlintPrefs.coverRatios
-        SegRow("Cover shape", "How covers are cut in the grid", shapes, shapes.indexOf(FlintPrefs.coverRatio(ctx)).coerceAtLeast(0), FlintIcons.cover) {
+        SegRow("Cover shape", "How covers are cut in the grid", shapes, shapes.indexOf(FlintPrefs.coverRatio(ctx)).coerceAtLeast(0), null) {
             FlintPrefs.setCoverRatio(ctx, shapes[it])
             ThemeVersion.value++
             changed()
         }
-        SegRow("Titles on covers", null, listOf("Selected", "All", "None"), FlintPrefs.coverTitles(ctx), FlintIcons.label) {
+        SegRow("Titles on covers", null, listOf("Selected", "All", "None"), FlintPrefs.coverTitles(ctx), null) {
             FlintPrefs.setCoverTitles(ctx, it)
             ThemeVersion.value++
             changed()
@@ -291,7 +291,7 @@ private fun LibraryPage(st: FlintState) {
             "Hidden games",
             if (hidden.isEmpty()) "Hide a game from its sheet (X on a game)" else FlintPrefs.hidden(ctx).size.toString() + " hidden here, " + FlintPrefs.hearthHidden(ctx).size + " hidden in Hearth",
             hidden.size.toString(),
-            icon = FlintIcons.hide,
+            icon = KitIcons.hide,
         ) {
             if (hidden.isEmpty()) return@SettingRow
             st.dialog =
@@ -335,13 +335,13 @@ private fun ImportHearthPage(st: FlintState) {
             }
         } else if (f == null) {
             SubLabel("Reading Hearth's backup…", Modifier.padding(4.dp), 14)
-            SettingRow("Read again", "In Hearth: Settings, Back up now, so there is a backup", icon = FlintIcons.sync, focusRequester = first) { st.loadHearthFolders() }
+            SettingRow("Read again", "In Hearth: Settings, Back up now, so there is a backup", icon = null, focusRequester = first) { st.loadHearthFolders() }
         } else {
             val root = f.romRoot
             SettingRow(
                 "Use Hearth's games folder",
                 if (root.isBlank()) "Hearth has no games folder set" else root.replace("/storage/emulated/0", "Internal storage") + ". Tap Use this folder, then Allow",
-                icon = FlintIcons.folder,
+                icon = KitIcons.folder,
                 focusRequester = first,
             ) {
                 val id = HearthLink.documentIdOf(root) ?: FolderActions.hearthRomsDocId()
@@ -351,7 +351,7 @@ private fun ImportHearthPage(st: FlintState) {
                 }
             }
             if (st.importHearthKeysAvailable()) {
-                SettingRow("Take over Hearth's scraper keys", "ScreenScraper, SteamGridDB, TheGamesDB and IGDB, as far as the backup has them", icon = FlintIcons.key) {
+                SettingRow("Take over Hearth's scraper keys", "ScreenScraper, SteamGridDB, TheGamesDB and IGDB, as far as the backup has them", icon = null) {
                     st.importHearthBackupFromFolder()
                     changed()
                 }
@@ -406,7 +406,7 @@ private fun HearthPage(st: FlintState) {
             st.hiddenVersion++
             changed()
         }
-        SettingRow("Import Hearth's folders", "Use the games folder Hearth uses", icon = FlintIcons.folder) { st.open(Screen.Settings(SettingsPage.IMPORT)) }
+        SettingRow("Import Hearth's folders", "Use the games folder Hearth uses", icon = KitIcons.folder) { st.open(Screen.Settings(SettingsPage.IMPORT)) }
     }
 }
 
@@ -425,15 +425,15 @@ private fun LookPage(st: FlintState) {
         val themes = listOf("Dark", "Light", "Black")
         if (follow) {
             val mode = mapOf("light" to "Light", "dark" to "Dark", "amoled" to "Black", "system" to "Follow system")[hearthRow?.mode.orEmpty()]
-            SetByHearthRow("Theme", mode, FlintIcons.theme, locked)
-            SetByHearthRow("Accent", hearthRow?.accentName?.ifBlank { null }, FlintIcons.drop, locked)
+            SetByHearthRow("Theme", mode, KitIcons.theme, locked)
+            SetByHearthRow("Accent", hearthRow?.accentName?.ifBlank { null }, null, locked)
         } else {
-            SegRow("Theme", null, themes, FlintPrefs.theme(ctx), FlintIcons.theme) {
+            SegRow("Theme", null, themes, FlintPrefs.theme(ctx), KitIcons.theme) {
                 FlintPrefs.setTheme(ctx, it)
                 choseOwnTheme(ctx)
                 changed()
             }
-            SettingRow("Accent", null, accentNames[FlintPrefs.accent(ctx).coerceIn(0, accentNames.size - 1)], icon = FlintIcons.drop) {
+            SettingRow("Accent", null, accentNames[FlintPrefs.accent(ctx).coerceIn(0, accentNames.size - 1)], icon = null) {
                 st.dialog =
                     Dlg.Pick("Accent", accentNames, FlintPrefs.accent(ctx)) {
                         FlintPrefs.setAccent(ctx, it)
@@ -443,7 +443,7 @@ private fun LookPage(st: FlintState) {
             }
         }
         SectionTitle("Library")
-        SegRow("Library style", "Classic: grid or list. Showcase: one row over the game's picture", listOf("Classic", "Showcase"), FlintPrefs.libraryStyle(ctx).coerceIn(0, 1), FlintIcons.grid) {
+        SegRow("Library style", "Classic: grid or list. Showcase: one row over the game's picture", listOf("Classic", "Showcase"), FlintPrefs.libraryStyle(ctx).coerceIn(0, 1), KitIcons.grid) {
             FlintPrefs.setLibraryStyle(ctx, it)
             changed()
         }
@@ -454,7 +454,7 @@ private fun LookPage(st: FlintState) {
             }
             // the same 0 to 30 slider as Hearth's Background blur
             val blur = FlintPrefs.showcaseBlur(ctx).coerceIn(0, 30)
-            SettingRow("Background blur", "Only behind the Showcase row; the game page stays sharp", if (blur == 0) "Off" else blur.toString(), icon = FlintIcons.blur) {
+            SettingRow("Background blur", "Only behind the Showcase row; the game page stays sharp", if (blur == 0) "Off" else blur.toString(), icon = null) {
                 st.dialog =
                     Dlg.Slider("Background blur", 0, 30, blur, "") {
                         FlintPrefs.setShowcaseBlur(ctx, it)
@@ -462,15 +462,15 @@ private fun LookPage(st: FlintState) {
                     }
             }
             if (st.scraping()) {
-                SettingRow("Stop getting pictures", st.activity, icon = FlintIcons.stop) { st.stopScrape() }
+                SettingRow("Stop getting pictures", st.activity, icon = null) { st.stopScrape() }
             } else {
-                SettingRow("Pictures for Showcase", "Background, logo and wide capsule from SteamGridDB, then the other sources", "Get missing", icon = FlintIcons.image) {
+                SettingRow("Pictures for Showcase", "Background, logo and wide capsule from SteamGridDB, then the other sources", "Get missing", icon = KitIcons.image) {
                     st.scrape(replace = false, onlyShowcase = true)
                 }
             }
         }
         SectionTitle("Look")
-        SegRow("Animations", "Off: instant changes, no splash and no setup animation", listOf("On", "Off"), if (FlintPrefs.animations(ctx)) 0 else 1, FlintIcons.motion) {
+        SegRow("Animations", "Off: instant changes, no splash and no setup animation", listOf("On", "Off"), if (FlintPrefs.animations(ctx)) 0 else 1, null) {
             FlintPrefs.setAnimations(ctx, it == 0)
             changed()
         }
@@ -482,10 +482,10 @@ private fun LookPage(st: FlintState) {
         val snd = com.swordfish.lemuroid.app.flint.Sounds
         if (snd.hearthSetsVolume()) {
             // Hearth's "Sound volume" counts while Hearth is installed, as its look does
-            SetByHearthRow("Sound volume", snd.volumeNow(ctx).toString() + "%", FlintIcons.sound)
+            SetByHearthRow("Sound volume", snd.volumeNow(ctx).toString() + "%", KitIcons.volume)
         } else {
             val now = FlintPrefs.soundVolume(ctx)
-            SettingRow("Sound volume", "How loud the menu sounds are next to the games", "$now%", icon = FlintIcons.sound) {
+            SettingRow("Sound volume", "How loud the menu sounds are next to the games", "$now%", icon = KitIcons.volume) {
                 st.dialog =
                     Dlg.Slider(
                         "Sound volume", 0, 100, now, "%", step = 5,
@@ -523,7 +523,7 @@ private fun PlayingPage(st: FlintState) {
         SettingRow(
             "Notifications",
             "Shows a running game, tap it to go back",
-            icon = FlintIcons.bell,
+            icon = KitIcons.bell,
             focusRequester = first,
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -540,18 +540,18 @@ private fun PlayingPage(st: FlintState) {
                 )
             }
         }
-        SettingRow("Cores and BIOS", "Which core each system uses, and the BIOS files Cauldron found", icon = FlintIcons.chip) { st.open(Screen.Cores) }
+        SettingRow("Cores and BIOS", "Which core each system uses, and the BIOS files Cauldron found", icon = KitIcons.chip) { st.open(Screen.Cores) }
         val shaderKey = ctx.getString(R.string.pref_key_shader_filter)
         val values = ctx.resources.getStringArray(R.array.pref_key_shader_filter_values).toList()
         val names = ctx.resources.getStringArray(R.array.pref_key_shader_filter_display_names).toList()
         val cur = values.indexOf(FlintPrefs.string(ctx, shaderKey, "auto")).coerceAtLeast(0)
         if (names.size <= 5) {
-            SegRow("Default shader", "Each game can have its own from its sheet", names, cur, FlintIcons.display) {
+            SegRow("Default shader", "Each game can have its own from its sheet", names, cur, KitIcons.display) {
                 FlintPrefs.setString(ctx, shaderKey, values[it])
                 changed()
             }
         } else {
-            SettingRow("Default shader", "Each game can have its own from its sheet", names.getOrElse(cur) { "" }, icon = FlintIcons.display) {
+            SettingRow("Default shader", "Each game can have its own from its sheet", names.getOrElse(cur) { "" }, icon = KitIcons.display) {
                 st.dialog =
                     Dlg.Pick("Default shader", names, cur) {
                         FlintPrefs.setString(ctx, shaderKey, values[it])
@@ -564,12 +564,12 @@ private fun PlayingPage(st: FlintState) {
             FlintPrefs.setBool(ctx, autoKey, it)
             changed()
         }
-        SegRow("Starting a saved game", "What A does when a game has an auto save", listOf("Ask", "Continue", "Start fresh"), FlintPrefs.resumeMode(ctx), FlintIcons.autosave) {
+        SegRow("Starting a saved game", "What A does when a game has an auto save", listOf("Ask", "Continue", "Start fresh"), FlintPrefs.resumeMode(ctx), null) {
             FlintPrefs.setResumeMode(ctx, it)
             changed()
         }
         val speeds = listOf(2, 3, 4, 8)
-        SegRow("Fast forward speed", null, listOf("2×", "3×", "4×", "Max"), speeds.indexOf(FlintPrefs.int(ctx, "flint_ff_speed", 3)).coerceAtLeast(0), FlintIcons.fastForward) {
+        SegRow("Fast forward speed", null, listOf("2×", "3×", "4×", "Max"), speeds.indexOf(FlintPrefs.int(ctx, "flint_ff_speed", 3)).coerceAtLeast(0), KitIcons.fastForward) {
             FlintPrefs.setInt(ctx, "flint_ff_speed", speeds[it])
             changed()
         }
@@ -577,7 +577,7 @@ private fun PlayingPage(st: FlintState) {
             FlintPrefs.setBackgroundSave(ctx, it)
             changed()
         }
-        SettingRow("Advanced", "HD mode, low-latency audio, loading screen", icon = FlintIcons.layers) { st.open(Screen.Settings(SettingsPage.ADVANCED)) }
+        SettingRow("Advanced", "HD mode, low-latency audio, loading screen", icon = KitIcons.layers) { st.open(Screen.Settings(SettingsPage.ADVANCED)) }
     }
 }
 
@@ -634,14 +634,14 @@ private fun ControlsPage(st: FlintState) {
         // two rows, like Hearth: the layout, and learning it from a button press
         if (hearthSetsButtons(ctx)) {
             val locked: () -> Unit = { st.say("Set by Hearth. Turn off Use Hearth's button layout to choose it here") }
-            SetByHearthRow("Button layout", confirmText(ctx), FlintIcons.confirm, locked)
-            SetByHearthRow("Learn the confirm button", null, FlintIcons.learn, locked)
+            SetByHearthRow("Button layout", confirmText(ctx), null, locked)
+            SetByHearthRow("Learn the confirm button", null, null, locked)
         } else {
-            SegRow("Button layout", confirmText(ctx), listOf("Standard", "Swapped"), if (FlintPrefs.nintendoLayout(ctx)) 1 else 0, FlintIcons.confirm) {
+            SegRow("Button layout", confirmText(ctx), listOf("Standard", "Swapped"), if (FlintPrefs.nintendoLayout(ctx)) 1 else 0, null) {
                 chooseConfirm(ctx, it == 1)
                 changed()
             }
-            SettingRow("Learn the confirm button", "Press the button you use to confirm", icon = FlintIcons.learn) {
+            SettingRow("Learn the confirm button", "Press the button you use to confirm", icon = null) {
                 st.dialog = Dlg.Info("Press the confirm button", "Press the button you want to confirm with in Cauldron's menus.")
                 com.swordfish.lemuroid.app.flint.ConfirmLearn.onKey = { code ->
                     chooseConfirm(ctx, code == KeyEvent.KEYCODE_BUTTON_B)
@@ -651,7 +651,7 @@ private fun ControlsPage(st: FlintState) {
                 }
             }
         }
-        SettingRow("Controllers and shortcuts", "What is connected, a button test, the mapping and shortcuts", icon = FlintIcons.pad) { st.open(Screen.Settings(SettingsPage.CONTROLLERS)) }
+        SettingRow("Controllers and shortcuts", "What is connected, a button test, the mapping and shortcuts", icon = KitIcons.pad) { st.open(Screen.Settings(SettingsPage.CONTROLLERS)) }
         val rumbleKey = ctx.getString(R.string.pref_key_enable_rumble)
         ToggleRow("Rumble", "Controllers that support it", FlintPrefs.bool(ctx, rumbleKey, false)) {
             FlintPrefs.setBool(ctx, rumbleKey, it)
@@ -669,7 +669,7 @@ private fun ControlsPage(st: FlintState) {
             "Auto hides them while a controller is connected",
             listOf("Auto", "Show", "Hide"),
             modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0),
-            FlintIcons.touch,
+            KitIcons.touch,
         ) {
             FlintPrefs.setTouchMode(ctx, modes[it])
             changed()
@@ -679,7 +679,7 @@ private fun ControlsPage(st: FlintState) {
             "On-screen layouts",
             if (n == 0) "Edit them in a game: pause, Controls, Edit on-screen layout" else "$n changed. Pick to put them all back to the default",
             if (n == 0) null else n.toString(),
-            icon = FlintIcons.edit,
+            icon = null,
         ) {
             if (n > 0) {
                 st.dialog =
@@ -692,7 +692,7 @@ private fun ControlsPage(st: FlintState) {
         val k = ctx.getString(R.string.pref_key_haptic_feedback_mode)
         val v = ctx.resources.getStringArray(R.array.pref_key_haptic_feedback_mode_values).toList()
         val names = ctx.resources.getStringArray(R.array.pref_key_haptic_feedback_mode_display_names).toList()
-        SegRow("On-screen vibration", null, names, v.indexOf(FlintPrefs.string(ctx, k, "press")).coerceAtLeast(0), FlintIcons.rumble) {
+        SegRow("On-screen vibration", null, names, v.indexOf(FlintPrefs.string(ctx, k, "press")).coerceAtLeast(0), null) {
             FlintPrefs.setString(ctx, k, v[it])
             changed()
         }
@@ -722,7 +722,7 @@ private fun ControllersPage(st: FlintState) {
                 FlintPrefs.setBool(ctx, key, it)
                 changed()
             }
-            SettingRow("Buttons of " + device.name, if (open == device) "Pick a button to change it" else "Change which button does what", icon = FlintIcons.pad) {
+            SettingRow("Buttons of " + device.name, if (open == device) "Pick a button to change it" else "Change which button does what", icon = KitIcons.pad) {
                 open = if (open == device) null else device
             }
             if (open == device) {
@@ -742,7 +742,7 @@ private fun ControllersPage(st: FlintState) {
             }
             val sc = shortcuts[device].orEmpty().filter { it.type in device.getLemuroidInputDevice().getSupportedShortcuts() }
             sc.forEach { s ->
-                SettingRow("Shortcut: " + s.type.displayName(), null, s.name, icon = FlintIcons.shortcuts) {
+                SettingRow("Shortcut: " + s.type.displayName(), null, s.name, icon = KitIcons.keys) {
                     ctx.startActivity(
                         Intent(ctx, GamePadShortcutBindingActivity::class.java).apply {
                             putExtra(ShortcutBindingUpdater.REQUEST_DEVICE, device)
@@ -752,8 +752,8 @@ private fun ControllersPage(st: FlintState) {
                 }
             }
         }
-        SettingRow("Test buttons", "See every press, find a button that sticks", icon = FlintIcons.test, focusRequester = if (devices.isEmpty()) first else null) { testing = true }
-        SettingRow("Reset all button mappings", "Every controller goes back to its default buttons", icon = FlintIcons.restart) {
+        SettingRow("Test buttons", "See every press, find a button that sticks", icon = null, focusRequester = if (devices.isEmpty()) first else null) { testing = true }
+        SettingRow("Reset all button mappings", "Every controller goes back to its default buttons", icon = KitIcons.restart) {
             st.dialog =
                 Dlg.Confirm("Reset all button mappings?", "Every controller goes back to its default buttons.", "Reset", danger = true) {
                     st.scope.launch {
@@ -807,11 +807,11 @@ private fun SystemPage(st: FlintState) {
     Page(st, "System") {
         val u = st.update
         if (u != null) {
-            SettingRow("Cauldron " + u.version + " is ready", "You have " + com.swordfish.lemuroid.BuildConfig.VERSION_NAME + " · from GitHub", "Update", icon = FlintIcons.download, focusRequester = first) {
+            SettingRow("Cauldron " + u.version + " is ready", "You have " + com.swordfish.lemuroid.BuildConfig.VERSION_NAME + " · from GitHub", "Update", icon = null, focusRequester = first) {
                 com.swordfish.lemuroid.app.flint.Updates.open(ctx, u)
             }
         } else {
-            SettingRow("Check for updates", "This is Cauldron " + com.swordfish.lemuroid.app.flint.Updates.NAMED_VERSION, "Check now", icon = FlintIcons.sync, focusRequester = first) { st.checkUpdate(true) }
+            SettingRow("Check for updates", "This is Cauldron " + com.swordfish.lemuroid.app.flint.Updates.NAMED_VERSION, "Check now", icon = null, focusRequester = first) { st.checkUpdate(true) }
         }
         ToggleRow("Check once a day", "A note appears when a new Cauldron is out", FlintPrefs.autoUpdateCheck(ctx)) {
             FlintPrefs.setAutoUpdateCheck(ctx, it)
@@ -821,10 +821,10 @@ private fun SystemPage(st: FlintState) {
             FlintPrefs.setIncludePrereleases(ctx, it)
             changed()
         }
-        SettingRow("Update cores", "Gets the newest build of every core that is downloaded", icon = FlintIcons.chip) { updateCores(st) }
-        SettingRow("Back up", "Settings, keys, playtime and on-screen layouts to a file you pick", icon = FlintIcons.backup) { st.backUp() }
-        SettingRow("Restore", "From a Cauldron backup file", icon = FlintIcons.restore) { st.restore() }
-        SettingRow("About Cauldron", "Based on Lemuroid · GPLv3 · licenses", icon = FlintIcons.flint) {
+        SettingRow("Update cores", "Gets the newest build of every core that is downloaded", icon = KitIcons.chip) { updateCores(st) }
+        SettingRow("Back up", "Settings, keys, playtime and on-screen layouts to a file you pick", icon = null) { st.backUp() }
+        SettingRow("Restore", "From a Cauldron backup file", icon = null) { st.restore() }
+        SettingRow("About Cauldron", "Based on Lemuroid · GPLv3 · licenses", icon = KitIcons.system) {
             st.dialog =
                 Dlg.Info(
                     "Cauldron " + com.swordfish.lemuroid.app.flint.Updates.NAMED_VERSION,
@@ -847,12 +847,12 @@ private fun SystemPage(st: FlintState) {
                 runCatching { licences.requestFocus() }
             }
         }
-        SettingRow("Licences", "The full licence text and notices", icon = FlintIcons.licences, focusRequester = licences) { st.dialog = Dlg.Licences }
-        SettingRow("Show the tour", "The short tour from after the setup: systems, games, playing", icon = FlintIcons.tour) {
+        SettingRow("Licences", "The full licence text and notices", icon = null, focusRequester = licences) { st.dialog = Dlg.Licences }
+        SettingRow("Show the tour", "The short tour from after the setup: systems, games, playing", icon = null) {
             st.replace(Screen.Library)
             st.tour = 0
         }
-        SettingRow("Run the setup again", icon = FlintIcons.tune) { st.open(Screen.Setup) }
+        SettingRow("Run the setup again", icon = KitIcons.settings) { st.open(Screen.Setup) }
         // the same diagnostic line as Hearth's: how this screen is laid out (no icon: it is information, not a setting)
         val scr = LocalScreenSize.current
         val mode = FlintPrefs.controllerMode(ctx)
