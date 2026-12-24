@@ -301,7 +301,7 @@ private fun Games(
         } else {
             SettingRow(
                 "Use Hearth's folders",
-                "Opens the folder picker at Hearth/roms. Tap Use this folder, then Allow",
+                "Opens the folder picker at Hearth. Tap Use this folder, then Allow: the games come from its Roms folder",
                 focusRequester = fr,
                 trailing = { if (found) EmberValue("Found", true) },
             ) {
@@ -342,10 +342,20 @@ private fun Artwork(
         "Artwork and details",
         "Covers, backgrounds and details come from these sources. A free key makes them much better; you can add them later in Settings, Artwork.",
     )
-    // the three keys, as the board; connecting Hearth's folder (the step before, with Hearth) already takes Hearth's keys,
-    // and a key Cauldron has shows Set here
+    // the three keys, as the board. Hearth's keys come over by themselves when Hearth shares them and Cauldron has none of
+    // its own yet ("From Hearth" under them); connecting Hearth's folder also brings them from Hearth's backup
+    val fromHearth = remember { mutableStateOf(emptySet<String>()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val shared = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.swordfish.lemuroid.app.flint.HearthLink.read(ctx) } ?: return@LaunchedEffect
+        val missing = Scrapers.all.filter { it.needsKey() && FlintPrefs.key(ctx, it.name).isBlank() && !shared[it.name].isNullOrBlank() }.map { it.name }
+        if (missing.isEmpty()) return@LaunchedEffect
+        st.takeOverKeys(shared.filterKeys { it in missing || it == "order" })
+        fromHearth.value = missing.toSet()
+        st.say("Took over " + missing.size + " key" + (if (missing.size == 1) "" else "s") + " from Hearth")
+        changed()
+    }
     StepPanel {
-        KeyRows(st, version, changed, fr)
+        KeyRows(st, version, changed, fr, fromHearth.value)
     }
     Buttons {
         HButton(next, label = "Next")
@@ -360,6 +370,7 @@ private fun KeyRows(
     version: Int,
     changed: () -> Unit,
     first: FocusRequester? = null,
+    fromHearth: Set<String> = emptySet(),
 ) {
     val ctx = LocalContext.current
     // the board's three; ScreenScraper's four-part login stays in Settings, Artwork
@@ -368,12 +379,13 @@ private fun KeyRows(
         val set = version >= 0 && FlintPrefs.key(ctx, s.name).isNotBlank()
         SettingRow(
             s.name + " key",
-            when (s.name) {
-                "SteamGridDB" -> "Covers in 2:3, backgrounds, logos and wide capsules"
-                "TheGamesDB" -> "Descriptions and details"
-                "IGDB" -> "Covers and details"
-                else -> "Covers and details"
-            },
+            (if (s.name in fromHearth && set) "From Hearth · " else "") +
+                when (s.name) {
+                    "SteamGridDB" -> "Covers in 2:3, backgrounds, logos and wide capsules"
+                    "TheGamesDB" -> "Descriptions and details"
+                    "IGDB" -> "Covers and details"
+                    else -> "Covers and details"
+                },
             focusRequester = if (i == 0) first else null,
             trailing = { EmberValue(if (set) "Set" else "Not set", set) },
         ) {

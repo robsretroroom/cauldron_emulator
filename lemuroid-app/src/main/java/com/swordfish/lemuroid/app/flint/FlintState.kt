@@ -539,11 +539,18 @@ class FlintState(
                     dialog = Dlg.Info("Pick the Hearth folder", "Choose the folder called Hearth, the one with Roms in it. Without Hearth, make a folder called Hearth on internal storage or the SD card and choose it.")
                     return@launch
                 }
-                say("Connected the Hearth folder")
-                if (kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.newestBackup(context) } != null) applyHearth(announce = true)
-                syncShared()
+                hearthFolderTaken()
                 then()
             }
+        }
+    }
+
+    /** After the Hearth folder was chosen (Settings, the Hearth step, or Use Hearth's folders in the setup). */
+    fun hearthFolderTaken() {
+        say("Connected the Hearth folder")
+        scope.launch {
+            if (kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.newestBackup(context) } != null) applyHearth(announce = true)
+            syncShared()
         }
     }
 
