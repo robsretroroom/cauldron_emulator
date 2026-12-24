@@ -989,25 +989,14 @@ fun ToastHost(st: FlintState) {
     val t = st.toast ?: return
     val f = LocalFire.current
     val room = LocalScreenSize.current.width - 56.dp
+    // as Hearth's: one line on the kit's pill (FireMessage), FireSpec.EDGE above the bar; a message too long for one line
+    // keeps all its words on a solid card
     Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR + FireSpec.EDGE), contentAlignment = Alignment.BottomCenter) {
-        if (t.length * 7.6f + 60f < room.value) {
-            Row(
-                Modifier.padding(horizontal = 24.dp).clip(RoundedCornerShape(50)).fireSolid(f, RoundedCornerShape(50)).padding(horizontal = 18.dp, vertical = 11.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FireEmberDot(true, f)
-                Label(t, size = 15, maxLines = 1)
-            }
+        if (t.length * 7.6f + 40f < room.value) {
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireMessage(t, f, ok = null)
         } else {
-            Row(
-                // the board "Library, busy": a card 600 wide at most, the ember beside the first line
-                Modifier.padding(horizontal = 28.dp).widthIn(max = 600.dp).clip(RoundedCornerShape(FireSpec.CARD_RADIUS)).fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(horizontal = 18.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Box(Modifier.padding(top = 6.dp)) { FireEmberDot(true, f) }
-                Label(t, size = 15, maxLines = 6)
+            Box(Modifier.padding(horizontal = 28.dp).fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Label(t, size = 15, maxLines = 4)
             }
         }
     }
