@@ -266,36 +266,66 @@ private fun Games(
     next: () -> Unit,
 ) {
     val fr = rememberAutoFocus()
+    val nextFr = remember { FocusRequester() }
     val found = remember { FolderActions.hearthFolderExists() }
     var current by remember { mutableStateOf(FolderActions.currentFolder(st)) }
+    // the guide's setup rule: an answered question shows its answer, and the focus goes on to Next. The choice is read
+    // again when Android's folder picker hands back, so it shows even when the picker's answer arrives after the step
+    // was drawn again
+    var answered by remember { mutableIntStateOf(0) }
+    fun took() {
+        val now = FolderActions.currentFolder(st)
+        if (now != null && now != current) answered++
+        current = now
+    }
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) took() }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    androidx.compose.runtime.LaunchedEffect(answered) {
+        if (answered > 0) {
+            kotlinx.coroutines.delay(120)
+            com.swordfish.lemuroid.app.flint.Sounds.quiet()
+            runCatching { nextFr.requestFocus() }
+        }
+    }
+    val hearthChosen = current?.trim('/')?.equals("Hearth/Roms", ignoreCase = true) == true
     StepText("Where are your games?", "Cauldron asks for access once you pick, then uses the same layout as Hearth: Hearth/roms with one folder per system.")
     StepPanel {
-        SettingRow(
-            "Use Hearth's folders",
-            "Opens the folder picker at Hearth/roms. Tap Use this folder, then Allow",
-            focusRequester = fr,
-            trailing = { if (found) EmberValue("Found", true) },
-        ) {
-            FolderActions.useHearthFolders(st) {
-                current = FolderActions.currentFolder(st)
-                next()
+        if (hearthChosen) {
+            SettingRow("Hearth's folders chosen", current + ". Press to change", focusRequester = fr, trailing = { EmberValue("Chosen", true) }) {
+                FolderActions.useHearthFolders(st) { took() }
+            }
+        } else {
+            SettingRow(
+                "Use Hearth's folders",
+                "Opens the folder picker at Hearth/roms. Tap Use this folder, then Allow",
+                focusRequester = fr,
+                trailing = { if (found) EmberValue("Found", true) },
+            ) {
+                FolderActions.useHearthFolders(st) { took() }
             }
         }
-        SettingRow("Create the Hearth folder structure", "Makes Hearth/roms with a folder per system, as Hearth's setup does") {
-            FolderActions.createHearthFolders(st) {
-                current = FolderActions.currentFolder(st)
-                next()
+        // what is already there isn't offered again: with Hearth's folders on the device, nothing needs creating
+        if (!found && !hearthChosen) {
+            SettingRow("Create the Hearth folder structure", "Makes Hearth/roms with a folder per system, as Hearth's setup does") {
+                FolderActions.createHearthFolders(st) { took() }
             }
         }
-        SettingRow("Pick another folder", "Cauldron looks inside every folder below it") {
-            FolderActions.chooseFolder(st) {
-                current = FolderActions.currentFolder(st)
-                next()
+        if (current != null && !hearthChosen) {
+            SettingRow("Folder chosen", current + ". Press to change", trailing = { EmberValue("Chosen", true) }) {
+                FolderActions.chooseFolder(st) { took() }
+            }
+        } else {
+            SettingRow("Pick another folder", "Cauldron looks inside every folder below it") {
+                FolderActions.chooseFolder(st) { took() }
             }
         }
     }
     if (current != null) {
-        Buttons { HButton(next, label = "Next") }
+        Buttons { HButton(next, label = "Next", focusRequester = nextFr) }
     }
 }
 
