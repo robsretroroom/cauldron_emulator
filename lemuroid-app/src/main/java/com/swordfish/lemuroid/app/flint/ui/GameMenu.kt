@@ -148,14 +148,8 @@ fun FlintGameMenu(
                 // Hearth's pick list over the menu; closing it gives the focus back to the row that opened it
                 nav.pick?.let { d ->
                     val opener = remember(d) { LastFocus.focused }
-                    PickOverlay(d) { nav.pick = null }
-                    androidx.compose.runtime.DisposableEffect(d) {
-                        onDispose {
-                            com.swordfish.lemuroid.app.flint.Sounds.quiet()
-                            // once the list has let go of the focus
-                            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ runCatching { opener?.requestFocus() } }, 40)
-                        }
-                    }
+                    // as Hearth: the focus goes back while the list is still there, so it never stops on the first row
+                    PickOverlay(d) { FocusHolders.giveBack(opener); nav.pick = null }
                 }
             }
           }

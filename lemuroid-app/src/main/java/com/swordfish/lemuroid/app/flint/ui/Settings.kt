@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -221,6 +223,7 @@ private fun TabPage(
     SideEffect { lastSetPage = card.page }
     fun go(d: Int) {
         com.swordfish.lemuroid.app.flint.Sounds.tab()
+        FocusPark.park()
         st.replace(Screen.Settings(setCards[(at + d + setCards.size) % setCards.size].page))
     }
     PadEffect(enabled = st.dialog == null) {
@@ -240,18 +243,19 @@ private fun TabPage(
             val scroll = rememberScrollState()
             LaunchedEffect(at, scroll.maxValue) { if (scroll.maxValue in 1 until Int.MAX_VALUE) scroll.animateScrollTo(scroll.maxValue * at / setCards.lastIndex) }
             Row(Modifier.fillMaxWidth().padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (LocalController.current) com.swordfish.lemuroid.app.flint.ui.firelight.FireHintKey("L1", f, dim = true, size = FireSpec.HINT_KEY_COMPACT, onTap = { go(-1) })
+                if (LocalController.current) TabKey("L1") { go(-1) }
                 Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).horizontalScroll(scroll)) {
                     com.swordfish.lemuroid.app.flint.ui.firelight.FireTabs(tabs, at, f, focused = false, keys = false, animate = anim, tabModifier = { i ->
                         Modifier.clickable(interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(), indication = null) {
                             if (i != at) {
                                 com.swordfish.lemuroid.app.flint.Sounds.tab()
+                                FocusPark.park()
                                 st.replace(Screen.Settings(setCards[i].page))
                             }
                         }
                     })
                 }
-                if (LocalController.current) com.swordfish.lemuroid.app.flint.ui.firelight.FireHintKey("R1", f, dim = true, size = FireSpec.HINT_KEY_COMPACT, onTap = { go(1) })
+                if (LocalController.current) TabKey("R1") { go(1) }
             }
             Row(Modifier.weight(1f).fillMaxWidth().padding(start = sidePad(), end = sidePad(), top = 10.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
                 val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)
@@ -270,6 +274,19 @@ private fun TabPage(
             }
         }
     }
+}
+
+/** The quiet L1 or R1 badge beside the tabs, in a touch area of 40 on each side, as the kit's tab row (kit 15). Never focused. */
+@Composable
+private fun TabKey(
+    key: String,
+    onTap: () -> Unit,
+) {
+    Box(
+        Modifier.sizeIn(minWidth = FireSpec.HINT_KEY, minHeight = FireSpec.HINT_KEY)
+            .pointerInput(key) { androidx.compose.foundation.gestures.detectTapGestures { onTap() } },
+        contentAlignment = Alignment.Center,
+    ) { com.swordfish.lemuroid.app.flint.ui.firelight.FireHintKey(key, LocalFire.current, dim = true, size = FireSpec.HINT_KEY_COMPACT) }
 }
 
 /** A group's name above its rows, in small capitals (the kit's). */

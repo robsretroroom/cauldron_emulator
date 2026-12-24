@@ -96,21 +96,6 @@ import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalItemFocused
 /** Draws the open dialog over the screen. Focus stays inside it until it closes. */
 @Composable
 fun DialogHost(st: FlintState) {
-    // when the dialogs close, the focus goes straight back to the item that opened the first of them
-    val open = st.dialog != null
-    var opener by remember { mutableStateOf<FocusRequester?>(null) }
-    LaunchedEffect(open) {
-        if (open) {
-            opener = LastFocus.focused
-        } else {
-            val o = opener ?: return@LaunchedEffect
-            opener = null
-            // the dialog has let go of the focus by now (its own requests ended with it)
-            delay(40)
-            com.swordfish.lemuroid.app.flint.Sounds.quiet()
-            runCatching { o.requestFocus() }
-        }
-    }
     val d = st.dialog ?: return
     val f = LocalFire.current
     if (d is Dlg.Options) {

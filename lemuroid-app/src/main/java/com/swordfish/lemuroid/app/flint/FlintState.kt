@@ -121,7 +121,28 @@ class FlintState(
     private val stack = mutableStateListOf<Screen>(if (FlintPrefs.setupDone(context)) Screen.Library else Screen.Setup)
     val current: Screen get() = stack.last()
 
-    var dialog by mutableStateOf<Dlg?>(null)
+    private var dialogState by mutableStateOf<Dlg?>(null)
+    private var dialogOpener: androidx.compose.ui.focus.FocusRequester? = null
+    private var screenBeforeDialog: Screen? = null
+
+    /**
+     * The open dialog. As Hearth's: when it closes, the focus goes straight back to the item that opened the first of them
+     * (asked for while the dialog is still there, so it never stops on the screen's first item), if the screen is the same.
+     */
+    var dialog: Dlg?
+        get() = dialogState
+        set(v) {
+            if (v != null && dialogState == null) {
+                dialogOpener = com.swordfish.lemuroid.app.flint.ui.LastFocus.focused
+                screenBeforeDialog = current
+            }
+            if (v == null && dialogState != null) {
+                val back = dialogOpener
+                dialogOpener = null
+                if (current == screenBeforeDialog) com.swordfish.lemuroid.app.flint.ui.FocusHolders.giveBack(back)
+            }
+            dialogState = v
+        }
     var toast by mutableStateOf<String?>(null)
 
     /** A background job's progress line, shown in the header. Null when nothing runs. */

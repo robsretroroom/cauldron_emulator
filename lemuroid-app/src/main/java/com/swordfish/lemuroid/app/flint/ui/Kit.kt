@@ -946,7 +946,8 @@ fun Frame(
         if (status && upright()) StatusStrip()
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
             if (back != null) {
-                HButton(back, icon = KitIcons.back, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+                // shut for a moment while a page is swapped, so the focus never stops on it on the way (see FocusPark)
+                HButton(back, Modifier.focusProperties { canFocus = !FocusPark.headerShut }, icon = KitIcons.back, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                 Spacer(Modifier.width(12.dp))
             }
             if (headerCenter != null) {
@@ -1029,7 +1030,7 @@ fun Modifier.holdFocus(key: Any?): Modifier {
             delay(if (tries < 8) 80 else 200)
         }
     }
-    return this.focusProperties { exit = { FocusRequester.Cancel } }
+    return this.focusProperties { exit = { if (FocusHolders.letsGo) FocusRequester.Default else FocusRequester.Cancel } }
         .focusRequester(fr)
         .onFocusChanged { has = it.hasFocus }
 }
@@ -1037,6 +1038,70 @@ fun Modifier.holdFocus(key: Any?): Modifier {
 /** The popups that hold the focus, the newest last (see [holdFocus]). */
 object FocusHolders {
     val open = androidx.compose.runtime.mutableStateListOf<Any>()
+
+    /** True for the moment a closing popup hands the focus back: the only time it may leave the popup (Hearth's dialogLetsGo). */
+    var letsGo = false
+        private set
+
+    /**
+     * As Hearth: call right before a popup closes. The focus goes straight back to [to], the item that opened it, while
+     * the popup is still there, so it never stops on the screen's first item on the way; once more 160 ms later, unless
+     * another popup has opened meanwhile.
+     */
+    fun giveBack(to: FocusRequester?) {
+        if (to == null) return
+        val depth = open.size
+        com.swordfish.lemuroid.app.flint.Sounds.quiet()
+        letsGo = true
+        runCatching { to.requestFocus() }
+        letsGo = false
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (open.size < depth) {
+                com.swordfish.lemuroid.app.flint.Sounds.quiet()
+                runCatching { to.requestFocus() }
+            }
+        }, 160)
+    }
+}
+
+/**
+ * As Hearth's parkFocus: when a page is swapped for another one (Settings with L1/R1), the row with the focus goes away
+ * with its page and Android would put the focus on the back arrow until the new page asks for it. [park] moves it to an
+ * unseen place first ([FocusParkSpot], at the app's root) and shuts the header's buttons for a moment; from there it goes
+ * straight to the new page's first row.
+ */
+object FocusPark {
+    val spot = FocusRequester()
+    var on by mutableStateOf(false)
+    var headerShut by mutableStateOf(false)
+    private var parked = false
+
+    fun park() {
+        on = true
+        headerShut = true
+        runCatching { spot.requestFocus() }
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        h.postDelayed({ headerShut = false }, 300)
+        // by touch nothing has the focus, so there is nothing to keep: then the spot closes again
+        h.postDelayed({ if (!parked) on = false }, 600)
+    }
+
+    internal fun changed(focused: Boolean) {
+        if (parked && !focused) on = false
+        parked = focused
+    }
+}
+
+/** The unseen place of [FocusPark]: only focusable while a page is swapped, so the D-pad never finds it. */
+@Composable
+fun FocusParkSpot() {
+    Box(
+        Modifier.size(1.dp)
+            .focusProperties { canFocus = FocusPark.on }
+            .focusRequester(FocusPark.spot)
+            .onFocusChanged { FocusPark.changed(it.isFocused) }
+            .focusable(),
+    )
 }
 
 /** Listens for the controller buttons that Compose does not handle (L1, R1, X, Y and so on). */
