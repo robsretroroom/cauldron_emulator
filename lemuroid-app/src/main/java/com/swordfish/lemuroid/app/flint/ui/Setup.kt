@@ -47,17 +47,15 @@ import com.swordfish.lemuroid.app.flint.HearthTheme
 import com.swordfish.lemuroid.app.flint.Screen
 import com.swordfish.lemuroid.app.flint.Scrapers
 
-private val steps = listOf("Welcome", "Games", "Hearth", "Done")
-
-/** The steps as the side card names them; the third by what it does (see [SetupScreen]). */
-private val stepNames = listOf("Welcome", "Games", "Artwork", "Done")
+/** The steps: with Hearth on the device its own step comes before Artwork, so the keys can always be entered here. */
+private fun stepNames(hearth: Boolean) = if (hearth) listOf("Welcome", "Games", "Hearth", "Artwork", "Done") else listOf("Welcome", "Games", "Artwork", "Done")
 
 @Composable
 fun SetupScreen(st: FlintState) {
     val ctx = LocalContext.current
     val p = LocalPal.current
     val compact = LocalCompact.current
-    var step by remember { mutableIntStateOf(FlintPrefs.setupStep(ctx).coerceIn(0, steps.size - 1)) }
+    var step by remember { mutableIntStateOf(FlintPrefs.setupStep(ctx).coerceIn(0, 4)) }
     androidx.compose.runtime.LaunchedEffect(step) { FlintPrefs.setSetupStep(ctx, step) }
     var version by remember { mutableIntStateOf(0) }
     // the third step is about Hearth when it is on this device; without Hearth it sets up covers instead. Hearth is asked
@@ -65,6 +63,8 @@ fun SetupScreen(st: FlintState) {
     androidx.compose.runtime.LaunchedEffect(Unit) { HearthTheme.refresh(ctx) }
     val folderHere = remember { FolderActions.hearthFolderExists() || com.swordfish.lemuroid.app.flint.SuiteFolder.connected(ctx) }
     val hearthHere = folderHere || HearthTheme.answer == HearthTheme.Answer.FOUND
+    val steps = stepNames(hearthHere)
+    if (step > steps.size - 1) step = steps.size - 1
     val back: () -> Unit = { if (step > 0) step-- else if (st.canGoBack()) st.back() }
     androidx.compose.runtime.DisposableEffect(Unit) {
         st.backHandler = {
@@ -108,8 +108,7 @@ fun SetupScreen(st: FlintState) {
                     ) {
                         com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron, f, SETUP_MARK, flame = flame, label = null)
                         Column(Modifier.width(110.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            // the third step is named by what it does, the same in every step: Hearth when Hearth is here, else Artwork
-                            stepNames.mapIndexed { i, n -> if (i == 2 && hearthHere) "Hearth" else n }.forEachIndexed { i, name ->
+                            steps.forEachIndexed { i, name ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Box(Modifier.width(10.dp), contentAlignment = Alignment.Center) { FireEmberDot(i == step, f) }
                                     Label(name, size = 14, color = if (i == step) f.text else f.sub, weight = if (i == step) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
@@ -133,8 +132,13 @@ fun SetupScreen(st: FlintState) {
                     when (step) {
                         0 -> Welcome(st) { step = 1 }
                         1 -> Games(st) { step = 2 }
-                        2 -> if (hearthHere) HearthStep(st, version, { version++ }) { step = 3 } else Artwork(st, version, { version++ }) { step = 3 }
-                        else -> Done(st) { finish() }
+                        // each step by its name, so the Hearth step is there only with Hearth and Artwork always
+                        else ->
+                            when (steps[step]) {
+                                "Hearth" -> HearthStep(st, version, { version++ }) { step++ }
+                                "Artwork" -> Artwork(st, version, { version++ }) { step++ }
+                                else -> Done(st) { finish() }
+                            }
                     }
                 }
               }
@@ -192,7 +196,7 @@ private fun Welcome(
     val folder = remember { FolderActions.hearthFolderExists() }
     val hearth = folder || HearthTheme.answer == HearthTheme.Answer.FOUND
     var layoutVersion by remember { mutableIntStateOf(0) }
-    StepText("Welcome to Cauldron", "Plays your games with the look of Hearth. Three short steps, all changeable later in Settings.")
+    StepText("Welcome to Cauldron", "Plays your games with the look of Hearth. A few short steps, all changeable later in Settings.")
     // the board: the rows in one glass panel, without icons; "Found" as the row's value
     StepPanel {
         layoutVersion
@@ -287,21 +291,14 @@ private fun Artwork(
 ) {
     val ctx = LocalContext.current
     val fr = rememberAutoFocus()
-    val shared = remember { HearthLink.read(ctx) }
     StepText(
         "Artwork and details",
         "Covers, backgrounds and details come from these sources. A free key makes them much better; you can add them later in Settings, Artwork.",
     )
+    // the three keys, as the board; connecting Hearth's folder (the step before, with Hearth) already takes Hearth's keys,
+    // and a key Cauldron has shows Set here
     StepPanel {
-        // Hearth's keys, when Hearth shares them, before the keys of their own
-        if (shared != null) {
-            SettingRow("Use Hearth's keys and order", "Found in Hearth's settings", focusRequester = fr, trailing = { EmberValue("Found", true) }) {
-                val n = st.takeOverKeys(shared)
-                st.say("Took over $n key" + (if (n == 1) "" else "s") + " from Hearth")
-                changed()
-            }
-        }
-        KeyRows(st, version, changed, if (shared == null) fr else null)
+        KeyRows(st, version, changed, fr)
     }
     Buttons {
         HButton(next, label = "Next")

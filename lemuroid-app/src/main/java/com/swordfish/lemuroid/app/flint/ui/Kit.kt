@@ -1006,11 +1006,19 @@ fun Modifier.holdFocus(key: Any?): Modifier {
     val fr = remember { FocusRequester() }
     var has by remember { mutableStateOf(false) }
     val fm = androidx.compose.ui.platform.LocalFocusManager.current
-    LaunchedEffect(key) {
+    // the newest popup on the screen holds the focus; one under it (the pause menu's page under a pick list) waits until
+    // it is on top again instead of taking the focus back, as Hearth has only one dialog at a time
+    val token = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(token) {
+        FocusHolders.open += token
+        onDispose { FocusHolders.open -= token }
+    }
+    LaunchedEffect(key, FocusHolders.open.lastOrNull() === token) {
+        if (FocusHolders.open.lastOrNull() !== token) return@LaunchedEffect
         // the popup's own first item asks first (rememberAutoFocus, 80 ms); only if that fails does this step in
         delay(140)
         var tries = 0
-        while (tries < 30) {
+        while (tries < 30 && FocusHolders.open.lastOrNull() === token) {
             if (!has) {
                 com.swordfish.lemuroid.app.flint.Sounds.quiet()
                 runCatching { fm.clearFocus(true) }
@@ -1023,6 +1031,11 @@ fun Modifier.holdFocus(key: Any?): Modifier {
     return this.focusProperties { exit = { FocusRequester.Cancel } }
         .focusRequester(fr)
         .onFocusChanged { has = it.hasFocus }
+}
+
+/** The popups that hold the focus, the newest last (see [holdFocus]). */
+object FocusHolders {
+    val open = androidx.compose.runtime.mutableStateListOf<Any>()
 }
 
 /** Listens for the controller buttons that Compose does not handle (L1, R1, X, Y and so on). */
