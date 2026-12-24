@@ -309,6 +309,7 @@ class FirelightShotsTest {
             .remove("flint_grid_view")
             .remove("flint_fav_cover_ratio")
             .remove("flint_follow_hearth")
+            .remove("flint_collections")
             // per game settings (a game's own shader) don't outlive their test
             .also { e -> com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).all.keys.filter { it.startsWith("flint_game_shader_") || it.startsWith("flint_game_core_") }.forEach { e.remove(it) } }
             .remove("cauldron_hearth_theme")
@@ -864,6 +865,21 @@ class FirelightShotsTest {
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realSetupDone() = setupShot("real_setup_done", 3)
+
+    /** The library with a collection of the player's: its tab after Recent, with its count, opened. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLibraryCollection() =
+        real("real_library_collection", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
+            seedLibrary()
+            val app = org.robolectric.RuntimeEnvironment.getApplication()
+            val db = androidx.room.Room.databaseBuilder(app, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase::class.java, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase.DB_NAME)
+                .allowMainThreadQueries().build()
+            val files = kotlinx.coroutines.runBlocking { db.gameDao().flintAll() }.take(3).map { it.fileUri }
+            db.close()
+            val id = com.swordfish.lemuroid.app.flint.Collections.create(app, "Couch co-op")
+            files.forEach { com.swordfish.lemuroid.app.flint.Collections.toggle(app, id, it) }
+            com.swordfish.lemuroid.app.flint.FlintPrefs.setLastTab(app, com.swordfish.lemuroid.app.flint.Collections.tabKey(id))
+        })
 
     /** Settings, System, Licences, as the board "Licences". */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)

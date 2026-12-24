@@ -10,10 +10,15 @@
 - **Borders around the game:** black, the Firelight embers, the game's own art, the Cauldron mark or a handheld frame, and Whole pixels for sharp, even pixels on systems whose lines are known. Set per system.
 - **The game page held sideways** shows the game's picture as a big banner that fades into the room.
 - **Pictures for a game** work as in Hearth: kinds and sources side by side, Load more at the end.
-- **Licences** is a page of its own: the list at the left, the text at the right.
+- **Licences** is a page of its own: the list at the left, the text at the right; L1 and R1 scroll it.
 - **Updates as in Hearth:** Cauldron downloads an update itself, checks it against the release's checksum and only then lets Android install it. Check automatically (off at first), Include pre-releases and the GitHub repository are under Settings, System, Updates.
 - **No more Android TV app:** the TV screens, the TV banner and everything else only a TV used are gone. Games always play on Cauldron's own game screen and pause menu.
 - When a game stops, the crash screen says which core stopped with which game, and that the saves are safe.
+- **Collections:** lists of your own, as tabs after Recent. Add a game from its menu (also on the game's page), take it out, make a new list; rename or delete a list from the Start menu while its tab is open.
+- **Controller shortcuts for everything:** save to and load the current slot, next and previous slot, quick save and load, fast forward, screenshot, mute and the pause menu, each settable as a button combination in Settings, Controls. Only the pause menu has one at first.
+- **The Hearth folder:** Cauldron asks once for the suite's Hearth folder, where Hearth keeps it. After every game it copies the game's saves to Hearth/Saves; Settings, System has Back up saves now and Restore saves (all games or one, and nothing on this device is replaced without asking). Its backups go to Hearth/Backups and its shared favorites to Hearth/Shared, and for a while still to Documents/Hearth as well.
+- **Licences** list every emulator core with the licence from its own source; six of them allow non-commercial use only.
+- The setup's buttons say Next, as in Hearth.
 
 ## 0.2.1
 Kindling: Hearth, Cauldron and Ember now share one look.
