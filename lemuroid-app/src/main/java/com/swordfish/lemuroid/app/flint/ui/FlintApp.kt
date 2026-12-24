@@ -64,6 +64,7 @@ fun FlintApp(st: FlintState) {
                         Screen.Cores -> CoresScreen(st)
                         is Screen.SystemPage -> SystemPageScreen(st, s.meta)
                         Screen.Setup -> SetupScreen(st)
+                        Screen.Licences -> LicencesScreen(st)
                         is Screen.GamePage -> GamePageScreen(st, s.gameId)
                     }
                 }

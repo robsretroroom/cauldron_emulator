@@ -972,19 +972,8 @@ private fun SystemPage(st: FlintState) {
                         "Source code: github.com/" + com.swordfish.lemuroid.app.flint.Updates.REPO,
                 )
         }
-        // closing the popup puts the focus back on this row
-        val licences = remember { FocusRequester() }
-        val wasOpen = remember { booleanArrayOf(false) }
-        LaunchedEffect(st.dialog) {
-            if (st.dialog == Dlg.Licences) {
-                wasOpen[0] = true
-            } else if (wasOpen[0]) {
-                wasOpen[0] = false
-                delay(80)
-                runCatching { licences.requestFocus() }
-            }
-        }
-        SettingRow("Licences", "The full licence text and notices", focusRequester = licences) { st.dialog = Dlg.Licences }
+        // the board "Licences": a screen of its own, the list and the text side by side
+        SettingRow("Licences", "The full licence text and notices") { st.open(Screen.Licences) }
         SettingRow("Show the tour", "The short tour from after the setup: systems, games, playing") {
             st.replace(Screen.Library)
             st.tour = 0

@@ -35,6 +35,9 @@ sealed class Screen {
 
     data object Setup : Screen()
 
+    /** Settings, System, Licences: the list and the text side by side. */
+    data object Licences : Screen()
+
     /** Showcase's page of one game: hero, logo, Continue, details. */
     data class GamePage(val gameId: Int) : Screen()
 }
