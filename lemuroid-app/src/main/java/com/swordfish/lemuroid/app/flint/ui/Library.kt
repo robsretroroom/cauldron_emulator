@@ -803,7 +803,7 @@ private fun ContinueCard(
                     AsyncImage(picture, null, Modifier.fillMaxWidth().height(pictureH), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                 } else if (cover != null) {
                     Box(Modifier.fillMaxWidth().height(pictureH).clipToBounds()) {
-                        AsyncImage(cover, null, Modifier.matchParentSize().blur(20.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        BlurredCover(cover, Modifier.matchParentSize())
                         Box(Modifier.fillMaxHeight().aspectRatio(coverRatioOf(g)).align(Alignment.Center)) { CoverArt(g, 15) }
                     }
                 }

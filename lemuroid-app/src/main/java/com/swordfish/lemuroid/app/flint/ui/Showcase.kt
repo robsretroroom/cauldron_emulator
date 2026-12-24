@@ -185,7 +185,7 @@ fun WidePicture(
         when {
             picture != null -> AsyncImage(picture, g.displayName(), Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             cover != null -> {
-                AsyncImage(cover, null, Modifier.matchParentSize().blur(20.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                BlurredCover(cover, Modifier.matchParentSize())
                 Box(Modifier.fillMaxHeight().aspectRatio(coverRatioOf(g)).align(Alignment.Center)) { CoverArt(g, 34) }
             }
             else -> Label(g.displayName(), Modifier.align(Alignment.Center).padding(16.dp), size = 20, color = LocalPal.current.sub, maxLines = 3)
@@ -774,6 +774,21 @@ fun agoText(at: Long): String {
  * back to its original width and height. The blur is smooth, so the stretch shows no blocks; edges are clamped, so no dark bands.
  * [level] is the Background blur setting (0 to 30).
  */
+/**
+ * A cover blurred behind itself where a game has no wide picture: as the guide says, with Coil's [BlurTransformation] and
+ * the Background blur setting (0 to 30), never with Compose's own blur.
+ */
+@Composable
+fun BlurredCover(
+    cover: Any?,
+    modifier: Modifier = Modifier,
+) {
+    val ctx = LocalContext.current
+    val blur = FlintPrefs.showcaseBlur(ctx)
+    val req = coil.request.ImageRequest.Builder(ctx).data(cover).allowHardware(false)
+    AsyncImage(if (blur <= 0) req.build() else req.transformations(BlurTransformation(blur)).build(), null, modifier, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+}
+
 class BlurTransformation(private val level: Int) : coil.transform.Transformation {
     override val cacheKey: String = "blur-v1-$level"
 
