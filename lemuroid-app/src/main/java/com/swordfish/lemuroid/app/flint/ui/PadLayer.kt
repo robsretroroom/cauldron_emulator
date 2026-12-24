@@ -659,41 +659,37 @@ private fun SavePanel(
     val p = LocalPal.current
     val rows =
         listOf(
-            Triple("Only this game", "Other $systemName games keep their layout", KitIcons.play),
-            Triple("All $systemName games", null, KitIcons.pad),
-            Triple("Every system with this pad shape", null, KitIcons.layers),
-            Triple("Back to default", "Forget the changes for this game, its system and this pad shape", null),
-            Triple("Keep editing", null, null),
-            Triple("Leave without saving", null, KitIcons.close),
+            // plain rows as in Hearth's pick dialog: icons in every row or in none (the guide), and here not every choice has one
+            "Only this game" to "Other $systemName games keep their layout",
+            "All $systemName games" to null,
+            "Every system with this pad shape" to null,
+            "Back to default" to "Forget the changes for this game, its system and this pad shape",
+            "Keep editing" to null,
+            "Leave without saving" to null,
         )
     val f = LocalFire.current
     val anim = LocalFireAnimate.current
     Box(Modifier.fillMaxSize().background(f.scrim), contentAlignment = Alignment.Center) {
         Column(
             Modifier.padding(horizontal = FireSpec.EDGE).widthIn(max = com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.MAX_WIDTH).fillMaxWidth().clip(RoundedCornerShape(FireSpec.CARD_RADIUS)).fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.PADDING),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             androidx.compose.foundation.text.BasicText("Save layout for", Modifier.padding(bottom = 6.dp), style = fireTitle(FireType.DIALOG_TITLE, f.text))
-            rows.forEachIndexed { i, (t, sub, icon) ->
+            rows.forEachIndexed { i, (t, sub) ->
                 val on = i == index
                 val shape = RoundedCornerShape(14.dp)
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    Modifier.fillMaxWidth().heightIn(min = 44.dp)
                         .fireFocus(on, FireFocusKind.Dense, 14.dp, f, anim)
                         .clip(shape)
                         .fireFocusFill(on, f, shape, anim)
                         .pointerInput(i) { detectTapGestures { onChoose(i) } }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // a row whose meaning has no icon in the kit has none
-                    if (icon != null) {
-                        Icon(icon, null, tint = fireInk(on, f.onFocusAccent, f.accent, anim), modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.width(14.dp))
-                    }
                     Column {
                         Label(t, size = 16, color = fireInk(on, f.onFocus, f.text, anim), weight = FontWeight.Medium)
-                        if (sub != null) Label(sub, size = 13, color = fireInk(on, f.onFocusSub, f.sub, anim), maxLines = 2)
+                        if (sub != null) Label(sub, size = 13, color = fireInk(on, f.onFocusSub, f.sub, anim), maxLines = 1)
                     }
                 }
             }

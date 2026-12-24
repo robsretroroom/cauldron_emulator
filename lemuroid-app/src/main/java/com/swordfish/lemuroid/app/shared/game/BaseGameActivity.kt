@@ -320,7 +320,26 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         baseGameScreenViewModel.toggleFastForward()
     }
 
+    // Cauldron: the D-pad of most handhelds comes as motion (the hat axes), not as key presses. While the layout editor is
+    // open, a press of it becomes the editor's Up, Down, Left or Right, once per press, and doesn't reach the game
+    private var editorHatX = 0
+    private var editorHatY = 0
+
+    private fun editorHat(event: MotionEvent): Boolean {
+        val h = com.swordfish.lemuroid.app.flint.ui.PadEditorKeys.handler ?: return false
+        if (event.source and android.view.InputDevice.SOURCE_JOYSTICK != android.view.InputDevice.SOURCE_JOYSTICK) return false
+        fun dir(v: Float) = if (v > 0.5f) 1 else if (v < -0.5f) -1 else 0
+        val x = dir(event.getAxisValue(MotionEvent.AXIS_HAT_X))
+        val y = dir(event.getAxisValue(MotionEvent.AXIS_HAT_Y))
+        if (x != editorHatX && x != 0) h(if (x > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
+        if (y != editorHatY && y != 0) h(if (y > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP)
+        editorHatX = x
+        editorHatY = y
+        return true
+    }
+
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (editorHat(event)) return true
         val handled = baseGameScreenViewModel.sendMotionEvent(event)
         if (handled) {
             return true
