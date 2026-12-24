@@ -136,7 +136,7 @@ fun FlintGameMenu(
         val stillPictures = rememberPauseStill()
         CompositionLocalProvider(LocalPauseStill provides stillPictures) {
         PauseStill()
-        Box(Modifier.fillMaxSize().displayCutoutPadding()) {
+        Box(Modifier.fillMaxSize().clearOfCamera()) {
           HearthScale {
             val compact = LocalCompact.current
             CompositionLocalProvider(LocalBack provides { if (!nav.back()) onClose() }, LocalPicker provides { nav.pick = it }) {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -1025,6 +1026,17 @@ fun Modifier.holdFocus(key: Any?): Modifier {
     return this.focusProperties { exit = { if (FocusHolders.letsGo) FocusRequester.Default else FocusRequester.Cancel } }
         .focusRequester(fr)
         .onFocusChanged { has = it.hasFocus }
+}
+
+/**
+ * Clear of the camera. Held sideways as Hearth's: the kit's fireCameraSides, the cutout and FIRE_CAMERA_GAP beside it.
+ * Held upright as before, below the cutout. Without a cutout nothing moves.
+ */
+@Composable
+fun Modifier.clearOfCamera(): Modifier {
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    val uprightNow = conf.screenHeightDp > conf.screenWidthDp * ScaleSpec.UPRIGHT_RATIO
+    return if (uprightNow) this.displayCutoutPadding() else this.padding(com.swordfish.lemuroid.app.flint.ui.firelight.fireCameraSides())
 }
 
 /** The popups that hold the focus, the newest last (see [holdFocus]). */

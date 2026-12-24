@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.flint.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -49,7 +50,7 @@ fun FlintApp(st: FlintState) {
         // Firelight's room: the background with the warm light from below, to every edge of the screen
         Box(Modifier.fillMaxSize()) {
          com.swordfish.lemuroid.app.flint.ui.firelight.FireBackdrop(com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current)
-         Box(Modifier.fillMaxSize().displayCutoutPadding()) {
+         Box(Modifier.fillMaxSize().clearOfCamera()) {
           HearthScale {
             // a turned phone lays the screen out again: forget where the tour's parts were before (they are set again while drawing)
             val compactNow = LocalCompact.current
