@@ -213,7 +213,7 @@ private fun Welcome(
         // the notification question in Cauldron's own dialog first, then Android's (guide: Permissions); either answer goes on
         HButton({
             if (!FlintPrefs.notificationsAllowed(ctx)) st.dialog = com.swordfish.lemuroid.app.flint.Dlg.Notifications(next) else next()
-        }, label = "Start")
+        }, label = "Next")
     }
 }
 
@@ -271,7 +271,7 @@ private fun Games(
         }
     }
     if (current != null) {
-        Buttons { HButton(next, label = "Continue with $current") }
+        Buttons { HButton(next, label = "Next") }
     }
 }
 
@@ -301,7 +301,7 @@ private fun Artwork(
         KeyRows(st, version, changed, if (shared == null) fr else null)
     }
     Buttons {
-        HButton(next, label = "Continue")
+        HButton(next, label = "Next")
         HButton(next, label = "Set up later")
     }
 }
@@ -370,7 +370,7 @@ private fun HearthStep(
             }
         }
     }
-    Buttons { HButton(next, label = "Continue") }
+    Buttons { HButton(next, label = "Next") }
 }
 
 @Composable
