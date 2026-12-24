@@ -181,6 +181,9 @@ val LocalCompact = staticCompositionLocalOf { false }
 /** An on-screen back button for touch use. Null when there is nothing to go back to. */
 val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 
+/** Rows a little tighter, where a panel holds them as on its board (the setup's steps). */
+val LocalDenseRows = staticCompositionLocalOf { false }
+
 /**
  * Width divided by height of the covers on the screen at hand. The library provides its tab's shape: the system's own, or
  * the Favorites and Recent shape on those two tabs. Where one game's cover stands alone, [coverRatioOf] gives its system's.
@@ -618,11 +621,11 @@ fun SettingRow(
         about?.let { a -> a.onAbout(title, sub ?: a.fallback(title) ?: "") }
     }
     // Hearth's plain list row: nothing at rest, the cream of focus; the value on the right, in the quiet colour
-    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = if (shownSub == null) 44.dp else 52.dp), background = null, elevate = false, focusRequester = focusRequester, onFocus = focusAll, sound = sound) {
+    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = if (shownSub == null) 44.dp else if (LocalDenseRows.current) 48.dp else 52.dp), background = null, elevate = false, focusRequester = focusRequester, onFocus = focusAll, sound = sound) {
         val p = LocalPal.current
         val f = LocalFire.current
         val on = LocalItemFocused.current
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = if (LocalDenseRows.current) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (ember != null) {
                 if (ember) FireEmberDot(true, f) else Spacer(Modifier.size(8.dp))
             }

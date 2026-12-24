@@ -429,6 +429,9 @@ fun PadEditor(
                 }
             }
 
+            // the strip, the button's panel and the hints at the size of every other screen (the board's), the buttons
+            // themselves at their real size, as they are in the game
+            HearthScale { Box(Modifier.fillMaxSize()) {
             // top strip: what is being edited, and the switches
             Row(
                 Modifier.align(Alignment.TopCenter).padding(top = 12.dp).clip(RoundedCornerShape(26.dp)).fireSolid(f, RoundedCornerShape(26.dp))
@@ -521,6 +524,7 @@ fun PadEditor(
             }
 
             if (saving) SavePanel(systemName, saveIndex) { saveChoice(it) }
+            } }
         }
     } }
 }

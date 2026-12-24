@@ -194,7 +194,7 @@ private fun Welcome(
     var layoutVersion by remember { mutableIntStateOf(0) }
     StepText("Welcome to Cauldron", "Plays your games with the look of Hearth. Three short steps, all changeable later in Settings.")
     // the board: the rows in one glass panel, without icons; "Found" as the row's value
-    Column(Modifier.fillMaxWidth().fireGlass(LocalFire.current, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    StepPanel {
         layoutVersion
         val swapped = FlintPrefs.nintendoLayout(ctx)
         SegRow("Button layout", confirmText(ctx), listOf("Standard", "Swapped"), if (swapped) 1 else 0, focusRequester = fr) {
@@ -220,7 +220,10 @@ private fun Welcome(
 /** The boards' setup panel: the rows in one glass card, without icons. */
 @Composable
 private fun StepPanel(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
-    Column(Modifier.fillMaxWidth().fireGlass(LocalFire.current, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
+    androidx.compose.runtime.CompositionLocalProvider(LocalDenseRows provides true) {
+        // the board's rows: three fit above the step's buttons
+        Column(Modifier.fillMaxWidth().fireGlass(LocalFire.current, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp), content = content)
+    }
 
 /** A row's value with an ember before it: lit for what is ready (Found, Set, Connected), a coal for what is not. */
 @Composable
@@ -315,7 +318,9 @@ private fun KeyRows(
     first: FocusRequester? = null,
 ) {
     val ctx = LocalContext.current
-    Scrapers.all.filter { it.needsKey() }.forEachIndexed { i, s ->
+    // the board's three; ScreenScraper's four-part login stays in Settings, Artwork
+    val order = listOf("SteamGridDB", "TheGamesDB", "IGDB")
+    Scrapers.all.filter { it.needsKey() && it.name in order }.sortedBy { order.indexOf(it.name) }.forEachIndexed { i, s ->
         val set = version >= 0 && FlintPrefs.key(ctx, s.name).isNotBlank()
         SettingRow(
             s.name + " key",
