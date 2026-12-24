@@ -201,9 +201,6 @@ fun StartingScreen(
             loopBubbles(h)
         }
     val ready = h >= 2.0f
-    // the core and game give no share of their loading, and the kit's FireStarting only draws a line that fills to a known
-    // share: so no line here rather than a made-up one (waiting for the kit to get a line with no fill level)
-    val progress: Float? = null
     // Cauldron answers Hearth's launch with its bubbles as its pot lands; started from Cauldron, the launch already sounded
     LaunchedEffect(Unit) { if (fromHearth) Sounds.answer() }
     val f = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current
@@ -213,8 +210,11 @@ fun StartingScreen(
             title,
             f,
             Modifier.fillMaxSize(),
-            progress = progress,
-        ) {
+            // the core and game give no share of their loading: the kit's line with a moving light and no fill level
+            // (kit 16), a plain line without animations; never a made-up fill
+            loading = showBar && ready,
+            animate = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current,
+            mark = {
             CauldronMark(
                 64.dp,
                 flame = lerp(1f / 0.6f, 1f, k),
@@ -225,7 +225,8 @@ fun StartingScreen(
                 potDy = lerp(-14f, 0f, pot),
                 bubbles = bubbles,
             )
-        }
+            },
+        )
         if (message != null && ready) {
             Label(message, Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp, start = 24.dp, end = 24.dp), size = 13, color = p.sub, maxLines = 2)
         }
