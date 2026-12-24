@@ -531,9 +531,10 @@ fun FocusBox(
                     // a finger does not move the focus: what it pressed is what a dialog gives the focus back to
                     LastFocus.focused = own
                     // one press, one sound: what the action says itself, else this item's own
-                    val before = com.swordfish.lemuroid.app.flint.Sounds.count
+                    // counted by the sounds really played: the silent focus a closing menu hands back is no sound of the action
+                    val before = com.swordfish.lemuroid.app.flint.Sounds.played
                     onClick()
-                    if (com.swordfish.lemuroid.app.flint.Sounds.count == before) sound?.let { com.swordfish.lemuroid.app.flint.Sounds.play(it) }
+                    if (com.swordfish.lemuroid.app.flint.Sounds.played == before) sound?.let { com.swordfish.lemuroid.app.flint.Sounds.play(it) }
                 },
                 onLongClick = onLongClick?.let { lc -> { LastFocus.focused = own; lc() } },
             ),
@@ -997,7 +998,11 @@ fun rememberAutoFocus(key: Any? = Unit): FocusRequester {
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun Modifier.holdFocus(key: Any?): Modifier {
+fun Modifier.holdFocus(
+    key: Any?,
+    /** The popup's first item: asked for itself, so the focus never stays on the popup as a whole without a row. */
+    first: FocusRequester? = null,
+): Modifier {
     val fr = remember { FocusRequester() }
     var has by remember { mutableStateOf(false) }
     val fm = androidx.compose.ui.platform.LocalFocusManager.current
@@ -1017,7 +1022,7 @@ fun Modifier.holdFocus(key: Any?): Modifier {
             if (!has) {
                 com.swordfish.lemuroid.app.flint.Sounds.quiet()
                 runCatching { fm.clearFocus(true) }
-                runCatching { fr.requestFocus() }
+                if (first == null || runCatching { first.requestFocus() }.isFailure) runCatching { fr.requestFocus() }
             }
             tries++
             delay(if (tries < 8) 80 else 200)

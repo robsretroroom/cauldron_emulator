@@ -22,6 +22,10 @@ object Sounds {
     @Volatile var count = 0
         private set
 
+    /** Sounds really played (not focus ticks): a press whose action played one makes no second sound. */
+    @Volatile var played = 0
+        private set
+
     /**
      * Hearth's "Sound volume" from its theme provider: 0 to 100, -1 when Hearth answers without the column (an older
      * Hearth), null when Hearth didn't answer. Set by HearthTheme.
@@ -49,6 +53,7 @@ object Sounds {
             return
         }
         count++
+        played++
         val now = System.currentTimeMillis()
         quietUntil = maxOf(quietUntil, now + quietMs)
         FireSounds.play(s)

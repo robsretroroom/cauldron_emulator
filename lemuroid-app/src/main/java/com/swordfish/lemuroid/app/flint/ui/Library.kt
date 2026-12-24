@@ -265,7 +265,11 @@ fun LibraryScreen(st: FlintState) {
             Pad.L2, Pad.R2 -> if (alphabetical) jump.letter(games, focused, if (pad == Pad.R2) 1 else -1)
             Pad.X -> focused?.let { st.dialog = Dlg.Options(it) }
             Pad.Y -> focused?.let { st.games.onFavoriteToggle(it, !it.isFavorite) }
-            Pad.START -> st.dialog = Dlg.StartMenu
+            // opening the menu sounds as A does on a row that opens one (Select); closing it plays Back
+            Pad.START -> {
+                com.swordfish.lemuroid.app.flint.Sounds.select()
+                st.dialog = Dlg.StartMenu
+            }
             else -> {}
         }
     }

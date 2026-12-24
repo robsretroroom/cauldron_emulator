@@ -382,14 +382,16 @@ private fun StartMenuHost(st: FlintState) {
             Modifier.fillMaxSize().padding(top = FireSpec.HEADER - FireSpec.EDGE, bottom = below, end = sidePad() - FireSpec.EDGE),
             contentAlignment = Alignment.BottomEnd,
         ) {
+            // its first entry (View) takes the focus when it opens, asked for until it has it
+            val first = remember { FocusRequester() }
             FireMenuPanel(
                 "Menu",
                 f,
                 Modifier
-                    .holdFocus(Dlg.StartMenu)
+                    .holdFocus(Dlg.StartMenu, first)
                     .focusGroup(),
             ) {
-                Column(Modifier.clipToBounds().verticalScroll(androidx.compose.foundation.rememberScrollState())) { StartMenuDialog(st) }
+                Column(Modifier.clipToBounds().verticalScroll(androidx.compose.foundation.rememberScrollState())) { StartMenuDialog(st, first) }
             }
         }
     }
@@ -397,9 +399,16 @@ private fun StartMenuHost(st: FlintState) {
 
 /** The Start menu's entries, Hearth's list rows with an icon: View and Sort show their value and open the pick list. */
 @Composable
-private fun StartMenuDialog(st: FlintState) {
+private fun StartMenuDialog(
+    st: FlintState,
+    first: FocusRequester,
+) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val first = rememberAutoFocus()
+    LaunchedEffect(Unit) {
+        delay(80)
+        com.swordfish.lemuroid.app.flint.Sounds.quiet()
+        runCatching { first.requestFocus() }
+    }
     SettingsVersion.value
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         val views = listOf("Grid", "List")
