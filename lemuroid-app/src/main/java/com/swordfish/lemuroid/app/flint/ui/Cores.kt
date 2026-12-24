@@ -40,7 +40,8 @@ private fun coreFile(
     st: FlintState,
     core: CoreID,
 ): File? =
-    sequenceOf(File(st.context.applicationInfo.nativeLibraryDir), st.directories.getCoresDirectory())
+    // the app's own folder of libraries can be missing (the picture tests have none): then only the downloaded cores
+    sequenceOf(st.context.applicationInfo.nativeLibraryDir?.let { File(it) }, st.directories.getCoresDirectory()).filterNotNull()
         .flatMap { it.walkBottomUp() }
         .firstOrNull { it.name == core.libretroFileName }
 
