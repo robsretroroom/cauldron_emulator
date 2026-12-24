@@ -147,6 +147,14 @@ fun Pal.good(): Color = if (dark) Color(0xFF6FD08C) else Color(0xFF1E7A3E)
 /** Amber for "needs something", with a deeper shade on Light for the same reason. */
 fun Pal.warn(): Color = if (dark) Color(0xFFFFB454) else Color(0xFF9A5A00)
 
+/** Green for an item's state, readable on the cream of focus too: the deep shade while the item it sits in has the focus. */
+@Composable
+fun goodInk(): Color = if (LocalItemFocused.current) Color(0xFF1E6B36) else LocalPal.current.good()
+
+/** Amber for an item's state, readable on the cream of focus too: the deep shade while the item it sits in has the focus. */
+@Composable
+fun warnInk(): Color = if (LocalItemFocused.current) Color(0xFF8A4600) else LocalPal.current.warn()
+
 fun Pal.veil(alpha: Float): Color = if (dark) Color(0xFF0A0B0E).copy(alpha = alpha) else bg.copy(alpha = (alpha + 0.08f).coerceAtMost(0.97f))
 
 fun palette(
@@ -495,15 +503,25 @@ fun FocusBox(
     var itemSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val airPx = with(androidx.compose.ui.platform.LocalDensity.current) { FireSpec.REACH.toPx() }
     val grows = kind == FireFocusKind.Grow
+    // every focused item is scrolled in with air around it, as Hearth's lists do (LocalBringIntoViewSpec, 26 above and below):
+    // a growing one with room for its glow (FireSpec.REACH) on every side, a row with room above and below, so the lowest
+    // row of a panel never ends at the panel's edge
+    val rowAirPx = with(androidx.compose.ui.platform.LocalDensity.current) { 26.dp.toPx() }
     LaunchedEffect(focused) {
-        if (focused && grows && itemSize.width > 0) {
+        if (focused && itemSize.width > 0) {
             delay(16)
-            runCatching { bring.bringIntoView(androidx.compose.ui.geometry.Rect(-airPx, -airPx, itemSize.width + airPx, itemSize.height + airPx)) }
+            val r =
+                if (grows) {
+                    androidx.compose.ui.geometry.Rect(-airPx, -airPx, itemSize.width + airPx, itemSize.height + airPx)
+                } else {
+                    androidx.compose.ui.geometry.Rect(0f, -rowAirPx, itemSize.width.toFloat(), itemSize.height + rowAirPx)
+                }
+            runCatching { bring.bringIntoView(r) }
         }
     }
     Box(
         modifier
-            .then(if (grows) Modifier.bringIntoViewRequester(bring).onSizeChanged { itemSize = it } else Modifier)
+            .bringIntoViewRequester(bring).onSizeChanged { itemSize = it }
             .then(if (plain) Modifier else Modifier.fireItem(focused, kind, corner, surface, rest = if (accentFill) p.accent else if (ownRest) background else null))
             .focusRequester(own)
             .onFocusChanged {
@@ -795,13 +813,15 @@ fun Pill(
     color: Color? = null,
 ) {
     val p = LocalPal.current
+    val on = LocalItemFocused.current
     val c =
         when (ok) {
-            true -> p.good()
-            false -> p.warn()
-            null -> color ?: p.sub
+            true -> goodInk()
+            false -> warnInk()
+            null -> color?.let { if (on) LocalFire.current.onFocusAccent else it } ?: p.sub
         }
-    Box(Modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 3.dp)) {
+    // on the cream of focus a stronger fill, so the pill still stands out
+    Box(Modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = if (on) 0.14f else 0.16f)).padding(horizontal = 10.dp, vertical = 3.dp)) {
         Label(text, size = 13, color = c)
     }
 }

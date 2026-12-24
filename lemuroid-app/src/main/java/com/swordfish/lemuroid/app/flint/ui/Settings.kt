@@ -258,7 +258,7 @@ private fun TabPage(
                 Box(Modifier.weight(1f).fillMaxHeight().fireGlass(f, shape).clip(shape)) {
                     CompositionLocalProvider(LocalAbout provides if (wide) sink else null) {
                         Column(
-                            Modifier.fillMaxSize().fireBarFade().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 10.dp),
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             content()
@@ -1105,7 +1105,7 @@ private val entries =
         Entry("Background blur", "Look and sound, Library", SettingsPage.LOOK),
         Entry("Pictures for Showcase", "Look and sound, Library", SettingsPage.LOOK),
         Entry("Favorites and Recent cover shape", "Look and sound, Library", SettingsPage.LOOK),
-        Entry("Cover shape", "A system's page: hold its tab; Favorites and Recent in Look and sound", SettingsPage.LOOK),
+        Entry("Cover shape", "Platform settings: hold a system's tab; Favorites and Recent in Look and sound", SettingsPage.LOOK),
         Entry("Titles on covers", "Look and sound, Library", SettingsPage.LOOK),
         Entry("Interface sounds", "Look and sound", SettingsPage.LOOK),
         Entry("Sound volume", "Look and sound", SettingsPage.LOOK),

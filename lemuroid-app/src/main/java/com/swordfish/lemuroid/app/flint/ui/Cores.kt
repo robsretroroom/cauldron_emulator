@@ -164,7 +164,7 @@ fun CoresList(
                 below = {
                     // the fastest core: green when it is the one in use, amber with the way to switch when not
                     val inUse = core == fastest
-                    val c = if (inUse) p.good() else p.warn()
+                    val c = if (inUse) goodInk() else warnInk()
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(KitIcons.bolt, null, tint = c, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(5.dp))

@@ -38,8 +38,8 @@ import com.swordfish.lemuroid.lib.library.MetaSystemID
 
 /**
  * One system's own page, as Hearth's Platform settings and the board "System page": the system's name in the serif with
- * "System settings" beside it, the rows in a glass panel in groups (Covers, Screen, then the Cores and BIOS list for this
- * system alone), "About this setting" at the right. Opened by holding its tab, or from the Start menu's System settings
+ * "Platform settings" beside it (Hearth's word), the rows in a glass panel in groups (Covers, Screen, then the Cores and BIOS list for this
+ * system alone), "About this setting" at the right. Opened by holding its tab, or from the Start menu's Platform settings
  * while its tab is open.
  */
 @Composable
@@ -60,13 +60,13 @@ fun SystemPageScreen(
     var aboutText by remember(metaName) { mutableStateOf(intro) }
     val sink = remember(metaName) { AboutSink({ null }) { t, d -> aboutTitle = t; aboutText = d.ifBlank { intro } } }
     val wide = LocalScreenSize.current.width >= 700.dp
-    Frame(title, listOf("A" to "Select", "X" to "Change core", "B" to "Back"), titleSub = "System settings") {
+    Frame(title, listOf("A" to "Select", "X" to "Change core", "B" to "Back"), titleSub = "Platform settings") {
         Row(Modifier.fillMaxSize().padding(start = sidePad(), end = sidePad(), top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)
             Box(Modifier.weight(1f).fillMaxHeight().fireGlass(f, shape).clip(shape)) {
                 CompositionLocalProvider(LocalAbout provides if (wide) sink else null) {
                     Column(
-                        Modifier.fillMaxSize().fireBarFade().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 10.dp),
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         if (meta == null) {

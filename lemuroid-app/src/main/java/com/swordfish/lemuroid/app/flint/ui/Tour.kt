@@ -239,7 +239,7 @@ private fun TourCard(
                 Triple(
                     "Your systems",
                     (if (pad) "[L1] [R1] move between Favorites, Recent and each system. " else "Tap a tab for Favorites, Recent or a system; swipe the row for more. ") +
-                        (if (demo) "Your own systems appear here once you add games." else if (pad) "A tap on a tab works too. Hold a system's tab for its own settings." else "Hold a system's tab for its own settings."),
+                        (if (demo) "Your own systems appear here once you add games." else if (pad) "A tap on a tab works too. Hold a system's tab for its platform settings." else "Hold a system's tab for its platform settings."),
                     if (demo) "Demo" else null,
                 )
             2 ->
