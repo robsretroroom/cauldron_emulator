@@ -374,6 +374,11 @@ private fun ArtworkPage(st: FlintState) {
             "TheGamesDB, then IGDB, then ScreenScraper. Later ones fill in what the first left empty",
             if (detailSrc.isEmpty()) "No key yet" else detailSrc.joinToString(", "),
         ) {}
+        // as Hearth's Fetch game details: only the details, no pictures
+        SettingRow("Get missing details", "Release date, genre, developer, publisher and description for every game that has none, without pictures", "Start") { st.scrapeDetails() }
+        SettingRow("Get all details again", "Replaces the details of every game, the pictures stay") {
+            st.dialog = Dlg.Confirm("Get all details again?", "The details of every game are fetched again and replace the ones there. Pictures are not touched.", "Get again") { st.scrapeDetails(replace = true) }
+        }
         Group("Keys")
         Scrapers.all.filter { it.needsKey() }.forEach { s ->
             val set = FlintPrefs.key(ctx, s.name).isNotBlank()
@@ -1098,6 +1103,8 @@ private val entries =
         Entry("Preferred source", "Artwork", SettingsPage.ARTWORK),
         Entry("Try the other sources", "Artwork", SettingsPage.ARTWORK),
         Entry("Where details come from", "Artwork, Details", SettingsPage.ARTWORK),
+        Entry("Get missing details", "Artwork, Details", SettingsPage.ARTWORK),
+        Entry("Get all details again", "Artwork, Details", SettingsPage.ARTWORK),
         Entry("Scraper keys", "Artwork, Keys", SettingsPage.ARTWORK),
         Entry("Copy the pictures log", "Artwork, Help", SettingsPage.ARTWORK),
         Entry("Notifications", "Playing", SettingsPage.PLAYING),

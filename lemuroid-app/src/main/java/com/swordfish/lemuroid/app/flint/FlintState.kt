@@ -338,6 +338,29 @@ class FlintState(
             }
     }
 
+    /** Only the details (release date, genre, developer, publisher, description), no pictures, as Hearth's Fetch game details. */
+    fun scrapeDetails(
+        list: List<Game>? = null,
+        replace: Boolean = false,
+    ) {
+        if (scraping()) return
+        if (Meta.detailSources(context).isEmpty()) {
+            say("Details come from TheGamesDB, IGDB or ScreenScraper: add a key under Settings, Artwork")
+            return
+        }
+        scrapeJob =
+            scope.launch {
+                val games = list ?: db.gameDao().flintAll()
+                val n =
+                    Meta.scrapeAll(context, db, games, replace, art = false, covers = false, details = true) { i, total ->
+                        activity = "Details $i of $total"
+                    }
+                activity = null
+                detailsVersion++
+                say(if (n == 0) "No new details found" else "Details for $n game" + if (n == 1) "" else "s")
+            }
+    }
+
     /** Saves a source's key. A new SteamGridDB key gets the missing covers and Showcase pictures of every system right away. */
     fun saveKey(
         source: String,

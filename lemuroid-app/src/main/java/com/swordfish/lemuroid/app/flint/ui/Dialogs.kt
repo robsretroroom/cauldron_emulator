@@ -288,6 +288,10 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
             st.dialog = null
             st.scrape(listOf(game), replace = true)
         }
+        SettingRow("Get details again", "Only release date, genre, developer, publisher and description; the pictures stay") {
+            st.dialog = null
+            st.scrapeDetails(listOf(game), replace = true)
+        }
         SettingRow(if (fav) "Remove from favorites" else "Add to favorites") {
             fav = !fav
             st.games.onFavoriteToggle(game, fav)
