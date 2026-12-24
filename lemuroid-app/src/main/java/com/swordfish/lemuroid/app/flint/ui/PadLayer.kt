@@ -459,7 +459,7 @@ fun PadEditor(
             HearthScale { Box(Modifier.fillMaxSize()) {
             // top strip: what is being edited, and the switches
             Row(
-                Modifier.align(Alignment.TopCenter).padding(top = 12.dp).clip(RoundedCornerShape(26.dp)).fireSolid(f, RoundedCornerShape(26.dp))
+                Modifier.align(Alignment.TopCenter).padding(top = 12.dp, start = 16.dp, end = 16.dp).clip(RoundedCornerShape(26.dp)).fireSolid(f, RoundedCornerShape(26.dp))
                     .padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -471,8 +471,11 @@ fun PadEditor(
                         PadLayouts.Scope.SHAPE -> "this pad shape"
                         null -> "default layout"
                     },
+                    // one line, as the board; a long name is cut with "…" and the switches keep their room
+                    Modifier.weight(1f, fill = false),
                     size = 15,
                     weight = FontWeight.SemiBold,
+                    maxLines = 1,
                 )
                 Chip("Link", null, linkMode) {
                     linkMode = !linkMode

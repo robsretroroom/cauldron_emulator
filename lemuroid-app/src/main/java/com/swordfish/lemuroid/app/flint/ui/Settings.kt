@@ -6,6 +6,7 @@ import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -288,6 +289,72 @@ private fun TabKey(
             .pointerInput(key) { detectTapGestures { onTap() } },
         contentAlignment = Alignment.Center,
     ) { com.swordfish.lemuroid.app.flint.ui.firelight.FireHintKey(key, LocalFire.current, dim = true, size = FireSpec.HINT_KEY_COMPACT) }
+}
+
+/** The three styles of the on-screen controls as tiles (the guide; one setting for all games). */
+@Composable
+private fun ButtonStyleTiles(changed: () -> Unit) {
+    val ctx = LocalContext.current
+    val f = LocalFire.current
+    val anim = LocalFireAnimate.current
+    val about = LocalAbout.current
+    val chosen = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.of(FlintPrefs.padStyle(ctx))
+    val subs = listOf("The default", "Light keys, dark letters", "Lines only")
+    val abouts =
+        listOf(
+            "Glass: dark glass with cream letters. Hides the least of the game and stays readable on bright and dark games. The default. Your layouts stay as they are",
+            "Hint keys: the light keys with dark letters of the hint bar. The easiest to see; covers a little more of the game. Your layouts stay as they are",
+            "Outlined: lines only, see-through. Covers the least, but is harder to see on bright games. Your layouts stay as they are",
+        )
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+        com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.values().forEachIndexed { i, st ->
+            FocusBox(
+                {
+                    FlintPrefs.setPadStyle(ctx, st.key)
+                    PadStyleVersion.value.intValue++
+                    changed()
+                },
+                Modifier.weight(1f).height(132.dp),
+                RoundedCornerShape(18.dp),
+                kind = com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind.Grow,
+                plain = true,
+                onFocus = { about?.onAbout("Button style", abouts[i]) },
+            ) {
+                com.swordfish.lemuroid.app.flint.ui.firelight.FireIconTile(
+                    st.title,
+                    f,
+                    LocalItemFocused.current,
+                    Modifier.fillMaxSize(),
+                    sub = subs[i],
+                    animate = anim,
+                    picked = st == chosen,
+                ) { ButtonStylePreview(st) }
+            }
+        }
+    }
+}
+
+/** A strip of game (the picture keeps its own colours) with the D-pad, B and a pressed A in [style]. */
+@Composable
+private fun ButtonStylePreview(style: com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle) {
+    val f = LocalFire.current
+    val look = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.cauldronPadLook(style, f)
+    Box(Modifier.fillMaxSize()) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF2B4F8A), Color(0xFF6AA7D6))), size = size.copy(height = size.height * 0.72f))
+            drawRect(Color(0xFF4FAE3C), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height * 0.72f), size = size.copy(height = size.height * 0.05f))
+            drawRect(Color(0xFF7A4A22), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height * 0.77f), size = size.copy(height = size.height * 0.23f))
+        }
+        Box(Modifier.align(Alignment.CenterStart).padding(start = 10.dp)) {
+            com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadCross(look, androidx.compose.ui.geometry.Offset.Zero, 52.dp)
+        }
+        Box(Modifier.align(Alignment.CenterEnd).padding(end = 34.dp, top = 22.dp)) {
+            com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadKey(look, round = true, pressed = false, width = 22.dp, height = 22.dp, label = "B")
+        }
+        Box(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp, bottom = 14.dp)) {
+            com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadKey(look, round = true, pressed = true, width = 22.dp, height = 22.dp, label = "A")
+        }
+    }
 }
 
 /** A group's name above its rows, in small capitals (the kit's). */
@@ -856,6 +923,10 @@ private fun ControlsPage(st: FlintState) {
             FlintPrefs.setTouchMode(ctx, modes[it])
             changed()
         }
+        // the board "Settings, Controls: Button style" with the kit's tiles (FireIconTile, picked): three tiles, each a strip
+        // of game with the D-pad, B and a pressed A in its style, the lit ember on the one in use
+        Group("Button style")
+        ButtonStyleTiles { changed() }
         // only offered when a layout was changed: with none, there is nothing to put back (where they are edited is in the
         // row above)
         val n = com.swordfish.lemuroid.app.flint.PadLayouts.savedCount(ctx)
@@ -1179,6 +1250,7 @@ private val entries =
         Entry("Test buttons", "Controls, Controllers", SettingsPage.CONTROLLERS),
         Entry("Rumble", "Controls, Controllers", SettingsPage.CONTROLS),
         Entry("On-screen controls", "Controls, On-screen", SettingsPage.CONTROLS),
+        Entry("Button style", "Controls, On-screen", SettingsPage.CONTROLS),
         Entry("Reset on-screen layouts", "Controls, On-screen", SettingsPage.CONTROLS),
         Entry("On-screen vibration", "Controls, On-screen", SettingsPage.CONTROLS),
         Entry("Check for updates", "System, Updates", SettingsPage.SYSTEM),
