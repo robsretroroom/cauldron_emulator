@@ -1031,17 +1031,13 @@ fun Modifier.holdFocus(key: Any?): Modifier {
 /**
  * Clear of the camera, as Hearth's. Held sideways the kit's fireCameraSides: the cutout and FIRE_CAMERA_GAP beside it.
  * Held upright nothing moves: the kit's strip beside the camera (StatusStrip) takes the status bar's place at the top of
- * each screen. [belowCutout] keeps the pause menu, which has no strip, below the cutout held upright.
+ * every full screen.
  */
 @Composable
-fun Modifier.clearOfCamera(belowCutout: Boolean = false): Modifier {
+fun Modifier.clearOfCamera(): Modifier {
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
     val uprightNow = conf.screenHeightDp > conf.screenWidthDp * ScaleSpec.UPRIGHT_RATIO
-    return when {
-        !uprightNow -> this.padding(com.swordfish.lemuroid.app.flint.ui.firelight.fireCameraSides())
-        belowCutout -> this.displayCutoutPadding()
-        else -> this
-    }
+    return if (uprightNow) this else this.padding(com.swordfish.lemuroid.app.flint.ui.firelight.fireCameraSides())
 }
 
 /** The popups that hold the focus, the newest last (see [holdFocus]). */

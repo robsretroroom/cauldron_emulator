@@ -136,14 +136,20 @@ fun FlintGameMenu(
         val stillPictures = rememberPauseStill()
         CompositionLocalProvider(LocalPauseStill provides stillPictures) {
         PauseStill()
-        Box(Modifier.fillMaxSize().clearOfCamera(belowCutout = true)) {
+        Box(Modifier.fillMaxSize().clearOfCamera()) {
           HearthScale {
             val compact = LocalCompact.current
             CompositionLocalProvider(LocalBack provides { if (!nav.back()) onClose() }, LocalPicker provides { nav.pick = it }) {
-                when (nav.page) {
-                    "settings" -> SettingsPanel(req, nav, onResult)
-                    "disk" -> SidePanel(compact) { DiskPanel(req, onResult) }
-                    else -> HomePage(req, nav, loadStates, onResult, onClose, onDeleteSlot)
+                // held upright the kit's strip beside the camera comes first, as on every full screen; nothing moves below the cutout
+                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                    if (upright()) StatusStrip()
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        when (nav.page) {
+                            "settings" -> SettingsPanel(req, nav, onResult)
+                            "disk" -> SidePanel(compact) { DiskPanel(req, onResult) }
+                            else -> HomePage(req, nav, loadStates, onResult, onClose, onDeleteSlot)
+                        }
+                    }
                 }
                 // Hearth's pick list over the menu; closing it gives the focus back to the row that opened it
                 nav.pick?.let { d ->
