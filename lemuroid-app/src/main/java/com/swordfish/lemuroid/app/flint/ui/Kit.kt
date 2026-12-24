@@ -664,7 +664,15 @@ fun SetInHearthRow(
     title: String,
     value: String?,
     onClick: () -> Unit = {},
-) = SettingRow(title, "Set in Hearth", value, Modifier.alpha(0.45f).focusProperties { canFocus = false }, null, onClick = onClick)
+) = SettingRow(
+    title,
+    "Set in Hearth",
+    // beside an About panel the line under the name is hidden and this row can't take focus, so the value says it
+    if (LocalAbout.current != null) listOfNotNull(value, "Set in Hearth").joinToString(" · ") else value,
+    Modifier.alpha(0.45f).focusProperties { canFocus = false },
+    null,
+    onClick = onClick,
+)
 
 /** A setting that Hearth decides right now: greyed out and skipped by the controller. A finger on it says why. */
 @Composable
