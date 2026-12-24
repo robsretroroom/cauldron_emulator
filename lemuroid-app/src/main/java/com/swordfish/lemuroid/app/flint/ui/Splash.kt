@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -84,11 +85,18 @@ fun LaunchSplash(onDone: () -> Unit) {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Sounds.stopSplash() } }
     val flame = lerp(0.32f, 1f, ease(seg(t, 0f, 0.35f)))
     val fade = 1f - seg(t, 0.9f, 1.15f)
-    Box(Modifier.fillMaxSize().background(p.bg).alpha(fade).pointerInput(Unit) { detectTapGestures { onDone() } }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(420.dp).background(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.12f + 0.18f * flame), Color.Transparent))))
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            CauldronMark(170.dp, flame = flame, bubbles = listOf(Bubble(22f, 2f, (t - 0.3f) / 0.5f), Bubble(27f, 1.5f, (t - 0.45f) / 0.5f)))
-            Box(Modifier.alpha(seg(t, 0f, 0.2f))) { Label("Cauldron", size = 32, weight = FontWeight.SemiBold) }
+    // the board "Splash": the warm room, the pot 150 high and "Cauldron" in the serif (44) under it, 18 apart
+    val f = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current
+    Box(Modifier.fillMaxSize().alpha(fade).pointerInput(Unit) { detectTapGestures { onDone() } }, contentAlignment = Alignment.Center) {
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireBackdrop(f)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            CauldronMark(150.dp, flame = flame, bubbles = listOf(Bubble(22f, 2f, (t - 0.3f) / 0.5f), Bubble(27f, 1.5f, (t - 0.45f) / 0.5f)))
+            androidx.compose.foundation.text.BasicText(
+                "Cauldron",
+                Modifier.alpha(seg(t, 0f, 0.2f)),
+                style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(44.sp, p.text),
+                maxLines = 1,
+            )
         }
     }
 }
