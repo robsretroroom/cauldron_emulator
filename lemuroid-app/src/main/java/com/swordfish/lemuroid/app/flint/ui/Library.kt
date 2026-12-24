@@ -163,7 +163,6 @@ fun LibraryScreen(st: FlintState) {
     val tabs =
         remember(presentMetas, favorites.isNotEmpty(), recents.isNotEmpty(), systemLabels, counts) {
             buildList {
-                if (presentMetas.isNotEmpty()) add(LibTab("all", "All", null))
                 if (favorites.isNotEmpty()) add(LibTab("fav", "Favorites", null))
                 if (recents.isNotEmpty()) add(LibTab("recent", "Recent", null))
                 presentMetas.forEachIndexed { i, m ->
@@ -202,7 +201,6 @@ fun LibraryScreen(st: FlintState) {
         remember(tab?.key) {
             when {
                 tab == null -> flowOf(emptyList())
-                tab.key == "all" -> st.db.gameDao().flintAllFlow()
                 tab.key == "fav" -> st.db.gameDao().flintFavorites()
                 tab.key == "recent" -> st.db.gameDao().flintRecents()
                 else -> st.db.gameDao().flintBySystems(tab.meta!!.systemIDs.map { it.dbname })
@@ -586,7 +584,7 @@ private fun Tabs(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEachIndexed { i, t ->
-                // a thin line between the collections (All, Favorites, Recent) and the systems
+                // a thin line between the collections (Favorites, Recent) and the systems; no "All" tab, as Hearth
                 if (t.meta != null && i > 0 && tabs[i - 1].meta == null) {
                     Box(Modifier.padding(horizontal = 6.dp).size(width = 1.dp, height = 20.dp).background(f.line.copy(alpha = 0.9f)))
                 }

@@ -334,7 +334,7 @@ fun DemoLibrary() {
                 Spacer(Modifier.width(6.dp))
                 Row(Modifier.tourTarget("tabs"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (showHints()) HintKey("L1")
-                    listOf("All" to null, "SNES" to "4", "GBA" to "2", "PSX" to "1").forEach { (t, n) ->
+                    listOf("SNES" to "4", "GBA" to "2", "PSX" to "1").forEach { (t, n) ->
                         val on = t == "SNES"
                         Row(
                             Modifier.height(40.dp).clip(RoundedCornerShape(50)).background(if (on) p.accent else Color.Transparent).padding(horizontal = 12.dp),
