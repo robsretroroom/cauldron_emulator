@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -179,6 +180,8 @@ fun LibraryScreen(st: FlintState) {
     }
     var tabKey by remember { mutableStateOf(FlintPrefs.lastTab(ctx)) }
     val tab = tabs.firstOrNull { it.key == tabKey } ?: tabs.firstOrNull { it.meta != null } ?: tabs.firstOrNull()
+    // the Start menu offers this system's page while its tab is open
+    androidx.compose.runtime.SideEffect { st.systemTab = tab?.meta?.name }
     var grid by remember { mutableStateOf(FlintPrefs.gridView(ctx)) }
     var sort by remember { mutableIntStateOf(FlintPrefs.sort(ctx)) }
     var showcase by remember { mutableStateOf(FlintPrefs.libraryStyle(ctx) == 1) }
@@ -187,6 +190,10 @@ fun LibraryScreen(st: FlintState) {
         grid = FlintPrefs.gridView(ctx)
         sort = FlintPrefs.sort(ctx)
         showcase = FlintPrefs.libraryStyle(ctx) == 1
+    }
+
+    fun openSystem(t: LibTab) {
+        t.meta?.let { st.open(Screen.SystemPage(it.name)) }
     }
 
     fun moveTab(d: Int) {
@@ -250,6 +257,12 @@ fun LibraryScreen(st: FlintState) {
     if (showcase && showGames.isNotEmpty()) ShowcaseBackground(focused)
     // what Cauldron is busy with: the loading line under the header and a solid pill with Stop (B), on every screen size
     val busy = st.activity ?: if (scanning && tabs.isNotEmpty()) "Scanning your games" else null
+    // as Hearth: a system's tab shows its own cover shape; Favorites and Recent, which mix systems, one shape of their own
+    val tabRatio =
+        remember(tab?.key, SettingsVersion.value) {
+            ratioValue(if (tab?.meta == null) FlintPrefs.favCoverRatio(ctx) else FlintPrefs.systemCoverRatio(ctx, tab.meta.name))
+        }
+    androidx.compose.runtime.CompositionLocalProvider(LocalCoverRatio provides tabRatio) {
     Box(Modifier.fillMaxSize()) {
     Frame(
         title = "Cauldron",
@@ -264,7 +277,7 @@ fun LibraryScreen(st: FlintState) {
                         Tabs(tabs, tab, onPick = {
                             tabKey = it.key
                             FlintPrefs.setLastTab(ctx, it.key)
-                        }, onMove = ::moveTab, keys = LocalController.current)
+                        }, onMove = ::moveTab, keys = LocalController.current, onHold = ::openSystem)
                     }
                 } else if (compact || tabs.isEmpty()) {
                     // the board "Empty library": with no tabs the header shows the name in the serif
@@ -274,7 +287,7 @@ fun LibraryScreen(st: FlintState) {
                         Tabs(tabs, tab, onPick = {
                             tabKey = it.key
                             FlintPrefs.setLastTab(ctx, it.key)
-                        }, onMove = ::moveTab)
+                        }, onMove = ::moveTab, onHold = ::openSystem)
                     }
                 }
                 // the board "Library, busy": what Cauldron is busy with sits in the header right after the tabs
@@ -331,7 +344,7 @@ fun LibraryScreen(st: FlintState) {
                     Tabs(tabs, tab, onPick = {
                         tabKey = it.key
                         FlintPrefs.setLastTab(ctx, it.key)
-                    }, onMove = ::moveTab, keys = LocalController.current)
+                    }, onMove = ::moveTab, keys = LocalController.current, onHold = ::openSystem)
                 }
             }
             when {
@@ -340,9 +353,9 @@ fun LibraryScreen(st: FlintState) {
                 tabs.isEmpty() -> EmptyLibrary(st, scanning)
                 showcase && showGames.isNotEmpty() ->
                     if (upright()) {
-                        ShowcasePortrait(st, showGames, at, { showAt = it }, lastGame?.id, showFr)
+                        ShowcasePortrait(st, showGames, at, { showAt = it }, lastGame?.id, showFr, uniform = tab?.meta == null)
                     } else {
-                        ShowcaseRow(st, showGames, at, { showAt = it }, lastGame?.id, showFr)
+                        ShowcaseRow(st, showGames, at, { showAt = it }, lastGame?.id, showFr, uniform = tab?.meta == null)
                     }
                 grid ->
                     Row(Modifier.fillMaxSize()) {
@@ -360,6 +373,7 @@ fun LibraryScreen(st: FlintState) {
         if (st.tour == null && games.isNotEmpty()) Tips(st, counts.orEmpty().filter { it.count > 0 }.map { it.systemId })
     }
     if (busy != null) BusyLine(busy, stoppable = st.activity != null, pill = compact) { st.stopScrape() }
+    }
     }
 }
 
@@ -547,6 +561,8 @@ private fun Tabs(
     onPick: (LibTab) -> Unit,
     onMove: (Int) -> Unit,
     keys: Boolean = true,
+    /** Held on a system's tab: its own page, as Hearth's Platform settings. */
+    onHold: ((LibTab) -> Unit)? = null,
 ) {
     val f = LocalFire.current
     val anim = LocalFireAnimate.current
@@ -597,6 +613,7 @@ private fun Tabs(
                     background = if (on) f.text.copy(alpha = 0.14f) else Color.Transparent,
                     elevate = false,
                     onFocus = { keepClear(t.key) },
+                    onLongClick = if (t.meta != null && onHold != null) ({ onHold(t) }) else null,
                 ) {
                     val p = LocalPal.current
                     Row(Modifier.align(Alignment.Center).padding(horizontal = if (on) 14.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -625,10 +642,12 @@ fun Cover(
     letterSize: Int = 34,
     /** Hearth's corners for each place a cover is shown: 14 in grids and rows, 18 beside the list, 8 in search, 6 in a small list. */
     radius: Dp = 14.dp,
+    /** The game's own system shape: a cover that stands alone (list, search, sheets) keeps it, also in Favorites and Recent. */
+    ratio: Float = coverRatioOf(game),
 ) {
     val f = LocalFire.current
     val shape = RoundedCornerShape(radius)
-    Box(modifier.aspectRatio(LocalCoverRatio.current).clip(shape), contentAlignment = Alignment.Center) {
+    Box(modifier.aspectRatio(ratio).clip(shape), contentAlignment = Alignment.Center) {
         CoverArt(game, letterSize)
         if (showTitle) {
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(f.tint(Color(0xC7160A06))).padding(10.dp)) {
@@ -638,28 +657,74 @@ fun Cover(
     }
 }
 
-/** A game's cover filling its box, or Firelight's warm tile with the name in the serif when there is none. */
+/**
+ * The least width of a grid column. The tall and square shapes grow with their shape, as before; the wide ones as Hearth's:
+ * at least 160 for 4:3 (four covers in a row on a 16:9 handheld) and 200 for 16:9.
+ */
+private fun gridColumn(
+    ratio: Float,
+    compact: Boolean,
+): Dp =
+    when {
+        ratio > 1.6f -> 200.dp
+        ratio > 1.2f -> 160.dp
+        else -> ((if (compact) 104 else 112) * (ratio / (2f / 3f)).coerceIn(1f, 2.4f)).dp
+    }
+
+/**
+ * A game's cover filling its box, or Firelight's warm tile with the name in the serif when there is none.
+ *
+ * [uniform] is for Favorites and Recent, which mix systems in one shape (the box's, [LocalCoverRatio]). As Hearth there: a tall
+ * picture is cropped to fill; a square or wide one is shown whole on bars in the tile's colour, unless it is close to the shape
+ * (see [coverFills]). On a system's own tab every cover fills its shape.
+ */
 @Composable
 fun androidx.compose.foundation.layout.BoxScope.CoverArt(
     game: Game,
     letterSize: Int = 34,
+    uniform: Boolean = false,
 ) {
     val f = LocalFire.current
     val url = game.displayCoverUrl()
     // the warm tile with the name stays until the picture is really there, so a cover (and the Continue card) never looks empty
     var shown by remember(url) { mutableStateOf(false) }
+    // the picture's own width / height, once it has loaded
+    var own by remember(url) { mutableStateOf(0f) }
+    val fill = !uniform || own <= 0f || coverFills(own, LocalCoverRatio.current)
     if (!shown) FireMissingCover(game.displayName(), f, Modifier.fillMaxSize(), showTitle = letterSize > 20)
+    if (shown && !fill) Box(Modifier.fillMaxSize().background(f.solid))
     if (url != null) {
         AsyncImage(
             model = url,
             contentDescription = game.displayName(),
-            contentScale = ContentScale.Crop,
+            contentScale = if (fill) ContentScale.Crop else ContentScale.Fit,
             onError = { shown = false },
-            onSuccess = { shown = true },
+            onSuccess = { s ->
+                val size = s.painter.intrinsicSize
+                if (size.isSpecified && size.height > 0f) own = size.width / size.height
+                shown = true
+            },
             modifier = Modifier.fillMaxSize(),
         )
     }
 }
+
+/**
+ * Hearth's rule for covers in Favorites and Recent: does a picture of width / height [pic] fill a tile of shape [tile]?
+ * Tall pictures (up to 0.95) are cropped to fill. Square and wide ones fill only within 0.12 of the shape; in 4:3 a picture
+ * wider than 1.2 fills too, in 16:9 one wider than 1.6 (so SteamGridDB's wide pictures have no bars). The rest show whole.
+ */
+internal fun coverFills(
+    pic: Float,
+    tile: Float,
+): Boolean =
+    when {
+        pic <= 0.95f -> true
+        kotlin.math.abs(pic - tile) <= 0.12f -> true
+        kotlin.math.abs(tile - 4f / 3f) < 0.01f && pic > 1.2f -> true
+        kotlin.math.abs(tile - 16f / 9f) < 0.01f && pic > 1.6f -> true
+        else -> false
+    }
 
 /** The one colour of a favourite's star everywhere, as Hearth's: warm yellow on dark themes, a deeper amber on the light one. */
 @Composable
@@ -735,7 +800,7 @@ private fun ContinueCard(
                 } else if (cover != null) {
                     Box(Modifier.fillMaxWidth().height(pictureH).clipToBounds()) {
                         AsyncImage(cover, null, Modifier.matchParentSize().blur(20.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                        Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current).align(Alignment.Center)) { CoverArt(g, 15) }
+                        Box(Modifier.fillMaxHeight().aspectRatio(coverRatioOf(g)).align(Alignment.Center)) { CoverArt(g, 15) }
                     }
                 }
                 Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.Center) {
@@ -784,7 +849,7 @@ private fun GameGrid(
     // three covers in a row below 700 units, so names don't break in the middle of a word
     val narrow = LocalScreenSize.current.width < 700.dp
     LazyVerticalGrid(
-        columns = if (narrow) GridCells.Fixed(3) else GridCells.Adaptive(((if (compact) 104 else 112) * (LocalCoverRatio.current / (2f / 3f)).coerceIn(1f, 2.4f)).dp),
+        columns = if (narrow) GridCells.Fixed(3) else GridCells.Adaptive(gridColumn(LocalCoverRatio.current, compact)),
         state = state,
         modifier = Modifier.fillMaxSize().fireBarFade(),
         contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
@@ -821,7 +886,7 @@ private fun GameGrid(
                     g.displayName(), f, on, Modifier.fillMaxWidth().aspectRatio(LocalCoverRatio.current),
                     showTitle = titles == 1 || (titles == 0 && focusedId == g.id), animate = anim,
                     art = {
-                        CoverArt(g, 34)
+                        CoverArt(g, 34, uniform = tabKey == "fav" || tabKey == "recent")
                         if (g.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
                     },
                 )
@@ -932,7 +997,8 @@ private fun GameList(
                 // air below that, so the line always stays fully visible (measured, not worked out from the screen's height)
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxHeight()) {
                 val room = (maxHeight - 14.dp - 20.dp - 32.dp).coerceAtLeast(0.dp)
-                val r = LocalCoverRatio.current
+                // as Hearth's list: each cover keeps its own system's shape, also in Favorites and Recent
+                val r = coverRatioOf(g)
                 val coverW = minOf(room * r, 240.dp)
                 Column(Modifier.width(coverW), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Cover(g, Modifier.width(coverW), letterSize = 30, radius = 18.dp)
