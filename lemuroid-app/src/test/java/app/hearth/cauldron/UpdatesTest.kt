@@ -27,7 +27,8 @@ class UpdatesTest {
     private val good = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     private val release = Updates.Release("0.3.0-rc3", "https://example.invalid/Cauldron.apk", "https://example.invalid/Cauldron.apk.sha256", "https://example.invalid/page", true)
 
-    private fun apk() = File(tmp.newFolder("update"), Updates.APK_NAME)
+    /** update.apk in a folder of its own, made once per test, as Cauldron's cache folder for it. */
+    private fun apk() = File(File(tmp.root, "update").apply { mkdirs() }, Updates.APK_NAME)
 
     /** Writes the APK as the network would and returns the checksum of what it wrote. */
     private fun writes(content: ByteArray = bytes): (String, File, ((Long, Long) -> Unit)?) -> String =
