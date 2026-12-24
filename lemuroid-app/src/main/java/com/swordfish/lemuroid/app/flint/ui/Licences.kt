@@ -240,7 +240,7 @@ fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
             else -> {}
         }
     }
-    val back = LocalBack.current ?: { st.back() }
+    val back: () -> Unit = LocalBack.current ?: { st.back() }
     Box(Modifier.fillMaxSize()) {
         com.swordfish.lemuroid.app.flint.ui.firelight.FireLicences(
             com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron,
