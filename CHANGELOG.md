@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0-rc3
+**Firelight**, the third test version, from testing rc2. It installs over rc2, rc1 and 0.2.1 and keeps your games, saves and settings.
+
+- **B always goes back:** on the first screen B no longer asks "Close Cauldron?". It shows "Press B again to close Cauldron" for a moment, and a second B closes Cauldron. With touch it says "Swipe back again to close Cauldron". Switching settings pages with L1 and R1 no longer makes B close Cauldron.
+- **On-screen controls have three styles:** Glass (the default), Hint keys (light keys with dark letters) and Outlined (lines only). Choose one in Settings or in the pause menu's Controls page. Every button, stick and the menu key follow the style, and a pressed key lights up.
+- **The Start menu** plays its sound when it opens and puts the focus on its first row; opening Settings from it plays the select sound.
+- **The setup with Hearth installed:** the first step can use Hearth's button layout; the Games step finds Hearth's folders, says what was chosen and goes on to Next; the Artwork step takes Hearth's scraper keys by itself.
+- **The layout editor** can be moved with the D-pad of every controller, its Save window gets the focus, and the name in its bar stays on one line ("Editing: Super Nintendo").
+- Reset on-screen layouts only shows when there is a layout to reset; long panels scroll back to the top when everything above a row fits; the tabs are easier to tap.
+
 ## 0.3.0-rc2
 **Firelight**, the second test version, from testing rc1 on a handheld. It installs over rc1 and 0.2.1 and keeps your games, saves and settings.
 
