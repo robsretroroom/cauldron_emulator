@@ -670,7 +670,7 @@ private fun SavePanel(
     val anim = LocalFireAnimate.current
     Box(Modifier.fillMaxSize().background(f.scrim), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.padding(horizontal = FireSpec.EDGE).widthIn(max = 500.dp).fillMaxWidth().clip(RoundedCornerShape(FireSpec.TILE_RADIUS)).fireSolid(f, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(20.dp),
+            Modifier.padding(horizontal = FireSpec.EDGE).widthIn(max = com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.MAX_WIDTH).fillMaxWidth().clip(RoundedCornerShape(FireSpec.CARD_RADIUS)).fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.PADDING),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             androidx.compose.foundation.text.BasicText("Save layout for", Modifier.padding(bottom = 6.dp), style = fireTitle(FireType.DIALOG_TITLE, f.text))

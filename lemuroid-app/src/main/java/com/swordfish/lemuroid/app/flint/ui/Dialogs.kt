@@ -132,8 +132,8 @@ fun DialogHost(st: FlintState) {
         Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
         Column(
             Modifier
-                .padding(if (LocalCompact.current) 12.dp else 24.dp)
-                // the boards, as Hearth: a pick list 420 wide, a question 500, a slider 460, a text field 390, a message 300 to 420
+                .padding(FireSpec.EDGE)
+                // as Hearth's (kit 15): 520, a choice with long rows 640, the cover picker 720
                 .widthIn(max = dialogWidth(d))
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(FireSpec.CARD_RADIUS))
@@ -142,7 +142,7 @@ fun DialogHost(st: FlintState) {
                 .holdFocus(d)
                 .focusGroup()
                 .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                .padding(horizontal = if (LocalCompact.current) 18.dp else 22.dp, vertical = if (LocalCompact.current) 18.dp else 20.dp),
+                .padding(com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.PADDING),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (d) {
@@ -162,17 +162,20 @@ fun DialogHost(st: FlintState) {
     }
 }
 
-/** How wide a dialog gets, as on the boards. */
+/** How wide a dialog gets, as Hearth's (kit 15, FireDialogSpec): 520; a choice with long rows 640; the cover picker 720. */
 private fun dialogWidth(d: Dlg): Dp =
     when (d) {
-        is Dlg.Covers -> 720.dp
-        is Dlg.Pick -> 420.dp
-        is Dlg.Confirm, is Dlg.Resume -> 500.dp
-        is Dlg.Notifications -> 480.dp
-        is Dlg.Slider -> 460.dp
-        is Dlg.Text -> 390.dp
-        is Dlg.Info -> if (d.body.length > 90) 420.dp else 300.dp
-        else -> 500.dp
+        is Dlg.Covers -> com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.COVER
+        is Dlg.Pick -> pickWidth(d)
+        else -> com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.MAX_WIDTH
+    }
+
+/** A choice whose rows carry a second line or tags (cores) has long rows: WIDE, as Hearth's two-folder choice. */
+private fun pickWidth(d: Dlg.Pick): Dp =
+    if (d.subs.orEmpty().any { !it.isNullOrBlank() } || d.tags.orEmpty().any { it.isNotEmpty() }) {
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.WIDE
+    } else {
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.MAX_WIDTH
     }
 
 /**
@@ -190,15 +193,15 @@ fun PickOverlay(
         Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
             Column(
                 Modifier
-                    .padding(24.dp)
-                    .widthIn(max = 560.dp)
+                    .padding(FireSpec.EDGE)
+                    .widthIn(max = pickWidth(d))
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(FireSpec.CARD_RADIUS))
                     .fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     .holdFocus(d)
                     .focusGroup()
-                    .padding(24.dp),
+                    .padding(com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.PADDING),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) { PickList(d, close) }
         }
@@ -225,7 +228,7 @@ private fun GameSheetHost(
 ) {
     val f = LocalFire.current
     Box(Modifier.fillMaxSize()) {
-        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null })
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null }, light = true)
         // the board "Game sheet", as Hearth's game menu: a card 372 wide at the right, 12 from the header's top and from the
         // hint bar, whose hints say what A and B do; what doesn't fit scrolls inside
         val upright = upright()
