@@ -158,7 +158,7 @@ fun CoresList(
                     val inUse = core == fastest
                     val c = if (inUse) p.good() else p.warn()
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(FlintIcons.bolt, null, tint = c, modifier = Modifier.size(14.dp))
+                        Icon(KitIcons.bolt, null, tint = c, modifier = Modifier.size(14.dp))
                         Spacer(Modifier.width(5.dp))
                         Label(
                             if (inUse) "Fastest core, in use" else "Fastest: " + fastest.coreDisplayName + if (controller) " · X to switch" else "",
@@ -202,7 +202,7 @@ fun CoresList(
         if (b != null) {
             (b.detected + b.notDetected).forEach { f ->
                 val ok = f in b.detected
-                SettingRow(f.displayName(), f.description + " · " + f.systemID.dbname.uppercase(), icon = FlintIcons.bios, trailing = { Pill(if (ok) "Found" else "Missing", ok) }) {}
+                SettingRow(f.displayName(), f.description + " · " + f.systemID.dbname.uppercase(), icon = null, trailing = { Pill(if (ok) "Found" else "Missing", ok) }) {}
             }
         }
     }
