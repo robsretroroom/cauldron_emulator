@@ -428,9 +428,9 @@ fun ShowcasePortrait(
                 lit = g.lastPlayedAt != null,
             )
             Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                HButton({ st.play(g) }, Modifier.weight(1f), icon = FlintIcons.play, label = "Play", kind = BtnKind.Page, size = 50.dp)
-                HButton({ st.games.onFavoriteToggle(g, !g.isFavorite) }, icon = if (g.isFavorite) FlintIcons.favorite else FlintIcons.favoriteOff, size = 50.dp)
-                HButton({ st.dialog = Dlg.Options(g) }, icon = FlintIcons.more, size = 50.dp)
+                HButton({ st.play(g) }, Modifier.weight(1f), icon = KitIcons.play, label = "Play", kind = BtnKind.Page, size = 50.dp)
+                HButton({ st.games.onFavoriteToggle(g, !g.isFavorite) }, icon = KitIcons.star, size = 50.dp)
+                HButton({ st.dialog = Dlg.Options(g) }, icon = KitIcons.more, size = 50.dp)
             }
         }
     }
@@ -585,17 +585,17 @@ fun GamePageScreen(
 
             @Composable
             fun FavButton(size: androidx.compose.ui.unit.Dp) {
-                HButton({ st.games.onFavoriteToggle(g, !g.isFavorite) }, icon = if (g.isFavorite) FlintIcons.favorite else FlintIcons.favoriteOff, size = size)
+                HButton({ st.games.onFavoriteToggle(g, !g.isFavorite) }, icon = KitIcons.star, size = size)
             }
 
             @Composable
             fun Actions() {
                 Row(Modifier.onSizeChanged { actionsPx = it.width }, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     // as Hearth's game page: buttons 48 high, Play as a cream pill, the star and more as round buttons
-                    HButton({ st.playNow(g, fresh = false) }, focusRequester = fr, icon = FlintIcons.play, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Page, size = 48.dp)
-                    if (canContinue) HButton({ st.playNow(g, fresh = true) }, icon = FlintIcons.restart, label = if (compact) null else "Start fresh", size = 48.dp)
+                    HButton({ st.playNow(g, fresh = false) }, focusRequester = fr, icon = KitIcons.play, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Page, size = 48.dp)
+                    if (canContinue) HButton({ st.playNow(g, fresh = true) }, icon = KitIcons.restart, label = if (compact) null else "Start fresh", size = 48.dp)
                     FavButton(48.dp)
-                    HButton({ st.dialog = Dlg.Options(g) }, icon = FlintIcons.more, size = 48.dp)
+                    HButton({ st.dialog = Dlg.Options(g) }, icon = KitIcons.more, size = 48.dp)
                 }
             }
 
@@ -662,10 +662,10 @@ fun GamePageScreen(
                         }
                     },
                 ) {
-                    HButton({ st.playNow(g, fresh = false) }, Modifier.weight(1f), focusRequester = fr, icon = FlintIcons.play, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Page, size = 50.dp)
-                    if (canContinue) HButton({ st.playNow(g, fresh = true) }, icon = FlintIcons.restart, size = 50.dp)
+                    HButton({ st.playNow(g, fresh = false) }, Modifier.weight(1f), focusRequester = fr, icon = KitIcons.play, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Page, size = 50.dp)
+                    if (canContinue) HButton({ st.playNow(g, fresh = true) }, icon = KitIcons.restart, size = 50.dp)
                     FavButton(50.dp)
-                    HButton({ st.dialog = Dlg.Options(g) }, icon = FlintIcons.more, size = 50.dp)
+                    HButton({ st.dialog = Dlg.Options(g) }, icon = KitIcons.more, size = 50.dp)
                 }
             } else if (compact) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
