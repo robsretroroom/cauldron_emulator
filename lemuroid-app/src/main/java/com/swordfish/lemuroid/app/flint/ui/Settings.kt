@@ -849,20 +849,18 @@ private fun ControlsPage(st: FlintState) {
         val modes = listOf("auto", "always", "never")
         SegRow(
             "On-screen controls",
-            "Auto hides them while a controller is connected",
+            "Auto hides them while a controller is connected. Their layout is changed in a game: pause, Controls, Edit on-screen layout",
             listOf("Auto", "Show", "Hide"),
             modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0),
         ) {
             FlintPrefs.setTouchMode(ctx, modes[it])
             changed()
         }
+        // only offered when a layout was changed: with none, there is nothing to put back (where they are edited is in the
+        // row above)
         val n = com.swordfish.lemuroid.app.flint.PadLayouts.savedCount(ctx)
-        SettingRow(
-            "On-screen layouts",
-            if (n == 0) "Edit them in a game: pause, Controls, Edit on-screen layout" else "$n changed. Pick to put them all back to the default",
-            if (n == 0) null else n.toString(),
-        ) {
-            if (n > 0) {
+        if (n > 0) {
+            SettingRow("Reset on-screen layouts", "$n changed. Puts every system and game back to the default layout", n.toString()) {
                 st.dialog =
                     Dlg.Confirm("Reset all on-screen layouts?", "Every system and game goes back to the default layout.", "Reset", danger = true) {
                         com.swordfish.lemuroid.app.flint.PadLayouts.resetAll(ctx)
@@ -1181,7 +1179,7 @@ private val entries =
         Entry("Test buttons", "Controls, Controllers", SettingsPage.CONTROLLERS),
         Entry("Rumble", "Controls, Controllers", SettingsPage.CONTROLS),
         Entry("On-screen controls", "Controls, On-screen", SettingsPage.CONTROLS),
-        Entry("On-screen layouts", "Controls, On-screen", SettingsPage.CONTROLS),
+        Entry("Reset on-screen layouts", "Controls, On-screen", SettingsPage.CONTROLS),
         Entry("On-screen vibration", "Controls, On-screen", SettingsPage.CONTROLS),
         Entry("Check for updates", "System, Updates", SettingsPage.SYSTEM),
         Entry("Check automatically", "System, Updates", SettingsPage.SYSTEM),
