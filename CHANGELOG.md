@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0-rc2
+**Firelight**, the second test version, from testing rc1 on a handheld. It installs over rc1 and 0.2.1 and keeps your games, saves and settings.
+
+- **Panels end with their edge:** the settings, the setup, a platform's page and the game's menu no longer fade out at the bottom, and the lowest row is never cut off when it has the focus.
+- **The focus stays where it belongs:** a closed window gives the focus back to what opened it, a window under another one no longer takes it, and switching settings pages with L1 and R1 goes straight to the new page's first row.
+- **States as embers:** a lit ember or a coal with plain words, as in Hearth: keys ("Set", or "Not set" with nothing), cores, BIOS files and the fastest core. No more green and amber.
+- **The setup** has an Artwork step for the scraper keys, also with Hearth installed.
+- **Details on their own:** Settings, Artwork, Details has Get missing details and Get all details again, and a game's menu has Get details again. The pictures stay.
+- **Accent colour** is a row of round colours on the page, as in Hearth.
+- **Dialogs, the game's menu, the tour, messages, the Starting screen and the splash after the setup** now look exactly as in Hearth.
+- **Platform settings** is the name of a system's page, as in Hearth.
+- The last game you played is no longer shown twice next to itself; Load more sits in the middle in the pictures window; the Last played label is centred.
+- **Clear of the camera:** held sideways the screens keep a little room beside it; held upright the clock and battery sit beside it on every screen, the pause menu included.
+- **Back on the first screen asks** "Close Cauldron?" before Cauldron closes. Home and Return to Hearth don't ask.
+- **Updates** download inside Cauldron, always as one file, with how far they are. A file that doesn't match the release's checksum is deleted and not installed. When Android doesn't let Cauldron install apps yet, Cauldron says so and opens that setting; a download that fails offers the release page. Once an update is installed, the downloaded file is deleted the next time Cauldron starts.
+
 ## 0.3.0-rc1
 **Firelight:** Cauldron gets the new look Hearth has, from the library to the pause menu. This is a test version. It installs over Cauldron 0.2.1 and keeps your games, saves and settings. To go back to 0.2.1 you would have to uninstall Cauldron, which deletes the saves kept inside the app, so copy them first if you need them.
 
