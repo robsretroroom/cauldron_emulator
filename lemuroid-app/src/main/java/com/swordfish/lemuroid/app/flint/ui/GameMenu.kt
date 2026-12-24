@@ -492,9 +492,10 @@ private fun SlotCard(
             }
         }
         if (row) {
-            // the board's slot in the 2×2 grid: the picture 66 high across the card, "Slot n" and when under it
+            // the Main board's slot in the 2×2 grid: the picture 52 high across the card, "Slot n" and when under it, so the lower
+            // slots end well above the hint bar
             Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                picture(Modifier.fillMaxWidth().height(66.dp))
+                picture(Modifier.fillMaxWidth().height(52.dp))
                 Column(Modifier.padding(horizontal = 4.dp).padding(bottom = 2.dp)) {
                     Label(title, size = 14, weight = FontWeight.SemiBold)
                     Label(sub, size = 12, color = inside.sub, maxLines = 1)
