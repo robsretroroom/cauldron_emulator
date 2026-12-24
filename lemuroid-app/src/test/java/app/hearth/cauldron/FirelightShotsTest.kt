@@ -303,6 +303,8 @@ class FirelightShotsTest {
             .remove("flint_grid_view")
             .remove("flint_fav_cover_ratio")
             .remove("flint_follow_hearth")
+            // per game settings (a game's own shader) don't outlive their test
+            .also { e -> com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).all.keys.filter { it.startsWith("flint_game_shader_") }.forEach { e.remove(it) } }
             .remove("cauldron_hearth_theme")
             .also { e -> listOf("SNES", "GBA", "PSX").forEach { e.remove("flint_cover_ratio_$it"); e.remove("cauldron_border_$it"); e.remove("cauldron_whole_pixels_$it") } }
             .commit()
@@ -791,13 +793,21 @@ class FirelightShotsTest {
         com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putBoolean("flint_follow_hearth", true).putString("cauldron_hearth_theme", row).commit()
     }
 
+    /** As if Hearth had just answered (no Hearth in the tests): its saved answer counts, and the screens read the shapes again. */
+    private fun hearthFound() {
+        val f = com.swordfish.lemuroid.app.flint.HearthTheme::class.java.getDeclaredField("answer\$delegate").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (f.get(com.swordfish.lemuroid.app.flint.HearthTheme) as androidx.compose.runtime.MutableState<Any>).value = com.swordfish.lemuroid.app.flint.HearthTheme.Answer.FOUND
+        com.swordfish.lemuroid.app.flint.ui.SettingsVersion.value++
+    }
+
     /** The SNES tab while Hearth sets SNES to 4:3: Cauldron's own shape (2:3) stays saved. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realLibraryHearthShapes() =
         real("real_library_hearth_shapes", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
             seedLibrary()
             hearthShapes(org.robolectric.RuntimeEnvironment.getApplication(), "snes=4:3,nes=2:3,favorites=2:3")
-        })
+        }, then = { hearthFound() })
 
     /** SNES's page while Hearth sets its shape: "Set in Hearth". */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
@@ -806,6 +816,7 @@ class FirelightShotsTest {
             seedLibrary()
             hearthShapes(org.robolectric.RuntimeEnvironment.getApplication(), "snes=4:3,favorites=2:3")
         }, then = {
+            hearthFound()
             it.open(com.swordfish.lemuroid.app.flint.Screen.SystemPage("SNES"))
         })
 }
