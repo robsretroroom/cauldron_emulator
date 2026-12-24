@@ -34,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -284,7 +285,7 @@ private fun TabKey(
 ) {
     Box(
         Modifier.sizeIn(minWidth = FireSpec.HINT_KEY, minHeight = FireSpec.HINT_KEY)
-            .pointerInput(key) { androidx.compose.foundation.gestures.detectTapGestures { onTap() } },
+            .pointerInput(key) { detectTapGestures { onTap() } },
         contentAlignment = Alignment.Center,
     ) { com.swordfish.lemuroid.app.flint.ui.firelight.FireHintKey(key, LocalFire.current, dim = true, size = FireSpec.HINT_KEY_COMPACT) }
 }
