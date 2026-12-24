@@ -704,21 +704,69 @@ class FlintState(
         }
     }
 
-    /** True while an update is being downloaded and checked. */
+    /** True while an update is being downloaded and checked: one download at a time. */
     var updating by mutableStateOf(false)
 
-    /** Downloads the update, checks it against the release's .sha256 and only then opens Android's installer. */
+    /** How far the download is, 0 to 1, or null while that isn't known (the server gave no size). */
+    var updateProgress by mutableStateOf<Float?>(null)
+
+    /**
+     * As Hearth's: downloads the update inside Cauldron into its cache (update.apk, never more than one), checks it against
+     * the release's SHA-256 and only then opens Android's installer, which asks before installing. A file that doesn't match
+     * is deleted and not installed; a download that fails leaves nothing and offers the release page instead.
+     */
     fun installUpdate() {
         val u = update ?: return
         if (updating) return
-        updating = true
-        scope.launch {
-            say("Downloading and checking Cauldron " + u.version)
-            val r = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { Updates.download(context, u) } }
-            updating = false
-            r.onSuccess { runCatching { Updates.install(context, it) }.onFailure { e -> say("Could not open the installer: " + (e.message ?: "error")) } }
-                .onFailure { say(it.message ?: "The update failed") }
+        if (!Updates.canInstall(context)) {
+            dialog =
+                Dlg.Confirm(
+                    "Allow Cauldron to install updates?",
+                    "Android hands an update to its installer only once you allow Cauldron to install apps. Turn on \"Allow from this source\", then come back and choose Install again.",
+                    "Open Android settings",
+                ) { runCatching { Updates.installSettings(context) }.onFailure { say("Android's setting could not be opened") } }
+            return
         }
+        updating = true
+        updateProgress = null
+        scope.launch {
+            var shown = -1
+            val r =
+                kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    runCatching {
+                        Updates.download(u, Updates.apkFile(context), { done, total ->
+                            if (total > 0) {
+                                val pct = (done * 100 / total).toInt()
+                                // the line moves in whole percents, so the screen isn't redrawn for every piece
+                                if (pct != shown) {
+                                    shown = pct
+                                    scope.launch { updateProgress = pct / 100f }
+                                }
+                            }
+                        })
+                    }
+                }
+            updating = false
+            updateProgress = null
+            r.onSuccess { runCatching { Updates.install(context, it) }.onFailure { e -> say("Android's installer could not be opened: " + (e.message ?: "error")) } }
+                .onFailure { e ->
+                    if (e is Updates.DownloadFailed) {
+                        dialog =
+                            Dlg.Confirm(
+                                "The update could not be downloaded",
+                                (e.message ?: "") + ". Nothing was installed. The release page in the browser has the file too.",
+                                "Open the release page",
+                            ) { runCatching { Updates.openPage(context, u.pageUrl) }.onFailure { say("The browser could not be opened") } }
+                    } else {
+                        say(e.message ?: "The update failed. Nothing was installed.")
+                    }
+                }
+        }
+    }
+
+    /** At start, in the background: the downloaded update.apk goes once it is installed or of no use (see [Updates.cleanUp]). */
+    fun cleanUpUpdate() {
+        scope.launch(Dispatchers.IO) { runCatching { Updates.cleanUp(context) } }
     }
 
     fun stopScrape() {

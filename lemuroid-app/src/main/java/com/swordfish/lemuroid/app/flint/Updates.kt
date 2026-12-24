@@ -79,34 +79,83 @@ object Updates {
     }
 
     /**
-     * Downloads the APK into the cache and compares it with the release's checksum. Throws, and keeps nothing, when the
-     * release has no .sha256 file or the two differ.
+     * The one downloaded update, in Cauldron's own cache folder for it (the only folder its FileProvider shares), always
+     * under this name, so there is never more than one.
+     */
+    fun apkFile(ctx: Context): File = File(File(ctx.cacheDir, "update"), APK_NAME)
+
+    const val APK_NAME = "update.apk"
+
+    /** Why an update was not installed: the download failed (no internet, the server), or the file is not the release's. */
+    class DownloadFailed(message: String) : IOException(message)
+
+    class NotChecked(message: String) : IOException(message)
+
+    /**
+     * Downloads the APK into [dest] (update.apk in the cache) and compares it with the release's SHA-256. [fetch] and [text]
+     * are the network, given in tests. The file stays only when it matches: without a .sha256 file, with a broken one, with
+     * another checksum or when the download fails, nothing is kept.
      */
     fun download(
-        ctx: Context,
         r: Release,
+        dest: File,
+        progress: ((Long, Long) -> Unit)? = null,
+        text: (String) -> String = { Net.get(it) },
+        fetch: (String, File, ((Long, Long) -> Unit)?) -> String = { url, f, p -> Net.download(url, f, progress = p) },
     ): File {
-        val shaUrl = r.shaUrl ?: throw IOException("This release has no .sha256 file, so the download can't be checked. Nothing was installed.")
-        val expected =
-            Regex("[0-9a-fA-F]{64}").find(Net.get(shaUrl))?.value?.lowercase()
-                ?: throw IOException("The release's .sha256 file is not valid. Nothing was installed.")
-        val dest = File(File(ctx.cacheDir, "update"), "Cauldron-update.apk")
         dest.delete()
+        val shaUrl = r.shaUrl ?: throw NotChecked("This release has no checksum file, so the download can't be checked. Nothing was installed.")
+        val shaText =
+            try {
+                text(shaUrl)
+            } catch (e: Exception) {
+                throw DownloadFailed("The update could not be downloaded: " + plain(e))
+            }
+        val expected =
+            Regex("[0-9a-fA-F]{64}").find(shaText)?.value?.lowercase()
+                ?: throw NotChecked("The release's checksum file is not valid, so the download can't be checked. Nothing was installed.")
         val actual =
             try {
-                Net.download(r.apkUrl, dest)
+                fetch(r.apkUrl, dest, progress)
             } catch (e: Exception) {
+                // an unfinished file is never kept
                 dest.delete()
-                throw e
+                throw DownloadFailed("The update could not be downloaded: " + plain(e))
             }
         if (actual != expected) {
             dest.delete()
-            throw IOException("The download doesn't match the release's checksum, so it was discarded.")
+            throw NotChecked("The download is not the release's file (its checksum differs), so it was deleted and nothing was installed.")
         }
         return dest
     }
 
-    /** Hands a checked APK to Android's installer, which asks before installing (and for the right to, the first time). */
+    private fun plain(e: Exception): String =
+        when (e) {
+            is java.net.UnknownHostException, is java.net.ConnectException -> "no internet connection"
+            is java.net.SocketTimeoutException -> "the connection timed out"
+            else -> e.message?.ifBlank { null } ?: "the connection broke off"
+        }
+
+    /** True when Android lets Cauldron hand APKs to its installer ("Install unknown apps" for Cauldron). */
+    fun canInstall(ctx: Context): Boolean = ctx.packageManager.canRequestPackageInstalls()
+
+    /** Android's own setting where Cauldron may be allowed to install apps. */
+    fun installSettings(ctx: Context) {
+        ctx.startActivity(
+            Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:" + ctx.packageName))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+
+    /** Opens a release's page in the browser, when the download inside Cauldron did not work. */
+    fun openPage(
+        ctx: Context,
+        url: String,
+    ) {
+        ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Hands a checked APK to Android's installer, which asks before installing: nothing installs by itself. */
     fun install(
         ctx: Context,
         apk: File,
@@ -117,5 +166,31 @@ object Updates {
                 .setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
         )
+    }
+
+    /**
+     * At start, in the background: the downloaded update.apk goes once its version is the same as or older than the running
+     * one (it was installed, or is of no use), or when it can't be read. A newer one was not installed yet and stays. Only
+     * this one file in Cauldron's own cache: never Downloads, games, saves, BIOS files or the Hearth folder.
+     */
+    fun cleanUp(ctx: Context) {
+        val running =
+            runCatching {
+                androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(ctx.packageManager.getPackageInfo(ctx.packageName, 0))
+            }.getOrDefault(com.swordfish.lemuroid.BuildConfig.VERSION_CODE.toLong())
+        cleanUp(apkFile(ctx), running) { f ->
+            ctx.packageManager.getPackageArchiveInfo(f.path, 0)?.let { androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(it) }
+        }
+    }
+
+    /** The rule of [cleanUp], with how the file's version is read given ([versionOf] null: it can't be read). True when deleted. */
+    fun cleanUp(
+        apk: File,
+        running: Long,
+        versionOf: (File) -> Long?,
+    ): Boolean {
+        if (!apk.isFile) return false
+        val v = runCatching { versionOf(apk) }.getOrNull()
+        return if (v == null || v <= running) apk.delete() else false
     }
 }

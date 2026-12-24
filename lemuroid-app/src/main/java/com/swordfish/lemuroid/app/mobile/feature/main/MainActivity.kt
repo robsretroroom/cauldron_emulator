@@ -214,6 +214,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
         }
         if (com.swordfish.lemuroid.app.flint.SuiteFolder.connected(this)) flint.applyHearth()
         // "Check automatically" (off at first), as Hearth: a look on GitHub when Cauldron starts
+        // a downloaded update that is installed, or of no use, goes: in the background, so the start isn't slower
+        if (savedInstanceState == null) flint.cleanUpUpdate()
         if (savedInstanceState == null && com.swordfish.lemuroid.app.flint.FlintPrefs.autoUpdateCheck(this)) {
             flint.checkUpdate(false)
         }

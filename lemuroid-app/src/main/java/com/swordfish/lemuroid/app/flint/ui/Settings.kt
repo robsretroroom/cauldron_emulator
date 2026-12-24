@@ -1007,7 +1007,19 @@ private fun SystemPage(st: FlintState) {
         SettingRow("Cauldron " + com.swordfish.lemuroid.app.flint.Updates.NAMED_VERSION, "Updates come only from GitHub releases. Select to check now", focusRequester = first) { st.checkUpdate(true) }
         val u = st.update
         if (u != null && com.swordfish.lemuroid.app.flint.Updates.isNewer(u.version, com.swordfish.lemuroid.BuildConfig.VERSION_NAME)) {
-            SettingRow("Version " + u.version + " is available", "Downloaded and checked against its SHA-256 first, then Android asks before installing", if (st.updating) "Checking" else "Install") { st.installUpdate() }
+            // while it downloads: how far, in words and on the kit's loading line (with no size known, its moving light)
+            val pct = st.updateProgress
+            SettingRow(
+                "Version " + u.version + " is available",
+                "Downloaded inside Cauldron and checked against its SHA-256 first, then Android asks before installing",
+                if (st.updating) (if (pct != null) "${(pct * 100).toInt()} %" else "Downloading") else "Install",
+                below =
+                    if (st.updating) {
+                        { com.swordfish.lemuroid.app.flint.ui.firelight.FireLoadingLine(LocalFire.current, Modifier.padding(top = 6.dp), progress = pct, animate = LocalFireAnimate.current) }
+                    } else {
+                        null
+                    },
+            ) { st.installUpdate() }
         }
         ToggleRow("Check automatically", "Looks on GitHub each time Cauldron starts", FlintPrefs.autoUpdateCheck(ctx)) {
             FlintPrefs.setAutoUpdateCheck(ctx, it)

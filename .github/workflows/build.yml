@@ -184,7 +184,7 @@ jobs:
 
       - name: Draw the Firelight pictures
         continue-on-error: true
-        run: ./gradlew -Pfirelight=true testFreeDynamicReleaseUnitTest --tests "app.hearth.cauldron.FirelightShotsTest" --stacktrace
+        run: ./gradlew -Pfirelight=true testFreeDynamicReleaseUnitTest --tests "app.hearth.cauldron.FirelightShotsTest" --tests "app.hearth.cauldron.UpdatesTest" --stacktrace
 
       # Kept only when it is complete: after a refused download there is nothing to keep.
       - name: Is the test library there
