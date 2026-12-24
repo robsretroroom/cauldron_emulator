@@ -530,7 +530,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 shortcutsGenerator: ShortcutsGenerator,
                 gameLauncher: GameLauncher,
                 customCoverManager: CustomCoverManager,
-            ) = GameInteractor(activity, retrogradeDb, false, shortcutsGenerator, gameLauncher, customCoverManager)
+            ) = GameInteractor(activity, retrogradeDb, shortcutsGenerator, gameLauncher, customCoverManager)
         }
     }
 }

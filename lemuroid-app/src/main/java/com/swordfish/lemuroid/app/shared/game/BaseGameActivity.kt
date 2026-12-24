@@ -335,7 +335,6 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             Intent().apply {
                 putExtra(PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
                 putExtra(PLAY_GAME_RESULT_GAME, intent.getSerializableExtra(EXTRA_GAME))
-                putExtra(PLAY_GAME_RESULT_LEANBACK, intent.getBooleanExtra(EXTRA_LEANBACK, false))
             }
 
         setResult(RESULT_OK, resultIntent)
@@ -481,13 +480,11 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
         private const val EXTRA_GAME = "GAME"
         private const val EXTRA_LOAD_SAVE = "LOAD_SAVE"
-        private const val EXTRA_LEANBACK = "LEANBACK"
         private const val EXTRA_SYSTEM_CORE_CONFIG = "EXTRA_SYSTEM_CORE_CONFIG"
 
         const val REQUEST_PLAY_GAME = 1001
         const val PLAY_GAME_RESULT_SESSION_DURATION = "PLAY_GAME_RESULT_SESSION_DURATION"
         const val PLAY_GAME_RESULT_GAME = "PLAY_GAME_RESULT_GAME"
-        const val PLAY_GAME_RESULT_LEANBACK = "PLAY_GAME_RESULT_LEANBACK"
         const val PLAY_GAME_RESULT_ERROR = "PLAY_GAME_RESULT_ERROR"
         const val PLAY_GAME_RESULT_GAME_TITLE = "PLAY_GAME_RESULT_GAME_TITLE"
         const val PLAY_GAME_RESULT_CORE_NAME = "PLAY_GAME_RESULT_CORE_NAME"
@@ -500,15 +497,12 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             systemCoreConfig: SystemCoreConfig,
             game: Game,
             loadSave: Boolean,
-            useLeanback: Boolean,
         ) {
-            // every device, TVs included, plays on Cauldron's own game screen (the old TV screens are gone)
             val gameActivity = GameActivity::class.java
             activity.startActivityForResult(
                 Intent(activity, gameActivity).apply {
                     putExtra(EXTRA_GAME, game)
                     putExtra(EXTRA_LOAD_SAVE, loadSave)
-                    putExtra(EXTRA_LEANBACK, useLeanback)
                     putExtra(EXTRA_SYSTEM_CORE_CONFIG, systemCoreConfig)
                 },
                 REQUEST_PLAY_GAME,

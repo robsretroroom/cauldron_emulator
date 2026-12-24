@@ -19,7 +19,6 @@ import kotlinx.coroutines.launch
 class GameInteractor(
     private val activity: BusyActivity,
     private val retrogradeDb: RetrogradeDatabase,
-    private val useLeanback: Boolean,
     private val shortcutsGenerator: ShortcutsGenerator,
     private val gameLauncher: GameLauncher,
     private val customCoverManager: CustomCoverManager,
@@ -39,7 +38,7 @@ class GameInteractor(
         }
         // started from Cauldron's own library: Cauldron plays the launch (never when Hearth started the game)
         com.swordfish.lemuroid.app.flint.Sounds.launch()
-        gameLauncher.launchGameAsync(activity.activity(), game, true, useLeanback)
+        gameLauncher.launchGameAsync(activity.activity(), game, true)
     }
 
     fun onGameRestart(game: Game) {
@@ -50,7 +49,7 @@ class GameInteractor(
             return
         }
         com.swordfish.lemuroid.app.flint.Sounds.launch()
-        gameLauncher.launchGameAsync(activity.activity(), game, false, useLeanback)
+        gameLauncher.launchGameAsync(activity.activity(), game, false)
     }
 
     fun onFavoriteToggle(
@@ -114,7 +113,7 @@ class GameInteractor(
      * game (again) whatever the answer: the notification is only shown when allowed, the game runs either way.
      */
     private fun ensureNotificationsPermissionAvailable(start: () -> Unit): Boolean {
-        if (useLeanback || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return true
         }
 

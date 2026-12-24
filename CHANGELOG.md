@@ -12,7 +12,7 @@
 - **Pictures for a game** work as in Hearth: kinds and sources side by side, Load more at the end.
 - **Licences** is a page of its own: the list at the left, the text at the right.
 - **Updates as in Hearth:** Cauldron downloads an update itself, checks it against the release's checksum and only then lets Android install it. Check automatically (off at first), Include pre-releases and the GitHub repository are under Settings, System, Updates.
-- **TVs** play on Cauldron's own game screen and pause menu, as every other device; the old TV screens are gone.
+- **No more Android TV app:** the TV screens, the TV banner and everything else only a TV used are gone. Games always play on Cauldron's own game screen and pause menu.
 - When a game stops, the crash screen says which core stopped with which game, and that the saves are safe.
 
 ## 0.2.1

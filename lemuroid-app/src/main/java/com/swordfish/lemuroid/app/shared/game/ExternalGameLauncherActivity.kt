@@ -117,8 +117,6 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
                 this,
                 game,
                 true,
-                // Cauldron's own game screen on every device, TVs included
-                false,
             )
 
         if (!gameLaunchSuccessful) {
@@ -146,7 +144,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         }
         val wait = 1300L - (System.currentTimeMillis() - startedAt)
         if (wait > 0) delay(wait)
-        val ok = gameLauncher.launchGameAsync(this, game, true, false)
+        val ok = gameLauncher.launchGameAsync(this, game, true)
         if (!ok) finish()
     }
 
@@ -188,10 +186,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
 
         when (requestCode) {
             BaseGameActivity.REQUEST_PLAY_GAME -> {
-                val isLeanback = data?.extras?.getBoolean(BaseGameActivity.PLAY_GAME_RESULT_LEANBACK) == true
-
                 GlobalScope.safeLaunch {
-                    // Cauldron has no TV app, so Android TV's programme rows are never updated (and the permission is gone)
                     gameLaunchTaskHandler.handleGameFinish(false, this@ExternalGameLauncherActivity, resultCode, data)
                     finish()
                 }

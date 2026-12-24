@@ -20,7 +20,6 @@ class GameLauncher(
         activity: Activity,
         game: Game,
         loadSave: Boolean,
-        leanback: Boolean,
     ): Boolean {
         if (GameProcessLock.isHeldByAnotherProcess(activity.applicationContext)) {
             activity.displayToast(R.string.game_process_another_game_running)
@@ -34,7 +33,7 @@ class GameLauncher(
             val override = com.swordfish.lemuroid.app.flint.FlintPrefs.gameCore(activity.applicationContext, game.id)
             val coreConfig = system.systemCoreConfigs.firstOrNull { it.coreID.name == override } ?: systemDefault
             gameLaunchTaskHandler.handleGameStart(activity.applicationContext)
-            BaseGameActivity.launchGame(activity, coreConfig, game, loadSave, leanback)
+            BaseGameActivity.launchGame(activity, coreConfig, game, loadSave)
         }
 
         return true
