@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui.firelight.cauldron
 
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.asAndroidPath

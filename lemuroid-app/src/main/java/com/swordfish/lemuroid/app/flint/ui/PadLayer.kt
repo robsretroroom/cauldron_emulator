@@ -56,8 +56,6 @@ import com.swordfish.touchinput.radial.ui.LemuroidCrossForeground
 import com.swordfish.touchinput.radial.ui.N64CButtonsForeground
 import gg.padkit.PadKitScope
 import androidx.compose.foundation.shape.CircleShape
-import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronTouchShape
-import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.FireTouchControl
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.fire
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.FireSurface
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
