@@ -276,10 +276,14 @@ private fun LibraryPage(st: FlintState) {
             changed()
         }
         val shapes = FlintPrefs.coverRatios
-        SegRow("Cover shape", "How covers are cut in the grid", shapes, shapes.indexOf(FlintPrefs.coverRatio(ctx)).coerceAtLeast(0), null) {
-            FlintPrefs.setCoverRatio(ctx, shapes[it])
-            ThemeVersion.value++
-            changed()
+        // as Hearth: each system has its own shape (on its page: hold its tab); Favorites and Recent mix systems and have one
+        val fav = shapes.indexOf(FlintPrefs.favCoverRatio(ctx)).coerceAtLeast(0)
+        SettingRow("Favorites and Recent cover shape", "One shape for these lists. Each system's own shape is on its page: hold its tab", shapes[fav]) {
+            st.dialog =
+                Dlg.Pick("Favorites and Recent cover shape", shapes, fav) {
+                    FlintPrefs.setFavCoverRatio(ctx, shapes[it])
+                    changed()
+                }
         }
         SegRow("Titles on covers", null, listOf("Selected", "All", "None"), FlintPrefs.coverTitles(ctx), null) {
             FlintPrefs.setCoverTitles(ctx, it)
@@ -920,7 +924,7 @@ private val entries =
         Entry("Try the other sources", "Library, Artwork", SettingsPage.LIBRARY),
         Entry("Where details come from", "Library, Details", SettingsPage.LIBRARY),
         Entry("Replace existing", "Library", SettingsPage.LIBRARY),
-        Entry("Cover shape", "Library", SettingsPage.LIBRARY),
+        Entry("Favorites and Recent cover shape", "Library", SettingsPage.LIBRARY),
         Entry("Titles on covers", "Library", SettingsPage.LIBRARY),
         Entry("Hidden games", "Library", SettingsPage.LIBRARY),
         Entry("Connect Hearth", "Hearth", SettingsPage.HEARTH),
