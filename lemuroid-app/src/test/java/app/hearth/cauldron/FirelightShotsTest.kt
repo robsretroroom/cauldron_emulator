@@ -597,4 +597,28 @@ class FirelightShotsTest {
         real("real_system_page", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(snesShape = "4:3") }, then = {
             it.open(com.swordfish.lemuroid.app.flint.Screen.SystemPage("SNES"))
         })
+
+    /** Settings: the eight cards of the Settings board. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSettings() =
+        real("real_settings", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Settings())
+        })
+
+    /** Settings, Playing: the page with its tabs, groups and About this setting. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSettingsPlaying() =
+        real("real_settings_playing", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.PLAYING))
+        })
+
+    /** The tour, card 2: the hole around the tabs. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realTour2() =
+        real("real_tour_2", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.tour = 1 })
+
+    /** The tour, card 3: the hole around the first game, the card beside it. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realTour3() =
+        real("real_tour_3", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.tour = 2 })
 }
