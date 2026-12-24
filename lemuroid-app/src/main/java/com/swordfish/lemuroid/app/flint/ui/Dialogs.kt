@@ -293,6 +293,11 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
             st.games.onFavoriteToggle(game, fav)
             st.dialog = null
         }
+        // the player's own lists: add the game to one, take it out, or make a new one with it
+        val inCols = com.swordfish.lemuroid.app.flint.Collections.all(ctx).filter { game.fileUri in it.files }
+        SettingRow("Collections", if (inCols.isEmpty()) "Add it to a list of your own" else inCols.joinToString(", ") { it.name }) {
+            st.dialog = collectionsPick(st, game)
+        }
         SettingRow("Rename", if (game.customName != null) "Shown as you named it. Also used to find artwork" else "Also used to find artwork") {
             st.dialog =
                 Dlg.Text("Name of the game (empty restores \"${game.title}\")", game.displayName()) { name ->
@@ -438,9 +443,63 @@ private fun StartMenuDialog(st: FlintState) {
                 st.open(com.swordfish.lemuroid.app.flint.Screen.SystemPage(meta))
             }
         }
+        // while a collection's tab is open: rename it, or delete the list (its games stay in the library)
+        st.collectionTab?.let { id ->
+            val c = com.swordfish.lemuroid.app.flint.Collections.get(ctx, id)
+            if (c != null) {
+                SettingRow("Rename collection", null) {
+                    st.dialog =
+                        Dlg.Text("Name of the collection", c.name) { name ->
+                            if (name.isNotBlank()) com.swordfish.lemuroid.app.flint.Collections.rename(ctx, id, name)
+                        }
+                }
+                SettingRow("Delete collection", null) {
+                    st.dialog =
+                        Dlg.Confirm("Delete " + c.name + "?", "Only the list goes. Its games stay in the library.", "Delete") {
+                            com.swordfish.lemuroid.app.flint.Collections.delete(ctx, id)
+                        }
+                }
+            }
+        }
         SettingRow("Settings", null, icon = KitIcons.settings) {
             st.dialog = null
             st.open(com.swordfish.lemuroid.app.flint.Screen.Settings())
+        }
+    }
+}
+
+/**
+ * The collections of [game]: each list with "In it" beside the ones that hold it (picking one adds or takes it out), then
+ * New collection, which asks for a name and puts the game in it. Back on the game's menu after each.
+ */
+internal fun collectionsPick(
+    st: FlintState,
+    game: com.swordfish.lemuroid.lib.library.db.entity.Game,
+): Dlg {
+    val ctx = st.context
+    val cols = com.swordfish.lemuroid.app.flint.Collections.all(ctx)
+    return Dlg.Pick(
+        "Collections",
+        cols.map { it.name } + "New collection",
+        -1,
+        subs = cols.map { c -> c.files.size.let { n -> "$n " + if (n == 1) "game" else "games" } } + "A new list with this game in it",
+        tags = cols.map { c -> if (game.fileUri in c.files) listOf("In it") else emptyList() } + listOf(emptyList()),
+    ) { i ->
+        if (i < cols.size) {
+            val c = cols[i]
+            com.swordfish.lemuroid.app.flint.Collections.toggle(ctx, c.id, game.fileUri)
+            st.say(if (game.fileUri in c.files) "Taken out of " + c.name else "Added to " + c.name)
+            st.dialog = Dlg.Options(game)
+        } else {
+            st.dialog =
+                Dlg.Text("Name of the new collection", "") { name ->
+                    if (name.isNotBlank()) {
+                        val id = com.swordfish.lemuroid.app.flint.Collections.create(ctx, name)
+                        com.swordfish.lemuroid.app.flint.Collections.toggle(ctx, id, game.fileUri)
+                        st.say("Added to " + name.trim())
+                    }
+                    st.dialog = Dlg.Options(game)
+                }
         }
     }
 }

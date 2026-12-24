@@ -214,6 +214,9 @@ class FlintState(
     /** The system whose tab is open in the library (its MetaSystemID name), or null on Favorites and Recent. */
     var systemTab: String? = null
 
+    /** The collection whose tab is open in the library, for the Start menu's Rename and Delete. */
+    var collectionTab by mutableStateOf<String?>(null)
+
     /** The step of the first-time tour on screen, or null. */
     var tour by mutableStateOf<Int?>(null)
 

@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import kotlinx.coroutines.flow.map
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireScrollTab
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireScrollTabLabel
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireScrollTabs
@@ -160,6 +161,10 @@ fun LibraryScreen(st: FlintState) {
     val recents by remember { st.db.gameDao().flintRecents() }.collectAsState(initial = emptyList())
     val scanning by remember { PendingOperationsMonitor(ctx).anyLibraryOperationInProgress() }.collectAsState(initial = false)
     val hidden = remember(st.hiddenVersion) { st.hiddenNames() }
+    // the player's own lists, as tabs after Recent; their counts are of the games still in the library
+    val cols = remember(com.swordfish.lemuroid.app.flint.Collections.version.intValue) { com.swordfish.lemuroid.app.flint.Collections.all(ctx) }
+    val allFiles by remember { st.db.gameDao().flintAllFlow() }.collectAsState(initial = emptyList())
+    val present = remember(allFiles) { allFiles.map { it.fileUri }.toSet() }
 
     val presentMetas =
         remember(counts) {
@@ -168,10 +173,11 @@ fun LibraryScreen(st: FlintState) {
         }
     val systemLabels = presentMetas.map { systemShortName(it) }
     val tabs =
-        remember(presentMetas, favorites.isNotEmpty(), recents.isNotEmpty(), systemLabels, counts) {
+        remember(presentMetas, favorites.isNotEmpty(), recents.isNotEmpty(), systemLabels, counts, cols, present) {
             buildList {
                 if (favorites.isNotEmpty()) add(LibTab("fav", "Favorites", null))
                 if (recents.isNotEmpty()) add(LibTab("recent", "Recent", null))
+                cols.forEach { c -> add(LibTab(com.swordfish.lemuroid.app.flint.Collections.tabKey(c.id), c.name, null, c.files.count { it in present })) }
                 presentMetas.forEachIndexed { i, m ->
                     val n = counts.orEmpty().filter { c -> m.systemIDs.any { it.dbname == c.systemId } }.sumOf { it.count }
                     add(LibTab(m.name, systemLabels[i], m, n))
@@ -187,7 +193,11 @@ fun LibraryScreen(st: FlintState) {
     var tabKey by remember { mutableStateOf(FlintPrefs.lastTab(ctx)) }
     val tab = tabs.firstOrNull { it.key == tabKey } ?: tabs.firstOrNull { it.meta != null } ?: tabs.firstOrNull()
     // the Start menu offers this system's page while its tab is open
-    androidx.compose.runtime.SideEffect { st.systemTab = tab?.meta?.name }
+    androidx.compose.runtime.SideEffect {
+        st.systemTab = tab?.meta?.name
+        // and the collection's Rename and Delete while a collection's tab is open
+        st.collectionTab = com.swordfish.lemuroid.app.flint.Collections.idOfTab(tab?.key)
+    }
     var grid by remember { mutableStateOf(FlintPrefs.gridView(ctx)) }
     var sort by remember { mutableIntStateOf(FlintPrefs.sort(ctx)) }
     var showcase by remember { mutableStateOf(FlintPrefs.libraryStyle(ctx) == 1) }
@@ -211,11 +221,13 @@ fun LibraryScreen(st: FlintState) {
     }
 
     val gamesFlow: Flow<List<Game>> =
-        remember(tab?.key) {
+        remember(tab?.key, com.swordfish.lemuroid.app.flint.Collections.version.intValue) {
+            val col = com.swordfish.lemuroid.app.flint.Collections.idOfTab(tab?.key)?.let { com.swordfish.lemuroid.app.flint.Collections.get(ctx, it) }
             when {
                 tab == null -> flowOf(emptyList())
                 tab.key == "fav" -> st.db.gameDao().flintFavorites()
                 tab.key == "recent" -> st.db.gameDao().flintRecents()
+                col != null -> col.files.toSet().let { files -> st.db.gameDao().flintAllFlow().map { all -> all.filter { it.fileUri in files } } }
                 else -> st.db.gameDao().flintBySystems(tab.meta!!.systemIDs.map { it.dbname })
             }
         }
@@ -594,7 +606,8 @@ private fun Tabs(
     val fireTabs =
         remember(tabs) {
             // a thin line between the collections (Favorites, Recent) and the systems; counts only on system tabs; no "All" tab
-            tabs.mapIndexed { i, t -> FireScrollTab(t.key, t.label, if (t.meta != null) t.count else null, lineBefore = t.meta != null && i > 0 && tabs[i - 1].meta == null) }
+            // counts on system tabs and on the player's collections; Favorites and Recent show none
+            tabs.mapIndexed { i, t -> FireScrollTab(t.key, t.label, if (t.meta != null || t.key.startsWith("col:")) t.count else null, lineBefore = t.meta != null && i > 0 && tabs[i - 1].meta == null) }
         }
     FireScrollTabs(
         fireTabs,
@@ -878,7 +891,7 @@ private fun GameGrid(
                     g.displayName(), f, on, Modifier.fillMaxWidth().aspectRatio(LocalCoverRatio.current),
                     showTitle = titles == 1 || (titles == 0 && focusedId == g.id), animate = anim,
                     art = {
-                        CoverArt(g, 34, uniform = tabKey == "fav" || tabKey == "recent")
+                        CoverArt(g, 34, uniform = tabKey == "fav" || tabKey == "recent" || tabKey.startsWith("col:"))
                         if (g.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
                     },
                 )
