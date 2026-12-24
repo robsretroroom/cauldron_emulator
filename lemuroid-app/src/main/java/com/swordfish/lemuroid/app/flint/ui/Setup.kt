@@ -228,7 +228,7 @@ private fun Games(
         SettingRow(
             "Use Hearth's folders",
             "Opens the folder picker at Hearth/roms. Tap Use this folder, then Allow.",
-            icon = FlintIcons.folder,
+            icon = KitIcons.folder,
             focusRequester = fr,
             trailing = { if (found) Pill("Found", true) },
         ) {
@@ -237,13 +237,13 @@ private fun Games(
                 next()
             }
         }
-        SettingRow("Create the Hearth folder structure", "Makes Hearth/roms with a folder per system, exactly like Hearth's setup does", icon = FlintIcons.newFolder) {
+        SettingRow("Create the Hearth folder structure", "Makes Hearth/roms with a folder per system, exactly like Hearth's setup does", icon = null) {
             FolderActions.createHearthFolders(st) {
                 current = FolderActions.currentFolder(st)
                 next()
             }
         }
-        SettingRow("Pick another folder", "Cauldron looks inside every folder below it", icon = FlintIcons.folder) {
+        SettingRow("Pick another folder", "Cauldron looks inside every folder below it", icon = KitIcons.folder) {
             FolderActions.chooseFolder(st) {
                 current = FolderActions.currentFolder(st)
                 next()
@@ -280,7 +280,7 @@ private fun Artwork(
         SettingRow(
             "Take over Hearth's keys",
             "Pick a Hearth backup from Documents/Hearth. It needs Include API keys on in Hearth's backup settings.",
-            icon = FlintIcons.key,
+            icon = null,
             focusRequester = if (shared == null) fr else null,
         ) { st.importHearthBackup { changed() } }
         KeyRows(st, version, changed)
