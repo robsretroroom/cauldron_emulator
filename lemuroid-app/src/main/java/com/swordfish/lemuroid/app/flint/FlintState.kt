@@ -30,6 +30,9 @@ sealed class Screen {
 
     data object Cores : Screen()
 
+    /** One system's own page, as Hearth's Platform settings: its cover shape, its core and its BIOS files. [meta] is its tab. */
+    data class SystemPage(val meta: String) : Screen()
+
     data object Setup : Screen()
 
     /** Showcase's page of one game: hero, logo, Continue, details. */
@@ -204,6 +207,9 @@ class FlintState(
 
     /** True while the library is empty, so the tour runs on demo games. */
     var tourDemo by mutableStateOf(false)
+
+    /** The system whose tab is open in the library (its MetaSystemID name), or null on Favorites and Recent. */
+    var systemTab: String? = null
 
     /** The step of the first-time tour on screen, or null. */
     var tour by mutableStateOf<Int?>(null)

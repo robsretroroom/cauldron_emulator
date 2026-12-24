@@ -185,4 +185,5 @@ object KitIcons {
     val layers get() = kit("layers", fire.layers)
     val bell get() = kit("bell", fire.bell)
     val keys get() = kit("keys", fire.keys)
+    val platform get() = kit("platform", fire.platform)
 }

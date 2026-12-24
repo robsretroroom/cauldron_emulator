@@ -63,6 +63,8 @@ fun CoresScreen(st: FlintState) {
 fun CoresList(
     st: FlintState,
     first: androidx.compose.ui.focus.FocusRequester?,
+    /** Only these systems (database ids) and their BIOS files: a system's own page. Null: every system. */
+    only: Set<String>? = null,
 ) {
     val ctx = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
@@ -70,7 +72,7 @@ fun CoresList(
     var focusedSystem by remember { mutableStateOf<GameSystem?>(null) }
     val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = emptyList())
     val withGames = counts.filter { it.count > 0 }.map { it.systemId }.toSet()
-    val systems = remember(withGames) { GameSystem.all().sortedBy { if (it.id.dbname in withGames) 0 else 1 } }
+    val systems = remember(withGames, only) { GameSystem.all().filter { only == null || it.id.dbname in only }.sortedBy { if (it.id.dbname in withGames) 0 else 1 } }
     var selected by remember { mutableStateOf<Map<String, CoreID>>(emptyMap()) }
     var installed by remember { mutableStateOf<Set<CoreID>>(emptySet()) }
     var bios by remember { mutableStateOf<BiosInfo?>(null) }
@@ -133,7 +135,12 @@ fun CoresList(
     }
 
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SubLabel("One core per system, used by all of its games unless a game has its own under Game settings. Cores download by themselves the first time you start a game. Each system names its fastest core; X picks another.", size = 13, maxLines = 3)
+        if (only == null) {
+            SubLabel("One core per system, used by all of its games unless a game has its own under Game settings. Cores download by themselves the first time you start a game. Each system names its fastest core; X picks another.", size = 13, maxLines = 3)
+        } else {
+            SectionTitle("Core")
+            SubLabel("Used by all of this system's games unless a game has its own under Game settings. X picks another.", size = 13, maxLines = 2)
+        }
         val p = LocalPal.current
         val controller = LocalController.current
         val found = remember(bios) { bios?.detected?.map { it.libretroFileName }?.toSet() }
@@ -200,7 +207,9 @@ fun CoresList(
         )
         val b = bios
         if (b != null) {
-            (b.detected + b.notDetected).forEach { f ->
+            val files = (b.detected + b.notDetected).filter { only == null || it.systemID.dbname in only }
+            if (only != null && files.isEmpty()) SubLabel("This system needs none.", size = 13)
+            files.forEach { f ->
                 val ok = f in b.detected
                 SettingRow(f.displayName(), f.description + " · " + f.systemID.dbname.uppercase(), icon = null, trailing = { Pill(if (ok) "Found" else "Missing", ok) }) {}
             }

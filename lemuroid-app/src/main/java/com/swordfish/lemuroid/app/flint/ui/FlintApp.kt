@@ -62,6 +62,7 @@ fun FlintApp(st: FlintState) {
                         Screen.Search -> SearchScreen(st)
                         is Screen.Settings -> SettingsScreen(st, s.tab)
                         Screen.Cores -> CoresScreen(st)
+                        is Screen.SystemPage -> SystemPageScreen(st, s.meta)
                         Screen.Setup -> SetupScreen(st)
                         is Screen.GamePage -> GamePageScreen(st, s.gameId)
                     }
