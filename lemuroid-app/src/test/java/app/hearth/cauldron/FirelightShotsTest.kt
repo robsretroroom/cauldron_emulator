@@ -299,6 +299,8 @@ class FirelightShotsTest {
             .putInt("cauldron_library_style", 0)
             .remove("flint_last_tab")
             .remove("flint_grid_view")
+            .remove("flint_fav_cover_ratio")
+            .also { e -> listOf("SNES", "GBA", "PSX").forEach { e.remove("flint_cover_ratio_$it") } }
             .commit()
     }
 
@@ -306,7 +308,15 @@ class FirelightShotsTest {
      * Cauldron after the setup, with sample games: no splash or tour, animations off, a fixed clock and battery, and the
      * canvas's games (Super Metroid played last, Minish Cap and Spyro 2 before it), none with a cover yet.
      */
-    private fun seedLibrary(theme: Int = 0, showcase: Boolean = false) {
+    private fun seedLibrary(
+        theme: Int = 0,
+        showcase: Boolean = false,
+        /** Favorites with covers of every shape (square, box art, wide, tall), opened on the Favorites tab. */
+        mixed: Boolean = false,
+        favShape: String? = null,
+        /** SNES's own cover shape, and its covers drawn as landscape box art (as US/EU SNES boxes). */
+        snesShape: String? = null,
+    ) {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit()
             .putBoolean("flint_setup_done", true)
@@ -329,11 +339,21 @@ class FirelightShotsTest {
                 fileName = "$title.rom", fileUri = "file:///storage/emulated/0/Hearth/Roms/$system/$title.rom", title = title, systemId = system,
                 developer = null, coverFrontUrl = null, lastIndexedAt = now, lastPlayedAt = played, isFavorite = fav,
             )
+        val favs = if (mixed) setOf("Chrono Trigger", "Super Metroid", "Super Mario World", "Star Fox", "Minish Cap") else setOf("Chrono Trigger")
         val all =
-            snes.map { t -> game("snes", t, if (t == "Super Metroid") now - 2 * 3_600_000L else null, fav = t == "Chrono Trigger") } +
-                game("gba", "Minish Cap", now - 86_400_000L) + game("psx", "Spyro 2", now - 3 * 86_400_000L)
+            snes.map { t -> game("snes", t, if (t == "Super Metroid") now - 2 * 3_600_000L else null, fav = t in favs) } +
+                game("gba", "Minish Cap", now - 86_400_000L, fav = "Minish Cap" in favs) + game("psx", "Spyro 2", now - 3 * 86_400_000L)
+        // the covers' own shapes: tall by default; with [mixed] a square one, box art, a wide one; with [snesShape] SNES box art
+        fun size(g: com.swordfish.lemuroid.lib.library.db.entity.Game): Pair<Int, Int> =
+            when {
+                mixed && g.title == "Super Metroid" -> 400 to 400
+                mixed && g.title == "Super Mario World" -> 420 to 300
+                mixed && g.title == "Star Fox" -> 920 to 430
+                snesShape != null && g.systemId == "snes" -> 420 to 300
+                else -> 300 to 420
+            }
         // every game with a cover drawn here; the first ones with a background, a wide picture, a logo and details too
-        val withCovers = all.mapIndexed { i, g -> g.copy(customCoverUri = android.net.Uri.fromFile(sampleCover(app, g.title, i)).toString()) }
+        val withCovers = all.mapIndexed { i, g -> g.copy(customCoverUri = android.net.Uri.fromFile(sampleCover(app, g.title, i, size(g).first, size(g).second)).toString()) }
         db.gameDao().insert(withCovers)
         val stored = withCovers.map { g -> db.gameDao().selectByFileUri(g.fileUri)!! }
         db.close()
@@ -345,7 +365,9 @@ class FirelightShotsTest {
                 com.swordfish.lemuroid.app.flint.Meta.setDetails(app, g, sampleDetails[g.title] ?: sampleDetails.getValue("Super Metroid"))
             }
         }
-        com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putString("flint_last_tab", "SNES").commit()
+        com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putString("flint_last_tab", if (mixed) "fav" else "SNES").commit()
+        if (favShape != null) com.swordfish.lemuroid.app.flint.FlintPrefs.setFavCoverRatio(app, favShape)
+        if (snesShape != null) com.swordfish.lemuroid.app.flint.FlintPrefs.setSystemCoverRatio(app, "SNES", snesShape)
     }
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
@@ -366,9 +388,7 @@ class FirelightShotsTest {
         )
 
     /** A cover drawn for the tests: a deep colour, a lighter shape, the title in large letters at the bottom. */
-    private fun sampleCover(app: android.content.Context, title: String, i: Int): java.io.File {
-        val w = 300
-        val h = 420
+    private fun sampleCover(app: android.content.Context, title: String, i: Int, w: Int = 300, h: Int = 420): java.io.File {
         val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(bmp)
         val base = coverColors[i % coverColors.size].toInt()
@@ -550,4 +570,31 @@ class FirelightShotsTest {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realLibraryLight() =
         real("real_library_light", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(theme = com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT) })
+
+    /** The library grid with SNES in 4:3 (landscape box art), held sideways: four covers in a row. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLibrary43() =
+        real("real_library_43", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(snesShape = "4:3") })
+
+    /** Favorites in 4:3 with covers of every shape: tall ones cropped, box art filling, the square and the wide one whole. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFavorites43() =
+        real("real_favorites_43", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(mixed = true, favShape = "4:3") })
+
+    /** Favorites in 16:9: the wide picture fills, the square one and the box art stay whole. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFavorites169() =
+        real("real_favorites_169", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(mixed = true, favShape = "16:9") })
+
+    /** Favorites in the upright Showcase, the square cover of Super Metroid (played last) in the middle, shown whole. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realShowcaseUprightFavorites() =
+        real("real_showcase_upright_favorites", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(showcase = true, mixed = true) })
+
+    /** SNES's own page, as Hearth's Platform settings: its cover shape, its core and its BIOS files. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSystemPage() =
+        real("real_system_page", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(snesShape = "4:3") }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.SystemPage("SNES"))
+        })
 }
