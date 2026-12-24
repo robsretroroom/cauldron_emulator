@@ -161,10 +161,9 @@ fun ShowcaseBackground(game: Game?) {
 @Composable
 private fun LastPlayedChip(modifier: Modifier = Modifier) {
     val f = LocalFire.current
-    // the board: a filled chip 20 high, dark words on the accent
-    val ink = f.onAccent
-    Box(modifier.height(20.dp).clip(RoundedCornerShape(50)).background(f.accent).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-        Label("Last played", size = 11, color = ink, weight = FontWeight.Bold, maxLines = 1)
+    // as Hearth's own chip: the accent, its words 12 semibold with 10 and 3 around them, so they sit in the middle
+    Box(modifier.clip(RoundedCornerShape(50)).background(f.accent).padding(horizontal = 10.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
+        Label("Last played", size = 12, color = f.onAccent, weight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 

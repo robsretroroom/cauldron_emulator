@@ -712,11 +712,12 @@ private fun CoversDialog(
         if (message != null) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { SubLabel(message, size = 16, maxLines = 3) }
         if (shown < all.size) {
             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                Box {
+                // in the middle of the window, as in Hearth
+                Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
                     HButton({
                         focusIdx = shown
                         shown += 10
-                    }, label = "Load more")
+                    }, label = "Load more", size = 44.dp)
                 }
             }
         }

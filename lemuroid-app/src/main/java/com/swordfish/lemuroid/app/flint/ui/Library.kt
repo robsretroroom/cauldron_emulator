@@ -820,7 +820,7 @@ private fun ContinueCard(
 @Composable
 private fun GameGrid(
     st: FlintState,
-    games: List<Game>,
+    allGames: List<Game>,
     tabKey: String,
     continueList: List<Game>,
     jump: JumpState,
@@ -828,8 +828,10 @@ private fun GameGrid(
 ) {
     val ctx = LocalContext.current
     val compact = LocalCompact.current
+    // the game on the Continue card is only there, not once more among the covers
+    val games = remember(allGames, continueList) { continueList.firstOrNull()?.let { c -> allGames.filter { it.id != c.id } } ?: allGames }
     val state = rememberLazyGridState()
-    val first = rememberAutoFocus(tabKey + games.size.coerceAtMost(1))
+    val first = rememberAutoFocus(tabKey + allGames.size.coerceAtMost(1))
     var focusedId by remember { mutableStateOf<Int?>(null) }
     val requesters = remember(tabKey) { HashMap<Int, FocusRequester>() }
     val titles = remember(ThemeVersion.value) { FlintPrefs.coverTitles(ctx) }
@@ -837,10 +839,12 @@ private fun GameGrid(
     LaunchedEffect(tabKey) { state.scrollToItem(0) }
     LaunchedEffect(jump.target) {
         val t = jump.target ?: return@LaunchedEffect
-        val g = games.getOrNull(t) ?: return@LaunchedEffect
-        state.scrollToItem(t + header)
+        val g = allGames.getOrNull(t) ?: return@LaunchedEffect
+        // the letters count every game of the tab; the one on the Continue card is that card
+        val at = games.indexOfFirst { it.id == g.id }
+        state.scrollToItem(if (at < 0) 0 else at + header)
         delay(60)
-        runCatching { requesters[g.id]?.requestFocus() }
+        runCatching { (if (at < 0) first else requesters[g.id])?.requestFocus() }
         jump.target = null
     }
     val select: (Game) -> Unit = { g ->
