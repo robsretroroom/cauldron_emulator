@@ -198,9 +198,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             createLauncher.launch(name)
         }
         if (com.swordfish.lemuroid.app.flint.FlintPrefs.hearthFolder(this) != null) flint.applyHearth()
-        if (com.swordfish.lemuroid.app.flint.FlintPrefs.autoUpdateCheck(this) &&
-            System.currentTimeMillis() - com.swordfish.lemuroid.app.flint.FlintPrefs.lastUpdateCheck(this) > 24L * 3600 * 1000
-        ) {
+        // "Check automatically" (off at first), as Hearth: a look on GitHub when Cauldron starts
+        if (savedInstanceState == null && com.swordfish.lemuroid.app.flint.FlintPrefs.autoUpdateCheck(this)) {
             flint.checkUpdate(false)
         }
         flint.pickFolder = { initial, cb ->

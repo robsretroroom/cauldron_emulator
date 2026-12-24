@@ -530,17 +530,37 @@ class FlintState(
 
     fun checkUpdate(manual: Boolean) {
         scope.launch {
-            val r = kotlinx.coroutines.withContext(Dispatchers.IO) { Updates.latest(FlintPrefs.includePrereleases(context)) }
+            if (manual) say("Checking for updates")
+            val r = kotlinx.coroutines.withContext(Dispatchers.IO) { Updates.latest(Updates.repo(context), FlintPrefs.includePrereleases(context)) }
             FlintPrefs.setLastUpdateCheck(context, System.currentTimeMillis())
             when {
                 r == null -> if (manual) say("Could not reach GitHub")
                 Updates.isNewer(r.version, com.swordfish.lemuroid.BuildConfig.VERSION_NAME) -> {
                     update = r
-                    if (manual) dialog = Dlg.Confirm("Cauldron " + r.version + " is out", "Download it from GitHub? Android asks you to confirm the install.", "Download") { Updates.open(context, r) }
-                    else say("Cauldron " + r.version + " is available. See Settings, System")
+                    if (manual) say("Version " + r.version + " is available") else say("Cauldron " + r.version + " is available. See Settings, System")
                 }
-                else -> if (manual) say("Cauldron is up to date")
+                else -> {
+                    update = null
+                    if (manual) say("You are up to date")
+                }
             }
+        }
+    }
+
+    /** True while an update is being downloaded and checked. */
+    var updating by mutableStateOf(false)
+
+    /** Downloads the update, checks it against the release's .sha256 and only then opens Android's installer. */
+    fun installUpdate() {
+        val u = update ?: return
+        if (updating) return
+        updating = true
+        scope.launch {
+            say("Downloading and checking Cauldron " + u.version)
+            val r = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { Updates.download(context, u) } }
+            updating = false
+            r.onSuccess { runCatching { Updates.install(context, it) }.onFailure { e -> say("Could not open the installer: " + (e.message ?: "error")) } }
+                .onFailure { say(it.message ?: "The update failed") }
         }
     }
 

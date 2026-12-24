@@ -450,13 +450,21 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("flint_update_prereleases", v).apply()
 
-    /** Cauldron updates: true checks GitHub by itself once a day. */
-    fun autoUpdateCheck(ctx: Context) = p(ctx).getBoolean("flint_update_check", true)
+    /** Cauldron updates: "Check automatically", as Hearth's: off at first; on, Cauldron looks on GitHub each time it starts. */
+    fun autoUpdateCheck(ctx: Context) = p(ctx).getBoolean("cauldron_update_auto", false)
 
     fun setAutoUpdateCheck(
         ctx: Context,
         v: Boolean,
-    ) = p(ctx).edit().putBoolean("flint_update_check", v).apply()
+    ) = p(ctx).edit().putBoolean("cauldron_update_auto", v).apply()
+
+    /** Cauldron updates: the GitHub repository (owner/name) releases come from; empty is Cauldron's own. */
+    fun updateRepo(ctx: Context) = p(ctx).getString("cauldron_update_repo", "") ?: ""
+
+    fun setUpdateRepo(
+        ctx: Context,
+        v: String,
+    ) = p(ctx).edit().putString("cauldron_update_repo", v.trim()).apply()
 
     fun lastUpdateCheck(ctx: Context) = p(ctx).getLong("flint_update_last", 0L)
 

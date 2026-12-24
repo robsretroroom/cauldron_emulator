@@ -178,7 +178,7 @@ private fun SettingsHome(st: FlintState) {
         ) {
             items(setCards.size) { i ->
                 val c = setCards[i]
-                val badge = if (c.page == SettingsPage.SYSTEM && st.update != null) "Update" else null
+                val badge = if (c.page == SettingsPage.SYSTEM && st.update?.let { com.swordfish.lemuroid.app.flint.Updates.isNewer(it.version, com.swordfish.lemuroid.BuildConfig.VERSION_NAME) } == true) "Update" else null
                 FocusBox(
                     {
                         lastSetPage = c.page
@@ -933,22 +933,29 @@ private fun SystemPage(st: FlintState) {
     SettingsVersion.value
     val first = rememberAutoFocus()
     TabPage(st, SettingsPage.SYSTEM) {
+        // as Hearth's Updates: this version with its name, an update with Install, then how updates are found
         Group("Updates")
+        SettingRow("Cauldron " + com.swordfish.lemuroid.app.flint.Updates.NAMED_VERSION, "Updates come only from GitHub releases. Select to check now", focusRequester = first) { st.checkUpdate(true) }
         val u = st.update
-        if (u != null) {
-            SettingRow("Cauldron " + u.version + " is ready", "You have " + com.swordfish.lemuroid.BuildConfig.VERSION_NAME + " · from GitHub", "Update", focusRequester = first) {
-                com.swordfish.lemuroid.app.flint.Updates.open(ctx, u)
-            }
-        } else {
-            SettingRow("Check for updates", "This is Cauldron " + com.swordfish.lemuroid.app.flint.Updates.NAMED_VERSION, "Check now", focusRequester = first) { st.checkUpdate(true) }
+        if (u != null && com.swordfish.lemuroid.app.flint.Updates.isNewer(u.version, com.swordfish.lemuroid.BuildConfig.VERSION_NAME)) {
+            SettingRow("Version " + u.version + " is available", "Downloaded and checked against its SHA-256 first, then Android asks before installing", if (st.updating) "Checking" else "Install") { st.installUpdate() }
         }
-        ToggleRow("Check once a day", "A note appears when a new Cauldron is out", FlintPrefs.autoUpdateCheck(ctx)) {
+        ToggleRow("Check automatically", "Looks on GitHub each time Cauldron starts", FlintPrefs.autoUpdateCheck(ctx)) {
             FlintPrefs.setAutoUpdateCheck(ctx, it)
             changed()
         }
         ToggleRow("Include pre-releases", "Release candidates and betas, before the release", FlintPrefs.includePrereleases(ctx)) {
             FlintPrefs.setIncludePrereleases(ctx, it)
+            st.update = null
             changed()
+        }
+        SettingRow("GitHub repository", "owner/name that publishes releases", com.swordfish.lemuroid.app.flint.Updates.repo(ctx)) {
+            st.dialog =
+                Dlg.Text("GitHub repository", com.swordfish.lemuroid.app.flint.Updates.repo(ctx), "owner/name") { v ->
+                    FlintPrefs.setUpdateRepo(ctx, if (v.trim() == com.swordfish.lemuroid.app.flint.Updates.REPO) "" else v)
+                    st.update = null
+                    changed()
+                }
         }
         Group("Backup")
         SettingRow("Back up", "Settings, keys, playtime and on-screen layouts to a file you pick") { st.backUp() }
@@ -1097,7 +1104,9 @@ private val entries =
         Entry("On-screen layouts", "Controls, On-screen", SettingsPage.CONTROLS),
         Entry("On-screen vibration", "Controls, On-screen", SettingsPage.CONTROLS),
         Entry("Check for updates", "System, Updates", SettingsPage.SYSTEM),
+        Entry("Check automatically", "System, Updates", SettingsPage.SYSTEM),
         Entry("Include pre-releases", "System, Updates", SettingsPage.SYSTEM),
+        Entry("GitHub repository", "System, Updates", SettingsPage.SYSTEM),
         Entry("Back up", "System, Backup", SettingsPage.SYSTEM),
         Entry("Restore", "System, Backup", SettingsPage.SYSTEM),
         Entry("About Cauldron", "System, About", SettingsPage.SYSTEM),
