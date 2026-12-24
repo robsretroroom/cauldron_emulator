@@ -181,6 +181,16 @@ object Updates {
         cleanUp(apkFile(ctx), running) { f ->
             ctx.packageManager.getPackageArchiveInfo(f.path, 0)?.let { androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(it) }
         }
+        cleanUpOld(apkFile(ctx).parentFile)
+    }
+
+    /** The name 0.3.0-rc1 downloaded its update under, in the same folder. Nothing installs from it any more. */
+    const val OLD_APK_NAME = "Cauldron-update.apk"
+
+    /** Deletes rc1's leftover download, whatever its version, and only that one file in [folder]. True when deleted. */
+    fun cleanUpOld(folder: File?): Boolean {
+        val f = File(folder ?: return false, OLD_APK_NAME)
+        return f.isFile && f.delete()
     }
 
     /** The rule of [cleanUp], with how the file's version is read given ([versionOf] null: it can't be read). True when deleted. */

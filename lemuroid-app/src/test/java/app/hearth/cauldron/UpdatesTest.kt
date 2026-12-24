@@ -66,6 +66,17 @@ class UpdatesTest {
         assertFalse(g.exists())
     }
 
+    @Test fun rc1sOldDownload_gone_onlyThatFile() {
+        val f = apk().apply { writeBytes(bytes) }
+        val old = File(f.parentFile, Updates.OLD_APK_NAME).apply { writeBytes(bytes) }
+        val other = File(f.parentFile, "something-else.apk").apply { writeBytes(bytes) }
+        assertTrue(Updates.cleanUpOld(f.parentFile))
+        assertFalse(old.exists())
+        assertTrue(f.exists())
+        assertTrue(other.exists())
+        assertFalse(Updates.cleanUpOld(f.parentFile))
+    }
+
     @Test fun noFile_nothingHappens() {
         assertFalse(Updates.cleanUp(apk(), running = 9) { 1 })
     }
