@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.shadow
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -369,21 +371,29 @@ fun PadEditor(
                 val isSel = e.id == selected
                 val inGroup = sel()?.let { !alone && it.group == e.group && it.id != e.id } == true
                 val color = f.tint(colorOf(e.group))
-                val shape = if (e.kind == Kind.BUTTON && (e.label?.length ?: 0) > 3) RoundedCornerShape(16.dp) else CircleShape
+                // the board "On-screen layout editor": the d-pad a rounded square, long labels a pill, other buttons round
+                val shape =
+                    when {
+                        e.kind == Kind.CROSS -> RoundedCornerShape((e.size * 0.2f).dp)
+                        e.kind == Kind.BUTTON && (e.label?.length ?: 0) > 3 -> RoundedCornerShape(16.dp)
+                        else -> CircleShape
+                    }
                 Box(
                     Modifier
                         .offset((e.x * wDp - e.size / 2f).dp, (e.y * hDp - e.size / 2f).dp)
                         .size(e.size.dp)
                         .alpha(if (e.hidden) 0.35f else 1f)
+                        // the selected one glows in the accent, as a focused tile
+                        .then(if (isSel) Modifier.shadow(10.dp, shape, ambientColor = f.accent, spotColor = f.accent) else Modifier)
                         .clip(shape)
-                        .background(f.tint(Color(0x29FFE7CF)).copy(alpha = 0.16f + 0.16f * e.opacity))
+                        .background(if (isSel) f.accent.copy(alpha = 0.18f) else f.text.copy(alpha = 0.04f + 0.06f * e.opacity))
                         .border(
-                            if (isSel) 3.dp else 1.5.dp,
+                            2.dp,
                             when {
                                 isSel -> f.accent
                                 e.id in picked -> f.text
                                 linkMode || inGroup -> color
-                                else -> f.tint(Color(0x73FFE7CF))
+                                else -> f.text.copy(alpha = 0.55f)
                             },
                             shape,
                         )
@@ -442,7 +452,7 @@ fun PadEditor(
                 }
                 Chip("Snap", null, snap) { snap = !snap }
                 Chip("Undo", null, false) { undo() }
-                Chip("Done", null, true) { saving = true }
+                Chip("Done", null, false) { saving = true }
             }
 
             // the selected button's panel, or the link panel
@@ -494,8 +504,9 @@ fun PadEditor(
                 }
             }
 
-            // second strip, under the first: what the buttons do here (the bottom of the screen stays free for Select and Start)
-            Row(
+            // second strip, under the first: what the buttons do here (the bottom of the screen stays free for Select and Start);
+            // only while a controller is in use, as every hint (the board is drawn for a finger)
+            if (LocalController.current) Row(
                 Modifier.align(Alignment.TopCenter).padding(top = 70.dp).clip(RoundedCornerShape(26.dp)).fireSolid(f, RoundedCornerShape(26.dp))
                     .padding(horizontal = 14.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -532,9 +543,9 @@ private fun Chip(
     onClick: () -> Unit,
 ) {
     val f = LocalFire.current
-    val shape = RoundedCornerShape(19.dp)
+    val shape = RoundedCornerShape(17.dp)
     Row(
-        Modifier.heightIn(min = 38.dp).clip(shape)
+        Modifier.heightIn(min = 34.dp).clip(shape)
             .then(if (on) Modifier.background(f.accent, shape) else Modifier.background(f.text.copy(alpha = 0.08f), shape).border(1.dp, f.line, shape))
             .pointerInput(label) { detectTapGestures { onClick() } }
             .padding(horizontal = 14.dp),
@@ -560,11 +571,12 @@ private fun ButtonPanel(
 ) {
     val p = LocalPal.current
     Column(
-        Modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(FireSpec.TILE_RADIUS)).fireSolid(LocalFire.current, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.width(360.dp).shadow(24.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).fireSolid(LocalFire.current, RoundedCornerShape(22.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Label(
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // the name in the serif, as the board
+            androidx.compose.foundation.text.BasicText(
                 when (e.kind) {
                     Kind.CROSS -> "D-pad"
                     Kind.ANALOG -> "Stick"
@@ -577,13 +589,13 @@ private fun ButtonPanel(
                     })
                 },
                 Modifier.weight(1f),
-                18,
-                weight = FontWeight.SemiBold,
+                style = fireTitle(22.sp, p.text),
+                maxLines = 1,
             )
             if (hasGroup) Pill(if (alone) "Moves alone" else "Moves with its group", !alone)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Label("Size", Modifier.width(80.dp), 15)
+            Label("Size", Modifier.width(70.dp), 14)
             Slider(
                 e.size,
                 onSize,
@@ -593,7 +605,7 @@ private fun ButtonPanel(
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Label("Opacity", Modifier.width(80.dp), 15)
+            Label("Opacity", Modifier.width(70.dp), 14)
             Slider(
                 e.opacity,
                 onOpacity,
