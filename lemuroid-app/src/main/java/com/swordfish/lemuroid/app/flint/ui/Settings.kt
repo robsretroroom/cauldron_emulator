@@ -293,7 +293,7 @@ private fun TabKey(
 
 /** The three styles of the on-screen controls as tiles (the guide; one setting for all games). */
 @Composable
-private fun ButtonStyleTiles(changed: () -> Unit) {
+internal fun ButtonStyleTiles(changed: () -> Unit) {
     val ctx = LocalContext.current
     val f = LocalFire.current
     val anim = LocalFireAnimate.current

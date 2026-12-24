@@ -2,6 +2,7 @@ package app.hearth.cauldron
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -632,6 +633,15 @@ class FirelightShotsTest {
         })
 
     /** Settings, Playing: the page with its tabs, groups and About this setting. */
+    /** Settings, Controls: the Button style tiles, Glass in use, as the board "Button style tiles as the kit draws them". */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realButtonStyle() =
+        cauldronShot("real_button_style") {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(Modifier.width(780.dp)) { com.swordfish.lemuroid.app.flint.ui.ButtonStyleTiles {} }
+            }
+        }
+
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realSettingsPlaying() =
         real("real_settings_playing", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
