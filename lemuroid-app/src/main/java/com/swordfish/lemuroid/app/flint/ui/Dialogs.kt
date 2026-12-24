@@ -462,7 +462,7 @@ private fun ResumeDialog(
             }
         }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Cover(d.game, Modifier.height(86.dp), letterSize = 22)
+        Cover(d.game, Modifier.height(86.dp), letterSize = 22, radius = 8.dp)
         Spacer(Modifier.width(16.dp))
         Column {
             androidx.compose.foundation.text.BasicText("Continue " + d.game.displayName() + "?", style = fireTitle(22.sp, LocalFire.current.text), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
