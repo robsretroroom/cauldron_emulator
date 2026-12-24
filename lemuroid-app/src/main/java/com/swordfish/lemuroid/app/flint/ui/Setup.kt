@@ -89,7 +89,10 @@ fun SetupScreen(st: FlintState) {
     }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalBack provides back) {
-        Row(Modifier.fillMaxSize()) {
+      Column(Modifier.fillMaxSize()) {
+        // held upright the kit's strip beside the camera comes first, as Hearth's setup
+        if (upright()) StatusStrip()
+        Row(Modifier.weight(1f).fillMaxWidth()) {
             if (!compact) {
                 // like Hearth's setup: the pot is there from the start, and the flame under it grows with every step
                 val flame by androidx.compose.animation.core.animateFloatAsState(
@@ -149,6 +152,7 @@ fun SetupScreen(st: FlintState) {
                 HintBar(listOf("A" to "Select", "B" to "Back"))
             }
         }
+      }
     }
 }
 

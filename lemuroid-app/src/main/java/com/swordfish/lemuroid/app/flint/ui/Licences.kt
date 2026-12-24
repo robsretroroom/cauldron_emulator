@@ -150,7 +150,10 @@ fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
         }
     }
     val back: () -> Unit = LocalBack.current ?: { st.back() }
-    Box(Modifier.fillMaxSize()) {
+    // held upright the kit's strip beside the camera comes first, as on Cauldron's other screens
+    androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+    if (upright()) StatusStrip()
+    Box(Modifier.fillMaxWidth().weight(1f)) {
         com.swordfish.lemuroid.app.flint.ui.firelight.FireLicences(
             com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron,
             licences,
@@ -158,7 +161,8 @@ fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
             f,
             side = sidePad(),
             animate = anim,
-            headerRight = { StatusBar() },
+            // the clock and battery in the header held sideways; held upright the strip above has them
+            headerRight = { if (!upright()) StatusBar() },
             rowModifier = { i ->
                 Modifier
                     .focusRequester(if (i == 0) first else rows.getOrPut(i) { FocusRequester() })
@@ -176,5 +180,6 @@ fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
             textScroll = text,
             onBack = back,
         )
+    }
     }
 }

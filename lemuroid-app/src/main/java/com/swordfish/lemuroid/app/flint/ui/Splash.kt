@@ -201,8 +201,9 @@ fun StartingScreen(
             loopBubbles(h)
         }
     val ready = h >= 2.0f
-    // the core and game give no share of their loading, so the line fills steadily and slows down towards its end
-    val progress = if (showBar && ready) 0.92f * (1f - kotlin.math.exp(-(h - 2.0f) / 2.5f)) else null
+    // the core and game give no share of their loading, and the kit's FireStarting only draws a line that fills to a known
+    // share: so no line here rather than a made-up one (waiting for the kit to get a line with no fill level)
+    val progress: Float? = null
     // Cauldron answers Hearth's launch with its bubbles as its pot lands; started from Cauldron, the launch already sounded
     LaunchedEffect(Unit) { if (fromHearth) Sounds.answer() }
     val f = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current
