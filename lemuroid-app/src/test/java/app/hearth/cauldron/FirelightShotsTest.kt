@@ -1,5 +1,9 @@
 package app.hearth.cauldron
 
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.layoutId
 import com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireBand
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -304,10 +308,12 @@ class FirelightShotsTest {
             .remove("flint_fav_cover_ratio")
             .remove("flint_follow_hearth")
             // per game settings (a game's own shader) don't outlive their test
-            .also { e -> com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).all.keys.filter { it.startsWith("flint_game_shader_") }.forEach { e.remove(it) } }
+            .also { e -> com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).all.keys.filter { it.startsWith("flint_game_shader_") || it.startsWith("flint_game_core_") }.forEach { e.remove(it) } }
             .remove("cauldron_hearth_theme")
             .also { e -> listOf("SNES", "GBA", "PSX").forEach { e.remove("flint_cover_ratio_$it"); e.remove("cauldron_border_$it"); e.remove("cauldron_whole_pixels_$it") } }
             .commit()
+        // nor does a shot's auto save (a game with one shows Continue)
+        runCatching { com.swordfish.lemuroid.lib.storage.DirectoriesManager(app).getStatesDirectory().listFiles()?.forEach { it.deleteRecursively() } }
     }
 
     /**
@@ -638,6 +644,8 @@ class FirelightShotsTest {
         border: com.swordfish.lemuroid.app.flint.GameScreen.Border,
         whole: Boolean,
         system: String = "snes",
+        /** Held upright: the game gets the area above the on-screen controls, laid out as on the game screen. */
+        upright: Boolean = false,
     ) {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         com.swordfish.lemuroid.app.flint.ui.TestImages.software = true
@@ -646,7 +654,20 @@ class FirelightShotsTest {
         rule.setContent {
             CauldronFireType {
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
-                    val area = androidx.compose.ui.geometry.Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+                    // the device's real screen: all of it held sideways; held upright, what the game screen's layout leaves
+                    // above the two pads (stand-ins, square as the pads)
+                    val upArea = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+                    if (upright) {
+                        androidx.constraintlayout.compose.ConstraintLayout(
+                            Modifier.fillMaxSize(),
+                            constraintSet = com.swordfish.lemuroid.app.mobile.feature.game.GameScreenLayout.buildConstraintSet(false, true),
+                        ) {
+                            Box(Modifier.layoutId(com.swordfish.lemuroid.app.mobile.feature.game.GameScreenLayout.CONSTRAINTS_GAME_VIEW).onGloballyPositioned { upArea.value = it.boundsInRoot() })
+                            Box(Modifier.layoutId(com.swordfish.lemuroid.app.mobile.feature.game.GameScreenLayout.CONSTRAINTS_LEFT_PAD).aspectRatio(1f))
+                            Box(Modifier.layoutId(com.swordfish.lemuroid.app.mobile.feature.game.GameScreenLayout.CONSTRAINTS_RIGHT_PAD).aspectRatio(1f))
+                        }
+                    }
+                    val area = if (upright) upArea.value ?: return@BoxWithConstraints else androidx.compose.ui.geometry.Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
                     val spec = com.swordfish.lemuroid.app.flint.GameScreen.spec(system)!!
                     val hand = border == com.swordfish.lemuroid.app.flint.GameScreen.Border.HANDHELD
                     val r = com.swordfish.lemuroid.app.flint.GameScreen.gameRect(area, spec.aspect, if (whole) spec.ntsc else null, "center", if (hand) 0.83f else 1f, if (hand) 30f else 0f)
@@ -696,6 +717,25 @@ class FirelightShotsTest {
     @Test fun borderHandheldFill() = borderShot("border_handheld_fill", com.swordfish.lemuroid.app.flint.GameScreen.Border.HANDHELD, false, "gbc")
 
     @Test fun borderHandheldWhole() = borderShot("border_handheld_whole", com.swordfish.lemuroid.app.flint.GameScreen.Border.HANDHELD, true, "gbc")
+
+    // the same rectangle and border on other screens: 4:3, 1:1, a phone held upright
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun borderEmbersFill43() = borderShot("border_embers_fill_43", com.swordfish.lemuroid.app.flint.GameScreen.Border.EMBERS, false)
+
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun borderMarkWhole43() = borderShot("border_mark_whole_43", com.swordfish.lemuroid.app.flint.GameScreen.Border.MARK, true)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun borderEmbersFill11() = borderShot("border_embers_fill_11", com.swordfish.lemuroid.app.flint.GameScreen.Border.EMBERS, false)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun borderHandheldWhole11() = borderShot("border_handheld_whole_11", com.swordfish.lemuroid.app.flint.GameScreen.Border.HANDHELD, true, "gbc")
+
+    @Config(qualifiers = "w412dp-h915dp-port-mdpi")
+    @Test fun borderEmbersFillUpright() = borderShot("border_embers_fill_upright", com.swordfish.lemuroid.app.flint.GameScreen.Border.EMBERS, false, upright = true)
+
+    @Config(qualifiers = "w412dp-h915dp-port-mdpi")
+    @Test fun borderHandheldWholeUpright() = borderShot("border_handheld_whole_upright", com.swordfish.lemuroid.app.flint.GameScreen.Border.HANDHELD, true, "gbc", upright = true)
 
     /** A system's page with the new Screen rows: Border and Screen size. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
@@ -764,9 +804,13 @@ class FirelightShotsTest {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realGamePageAutoSave() =
         gamePage("real_game_page_autosave") { app, g ->
-            val dir = java.io.File(com.swordfish.lemuroid.lib.storage.DirectoriesManager(app).getStatesDirectory(), com.swordfish.lemuroid.lib.library.CoreID.SNES9X.coreName)
-            dir.mkdirs()
-            java.io.File(dir, g.fileName + ".state").writeBytes(ByteArray(64) { 1 })
+            // for each SNES core: which one plays the game comes from the core choice, which this shot doesn't fix
+            val states = com.swordfish.lemuroid.lib.storage.DirectoriesManager(app).getStatesDirectory()
+            com.swordfish.lemuroid.lib.library.GameSystem.findById(g.systemId).systemCoreConfigs.forEach { c ->
+                val dir = java.io.File(states, c.coreID.coreName)
+                dir.mkdirs()
+                java.io.File(dir, g.fileName + ".state").writeBytes(ByteArray(64) { 1 })
+            }
         }
 
     /** A game with its own shader: the extra line moves the name, and the fade with it. */
