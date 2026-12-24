@@ -474,13 +474,13 @@ private fun Tips(
                 onAction = {
                     FlintPrefs.setTipShown(ctx, "art")
                     hidden = hidden + "art"
-                    st.open(Screen.Settings(SettingsPage.LIBRARY))
+                    st.open(Screen.Settings(SettingsPage.ARTWORK))
                 },
             )
         biosSystem != null && "bios" !in hidden && !FlintPrefs.tipShown(ctx, "bios") ->
             TipBar(
                 "$biosSystem needs a BIOS file",
-                "Copy it into Roms/bios and look for games again. Settings, Playing, Cores and BIOS lists what Cauldron found.",
+                "Copy it into Roms/bios and look for games again. Settings, Cores and BIOS lists what Cauldron found.",
                 "Show which",
                 onLater = {
                     FlintPrefs.setTipShown(ctx, "bios")
@@ -489,7 +489,7 @@ private fun Tips(
                 onAction = {
                     FlintPrefs.setTipShown(ctx, "bios")
                     hidden = hidden + "bios"
-                    st.open(Screen.Cores)
+                    st.open(Screen.Settings(SettingsPage.CORES))
                 },
             )
     }
