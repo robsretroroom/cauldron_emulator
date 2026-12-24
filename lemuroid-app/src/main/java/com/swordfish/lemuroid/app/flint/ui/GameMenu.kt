@@ -551,7 +551,7 @@ private fun SpeedTip(req: GameMenuActivity.GameMenuRequest) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(KitIcons.bolt, null, tint = p.warn(), modifier = Modifier.size(20.dp))
+            Icon(KitIcons.bolt, null, tint = p.accent, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
             Label(
                 if (answer == 1) "This game starts with ${fastest.coreDisplayName} next time" else "This game runs slowly with ${current.coreDisplayName}",

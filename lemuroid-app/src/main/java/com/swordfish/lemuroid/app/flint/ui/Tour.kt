@@ -293,7 +293,7 @@ private fun TourCard(
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.foundation.text.BasicText(title, style = fireTitle(26.sp, f.text))
-            if (badge != null) Pill(badge, false)
+            if (badge != null) Pill(badge)
         }
         androidx.compose.material3.Text(keyText(body), color = f.sub, fontSize = 15.sp, lineHeight = 23.sp)
         if (step == TOUR_STEPS - 1 && demo) {

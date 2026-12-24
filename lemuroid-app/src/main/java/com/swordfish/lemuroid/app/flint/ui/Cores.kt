@@ -162,16 +162,15 @@ fun CoresList(
                 focusRequester = if (system == systems.first()) first else null,
                 onFocus = { focusedSystem = system },
                 below = {
-                    // the fastest core: green when it is the one in use, amber with the way to switch when not
+                    // the fastest core: a lit ember when it is the one in use, a coal with the way to switch when not (the guide's Embers)
                     val inUse = core == fastest
-                    val c = if (inUse) goodInk() else warnInk()
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(KitIcons.bolt, null, tint = c, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(5.dp))
+                        com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(inUse, com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current)
+                        Spacer(Modifier.width(8.dp))
                         Label(
                             if (inUse) "Fastest core, in use" else "Fastest: " + fastest.coreDisplayName + if (controller) " · X to switch" else "",
                             size = 13,
-                            color = c,
+                            color = LocalPal.current.sub,
                             weight = FontWeight.SemiBold,
                             maxLines = 1,
                         )

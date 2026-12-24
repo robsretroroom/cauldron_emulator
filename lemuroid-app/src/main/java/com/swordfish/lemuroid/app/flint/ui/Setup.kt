@@ -238,7 +238,8 @@ private fun EmberValue(
     val f = LocalFire.current
     val p = LocalPal.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FireEmberDot(lit, f)
+        // "Set" with a lit ember, "Not set" with nothing, not even a coal (the guide's Embers)
+        if (lit) FireEmberDot(true, f)
         Label(text, size = 15, color = p.sub, maxLines = 1)
     }
 }

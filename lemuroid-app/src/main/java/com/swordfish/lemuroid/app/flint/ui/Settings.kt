@@ -399,7 +399,8 @@ private fun ArtworkPage(st: FlintState) {
         Group("Keys")
         Scrapers.all.filter { it.needsKey() }.forEach { s ->
             val set = FlintPrefs.key(ctx, s.name).isNotBlank()
-            SettingRow(s.name + " key", keyHelp(s.name), trailing = { Pill(if (set) "Set" else "Not set", set) }) {
+            // the guide's Embers: "Set" with a lit ember, "Not set" with nothing, not even a coal
+            SettingRow(s.name + " key", keyHelp(s.name), if (set) "Set" else "Not set", lit = set) {
                 st.dialog =
                     Dlg.Text(s.name + " key", FlintPrefs.key(ctx, s.name), keyHelp(s.name) + (if (s === Scrapers.SteamGridDb) ". Once it is saved, Cauldron gets the missing covers, backgrounds and logos of all systems" else "")) {
                         st.saveKey(s.name, it)

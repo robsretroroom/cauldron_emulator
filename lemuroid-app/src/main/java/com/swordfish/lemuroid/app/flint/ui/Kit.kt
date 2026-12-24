@@ -141,20 +141,6 @@ val Danger = Color(0xFFD93B3B)
  * A see-through layer for text in the theme's colours to sit on, over a game or a picture: near-black in the dark themes,
  * the theme's own background in Light, a little stronger there so dark text on it stays easy to read.
  */
-/** Green for "ready" and "in use": the light shade on dark themes, a deeper one on Light so it stays readable there. */
-fun Pal.good(): Color = if (dark) Color(0xFF6FD08C) else Color(0xFF1E7A3E)
-
-/** Amber for "needs something", with a deeper shade on Light for the same reason. */
-fun Pal.warn(): Color = if (dark) Color(0xFFFFB454) else Color(0xFF9A5A00)
-
-/** Green for an item's state, readable on the cream of focus too: the deep shade while the item it sits in has the focus. */
-@Composable
-fun goodInk(): Color = if (LocalItemFocused.current) Color(0xFF1E6B36) else LocalPal.current.good()
-
-/** Amber for an item's state, readable on the cream of focus too: the deep shade while the item it sits in has the focus. */
-@Composable
-fun warnInk(): Color = if (LocalItemFocused.current) Color(0xFF8A4600) else LocalPal.current.warn()
-
 fun Pal.veil(alpha: Float): Color = if (dark) Color(0xFF0A0B0E).copy(alpha = alpha) else bg.copy(alpha = (alpha + 0.08f).coerceAtMost(0.97f))
 
 fun palette(
@@ -626,6 +612,8 @@ fun SettingRow(
     below: (@Composable () -> Unit)? = null,
     /** An ember before the title, for the rows of a pick list: lit on the current choice; false keeps its room empty. */
     ember: Boolean? = null,
+    /** A lit ember right before [value]: something entered that is in use now (a key that is set), as Hearth's. */
+    lit: Boolean = false,
     /** What a press sounds like when the action has none of its own (Back for Close or Hide). */
     sound: com.swordfish.lemuroid.app.flint.ui.firelight.FireSound? = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select,
     onClick: () -> Unit,
@@ -654,6 +642,7 @@ fun SettingRow(
                 if (shownSub != null) SubLabel(shownSub, size = 13, maxLines = subLines)
                 if (below != null) below()
             }
+            if (lit) com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(true, f)
             if (value != null) Label(value, Modifier.widthIn(max = 220.dp), 15, p.sub, FontWeight.Medium)
             if (trailing != null) trailing()
         }
@@ -813,17 +802,20 @@ fun Pill(
     ok: Boolean? = null,
     color: Color? = null,
 ) {
+    // as Hearth's: a lit ember when [ok], a coal when not, the words in the quiet colour; a quiet pill when it is neither
+    // (the guide's Embers: one sign for on and off, no green or amber)
     val p = LocalPal.current
-    val on = LocalItemFocused.current
-    val c =
-        when (ok) {
-            true -> goodInk()
-            false -> warnInk()
-            null -> color?.let { if (on) LocalFire.current.onFocusAccent else it } ?: p.sub
+    if (ok == null) {
+        val on = LocalItemFocused.current
+        val c = color?.let { if (on) LocalFire.current.onFocusAccent else it } ?: p.sub
+        Box(Modifier.clip(RoundedCornerShape(50)).background(if (color != null) c.copy(alpha = 0.16f) else p.text.copy(alpha = 0.10f)).padding(horizontal = 10.dp, vertical = 3.dp)) {
+            Label(text, size = 13, color = c)
         }
-    // on the cream of focus a stronger fill, so the pill still stands out
-    Box(Modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = if (on) 0.14f else 0.16f)).padding(horizontal = 10.dp, vertical = 3.dp)) {
-        Label(text, size = 13, color = c)
+    } else {
+        Row(Modifier.padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(ok, LocalFire.current)
+            Label(text, size = 13, color = p.sub)
+        }
     }
 }
 
