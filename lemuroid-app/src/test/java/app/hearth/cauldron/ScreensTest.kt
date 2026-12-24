@@ -34,7 +34,6 @@ import com.swordfish.lemuroid.app.flint.ui.HearthKeyboard
 import com.swordfish.lemuroid.app.flint.ui.HintItems
 import com.swordfish.lemuroid.app.flint.ui.hearthPalette
 import com.swordfish.lemuroid.app.flint.ui.Label
-import com.swordfish.lemuroid.app.flint.ui.LicencesPopup
 import com.swordfish.lemuroid.app.flint.ui.LocalPal
 import com.swordfish.lemuroid.app.flint.ui.PadEditor
 import com.swordfish.lemuroid.app.flint.ui.SearchField
@@ -125,18 +124,6 @@ class ScreensTest {
         shot("03_search_keyboard")
     }
 
-    @Test fun licences() {
-        screen { LicencesPopup {} }
-        // the text is read from the app's files in the background
-        rule.waitUntil(5000) { rule.onAllNodesWithText("Notices").fetchSemanticsNodes().isNotEmpty() }
-        rule.mainClock.advanceTimeBy(600)
-        shot("08_licences_top")
-        // the buttons alone must reach the very last paragraph
-        rule.onRoot().performKeyInput { repeat(1200) { pressKey(androidx.compose.ui.input.key.Key.DirectionDown) } }
-        rule.waitForIdle()
-        rule.onNodeWithText("why-not-lgpl.html", substring = true).assertExists()
-        shot("08_licences_end")
-    }
 
     @Test fun marks() {
         screen {

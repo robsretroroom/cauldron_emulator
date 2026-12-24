@@ -81,8 +81,6 @@ sealed class Dlg {
 
     data object StartMenu : Dlg()
 
-    /** The notices and the full licence text (Settings, System). */
-    data object Licences : Dlg()
 
     data class Resume(val game: Game, val savedAt: Long) : Dlg()
 

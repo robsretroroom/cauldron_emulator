@@ -102,10 +102,6 @@ fun DialogHost(st: FlintState) {
         GameSheetHost(st, d.game)
         return
     }
-    if (d == Dlg.Licences) {
-        LicencesPopup { st.dialog = null }
-        return
-    }
     if (d == Dlg.StartMenu) {
         StartMenuHost(st)
         return
@@ -131,7 +127,7 @@ fun DialogHost(st: FlintState) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (d) {
-                is Dlg.Options, Dlg.Licences -> {}
+                is Dlg.Options -> {}
                 is Dlg.Covers -> CoversDialog(st, d.game)
                 is Dlg.Text -> TextDialog(st, d)
                 is Dlg.Pick -> PickDialog(st, d)
