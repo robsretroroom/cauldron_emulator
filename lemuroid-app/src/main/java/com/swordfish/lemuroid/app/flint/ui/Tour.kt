@@ -94,8 +94,7 @@ fun pauseButtons(ctx: android.content.Context): String {
     return if (sticks) "[L3] + [R3]" else "[Select] + [Start]"
 }
 
-/** Text with [X]-style key names drawn as small key chips. */
-/** The card's text with the buttons as small keys, as the tour boards: [L1] becomes the key L1 in the hint keys' colours. */
+/** The card's text with the buttons named as in Hearth's tour: [L1] becomes the word L1, a little stronger than the text. */
 @Composable
 private fun keyText(s: String): androidx.compose.ui.text.AnnotatedString {
     val f = LocalFire.current
@@ -104,7 +103,8 @@ private fun keyText(s: String): androidx.compose.ui.text.AnnotatedString {
         val re = Regex("\\[([^\\]]+)\\]")
         for (m in re.findAll(s)) {
             append(s.substring(i, m.range.first))
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = f.onHintKey, background = f.hintKey, fontSize = 12.sp)) { append("\u2009" + m.groupValues[1] + "\u2009") }
+            // as Hearth's tour: the button's name as a word of the text, only a little stronger
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = f.text)) { append(m.groupValues[1]) }
             i = m.range.last + 1
         }
         append(s.substring(i))
@@ -238,7 +238,7 @@ private fun TourCard(
             1 ->
                 Triple(
                     "Your systems",
-                    (if (pad) "[L1] [R1] move between Favorites, Recent and each system. " else "Tap a tab for Favorites, Recent or a system; swipe the row for more. ") +
+                    (if (pad) "[L1] and [R1] move between Favorites, Recent and each system. " else "Tap a tab for Favorites, Recent or a system; swipe the row for more. ") +
                         (if (demo) "Your own systems appear here once you add games." else if (pad) "A tap on a tab works too. Hold a system's tab for its platform settings." else "Hold a system's tab for its platform settings."),
                     if (demo) "Demo" else null,
                 )
@@ -248,7 +248,7 @@ private fun TourCard(
                     when {
                         pad && showcase && FlintPrefs.gamePageFirst(ctx) ->
                             "[A] opens its page: background, logo, Continue or Start fresh. [X] opens its sheet, [Y] marks a favorite. The game you played last comes first."
-                        pad -> "[A] plays it. [X] opens its sheet: core, shader, pictures, hide, delete saves. [Y] marks a favorite. [L2] [R2] jump by letter."
+                        pad -> "[A] plays it. [X] opens its sheet: core, shader, pictures, hide, delete saves. [Y] marks a favorite. [L2] and [R2] jump by letter."
                         showcase && FlintPrefs.gamePageFirst(ctx) ->
                             "Tap a game to pick it, tap it again for its page: background, logo, Continue or Start fresh. Hold it for its sheet. The game you played last comes first."
                         else -> "Tap a game to pick it, tap it again to play. Hold it for its sheet: core, shader, pictures, hide, delete saves."
