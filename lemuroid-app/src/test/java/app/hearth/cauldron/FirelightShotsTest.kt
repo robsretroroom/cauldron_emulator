@@ -854,6 +854,10 @@ class FirelightShotsTest {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realSetupWelcome() = setupShot("real_setup_welcome", 0)
 
+    /** The first step with Hearth on the device: Use Hearth's button layout beside the button layout. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSetupWelcomeHearth() = setupShot("real_setup_welcome_hearth", 0, hearth = true)
+
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realSetupGames() = setupShot("real_setup_games", 1)
 

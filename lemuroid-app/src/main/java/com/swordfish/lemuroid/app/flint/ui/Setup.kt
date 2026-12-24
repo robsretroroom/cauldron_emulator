@@ -202,20 +202,32 @@ private fun Welcome(
     var layoutVersion by remember { mutableIntStateOf(0) }
     StepText("Welcome to Cauldron", "Plays your games with the look of Hearth. A few short steps, all changeable later in Settings.")
     // the board: the rows in one glass panel, without icons; "Found" as the row's value
+    // with Hearth answering: the confirm button can come from Hearth, here where the button layout is chosen (as in
+    // Settings, Controls: the switch first, then the two rows, which Hearth then sets)
+    val live = HearthTheme.answer == HearthTheme.Answer.FOUND
     StepPanel {
         layoutVersion
-        val swapped = FlintPrefs.nintendoLayout(ctx)
-        SegRow("Button layout", confirmText(ctx), listOf("Standard", "Swapped"), if (swapped) 1 else 0, focusRequester = fr) {
-            chooseConfirm(ctx, it == 1)
-            layoutVersion++
-        }
-        SettingRow("Learn the confirm button", "Press the button you use to confirm") {
-            com.swordfish.lemuroid.app.flint.ConfirmLearn.onKey = { code ->
-                chooseConfirm(ctx, code == android.view.KeyEvent.KEYCODE_BUTTON_B)
+        ThemeVersion.value
+        if (live) HearthButtonsRow(fr) { layoutVersion++ }
+        if (live && hearthSetsButtons(ctx)) {
+            val locked: () -> Unit = { st.say("Set by Hearth. Turn off Use Hearth's button layout to choose it here") }
+            SetByHearthRow("Button layout", confirmText(ctx), null, locked)
+            SetByHearthRow("Learn the confirm button", null, null, locked)
+        } else {
+            val swapped = FlintPrefs.nintendoLayout(ctx)
+            SegRow("Button layout", confirmText(ctx), listOf("Standard", "Swapped"), if (swapped) 1 else 0, focusRequester = if (live) null else fr) {
+                chooseConfirm(ctx, it == 1)
                 layoutVersion++
             }
+            SettingRow("Learn the confirm button", "Press the button you use to confirm") {
+                com.swordfish.lemuroid.app.flint.ConfirmLearn.onKey = { code ->
+                    chooseConfirm(ctx, code == android.view.KeyEvent.KEYCODE_BUTTON_B)
+                    layoutVersion++
+                }
+            }
         }
-        if (hearth) SettingRow("Hearth is on this device", "Cauldron uses the same folders, look and covers", "Found") {}
+        // an older Hearth without the live theme: only that it is here
+        if (hearth && !live) SettingRow("Hearth is on this device", "Cauldron uses the same folders, look and covers", "Found") {}
     }
     Buttons {
         // the notification question in Cauldron's own dialog first, then Android's (guide: Permissions); either answer goes on
@@ -363,7 +375,7 @@ private fun HearthStep(
     StepPanel {
         if (live) {
             MatchHearthRow(fr, changed)
-            HearthButtonsRow(changed = changed)
+            // Hearth's button layout is chosen on the first step, where the button layout is
         }
         SettingRow(
             "Connect Hearth's folder",
