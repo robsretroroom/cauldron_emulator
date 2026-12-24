@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0-rc1
+**Firelight:** Cauldron gets the new look Hearth has, from the library to the pause menu. This is a test version. It installs over Cauldron 0.2.1 and keeps your games, saves and settings. To go back to 0.2.1 you would have to uninstall Cauldron, which deletes the saves kept inside the app, so copy them first if you need them.
+
+- **A new look everywhere:** the library, Showcase, the game page, search, the settings, the setup, the splash, the pause menu and its pages, the layout editor and the crash screen, with Hearth's sounds, corners and icons.
+- **The library:** Favorites, Recent, then the systems, each with its number of games; no All tab. The game you played last is a wide card in Showcase.
+- **Cover shapes:** every system has its own shape (2:3, 3:4, 1:1, the new 4:3 for US and European SNES and N64 boxes, 16:9), Favorites and Recent one of their own. With Match Hearth on, Hearth's shapes are used.
+- **A page for each system:** hold its tab, or choose System settings in the Start menu: its cover shape, its border and screen size, its core and BIOS files.
+- **Borders around the game:** black, the Firelight embers, the game's own art, the Cauldron mark or a handheld frame, and Whole pixels for sharp, even pixels on systems whose lines are known. Set per system.
+- **The game page held sideways** shows the game's picture as a big banner that fades into the room.
+- **Pictures for a game** work as in Hearth: kinds and sources side by side, Load more at the end.
+- **Licences** is a page of its own: the list at the left, the text at the right.
+- **Updates as in Hearth:** Cauldron downloads an update itself, checks it against the release's checksum and only then lets Android install it. Check automatically (off at first), Include pre-releases and the GitHub repository are under Settings, System, Updates.
+- **TVs** play on Cauldron's own game screen and pause menu, as every other device; the old TV screens are gone.
+- When a game stops, the crash screen says which core stopped with which game, and that the saves are safe.
+
 ## 0.2.1
 Kindling: Hearth, Cauldron and Ember now share one look.
 - **Faster cores for handhelds:** QuickNES (NES), Snes9x 2010 (Super Nintendo), Yaba Sanshiro (Sega Saturn, also without a BIOS) and RACE (Neo Geo Pocket). They are lighter and a little less accurate, so the usual cores stay the default.

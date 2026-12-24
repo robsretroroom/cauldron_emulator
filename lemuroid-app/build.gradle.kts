@@ -8,9 +8,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// The name of this update, shared with Hearth and Ember until 0.3. Shown in Settings and in the release title (the workflow
-// reads this line). Never part of versionName, tags or file names.
-val updateName = "Kindling"
+// The name of this update, shared with Hearth and Ember (0.3: Firelight). Shown in Settings and in the release title (the
+// workflow reads this line). Never part of versionName, tags or file names.
+val updateName = "Firelight"
 
 // The Firelight alpha: built with -Pfirelight=true (the workflow does that on the firelight-kit branch only). It is its own
 // app, "Cauldron Firelight alpha" 0.2.9.9 with the package app.hearth.cauldron.firelight, so it installs beside the normal one, talks to the
@@ -20,8 +20,8 @@ val firelight = providers.gradleProperty("firelight").orNull == "true"
 android {
     defaultConfig {
         // Flint keeps its own version numbers. The cores version lives in CoreUpdaterImpl.
-        versionCode = 7
-        versionName = System.getenv("VERSION_NAME") ?: "0.2.1"
+        versionCode = 8
+        versionName = System.getenv("VERSION_NAME") ?: "0.3.0-rc1"
         buildConfigField("String", "UPDATE_NAME", "\"$updateName\"")
         applicationId = "app.hearth.cauldron"
         if (firelight) {

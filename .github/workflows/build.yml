@@ -2,7 +2,8 @@ name: Build
 
 on:
   push:
-    branches: [master, cauldron]
+    # release-* branches (release-0.3.0): test versions, as Hearth's, published as pre-releases
+    branches: [master, cauldron, "release-*"]
   pull_request:
   workflow_dispatch:
 
@@ -116,10 +117,11 @@ jobs:
             lemuroid-app/build/outputs/apk/freeDynamic/release/*.apk
           if-no-files-found: error
 
-      # One permanent release for every version number, from master only and only with the release key.
+      # One permanent release for every version number, from master or a release-* branch, and only with the release key.
       # An existing release is never touched, so old versions stay as they are and nothing old is recreated.
+      # A release-* branch (as Hearth's release-0.3.0) only ever makes pre-releases: a version without rc, beta or alpha stops there.
       - name: Create the release for this version
-        if: github.ref == 'refs/heads/master' && github.event_name == 'push' && env.SIGNED == 'release'
+        if: (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/heads/release-')) && github.event_name == 'push' && env.SIGNED == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -129,6 +131,7 @@ jobs:
           NAME=$(grep -oP '^val updateName = "\K[^"]+' lemuroid-app/build.gradle.kts || true)
           TITLE="Cauldron $VERSION${NAME:+ \"$NAME\"}"
           echo "version $VERSION, title $TITLE"
+          case "$GITHUB_REF_NAME" in release-*) case "$VERSION" in *rc*|*beta*|*alpha*) ;; *) echo "$VERSION is not a test version: release-* branches only make pre-releases"; exit 1;; esac;; esac
           if gh api "repos/$REPO/releases/tags/v$VERSION" > /dev/null 2>&1; then echo "v$VERSION already exists, left as it is"; exit 0; fi
           mkdir rel
           cp lemuroid-app/build/outputs/apk/freeDynamic/release/*.apk "rel/Cauldron-$VERSION.apk"
