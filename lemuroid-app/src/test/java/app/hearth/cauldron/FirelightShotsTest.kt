@@ -1,5 +1,7 @@
 package app.hearth.cauldron
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -836,6 +838,94 @@ class FirelightShotsTest {
             ).joinToString("\n")
         com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putBoolean("flint_follow_hearth", true).putString("cauldron_hearth_theme", row).commit()
     }
+
+    /** A step of the setup, as the boards "Setup, …": [step] 0 welcome, 1 games, 2 Hearth or artwork, 3 done. */
+    private fun setupShot(
+        name: String,
+        step: Int,
+        hearth: Boolean = false,
+    ) = real(name, com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putInt("flint_setup_step", step).commit()
+        if (hearth) hearthShapes(app, "snes=2:3")
+    }, then = { if (hearth) hearthFound() })
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSetupWelcome() = setupShot("real_setup_welcome", 0)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSetupGames() = setupShot("real_setup_games", 1)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSetupArtwork() = setupShot("real_setup_artwork", 2)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSetupHearth() = setupShot("real_setup_hearth", 2, hearth = true)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSetupDone() = setupShot("real_setup_done", 3)
+
+    /** Settings, System, Licences, as the board "Licences". */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLicences() =
+        real("real_licences", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Licences)
+        })
+
+    /** Cauldron's own screens drawn alone, with its theme (the splash, the crash screen, the layout editor). */
+    private fun cauldronShot(
+        name: String,
+        settleMs: Long = 0,
+        content: @Composable () -> Unit,
+    ) {
+        freshInstall()
+        com.swordfish.lemuroid.app.flint.FlintPrefs.p(org.robolectric.RuntimeEnvironment.getApplication()).edit().putBoolean("flint_setup_done", true).commit()
+        if (settleMs > 0) rule.mainClock.autoAdvance = false
+        rule.setContent {
+            com.swordfish.lemuroid.app.flint.ui.FlintTheme {
+                com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire { content() }
+            }
+        }
+        if (settleMs > 0) {
+            rule.mainClock.advanceTimeBy(settleMs)
+        } else {
+            repeat(10) {
+                Thread.sleep(50)
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200))
+            }
+            rule.waitForIdle()
+        }
+        rule.onRoot().captureRoboImage("build/screens/firelight/$name.png")
+    }
+
+    /** The splash at its fullest (0.8 s in), as the board "Splash". */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSplash() = cauldronShot("real_splash", 800) { com.swordfish.lemuroid.app.flint.ui.LaunchSplash {} }
+
+    /** The crash screen, as the board "Crash screen". */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realCrash() =
+        cauldronShot("real_crash") {
+            com.swordfish.lemuroid.app.shared.gamecrash.CrashScreen("Super Metroid", "Snes9x", "Game crashed: core error 3 (snes9x_libretro.so)", {}, {})
+        }
+
+    /** The on-screen layout editor over a game, as the board "On-screen layout editor" (SNES, the d-pad picked). */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLayoutEditor() =
+        cauldronShot("real_layout_editor") {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                val w = maxWidth.value
+                val h = maxHeight.value
+                // a game behind it: sky, grass, ground
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxWidth().weight(0.56f).background(Color(0xFF8AB8EA)))
+                    Box(Modifier.fillMaxWidth().weight(0.14f).background(Color(0xFF3F8A3A)))
+                    Box(Modifier.fillMaxWidth().weight(0.30f).background(Color(0xFFB0743A)))
+                }
+                val d = com.swordfish.lemuroid.app.flint.PadLayouts.defaults(com.swordfish.touchinput.radial.settings.TouchControllerID.SNES, false, w, h)
+                com.swordfish.lemuroid.app.flint.ui.PadEditor(d, d, com.swordfish.lemuroid.app.flint.PadLayouts.Scope.SYSTEM, "SNES", w, h, { _, _ -> }, {})
+            }
+        }
 
     /** As if Hearth had just answered (no Hearth in the tests): its saved answer counts, and the screens read the shapes again. */
     private fun hearthFound() {
