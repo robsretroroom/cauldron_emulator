@@ -89,15 +89,43 @@ object FlintPrefs {
         v: String,
     ) = p(ctx).edit().putString("flint_touch_mode", v).apply()
 
-    /** Cover shape, the same choices as Hearth: 2:3, 3:4, 1:1 or 16:9. */
-    val coverRatios = listOf("2:3", "3:4", "1:1", "16:9")
+    /** Cover shapes, the same choices and order as Hearth: 2:3, 3:4, 1:1, 4:3 (landscape boxes, US/EU SNES and N64) or 16:9. */
+    val coverRatios = listOf("2:3", "3:4", "1:1", "4:3", "16:9")
 
+    /**
+     * The one cover shape Cauldron had before each system got its own. It is no longer set anywhere: it is where every system's
+     * shape and the Favorites and Recent shape start, so nothing changes until a shape is picked.
+     */
     fun coverRatio(ctx: Context) = (p(ctx).getString("flint_cover_ratio", "2:3") ?: "2:3").takeIf { it in coverRatios } ?: "2:3"
 
-    fun setCoverRatio(
+    /** A system's cover shape (as Hearth's platform box art shape), by its tab: the MetaSystemID's name. */
+    fun systemCoverRatio(
+        ctx: Context,
+        meta: String,
+    ) = p(ctx).getString("flint_cover_ratio_$meta", null)?.takeIf { it in coverRatios } ?: coverRatio(ctx)
+
+    fun setSystemCoverRatio(
+        ctx: Context,
+        meta: String,
+        v: String,
+    ) = p(ctx).edit().putString("flint_cover_ratio_$meta", v).apply()
+
+    /** The cover shape of the system a game belongs to (its database system id). */
+    fun gameCoverRatio(
+        ctx: Context,
+        systemId: String,
+    ): String {
+        val meta = com.swordfish.lemuroid.lib.library.MetaSystemID.values().firstOrNull { m -> m.systemIDs.any { it.dbname == systemId } }
+        return if (meta == null) coverRatio(ctx) else systemCoverRatio(ctx, meta.name)
+    }
+
+    /** One shape for the covers of Favorites and Recent, which mix systems (Hearth's favCoverShape). */
+    fun favCoverRatio(ctx: Context) = p(ctx).getString("flint_fav_cover_ratio", null)?.takeIf { it in coverRatios } ?: coverRatio(ctx)
+
+    fun setFavCoverRatio(
         ctx: Context,
         v: String,
-    ) = p(ctx).edit().putString("flint_cover_ratio", v).apply()
+    ) = p(ctx).edit().putString("flint_fav_cover_ratio", v).apply()
 
     fun lastTab(ctx: Context) = p(ctx).getString("flint_last_tab", null)
 

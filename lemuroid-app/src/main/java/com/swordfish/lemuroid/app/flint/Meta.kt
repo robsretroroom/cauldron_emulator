@@ -163,7 +163,7 @@ object Meta {
         s: Scraper,
     ): Result<List<CoverCandidate>> =
         withContext(Dispatchers.IO) {
-            runCatching { s.searchFor(scrapeGame(game), scraperSystem(game.systemId), FlintPrefs.coverRatio(ctx), FlintPrefs.key(ctx, s.name)) }
+            runCatching { s.searchFor(scrapeGame(game), scraperSystem(game.systemId), FlintPrefs.gameCoverRatio(ctx, game.systemId), FlintPrefs.key(ctx, s.name)) }
         }
 
     /** Wide capsules, backgrounds or logos ([kind] "wide", "hero", "logo") of one source. */

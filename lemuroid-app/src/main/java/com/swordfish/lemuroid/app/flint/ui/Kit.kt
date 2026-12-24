@@ -181,8 +181,19 @@ val LocalCompact = staticCompositionLocalOf { false }
 /** An on-screen back button for touch use. Null when there is nothing to go back to. */
 val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 
-/** Width divided by height of the covers, from the cover shape setting. */
+/**
+ * Width divided by height of the covers on the screen at hand. The library provides its tab's shape: the system's own, or
+ * the Favorites and Recent shape on those two tabs. Where one game's cover stands alone, [coverRatioOf] gives its system's.
+ */
 val LocalCoverRatio = staticCompositionLocalOf { 2f / 3f }
+
+/** The cover shape of [game]'s system, as Hearth's platform box art shape. Read again after every settings change. */
+@Composable
+fun coverRatioOf(game: com.swordfish.lemuroid.lib.library.db.entity.Game): Float {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val v = SettingsVersion.value
+    return remember(game.systemId, v) { ratioValue(com.swordfish.lemuroid.app.flint.FlintPrefs.gameCoverRatio(ctx, game.systemId)) }
+}
 
 fun ratioValue(r: String): Float {
     val w = r.substringBefore(':').toFloatOrNull() ?: 2f
