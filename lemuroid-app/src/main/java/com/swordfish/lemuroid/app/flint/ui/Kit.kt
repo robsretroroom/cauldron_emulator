@@ -462,7 +462,7 @@ object LastFocus {
 fun FocusBox(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(12.dp),
+    shape: Shape = RoundedCornerShape(FireSpec.ROW_RADIUS),
     background: Color? = null,
     onFocus: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
@@ -495,7 +495,8 @@ fun FocusBox(
         }
     // the app's surfaces become glass (solid over a game); another colour is the item's own rest fill (a quiet active tab)
     val ownRest = background != null && !accentFill && background != Color.Transparent && background != p.surface && background != p.surface2 && background != p.btn
-    val corner = radius ?: if (shape == RoundedCornerShape(50) || shape == CircleShape) 999.dp else 12.dp
+    // as Hearth's rows: the focus has the row's corners, 16 (FireSpec.ROW_RADIUS), unless the item says otherwise
+    val corner = radius ?: if (shape == RoundedCornerShape(50) || shape == CircleShape) 999.dp else if (shape == RoundedCornerShape(FireSpec.ROW_RADIUS)) FireSpec.ROW_RADIUS else 12.dp
     val longClick by rememberUpdatedState(onLongClick)
     SideEffect { if (focused) LongPress.current = longClick }
     // a growing item is scrolled into view with room for its glow (FireSpec.REACH) on every side
