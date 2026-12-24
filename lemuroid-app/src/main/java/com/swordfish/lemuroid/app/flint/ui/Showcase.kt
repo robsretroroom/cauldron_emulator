@@ -188,7 +188,7 @@ fun WidePicture(
             picture != null -> AsyncImage(picture, g.displayName(), Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
             cover != null -> {
                 AsyncImage(cover, null, Modifier.matchParentSize().blur(20.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current).align(Alignment.Center)) { CoverArt(g, 34) }
+                Box(Modifier.fillMaxHeight().aspectRatio(coverRatioOf(g)).align(Alignment.Center)) { CoverArt(g, 34) }
             }
             else -> Label(g.displayName(), Modifier.align(Alignment.Center).padding(16.dp), size = 20, color = LocalPal.current.sub, maxLines = 3)
         }
@@ -207,6 +207,8 @@ fun ShowcaseRow(
     onAt: (Int) -> Unit,
     lastId: Int?,
     fr: FocusRequester,
+    /** Favorites and Recent: covers of every system in one shape, by Hearth's rule (CoverArt). */
+    uniform: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val p = LocalPal.current
@@ -301,7 +303,7 @@ fun ShowcaseRow(
                         } else {
                             Box(Modifier.height(rowH).then(ring).clip(shape).then(tap)) {
                                 Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current)) {
-                                    CoverArt(x, 34)
+                                    CoverArt(x, 34, uniform = uniform)
                                     if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
                                 }
                             }
@@ -328,6 +330,8 @@ fun ShowcasePortrait(
     onAt: (Int) -> Unit,
     lastId: Int?,
     fr: FocusRequester,
+    /** Favorites and Recent: covers of every system in one shape, by Hearth's rule (CoverArt). */
+    uniform: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val f = LocalFire.current
@@ -408,7 +412,7 @@ fun ShowcasePortrait(
                         },
                     ) {
                         Box(Modifier.height(coverH).aspectRatio(ratio).clip(RoundedCornerShape(FireSpec.TILE_RADIUS))) {
-                            CoverArt(x, 34)
+                            CoverArt(x, 34, uniform = uniform)
                             if (x.id == lastId) LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(8.dp))
                             if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
                         }
@@ -647,7 +651,7 @@ fun GamePageScreen(
                     last,
                     f,
                     lit = played,
-                    aspect = LocalCoverRatio.current,
+                    aspect = coverRatioOf(g),
                     bottom = if (compact && !LocalController.current) 96.dp else 14.dp,
                     cover = { mod -> Box(mod.clip(RoundedCornerShape(FireSpec.TILE_RADIUS))) { CoverArt(g, 34) } },
                     logoBox = { w, h ->
@@ -677,7 +681,11 @@ fun GamePageScreen(
             } else {
                 Row(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Bottom) {
                     if (hero == null) {
-                        Box(Modifier.fillMaxHeight(0.8f).aspectRatio(LocalCoverRatio.current).align(Alignment.Bottom).clip(RoundedCornerShape(20.dp))) { CoverArt(g, 34) }
+                        // the game's own system shape; a 4:3 cover a little lower than the others (0.62 of the height, as Hearth),
+                        // so the words beside it keep their room
+                        val pageRatio = coverRatioOf(g)
+                        val high = if (kotlin.math.abs(pageRatio - 4f / 3f) < 0.01f) 0.62f else 0.8f
+                        Box(Modifier.fillMaxHeight(high).aspectRatio(pageRatio).align(Alignment.Bottom).clip(RoundedCornerShape(20.dp))) { CoverArt(g, 34) }
                     }
                     // on a picture the words stand lower, down to the height of the hints, so more of it stays free (Hearth)
                     Column(Modifier.weight(1f).offset(y = if (onArt) 36.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
