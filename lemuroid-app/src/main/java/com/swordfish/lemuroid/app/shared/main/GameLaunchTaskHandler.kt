@@ -33,17 +33,20 @@ class GameLaunchTaskHandler(
         rescheduleBackgroundWork(activity.applicationContext)
         when (resultCode) {
             Activity.RESULT_OK -> handleSuccessfulGameFinish(activity, enableRatingFlow, data)
+            // Cauldron's crash screen: what stopped (the core's own message, or what went wrong), with the game and its core
             BaseGameActivity.RESULT_ERROR ->
-                handleUnsuccessfulGameFinish(
+                GameCrashActivity.launch(
                     activity,
-                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR)!!,
-                    null,
+                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR) ?: "The game stopped",
+                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_GAME_TITLE),
+                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_CORE_NAME),
                 )
             BaseGameActivity.RESULT_UNEXPECTED_ERROR ->
-                handleUnsuccessfulGameFinish(
+                GameCrashActivity.launch(
                     activity,
-                    activity.getString(R.string.lemuroid_crash_disclamer),
-                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR),
+                    "Game crashed: " + (data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR) ?: "unknown error"),
+                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_GAME_TITLE),
+                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_CORE_NAME),
                 )
         }
     }
@@ -58,14 +61,6 @@ class GameLaunchTaskHandler(
         // Let's slightly delay the sync. Maybe the user wants to play another game.
         SaveSyncWork.enqueueAutoWork(context, 5)
         CacheCleanerWork.enqueueCleanCacheLRU(context)
-    }
-
-    private fun handleUnsuccessfulGameFinish(
-        activity: Activity,
-        message: String,
-        messageDetail: String?,
-    ) {
-        GameCrashActivity.launch(activity, message, messageDetail)
     }
 
     private suspend fun handleSuccessfulGameFinish(

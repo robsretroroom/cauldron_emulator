@@ -347,16 +347,24 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         val resultIntent =
             Intent().apply {
                 putExtra(PLAY_GAME_RESULT_ERROR, exception.message)
+                crashNames()
             }
 
         setResult(RESULT_UNEXPECTED_ERROR, resultIntent)
         finishAndExitProcess()
     }
 
+    /** Cauldron's crash screen names the game and its core. */
+    private fun Intent.crashNames() {
+        runCatching { putExtra(PLAY_GAME_RESULT_GAME_TITLE, (intent.getSerializableExtra(EXTRA_GAME) as? Game)?.let { it.customName ?: it.title }) }
+        runCatching { putExtra(PLAY_GAME_RESULT_CORE_NAME, (intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as? SystemCoreConfig)?.coreID?.coreDisplayName) }
+    }
+
     private fun performErrorFinish(message: String) {
         val resultIntent =
             Intent().apply {
                 putExtra(PLAY_GAME_RESULT_ERROR, message)
+                crashNames()
             }
 
         setResult(RESULT_ERROR, resultIntent)
@@ -481,6 +489,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         const val PLAY_GAME_RESULT_GAME = "PLAY_GAME_RESULT_GAME"
         const val PLAY_GAME_RESULT_LEANBACK = "PLAY_GAME_RESULT_LEANBACK"
         const val PLAY_GAME_RESULT_ERROR = "PLAY_GAME_RESULT_ERROR"
+        const val PLAY_GAME_RESULT_GAME_TITLE = "PLAY_GAME_RESULT_GAME_TITLE"
+        const val PLAY_GAME_RESULT_CORE_NAME = "PLAY_GAME_RESULT_CORE_NAME"
 
         const val RESULT_ERROR = Activity.RESULT_FIRST_USER + 2
         const val RESULT_UNEXPECTED_ERROR = Activity.RESULT_FIRST_USER + 3
