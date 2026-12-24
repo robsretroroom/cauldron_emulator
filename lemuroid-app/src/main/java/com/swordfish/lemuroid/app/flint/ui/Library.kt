@@ -285,7 +285,7 @@ fun LibraryScreen(st: FlintState) {
             }
         },
         trailing = {
-            if (!compact) HButton({ st.open(Screen.Search) }, icon = FlintIcons.search)
+            if (!compact) HButton({ st.open(Screen.Search) }, icon = KitIcons.search)
         },
         bar = {
           androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -297,15 +297,15 @@ fun LibraryScreen(st: FlintState) {
             ) {
                 if (compact && !LocalController.current) {
                     // the board "Library held upright": three buttons, the icon over the word: Search, View, Menu
-                    BarButton(Modifier.weight(1f), FlintIcons.search, "Search") { st.open(Screen.Search) }
-                    BarButton(Modifier.weight(1f), if (grid) FlintIcons.list else FlintIcons.grid, "View") {
+                    BarButton(Modifier.weight(1f), KitIcons.search, "Search") { st.open(Screen.Search) }
+                    BarButton(Modifier.weight(1f), if (grid) KitIcons.list else KitIcons.grid, "View") {
                         FlintPrefs.setGridView(ctx, !grid)
                         grid = !grid
                     }
-                    BarButton(Modifier.weight(1f).tourTarget("menu"), FlintIcons.more, "Menu") { st.dialog = Dlg.StartMenu }
+                    BarButton(Modifier.weight(1f).tourTarget("menu"), KitIcons.more, "Menu") { st.dialog = Dlg.StartMenu }
                 } else if (compact) {
                     // narrow screen with a controller (a 4:3 handheld, the Retroid Classic): Search, then the button hints, as in Hearth
-                    HButton({ st.open(Screen.Search) }, icon = FlintIcons.search)
+                    HButton({ st.open(Screen.Search) }, icon = KitIcons.search)
                     Spacer(Modifier.weight(1f))
                     val a = if (showcase && FlintPrefs.gamePageFirst(ctx)) "Open" else "Play"
                     Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to a, "X" to "Options", "Y" to "Favorite")) }
