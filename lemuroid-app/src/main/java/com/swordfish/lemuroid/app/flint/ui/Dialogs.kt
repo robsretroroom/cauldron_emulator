@@ -410,7 +410,7 @@ private fun StartMenuDialog(st: FlintState) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         val views = listOf("Grid", "List")
         val view = if (FlintPrefs.gridView(ctx)) 0 else 1
-        SettingRow("View", null, views[view], icon = if (view == 0) FlintIcons.grid else FlintIcons.list, focusRequester = first) {
+        SettingRow("View", null, views[view], icon = if (view == 0) KitIcons.grid else KitIcons.list, focusRequester = first) {
             st.dialog =
                 Dlg.Pick("View", views, view) {
                     FlintPrefs.setGridView(ctx, it == 0)
@@ -419,18 +419,18 @@ private fun StartMenuDialog(st: FlintState) {
         }
         val sorts = listOf("A–Z", "Recent", "Most played")
         val sort = FlintPrefs.sort(ctx).coerceIn(0, sorts.lastIndex)
-        SettingRow("Sort", null, sorts[sort], icon = FlintIcons.sort) {
+        SettingRow("Sort", null, sorts[sort], icon = KitIcons.list) {
             st.dialog =
                 Dlg.Pick("Sort", sorts, sort) {
                     FlintPrefs.setSort(ctx, it)
                     SettingsVersion.value++
                 }
         }
-        SettingRow("Look for new games", null, icon = FlintIcons.rescan) {
+        SettingRow("Look for new games", null, icon = KitIcons.restart) {
             st.dialog = null
             FolderActions.rescan(st)
         }
-        SettingRow("Settings", null, icon = FlintIcons.settings) {
+        SettingRow("Settings", null, icon = KitIcons.settings) {
             st.dialog = null
             st.open(com.swordfish.lemuroid.app.flint.Screen.Settings())
         }
@@ -469,7 +469,7 @@ private fun ResumeDialog(
         HButton({
             st.dialog = null
             st.games.onGamePlay(d.game)
-        }, icon = FlintIcons.play, label = "Continue", kind = BtnKind.Primary, focusRequester = fr)
+        }, icon = KitIcons.play, label = "Continue", kind = BtnKind.Primary, focusRequester = fr)
     }
     SubLabel("Settings, System, Continue where you left off: Ask", size = 12)
 }
