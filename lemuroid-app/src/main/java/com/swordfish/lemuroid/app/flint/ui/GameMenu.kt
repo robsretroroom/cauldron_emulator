@@ -873,7 +873,8 @@ private fun ControlsPage(
     SectionTitle("On-screen")
     SegRow(
         "On-screen controls",
-        "Auto hides them while a controller is connected",
+        // the board "In-game page: Controls" (the setting is the same for every game, so not "in this game")
+        "Auto hides them while a controller is connected. Show and Hide keep them that way.",
         listOf("Auto", "Show", "Hide"),
         modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0),
         focusRequester = first,
@@ -881,7 +882,8 @@ private fun ControlsPage(
         FlintPrefs.setTouchMode(ctx, modes[it])
         MenuVersion.value++
     }
-    SettingRow("Edit on-screen layout", "Move, resize and link single buttons") {
+    // the board: › at the right, as a row that opens something
+    SettingRow("Edit on-screen layout", "Move, resize and link single buttons", trailing = { Label("\u203A", size = 18, color = LocalPal.current.sub) }) {
         onResult { putExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, true) }
     }
     SectionTitle("Controllers")
