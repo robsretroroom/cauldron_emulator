@@ -661,8 +661,8 @@ class FirelightShotsTest {
                     val upArea = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
                     if (upright) {
                         androidx.constraintlayout.compose.ConstraintLayout(
-                            Modifier.fillMaxSize(),
                             constraintSet = com.swordfish.lemuroid.app.mobile.feature.game.GameScreenLayout.buildConstraintSet(false, true),
+                            modifier = Modifier.fillMaxSize(),
                         ) {
                             Box(Modifier.layoutId(com.swordfish.lemuroid.app.mobile.feature.game.GameScreenLayout.CONSTRAINTS_GAME_VIEW).onGloballyPositioned { upArea.value = it.boundsInRoot() })
                             Box(Modifier.layoutId(com.swordfish.lemuroid.app.mobile.feature.game.GameScreenLayout.CONSTRAINTS_LEFT_PAD).aspectRatio(1f))
