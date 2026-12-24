@@ -542,13 +542,38 @@ private fun LookPage(st: FlintState) {
                 choseOwnTheme(ctx)
                 changed()
             }
-            SettingRow("Accent", "The colour of focus, embers and buttons", accentNames[FlintPrefs.accent(ctx).coerceIn(0, accentNames.size - 1)]) {
-                st.dialog =
-                    Dlg.Pick("Accent", accentNames, FlintPrefs.accent(ctx)) {
-                        FlintPrefs.setAccent(ctx, it)
-                        choseOwnTheme(ctx)
-                        changed()
+            // as Hearth's Look page: the colours as round swatches on the page itself, six to a row, a check on the one in use
+            val accent = FlintPrefs.accent(ctx).coerceIn(0, accentNames.size - 1)
+            SectionTitle("Accent colour  \u00B7  " + accentNames[accent])
+            val about = LocalAbout.current
+            accentColors.chunked(6).forEachIndexed { r, row ->
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEachIndexed { c, color ->
+                        val i = r * 6 + c
+                        FocusBox(
+                            {
+                                FlintPrefs.setAccent(ctx, i)
+                                choseOwnTheme(ctx)
+                                changed()
+                            },
+                            Modifier,
+                            androidx.compose.foundation.shape.CircleShape,
+                            onFocus = { about?.onAbout("Accent colour", "Tints the glow of focus, the embers and the main buttons. The warm room stays the same in every colour.") },
+                        ) {
+                            Box(Modifier.padding(7.dp).size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color), contentAlignment = Alignment.Center) {
+                                if (accent == i) {
+                                    com.swordfish.lemuroid.app.flint.ui.firelight.FireIcon(
+                                        com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.check,
+                                        LocalPal.current.onAccent,
+                                        Modifier,
+                                        20.dp,
+                                        stroke = 3f,
+                                    )
+                                }
+                            }
+                        }
                     }
+                }
             }
         }
         Group("Library")
