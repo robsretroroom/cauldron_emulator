@@ -863,7 +863,8 @@ private fun GameGrid(
                 val gap = if (narrow) 16.dp else FireSpec.GAP
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val coverH = (maxWidth - gap) / 2 / ratio
-                    ContinueCard(st, continueList.first(), first, select, Modifier.fillMaxWidth().height(coverH))
+                    // the first game of the grid: the tour points at it
+                    ContinueCard(st, continueList.first(), first, select, Modifier.fillMaxWidth().height(coverH).tourTarget("game"))
                 }
             }
         }
@@ -871,7 +872,7 @@ private fun GameGrid(
             val fr = requesters.getOrPut(g.id) { if (i == 0 && header == 0) first else FocusRequester() }
             FocusBox(
                 { tap(g) },
-                Modifier.fillMaxWidth().then(if (i == 0) Modifier.tourTarget("game") else Modifier),
+                Modifier.fillMaxWidth().then(if (i == 0 && header == 0) Modifier.tourTarget("game") else Modifier),
                 RoundedCornerShape(14.dp),
                 elevate = false,
                 focusRequester = fr,

@@ -204,6 +204,8 @@ fun TourOverlay(
                     f,
                     fireHints(listOf("A" to "Select", "B" to "Back", "Start" to "Skip tour")),
                     side = sidePad(),
+                    // a solid band over the library's own hints, so the two never show through each other
+                    band = true,
                 )
             }
         }
