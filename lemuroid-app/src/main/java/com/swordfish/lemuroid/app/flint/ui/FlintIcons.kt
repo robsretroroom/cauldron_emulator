@@ -129,3 +129,60 @@ object FlintIcons {
     /** Background blur: a grid of soft dots. */
     val blur = icon("blur", "M6 6h.01M12 6h.01M18 6h.01", "M6 12h.01M12 12h.01M18 12h.01", "M6 18h.01M12 18h.01M18 18h.01", "M9 9h.01M15 9h.01M9 15h.01M15 15h.01")
 }
+
+/**
+ * The kit's icons (FireIcons), the ones Hearth uses, as image vectors for Cauldron's buttons and rows: the same paths, the same
+ * 1.8 stroke and round ends as FireIcon draws them. Every screen takes its icons from here; a row whose meaning has no icon in the
+ * kit has none. Hearth's own mark (FlintIcons.hearth) stays for Hearth's rows, as on the boards.
+ */
+object KitIcons {
+    private val cache = HashMap<String, ImageVector>()
+
+    private fun kit(
+        name: String,
+        paths: List<String>,
+    ): ImageVector =
+        cache.getOrPut(name) {
+            val b = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+            paths.forEach {
+                b.addPath(
+                    addPathNodes(it),
+                    fill = null,
+                    stroke = SolidColor(Color.Black),
+                    strokeLineWidth = 1.8f,
+                    strokeLineCap = StrokeCap.Round,
+                    strokeLineJoin = StrokeJoin.Round,
+                )
+            }
+            b.build()
+        }
+
+    private val fire = com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons
+    val back get() = kit("back", fire.back)
+    val search get() = kit("search", fire.search)
+    val settings get() = kit("settings", fire.settings)
+    val grid get() = kit("grid", fire.grid)
+    val list get() = kit("list", fire.list)
+    val play get() = kit("play", fire.play)
+    val close get() = kit("close", fire.close)
+    val more get() = kit("more", fire.more)
+    val star get() = kit("star", fire.star)
+    val restart get() = kit("restart", fire.restart)
+    val camera get() = kit("camera", fire.camera)
+    val fastForward get() = kit("fastForward", fire.fastForward)
+    val mute get() = kit("mute", fire.mute)
+    val volume get() = kit("volume", fire.volume)
+    val bolt get() = kit("bolt", fire.bolt)
+    val touch get() = kit("touch", fire.touch)
+    val display get() = kit("display", fire.display)
+    val pad get() = kit("pad", fire.pad)
+    val chip get() = kit("chip", fire.chip)
+    val folder get() = kit("folder", fire.folder)
+    val image get() = kit("image", fire.image)
+    val theme get() = kit("theme", fire.theme)
+    val system get() = kit("system", fire.system)
+    val hide get() = kit("hide", fire.hide)
+    val layers get() = kit("layers", fire.layers)
+    val bell get() = kit("bell", fire.bell)
+    val keys get() = kit("keys", fire.keys)
+}
