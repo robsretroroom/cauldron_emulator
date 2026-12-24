@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.shared.main
 
+import kotlinx.coroutines.launch
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -78,6 +79,11 @@ class GameLaunchTaskHandler(
         val game = data?.extras?.getSerializable(BaseGameActivity.PLAY_GAME_RESULT_GAME) as Game
 
         updateGamePlayedTimestamp(game)
+        // Cauldron: the game's saves into Hearth/Saves/<system>/ after every game, when Cauldron has the Hearth folder
+        val ctx = activity.applicationContext
+        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.swordfish.lemuroid.app.flint.SuiteFolder.backUp(ctx, game) }
+        }
         if (enableRatingFlow) {
             displayReviewRequest(activity, duration)
         }

@@ -160,10 +160,25 @@ class FlintState(
     /** Set by the activity: asks where to save a new file. */
     var createDocument: (name: String, cb: (Uri) -> Unit) -> Unit = { _, _ -> }
 
-    /** Writes every Cauldron setting and key into a file the person picks. */
+    /**
+     * Writes every Cauldron setting and key: as cauldron-backup-<time>.json into Hearth/Backups (and, for a few versions, the
+     * old place Documents/Hearth) when Cauldron has the Hearth folder, else into a file the person picks.
+     */
     fun backUp() {
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date())
-        createDocument("flint-backup-$stamp.json") { uri ->
+        if (FlintPrefs.suiteFolder(context) != null) {
+            scope.launch {
+                val n =
+                    kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        val text = org.json.JSONObject().put("flint", 1).put("settings", FlintPrefs.exportAll(context)).toString(2)
+                        val name = com.swordfish.lemuroid.app.flint.ui.firelight.HearthFolder.backupPrefix("cauldron") + stamp + ".json"
+                        SuiteFolder.backupPlaces(context, create = true).count { SuiteFolder.writeFile(context, it, name, text) }
+                    }
+                say(if (n > 0) "Backed up settings and keys to the Hearth folder" else "Could not write the backup")
+            }
+            return
+        }
+        createDocument("cauldron-backup-$stamp.json") { uri ->
             val ok =
                 runCatching {
                     val o = org.json.JSONObject().put("flint", 1).put("settings", FlintPrefs.exportAll(context))
@@ -173,8 +188,31 @@ class FlintState(
         }
     }
 
+    /** Restores from the newest of Cauldron's backups in the Hearth folder (or the old place), else from a file the person picks. */
     fun restore() {
-        pickDocument { uri ->
+        scope.launch {
+            val newest =
+                kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    SuiteFolder.backupPlaces(context, create = false).flatMap { it.listFiles().toList() }
+                        .filter { f -> (f.name ?: "").let { (it.startsWith("cauldron-backup-") || it.startsWith("flint-backup-")) && it.endsWith(".json") } }
+                        .maxByOrNull { (it.name ?: "").substringAfter("-backup-") }
+                }
+            if (newest == null) {
+                restoreFromFile()
+            } else {
+                dialog =
+                    Dlg.Pick("Restore settings", listOf("Newest backup in the Hearth folder", "Pick a file"), -1, subs = listOf(newest.name, null)) { i ->
+                        dialog = null
+                        if (i == 0) restoreFrom(newest.uri) else restoreFromFile()
+                    }
+            }
+        }
+    }
+
+    private fun restoreFromFile() = pickDocument { restoreFrom(it) }
+
+    private fun restoreFrom(uri: Uri) {
+        run {
             val n =
                 runCatching {
                     val text = context.contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() } ?: ""
@@ -447,26 +485,97 @@ class FlintState(
         }
     }
 
-    /** Asks for Documents/Hearth once, then reads Hearth's newest backup from there. */
+    /**
+     * Asks once for the Hearth folder of the suite, opening Android's picker where Hearth says it is (without Hearth, at the
+     * top of internal storage, where the person picks or makes a folder called Hearth). Then reads Hearth's newest backup.
+     */
     fun connectHearth(then: () -> Unit = {}) {
-        val initial = android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents/Hearth")
-        pickFolder(initial) { uri ->
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        pickFolder(SuiteFolder.pickerStart(context)) { uri ->
+            scope.launch {
+                val ok = kotlinx.coroutines.withContext(Dispatchers.IO) { SuiteFolder.take(context, uri) }
+                if (!ok) {
+                    dialog = Dlg.Info("Pick the Hearth folder", "Choose the folder called Hearth, the one with Roms in it. Without Hearth, make a folder called Hearth on internal storage or the SD card and choose it.")
+                    return@launch
+                }
+                say("Connected the Hearth folder")
+                if (kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.newestBackup(context) } != null) applyHearth(announce = true)
+                syncShared()
+                then()
             }
-            FlintPrefs.setHearthFolder(context, uri.toString())
-            if (HearthLink.newestBackup(context) == null) {
-                dialog = Dlg.Info("No Hearth backup there", "Pick the Documents/Hearth folder. In Hearth, open Settings, Back up and tap Back up now, so there is a backup to read.")
-            } else {
-                applyHearth(announce = true)
+        }
+    }
+
+    /** True while saves are being copied to or from the Hearth folder. */
+    var savesBusy by mutableStateOf(false)
+
+    /** Settings, Back up saves now: every game's saves into Hearth/Saves; asks for the folder first when there is none. */
+    fun backUpSaves() {
+        if (FlintPrefs.suiteFolder(context) == null) {
+            connectHearth { backUpSaves() }
+            return
+        }
+        if (savesBusy) return
+        savesBusy = true
+        scope.launch {
+            val n = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { SuiteFolder.backUpAll(context, db) }.getOrDefault(-1) }
+            savesBusy = false
+            say(
+                when {
+                    n < 0 -> "Could not reach the Hearth folder"
+                    n == 0 -> "The saves in the Hearth folder are up to date"
+                    else -> "Backed up $n save file" + (if (n == 1) "" else "s")
+                },
+            )
+        }
+    }
+
+    /** Settings, Restore saves: all games or one; a save that is different on this device is only replaced after asking. */
+    fun restoreSaves() {
+        if (FlintPrefs.suiteFolder(context) == null) {
+            connectHearth { restoreSaves() }
+            return
+        }
+        scope.launch {
+            val games = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { SuiteFolder.gamesWithBackups(context, db) }.getOrDefault(emptyList()) }
+            if (games.isEmpty()) {
+                say("No saves in the Hearth folder yet")
+                return@launch
             }
-            then()
+            dialog =
+                Dlg.Pick("Restore saves", listOf("All games") + games.map { it.displayName() }, -1) { i ->
+                    dialog = null
+                    restoreSavesOf(if (i == 0) games else listOf(games[i - 1]))
+                }
+        }
+    }
+
+    private fun restoreSavesOf(games: List<Game>) {
+        scope.launch {
+            val plan = kotlinx.coroutines.withContext(Dispatchers.IO) { games.flatMap { SuiteFolder.plan(context, it) } }
+            val conflicts = plan.count { it.conflict }
+            fun go() =
+                scope.launch {
+                    val n = kotlinx.coroutines.withContext(Dispatchers.IO) { SuiteFolder.restore(context, plan) }
+                    say(if (n == 0) "Nothing to restore: the saves here are the same" else "Restored $n save file" + (if (n == 1) "" else "s"))
+                }
+            when {
+                plan.isEmpty() -> say("Nothing to restore: the saves here are the same")
+                conflicts == 0 -> go()
+                else ->
+                    dialog =
+                        Dlg.Confirm(
+                            "Replace $conflicts save" + (if (conflicts == 1) "" else "s") + " on this device?",
+                            "They differ from the backup in the Hearth folder. The ones here are replaced by the backup and can't be brought back.",
+                            "Replace",
+                            danger = true,
+                        ) { go() }
+            }
         }
     }
 
     /** One round of sharing favorites and hidden games with Hearth through the exchange files in Documents/Hearth. */
     fun syncShared() {
-        if (FlintPrefs.hearthFolder(context) == null || !FlintPrefs.shareWithHearth(context)) return
+        if (!SuiteFolder.connected(context) || !FlintPrefs.shareWithHearth(context)) return
         scope.launch {
             val n = runCatching { SharedFavorites.sync(context, db) }.getOrDefault(0)
             if (n > 0) hiddenVersion++
@@ -501,7 +610,7 @@ class FlintState(
         }
     }
 
-    fun importHearthKeysAvailable() = FlintPrefs.hearthFolder(context) != null
+    fun importHearthKeysAvailable() = SuiteFolder.connected(context)
 
     /** Takes the scraper keys from Hearth's newest backup in the connected Documents/Hearth folder. */
     fun importHearthBackupFromFolder() {

@@ -411,13 +411,13 @@ private fun ImportHearthPage(st: FlintState) {
     SettingsVersion.value
     val first = rememberAutoFocus(st.hearthFolders)
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        if (FlintPrefs.hearthFolder(ctx) != null) st.loadHearthFolders()
+        if (com.swordfish.lemuroid.app.flint.SuiteFolder.connected(ctx)) st.loadHearthFolders()
     }
     Page(st, "Import from Hearth", listOf("A" to "Choose", "B" to "Back")) {
         val f = st.hearthFolders
-        if (FlintPrefs.hearthFolder(ctx) == null) {
-            SubLabel("Cauldron reads Hearth's newest backup in Documents/Hearth. Android asks once to open that folder.", Modifier.padding(4.dp), 14, 3)
-            SettingRow("Connect Hearth", "Opens the picker at Documents/Hearth. Tap Use this folder, then Allow", icon = FlintIcons.hearth, focusRequester = first) {
+        if (!com.swordfish.lemuroid.app.flint.SuiteFolder.connected(ctx)) {
+            SubLabel("Cauldron reads Hearth's newest backup in the Hearth folder. Android asks once to open that folder.", Modifier.padding(4.dp), 14, 3)
+            SettingRow("Connect Hearth", "Opens the picker at the Hearth folder. Tap Use this folder, then Allow", icon = FlintIcons.hearth, focusRequester = first) {
                 st.connectHearth {
                     st.loadHearthFolders()
                     changed()
@@ -475,18 +475,22 @@ private fun HearthPage(st: FlintState) {
     val ctx = LocalContext.current
     SettingsVersion.value
     val first = rememberAutoFocus()
-    val connected = FlintPrefs.hearthFolder(ctx) != null
+    val connected = com.swordfish.lemuroid.app.flint.SuiteFolder.connected(ctx)
+    val suite = FlintPrefs.suiteFolder(ctx) != null
     TabPage(st, SettingsPage.HEARTH) {
         Group("Hearth")
-        if (connected) {
-            SettingRow("Hearth's folder", "The Hearth folder Cauldron shares with Hearth: it reads Hearth's newest backup in Documents/Hearth. A reads it again", "Connected", focusRequester = first) {
-                st.applyHearth(announce = true)
-                changed()
-            }
-        } else {
-            SettingRow("Hearth's folder", "For favorites, hidden games and artwork keys. Tap Use this folder, then Allow", "Connect", focusRequester = first) {
-                st.connectHearth { changed() }
-            }
+        // the one Hearth folder of the suite: favorites, hidden games, keys, backups and the save backups
+        SettingRow(
+            "Hearth folder",
+            if (suite) {
+                (com.swordfish.lemuroid.app.flint.SuiteFolder.shown(ctx) ?: "Hearth") + ". Favorites, hidden games, artwork keys, backups and save backups. A picks it again"
+            } else {
+                "Favorites, hidden games, artwork keys, backups and save backups. Android asks once to open it"
+            },
+            if (suite) "Connected" else "Connect",
+            focusRequester = first,
+        ) {
+            st.connectHearth { changed() }
         }
         ToggleRow("Share favorites and hidden games", "A star or a hidden game in Hearth shows here too, and the other way round", FlintPrefs.shareWithHearth(ctx)) {
             FlintPrefs.setShareWithHearth(ctx, it)
@@ -974,9 +978,16 @@ private fun SystemPage(st: FlintState) {
                     changed()
                 }
         }
+        // the saves of every game, copied to Hearth/Saves/<system> after each game and here on request
+        Group("Saves")
+        SettingRow("Back up saves now", "Every game's saves into Hearth/Saves. Cauldron also does it after every game", if (st.savesBusy) "Copying" else null) { st.backUpSaves() }
+        SettingRow("Restore saves", "All games or one, from Hearth/Saves. A save that differs here is only replaced after asking") { st.restoreSaves() }
         Group("Backup")
-        SettingRow("Back up", "Settings, keys, playtime and on-screen layouts to a file you pick") { st.backUp() }
-        SettingRow("Restore", "From a Cauldron backup file") { st.restore() }
+        SettingRow(
+            "Back up",
+            if (FlintPrefs.suiteFolder(ctx) != null) "Settings, keys, playtime and on-screen layouts into Hearth/Backups" else "Settings, keys, playtime and on-screen layouts to a file you pick",
+        ) { st.backUp() }
+        SettingRow("Restore", "From Cauldron's newest backup in the Hearth folder, or a file you pick") { st.restore() }
         Group("About")
         SettingRow("About Cauldron", "Based on Lemuroid · GPLv3 · licenses") {
             st.dialog =
@@ -1113,6 +1124,9 @@ private val entries =
         Entry("Check automatically", "System, Updates", SettingsPage.SYSTEM),
         Entry("Include pre-releases", "System, Updates", SettingsPage.SYSTEM),
         Entry("GitHub repository", "System, Updates", SettingsPage.SYSTEM),
+        Entry("Back up saves now", "System, Saves", SettingsPage.SYSTEM),
+        Entry("Restore saves", "System, Saves", SettingsPage.SYSTEM),
+        Entry("Hearth folder", "Hearth", SettingsPage.HEARTH),
         Entry("Back up", "System, Backup", SettingsPage.SYSTEM),
         Entry("Restore", "System, Backup", SettingsPage.SYSTEM),
         Entry("About Cauldron", "System, About", SettingsPage.SYSTEM),

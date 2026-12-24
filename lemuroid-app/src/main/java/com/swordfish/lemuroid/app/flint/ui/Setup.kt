@@ -63,7 +63,7 @@ fun SetupScreen(st: FlintState) {
     // the third step is about Hearth when it is on this device; without Hearth it sets up covers instead. Hearth is asked
     // directly: right after installing both, its folder may not exist yet
     androidx.compose.runtime.LaunchedEffect(Unit) { HearthTheme.refresh(ctx) }
-    val folderHere = remember { FolderActions.hearthFolderExists() || FlintPrefs.hearthFolder(ctx) != null }
+    val folderHere = remember { FolderActions.hearthFolderExists() || com.swordfish.lemuroid.app.flint.SuiteFolder.connected(ctx) }
     val hearthHere = folderHere || HearthTheme.answer == HearthTheme.Answer.FOUND
     val back: () -> Unit = { if (step > 0) step-- else if (st.canGoBack()) st.back() }
     androidx.compose.runtime.DisposableEffect(Unit) {
@@ -348,7 +348,7 @@ private fun HearthStep(
     // older versions of Hearth have no live theme: then only the folder is offered
     val live = HearthTheme.answer == HearthTheme.Answer.FOUND
     val fr = rememberAutoFocus(live)
-    val connected = version >= 0 && FlintPrefs.hearthFolder(ctx) != null
+    val connected = version >= 0 && FlintPrefs.suiteFolder(ctx) != null
     StepText(
         "Hearth is on this device",
         (if (live) "Cauldron can look and feel the same. " else "") + "Connecting Hearth's folder is optional: it shares favorites, hidden games and artwork keys.",
@@ -360,7 +360,7 @@ private fun HearthStep(
         }
         SettingRow(
             "Connect Hearth's folder",
-            "Favorites, hidden games, artwork keys. Android asks once to open Documents/Hearth",
+            "Favorites, hidden games, artwork keys and save backups. Android asks once to open the Hearth folder",
             focusRequester = if (live) null else fr,
             trailing = { EmberValue(if (connected) "Connected" else "Not connected", connected) },
         ) {

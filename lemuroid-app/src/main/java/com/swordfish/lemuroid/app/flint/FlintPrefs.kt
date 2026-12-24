@@ -302,6 +302,14 @@ object FlintPrefs {
         v: String?,
     ) = p(ctx).edit().putString("flint_hearth_folder", v).apply()
 
+    /** The one Hearth folder of the suite (Hearth/, with Saves, Backups, Shared and suite.json), as Android's folder access. */
+    fun suiteFolder(ctx: Context) = p(ctx).getString("flint_suite_folder", null)
+
+    fun setSuiteFolder(
+        ctx: Context,
+        v: String?,
+    ) = p(ctx).edit().putString("flint_suite_folder", v).apply()
+
     /** Match Hearth: theme and accent come from Hearth (see [HearthTheme]). Cauldron's own stay saved. */
     fun followHearth(ctx: Context) = p(ctx).getBoolean("flint_follow_hearth", false)
 
@@ -481,10 +489,13 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("flint_setup_anim_due", v).apply()
 
+    private val DEVICE_ONLY = setOf("flint_from_hearth", "flint_suite_folder", "flint_hearth_folder")
+
     /** Every Cauldron setting and key, for a backup. */
     fun exportAll(ctx: Context): org.json.JSONObject {
         val o = org.json.JSONObject()
-        p(ctx).all.filterKeys { it.startsWith("flint_") && !it.startsWith("flint_setup_") && it != "flint_from_hearth" }.forEach { (k, v) ->
+        // not the folder accesses: Android gives them to this install only
+        p(ctx).all.filterKeys { it.startsWith("flint_") && !it.startsWith("flint_setup_") && it !in DEVICE_ONLY }.forEach { (k, v) ->
             when (v) {
                 is Set<*> -> o.put(k, org.json.JSONObject().put("set", org.json.JSONArray(v.map { it.toString() })))
                 is Long -> o.put(k, org.json.JSONObject().put("long", v))
@@ -501,7 +512,7 @@ object FlintPrefs {
         val e = p(ctx).edit()
         var n = 0
         o.keys().forEach { k ->
-            if (!k.startsWith("flint_")) return@forEach
+            if (!k.startsWith("flint_") || k in DEVICE_ONLY) return@forEach
             when (val v = o.get(k)) {
                 is org.json.JSONObject ->
                     when {
