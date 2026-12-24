@@ -1,5 +1,11 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireScrollTab
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireScrollTabLabel
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireScrollTabs
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireScrollTabsSpec
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -566,73 +572,58 @@ private fun Tabs(
 ) {
     val f = LocalFire.current
     val anim = LocalFireAnimate.current
-    val scroll = rememberScrollState()
-    val fadePx = with(LocalDensity.current) { TABS_FADE.toPx() }
-    // where each tab sits in the row, so the open one (and the one with the focus) is kept clear of the faded ends
-    val places = remember { HashMap<String, Pair<Float, Float>>() }
+    // the kit's row (FireScrollTabs) draws and scrolls; focus, taps, sounds and holding a tab stay Cauldron's own
+    val state = androidx.compose.foundation.lazy.rememberLazyListState()
+    val fadePx = with(LocalDensity.current) { FireScrollTabsSpec.FADE.toPx() }
     val scope = rememberCoroutineScope()
-    fun keepClear(key: String?) {
-        val (x, w) = places[key ?: return] ?: return
-        val view = scroll.viewportSize.toFloat()
-        if (view <= 0f) return
-        val left = x - fadePx
-        val right = x + w + fadePx - view
-        val to = when {
-            left < scroll.value -> left
-            right > scroll.value -> right
-            else -> return
-        }.coerceIn(0f, scroll.maxValue.toFloat())
-        scope.launch { if (anim) scroll.animateScrollTo(to.toInt()) else scroll.scrollTo(to.toInt()) }
-    }
-    LaunchedEffect(current?.key, scroll.maxValue) { keepClear(current?.key) }
-    // each end fades as far as the row goes on past it (fireSideFade), so a row cut by the edge never ends hard
-    val fadeStart = { (scroll.value / fadePx).coerceIn(0f, 1f) }
-    val fadeEnd = { ((scroll.maxValue - scroll.value) / fadePx).coerceIn(0f, 1f) }
-    Row(Modifier.tourTarget("tabs"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // L1 and R1 are hints: a finger can press them, the controller has the buttons themselves
-        if (keys) FireHintKey("L1", f, dim = true, size = FireSpec.HINT_KEY_COMPACT, onTap = { onMove(-1) })
-        Row(
-            Modifier.weight(1f, fill = false).then(if (LocalCompact.current) Modifier else Modifier.widthIn(max = TABS_WIDTH))
-                .height(46.dp).fireGlass(f, RoundedCornerShape(50)).clip(RoundedCornerShape(50))
-                .fireSideFade(fadeStart, fadeEnd, TABS_FADE)
-                .horizontalScroll(scroll).padding(horizontal = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            tabs.forEachIndexed { i, t ->
-                // a thin line between the collections (Favorites, Recent) and the systems; no "All" tab, as Hearth
-                if (t.meta != null && i > 0 && tabs[i - 1].meta == null) {
-                    Box(Modifier.padding(horizontal = 6.dp).size(width = 1.dp, height = 20.dp).background(f.line.copy(alpha = 0.9f)))
-                }
-                val on = t == current
-                // the open tab is a quiet pill; it turns cream only while it has the focus
-                FocusBox(
-                    { onPick(t) },
-                    Modifier.height(36.dp).onPlaced { c -> places[t.key] = c.positionInParent().x to c.size.width.toFloat() },
-                    RoundedCornerShape(50),
-                    background = if (on) f.text.copy(alpha = 0.14f) else Color.Transparent,
-                    elevate = false,
-                    onFocus = { keepClear(t.key) },
-                    onLongClick = if (t.meta != null && onHold != null) ({ onHold(t) }) else null,
-                ) {
-                    val p = LocalPal.current
-                    Row(Modifier.align(Alignment.Center).padding(horizontal = if (on) 14.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Label(t.label, size = 14, color = if (on) p.text else p.text.copy(alpha = 0.88f), weight = if (on) FontWeight.SemiBold else FontWeight.Medium)
-                        if (t.count != null) {
-                            Spacer(Modifier.width(6.dp))
-                            Label(t.count.toString(), size = 12, color = p.sub, weight = FontWeight.SemiBold)
-                        }
-                    }
-                }
+    // the tab with the controller's focus is kept clear of the faded ends (Hearth uses LocalBringIntoViewSpec, which this Compose lacks)
+    fun keepClear(i: Int) {
+        val info = state.layoutInfo
+        val shown = info.visibleItemsInfo.find { it.index == i }
+        scope.launch {
+            if (shown == null) {
+                state.scrollToItem(i)
+                return@launch
             }
+            val start = shown.offset - (if (i > 0) fadePx else 0f) - info.viewportStartOffset
+            val end = shown.offset + shown.size + (if (i < tabs.lastIndex) fadePx else 0f) - info.viewportEndOffset
+            val by = if (start < 0) start else if (end > 0) end else 0f
+            if (by != 0f) { if (anim) state.animateScrollBy(by) else state.scrollBy(by) }
         }
-        if (keys) FireHintKey("R1", f, dim = true, size = FireSpec.HINT_KEY_COMPACT, onTap = { onMove(1) })
+    }
+    val fireTabs =
+        remember(tabs) {
+            // a thin line between the collections (Favorites, Recent) and the systems; counts only on system tabs; no "All" tab
+            tabs.mapIndexed { i, t -> FireScrollTab(t.key, t.label, if (t.meta != null) t.count else null, lineBefore = t.meta != null && i > 0 && tabs[i - 1].meta == null) }
+        }
+    FireScrollTabs(
+        fireTabs,
+        current?.key ?: "",
+        f,
+        Modifier.tourTarget("tabs"),
+        state = state,
+        maxWidth = if (LocalCompact.current) null else FireScrollTabsSpec.MAX_WIDTH,
+        keys = keys,
+        animate = anim,
+        // L1 and R1 are hints: a finger can press them, the controller has the buttons themselves
+        onL1 = { onMove(-1) },
+        onR1 = { onMove(1) },
+    ) { i, ft, on ->
+        val t = tabs[i]
+        FocusBox(
+            { onPick(t) },
+            Modifier,
+            RoundedCornerShape(50),
+            background = null,
+            elevate = false,
+            onFocus = { keepClear(i) },
+            onLongClick = if (t.meta != null && onHold != null) ({ onHold(t) }) else null,
+        ) {
+            FireScrollTabLabel(ft, on, LocalItemFocused.current, f, anim)
+        }
     }
 }
 
-/** The widest the tab row gets held sideways (five entries, as Hearth's), and how far its ends fade where it continues. */
-private val TABS_WIDTH = 384.dp
-private val TABS_FADE = 34.dp
 
 @Composable
 fun Cover(
