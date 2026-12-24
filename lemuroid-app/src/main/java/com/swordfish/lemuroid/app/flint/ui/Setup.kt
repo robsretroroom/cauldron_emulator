@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,7 +108,8 @@ fun SetupScreen(st: FlintState) {
                     ) {
                         com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron, f, SETUP_MARK, flame = flame, label = null)
                         Column(Modifier.width(110.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            stepNames.forEachIndexed { i, name ->
+                            // the boards: the third step is called Hearth when Hearth is here, else Controls
+                            stepNames.mapIndexed { i, n -> if (i == 2 && hearthHere) "Hearth" else n }.forEachIndexed { i, name ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Box(Modifier.width(10.dp), contentAlignment = Alignment.Center) { FireEmberDot(i == step, f) }
                                     Label(name, size = 14, color = if (i == step) f.text else f.sub, weight = if (i == step) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
@@ -215,6 +217,25 @@ private fun Welcome(
     }
 }
 
+/** The boards' setup panel: the rows in one glass card, without icons. */
+@Composable
+private fun StepPanel(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxWidth().fireGlass(LocalFire.current, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
+
+/** A row's value with an ember before it: lit for what is ready (Found, Set, Connected), a coal for what is not. */
+@Composable
+private fun EmberValue(
+    text: String,
+    lit: Boolean,
+) {
+    val f = LocalFire.current
+    val p = LocalPal.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FireEmberDot(lit, f)
+        Label(text, size = 15, color = p.sub, maxLines = 1)
+    }
+}
+
 @Composable
 private fun Games(
     st: FlintState,
@@ -224,26 +245,25 @@ private fun Games(
     val found = remember { FolderActions.hearthFolderExists() }
     var current by remember { mutableStateOf(FolderActions.currentFolder(st)) }
     StepText("Where are your games?", "Cauldron asks for access once you pick, then uses the same layout as Hearth: Hearth/roms with one folder per system.")
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    StepPanel {
         SettingRow(
             "Use Hearth's folders",
-            "Opens the folder picker at Hearth/roms. Tap Use this folder, then Allow.",
-            icon = KitIcons.folder,
+            "Opens the folder picker at Hearth/roms. Tap Use this folder, then Allow",
             focusRequester = fr,
-            trailing = { if (found) Pill("Found", true) },
+            trailing = { if (found) EmberValue("Found", true) },
         ) {
             FolderActions.useHearthFolders(st) {
                 current = FolderActions.currentFolder(st)
                 next()
             }
         }
-        SettingRow("Create the Hearth folder structure", "Makes Hearth/roms with a folder per system, exactly like Hearth's setup does", icon = null) {
+        SettingRow("Create the Hearth folder structure", "Makes Hearth/roms with a folder per system, as Hearth's setup does") {
             FolderActions.createHearthFolders(st) {
                 current = FolderActions.currentFolder(st)
                 next()
             }
         }
-        SettingRow("Pick another folder", "Cauldron looks inside every folder below it", icon = KitIcons.folder) {
+        SettingRow("Pick another folder", "Cauldron looks inside every folder below it") {
             FolderActions.chooseFolder(st) {
                 current = FolderActions.currentFolder(st)
                 next()
@@ -251,7 +271,7 @@ private fun Games(
         }
     }
     if (current != null) {
-        Buttons { HButton(next, label = "Continue with $current", kind = BtnKind.Primary) }
+        Buttons { HButton(next, label = "Continue with $current") }
     }
 }
 
@@ -267,26 +287,21 @@ private fun Artwork(
     val shared = remember { HearthLink.read(ctx) }
     StepText(
         "Artwork and details",
-        "Cauldron gets covers in 2:3 and game details from the same sources as Hearth, in the same fallback order. Without keys it uses libretro's free covers.",
+        "Covers, backgrounds and details come from these sources. A free key makes them much better; you can add them later in Settings, Artwork.",
     )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    StepPanel {
+        // Hearth's keys, when Hearth shares them, before the keys of their own
         if (shared != null) {
-            SettingRow("Use Hearth's keys and order", "Found in Hearth's settings", focusRequester = fr, trailing = { Pill("Found", true) }) {
+            SettingRow("Use Hearth's keys and order", "Found in Hearth's settings", focusRequester = fr, trailing = { EmberValue("Found", true) }) {
                 val n = st.takeOverKeys(shared)
                 st.say("Took over $n key" + (if (n == 1) "" else "s") + " from Hearth")
                 changed()
             }
         }
-        SettingRow(
-            "Take over Hearth's keys",
-            "Pick a Hearth backup from Documents/Hearth. It needs Include API keys on in Hearth's backup settings.",
-            icon = null,
-            focusRequester = if (shared == null) fr else null,
-        ) { st.importHearthBackup { changed() } }
-        KeyRows(st, version, changed)
+        KeyRows(st, version, changed, if (shared == null) fr else null)
     }
     Buttons {
-        HButton(next, label = "Continue", kind = BtnKind.Primary)
+        HButton(next, label = "Continue")
         HButton(next, label = "Set up later")
     }
 }
@@ -297,6 +312,7 @@ private fun KeyRows(
     st: FlintState,
     version: Int,
     changed: () -> Unit,
+    first: FocusRequester? = null,
 ) {
     val ctx = LocalContext.current
     Scrapers.all.filter { it.needsKey() }.forEachIndexed { i, s ->
@@ -304,13 +320,13 @@ private fun KeyRows(
         SettingRow(
             s.name + " key",
             when (s.name) {
-                "SteamGridDB" -> "Covers in 2:3, best first"
+                "SteamGridDB" -> "Covers in 2:3, backgrounds, logos and wide capsules"
                 "TheGamesDB" -> "Descriptions and details"
-                "IGDB" -> "clientId:clientSecret of a free Twitch app"
-                else -> "devid|devpassword|user|password"
+                "IGDB" -> "Covers and details"
+                else -> "Covers and details"
             },
-            focusRequester = null,
-            trailing = { Pill(if (set) "Set" else "Not set", set) },
+            focusRequester = if (i == 0) first else null,
+            trailing = { EmberValue(if (set) "Set" else "Not set", set) },
         ) {
             st.dialog =
                 Dlg.Text(s.name + " key", FlintPrefs.key(ctx, s.name)) {
@@ -337,29 +353,24 @@ private fun HearthStep(
         "Hearth is on this device",
         (if (live) "Cauldron can look and feel the same. " else "") + "Connecting Hearth's folder is optional: it shares favorites, hidden games and artwork keys.",
     )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    StepPanel {
         if (live) {
             MatchHearthRow(fr, changed)
             HearthButtonsRow(changed = changed)
         }
         SettingRow(
-            if (connected) "Hearth's folder is connected" else "Connect Hearth's folder",
+            "Connect Hearth's folder",
             "Favorites, hidden games, artwork keys. Android asks once to open Documents/Hearth",
-            icon = FlintIcons.hearth,
             focusRequester = if (live) null else fr,
-            trailing = { if (connected) Pill("Done", true) },
+            trailing = { EmberValue(if (connected) "Connected" else "Not connected", connected) },
         ) {
             st.connectHearth {
                 st.importHearthBackupFromFolder()
                 changed()
             }
         }
-        if (!connected) {
-            SectionTitle("Or enter artwork keys here")
-            KeyRows(st, version, changed)
-        }
     }
-    Buttons { HButton(next, label = "Continue", kind = BtnKind.Primary) }
+    Buttons { HButton(next, label = "Continue") }
 }
 
 @Composable
@@ -367,26 +378,8 @@ private fun Done(
     st: FlintState,
     finish: () -> Unit,
 ) {
-    val ctx = LocalContext.current
-    val p = LocalPal.current
     val fr = rememberAutoFocus()
-    val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = emptyList())
-    val keys = Scrapers.all.count { it.needsKey() && FlintPrefs.key(ctx, it.name).isNotBlank() }
-    val games = counts.sumOf { it.count }
-    val systems = counts.count { it.count > 0 }
     StepText("All set", "Covers keep loading in the background. You can start playing now.")
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf(
-            games.toString() to "games in $systems systems",
-            (if (keys == 0) "Libretro" else "$keys") to (if (keys == 0) "covers, no keys" else "scraper keys"),
-            (FolderActions.currentFolder(st) ?: "Later") to "game folder",
-        ).forEach { (n, l) ->
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(p.surface).padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Label(n, size = 22, color = p.accent, weight = FontWeight.Bold)
-                SubLabel(l, size = 13, maxLines = 1)
-            }
-        }
-    }
-    SubLabel("Each system's core downloads the first time you start one of its games.", Modifier.padding(top = 10.dp), 13, 2)
-    Buttons { HButton(finish, label = "Open the library", kind = BtnKind.Primary, focusRequester = fr) }
+    // the board "Setup, done": one button, with the focus
+    Buttons { HButton(finish, label = "Start playing", focusRequester = fr) }
 }
