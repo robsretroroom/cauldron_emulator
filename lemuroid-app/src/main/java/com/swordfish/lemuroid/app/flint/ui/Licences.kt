@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import androidx.compose.ui.focus.onFocusChanged
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireGlass
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -212,78 +213,59 @@ private fun coreEntries(ctx: Context): List<LicenceEntry> =
     }.getOrDefault(emptyList())
 
 /**
- * Settings, System, Licences as the board "Licences": the list at the left in glass, the focused one's licence at the
- * right on solid (its licence in caps, its name in the serif, who holds it, then the text). A or the d-pad right goes into
- * the text, where the d-pad scrolls; R1 scrolls it from anywhere; B goes back.
+ * Settings, System, Licences: the kit's FireLicences, as in every app. The list at the left (Cauldron's own focus on its
+ * rows), the focused one's text at the right; L1 and R1 scroll the text, B goes back, a finger has the back button.
  */
 @Composable
 fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
     val ctx = LocalContext.current
     val f = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current
+    val anim = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current
     val entries by produceState(emptyList<LicenceEntry>()) { value = withContext(Dispatchers.IO) { runCatching { licenceEntries(ctx) }.getOrDefault(emptyList()) } }
+    val licences =
+        remember(entries) {
+            entries.map { e -> com.swordfish.lemuroid.app.flint.ui.firelight.FireLicence(e.name, e.short, e.full + "\n" + e.owner, e.text.joinToString("\n\n") { it.trimStart('#', ' ') }) }
+        }
     var at by remember { mutableIntStateOf(0) }
     val text = rememberScrollState()
     val scope = rememberCoroutineScope()
     val page = with(LocalDensity.current) { 220.dp.toPx() }
-    val step = with(LocalDensity.current) { 64.dp.toPx() }
-    val textFocus = remember { FocusRequester() }
+    val first = rememberAutoFocus(licences.isNotEmpty())
     val rows = remember { HashMap<Int, FocusRequester>() }
-    val first = rememberAutoFocus(entries.isNotEmpty())
     LaunchedEffect(at) { text.scrollTo(0) }
     PadEffect {
-        if (it == com.swordfish.lemuroid.app.flint.Pad.R1) scope.launch { text.animateScrollBy(page) }
+        when (it) {
+            com.swordfish.lemuroid.app.flint.Pad.L1 -> scope.launch { text.animateScrollBy(-page) }
+            com.swordfish.lemuroid.app.flint.Pad.R1 -> scope.launch { text.animateScrollBy(page) }
+            else -> {}
+        }
     }
-    val card = RoundedCornerShape(com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.TILE_RADIUS)
-    Frame("Licences", listOf("A" to "Read", "R1" to "Scroll", "B" to "Back"), titleSub = "Cauldron") {
-        Row(
-            Modifier.fillMaxSize().padding(start = sidePad(), end = sidePad(), top = 6.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.GAP),
-        ) {
-            Column(
-                Modifier.weight(0.42f).fillMaxHeight().fireGlass(f, card).padding(8.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                entries.forEachIndexed { i, e ->
-                    val fr = if (i == 0) first else rows.getOrPut(i) { FocusRequester() }
-                    SettingRow(e.name, e.short, focusRequester = fr, onFocus = { at = i }) {
-                        at = i
-                        runCatching { textFocus.requestFocus() }
-                    }
-                }
-            }
-            val e = entries.getOrNull(at)
-            Column(
-                Modifier.weight(0.58f).fillMaxHeight().fireSolid(f, card)
-                    .focusRequester(textFocus)
-                    .onPreviewKeyEvent { k ->
-                        if (k.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        when (k.key) {
-                            Key.DirectionUp -> scope.launch { text.animateScrollBy(-step, tween(120)) }
-                            Key.DirectionDown -> scope.launch { text.animateScrollBy(step, tween(120)) }
-                            // left goes back to the list, to the licence being read
-                            Key.DirectionLeft -> runCatching { (if (at == 0) first else rows[at])?.requestFocus() }
-                            else -> return@onPreviewKeyEvent false
+    val back = LocalBack.current ?: { st.back() }
+    Box(Modifier.fillMaxSize()) {
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireLicences(
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron,
+            licences,
+            at,
+            f,
+            side = sidePad(),
+            animate = anim,
+            headerRight = { StatusBar() },
+            rowModifier = { i ->
+                Modifier
+                    .focusRequester(if (i == 0) first else rows.getOrPut(i) { FocusRequester() })
+                    .onFocusChanged { s ->
+                        if (s.isFocused && at != i) {
+                            at = i
+                            com.swordfish.lemuroid.app.flint.Sounds.move()
                         }
-                        true
                     }
                     .focusable()
-                    .verticalScroll(text)
-                    .padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (e != null) {
-                    androidx.compose.foundation.text.BasicText(e.full.uppercase(), style = com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps(f.sub), maxLines = 1)
-                    androidx.compose.foundation.text.BasicText(e.name, style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(22.sp, f.text), maxLines = 2)
-                    Text(e.owner, color = f.sub, fontSize = 13.sp, lineHeight = 20.sp)
-                    e.text.forEach { t ->
-                        if (t.startsWith("#")) {
-                            Label(t.trimStart('#', ' '), size = 15, weight = FontWeight.SemiBold)
-                        } else {
-                            Text(t, color = f.sub, fontSize = 13.sp, lineHeight = 20.sp)
-                        }
-                    }
-                }
-            }
-        }
+                    .clickable(interactionSource = MutableInteractionSource(), indication = null) { at = i }
+            },
+            hints = fireHints(listOf("L1" to "", "R1" to "Scroll", "B" to "Back")),
+            sub = "Cauldron",
+            textScroll = text,
+            onBack = back,
+        )
     }
 }
