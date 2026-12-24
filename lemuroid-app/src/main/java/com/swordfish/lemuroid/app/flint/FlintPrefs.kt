@@ -98,8 +98,35 @@ object FlintPrefs {
      */
     fun coverRatio(ctx: Context) = (p(ctx).getString("flint_cover_ratio", "2:3") ?: "2:3").takeIf { it in coverRatios } ?: "2:3"
 
-    /** A system's cover shape (as Hearth's platform box art shape), by its tab: the MetaSystemID's name. */
+    /**
+     * The shape Hearth sets for a system while Cauldron follows Hearth ("Match Hearth") and Hearth sends its shapes
+     * (column coverShapes): matched to Hearth's system ids as the system folders from Hearth's backup are (the folder
+     * names of FlintSystems.folderAliases, or the system's own id). Null: Cauldron's own shape counts (a system Hearth
+     * doesn't have, an older Hearth without the column, no link).
+     */
+    fun hearthCoverRatio(
+        ctx: Context,
+        meta: String,
+    ): String? {
+        if (!followHearth(ctx) || HearthTheme.answer == HearthTheme.Answer.MISSING) return null
+        val shapes = HearthTheme.last(ctx)?.shapes?.takeIf { it.isNotEmpty() } ?: return null
+        if (meta == "favorites") return shapes["favorites"]
+        val m = com.swordfish.lemuroid.lib.library.MetaSystemID.values().firstOrNull { it.name == meta } ?: return null
+        for (id in m.systemIDs) {
+            val names = (com.swordfish.lemuroid.lib.library.FlintSystems.folderAliases[id].orEmpty() + id.dbname).map { it.lowercase() }
+            names.firstNotNullOfOrNull { shapes[it] }?.let { return it }
+        }
+        return null
+    }
+
+    /** A system's cover shape (as Hearth's platform box art shape), by its tab: the MetaSystemID's name. Hearth's first. */
     fun systemCoverRatio(
+        ctx: Context,
+        meta: String,
+    ) = hearthCoverRatio(ctx, meta) ?: ownSystemCoverRatio(ctx, meta)
+
+    /** Cauldron's own shape for a system: stays saved while Hearth sets it. */
+    fun ownSystemCoverRatio(
         ctx: Context,
         meta: String,
     ) = p(ctx).getString("flint_cover_ratio_$meta", null)?.takeIf { it in coverRatios } ?: coverRatio(ctx)
@@ -120,7 +147,9 @@ object FlintPrefs {
     }
 
     /** One shape for the covers of Favorites and Recent, which mix systems (Hearth's favCoverShape). */
-    fun favCoverRatio(ctx: Context) = p(ctx).getString("flint_fav_cover_ratio", null)?.takeIf { it in coverRatios } ?: coverRatio(ctx)
+    fun favCoverRatio(ctx: Context) = hearthCoverRatio(ctx, "favorites") ?: ownFavCoverRatio(ctx)
+
+    fun ownFavCoverRatio(ctx: Context) = p(ctx).getString("flint_fav_cover_ratio", null)?.takeIf { it in coverRatios } ?: coverRatio(ctx)
 
     fun setFavCoverRatio(
         ctx: Context,

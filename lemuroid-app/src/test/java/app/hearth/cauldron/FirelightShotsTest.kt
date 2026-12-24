@@ -285,6 +285,8 @@ class FirelightShotsTest {
      */
     private fun freshInstall() {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
+        // Hearth's last answer is read once per process: forget it, so a test that sets one (shapes from Hearth) is alone
+        runCatching { com.swordfish.lemuroid.app.flint.HearthTheme::class.java.getDeclaredField("loaded").apply { isAccessible = true }.setBoolean(null, false) }
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.time = "9:41"
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.battery = 82
         com.swordfish.lemuroid.app.flint.ui.TestImages.software = true
@@ -300,6 +302,8 @@ class FirelightShotsTest {
             .remove("flint_last_tab")
             .remove("flint_grid_view")
             .remove("flint_fav_cover_ratio")
+            .remove("flint_follow_hearth")
+            .remove("cauldron_hearth_theme")
             .also { e -> listOf("SNES", "GBA", "PSX").forEach { e.remove("flint_cover_ratio_$it"); e.remove("cauldron_border_$it"); e.remove("cauldron_whole_pixels_$it") } }
             .commit()
     }
@@ -698,6 +702,109 @@ class FirelightShotsTest {
             seedLibrary(snesShape = "4:3")
             com.swordfish.lemuroid.app.flint.GameScreen.setBorder(org.robolectric.RuntimeEnvironment.getApplication(), "SNES", com.swordfish.lemuroid.app.flint.GameScreen.Border.EMBERS)
             com.swordfish.lemuroid.app.flint.GameScreen.setWholePixels(org.robolectric.RuntimeEnvironment.getApplication(), "SNES", true)
+        }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.SystemPage("SNES"))
+        })
+
+    /** A bright wide picture (sky and sand), for the banner's hardest case: words on light. */
+    private fun brightScene(app: android.content.Context, w: Int, h: Int, kind: String): java.io.File {
+        val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(bmp)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        paint.shader = android.graphics.LinearGradient(0f, 0f, 0f, h.toFloat(), android.graphics.Color.rgb(170, 215, 255), android.graphics.Color.rgb(250, 235, 190), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+        paint.shader = null
+        paint.color = android.graphics.Color.rgb(255, 250, 220); c.drawCircle(w * 0.7f, h * 0.3f, h * 0.14f, paint)
+        paint.color = android.graphics.Color.rgb(235, 200, 140); c.drawRect(0f, h * 0.7f, w.toFloat(), h.toFloat(), paint)
+        val f = java.io.File(app.filesDir, "bright_${kind}.png")
+        f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        return f
+    }
+
+    /** The game page held sideways over a game, after [setUp] (theme, art, saves) with the library seeded. */
+    private fun gamePage(
+        name: String,
+        title: String = "Super Metroid",
+        theme: Int = 0,
+        setUp: (android.content.Context, com.swordfish.lemuroid.lib.library.db.entity.Game) -> Unit = { _, _ -> },
+    ) = real(name, com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
+        seedLibrary(theme = theme)
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        setUp(app, sampleGame(title))
+    }, then = {
+        it.open(com.swordfish.lemuroid.app.flint.Screen.GamePage(sampleId(title)))
+    })
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGamePageLight() = gamePage("real_game_page_light", theme = com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGamePageAmoled() = gamePage("real_game_page_amoled", theme = com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_AMOLED)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun realGamePage43() = gamePage("real_game_page_43")
+
+    /** A bright picture and a name on two lines, without a logo. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGamePageBright() =
+        gamePage("real_game_page_bright", "Donkey Kong Country 2") { app, g ->
+            com.swordfish.lemuroid.app.flint.Meta.useArtFile(app, g, "hero", brightScene(app, 1280, 720, "hero").path)
+            com.swordfish.lemuroid.app.flint.Meta.useArtFile(app, g, "wide", brightScene(app, 920, 430, "wide").path)
+            com.swordfish.lemuroid.app.flint.Meta.clearArt(app, g, "logo", keepFile = false)
+            // a name on two lines: the game renamed, as from its sheet
+            val db = androidx.room.Room.databaseBuilder(app, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase::class.java, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase.DB_NAME)
+                .allowMainThreadQueries().build()
+            db.gameDao().update(listOf(g.copy(customName = "Donkey Kong Country 2: Diddy's Kong Quest")))
+            db.close()
+        }
+
+    /** A game with an auto save: Continue and Start fresh, and the line when it was saved. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGamePageAutoSave() =
+        gamePage("real_game_page_autosave") { app, g ->
+            val dir = java.io.File(com.swordfish.lemuroid.lib.storage.DirectoriesManager(app).getStatesDirectory(), com.swordfish.lemuroid.lib.library.CoreID.SNES9X.coreName)
+            dir.mkdirs()
+            java.io.File(dir, g.fileName + ".state").writeBytes(ByteArray(64) { 1 })
+        }
+
+    /** A game with its own shader: the extra line moves the name, and the fade with it. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGamePageShader() =
+        gamePage("real_game_page_shader") { app, g -> com.swordfish.lemuroid.app.flint.FlintPrefs.setGameShader(app, g.id, "crt") }
+
+    /** A game without a wide picture: today's plain background. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGamePageNoArt() = gamePage("real_game_page_no_art", "Mega Man X")
+
+    /** Held upright: unchanged. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realGamePageUpright() = gamePage("real_game_page_upright")
+
+    /** Hearth's answer with cover shapes, while Match Hearth is on (column coverShapes). */
+    private fun hearthShapes(app: android.content.Context, shapes: String) {
+        val row =
+            listOf(
+                "format=1", "mode=dark", "isDark=1", "accentName=Orange", "confirm=bottom",
+                "bg=#FF140B08", "surface=#FF1F120C", "surface2=#FF2A1810", "text=#FFFFF3E6", "sub=#FFE8C9AE", "line=#24FFC496",
+                "accent=#FFFFA24D", "onAccent=#FF2A1208", "btn=#FF2A1810", "coverShapes=$shapes",
+            ).joinToString("\n")
+        com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putBoolean("flint_follow_hearth", true).putString("cauldron_hearth_theme", row).commit()
+    }
+
+    /** The SNES tab while Hearth sets SNES to 4:3: Cauldron's own shape (2:3) stays saved. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLibraryHearthShapes() =
+        real("real_library_hearth_shapes", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
+            seedLibrary()
+            hearthShapes(org.robolectric.RuntimeEnvironment.getApplication(), "snes=4:3,nes=2:3,favorites=2:3")
+        })
+
+    /** SNES's page while Hearth sets its shape: "Set in Hearth". */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSystemPageHearth() =
+        real("real_system_page_hearth", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
+            seedLibrary()
+            hearthShapes(org.robolectric.RuntimeEnvironment.getApplication(), "snes=4:3,favorites=2:3")
         }, then = {
             it.open(com.swordfish.lemuroid.app.flint.Screen.SystemPage("SNES"))
         })

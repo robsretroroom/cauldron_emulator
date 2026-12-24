@@ -576,13 +576,18 @@ private fun LookPage(st: FlintState) {
         }
         val shapes = FlintPrefs.coverRatios
         // as Hearth: each system has its own shape (on its page: hold its tab); Favorites and Recent mix systems and have one
-        val fav = shapes.indexOf(FlintPrefs.favCoverRatio(ctx)).coerceAtLeast(0)
-        SettingRow("Favorites and Recent cover shape", "One shape for the covers of these lists, which mix systems. Each system's own shape is on its page: hold its tab", shapes[fav]) {
-            st.dialog =
-                Dlg.Pick("Favorites and Recent cover shape", shapes, fav) {
-                    FlintPrefs.setFavCoverRatio(ctx, shapes[it])
-                    changed()
-                }
+        val favHearth = FlintPrefs.hearthCoverRatio(ctx, "favorites")
+        if (favHearth != null) {
+            SetInHearthRow("Favorites and Recent cover shape", favHearth) { st.say("Set in Hearth. Turn off Match Hearth to choose it here") }
+        } else {
+            val fav = shapes.indexOf(FlintPrefs.ownFavCoverRatio(ctx)).coerceAtLeast(0)
+            SettingRow("Favorites and Recent cover shape", "One shape for the covers of these lists, which mix systems. Each system's own shape is on its page: hold its tab", shapes[fav]) {
+                st.dialog =
+                    Dlg.Pick("Favorites and Recent cover shape", shapes, fav) {
+                        FlintPrefs.setFavCoverRatio(ctx, shapes[it])
+                        changed()
+                    }
+            }
         }
         SegRow("Titles on covers", "The game's name on its cover: on the selected cover, on all, or on none", listOf("Selected", "All", "None"), FlintPrefs.coverTitles(ctx)) {
             FlintPrefs.setCoverTitles(ctx, it)

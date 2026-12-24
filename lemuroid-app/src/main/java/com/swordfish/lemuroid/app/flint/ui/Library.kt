@@ -259,7 +259,7 @@ fun LibraryScreen(st: FlintState) {
     val busy = st.activity ?: if (scanning && tabs.isNotEmpty()) "Scanning your games" else null
     // as Hearth: a system's tab shows its own cover shape; Favorites and Recent, which mix systems, one shape of their own
     val tabRatio =
-        remember(tab?.key, SettingsVersion.value) {
+        remember(tab?.key, SettingsVersion.value, com.swordfish.lemuroid.app.flint.HearthTheme.last(ctx)) {
             ratioValue(if (tab?.meta == null) FlintPrefs.favCoverRatio(ctx) else FlintPrefs.systemCoverRatio(ctx, tab.meta.name))
         }
     androidx.compose.runtime.CompositionLocalProvider(LocalCoverRatio provides tabRatio) {

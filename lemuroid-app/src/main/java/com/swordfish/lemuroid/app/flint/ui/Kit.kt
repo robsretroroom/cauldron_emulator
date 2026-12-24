@@ -192,7 +192,9 @@ val LocalCoverRatio = staticCompositionLocalOf { 2f / 3f }
 fun coverRatioOf(game: com.swordfish.lemuroid.lib.library.db.entity.Game): Float {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val v = SettingsVersion.value
-    return remember(game.systemId, v) { ratioValue(com.swordfish.lemuroid.app.flint.FlintPrefs.gameCoverRatio(ctx, game.systemId)) }
+    // read here, so a new answer from Hearth (its cover shapes, while Match Hearth is on) draws the covers again
+    val hearth = com.swordfish.lemuroid.app.flint.HearthTheme.last(ctx)
+    return remember(game.systemId, v, hearth) { ratioValue(com.swordfish.lemuroid.app.flint.FlintPrefs.gameCoverRatio(ctx, game.systemId)) }
 }
 
 fun ratioValue(r: String): Float {
@@ -655,6 +657,14 @@ fun ToggleRow(
     focusRequester: FocusRequester? = null,
     onChange: (Boolean) -> Unit,
 ) = SettingRow(title, sub, focusRequester = focusRequester, trailing = { Switch(checked) }) { onChange(!checked) }
+
+/** A cover shape that Hearth sets right now (Match Hearth): greyed out, skipped by the controller, "Set in Hearth". */
+@Composable
+fun SetInHearthRow(
+    title: String,
+    value: String?,
+    onClick: () -> Unit = {},
+) = SettingRow(title, "Set in Hearth", value, Modifier.alpha(0.45f).focusProperties { canFocus = false }, null, onClick = onClick)
 
 /** A setting that Hearth decides right now: greyed out and skipped by the controller. A finger on it says why. */
 @Composable
