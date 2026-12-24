@@ -253,7 +253,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
     }
     // plain rows without icons, as Hearth's game menu
     Column(
-        Modifier.weight(1f).fillMaxWidth().clipToBounds().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 10.dp, end = 10.dp, bottom = FireSpec.EDGE),
+        Modifier.weight(1f).fillMaxWidth().clipToBounds().panelScroll().padding(start = 10.dp, end = 10.dp, bottom = FireSpec.EDGE),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         // Hearth's game menu: its rows by the same names and in the same order; Cauldron's own rows (Start fresh, Core,

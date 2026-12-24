@@ -111,6 +111,10 @@ import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.inside
 import java.util.Date
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.modifier.modifierLocalProvider
+import androidx.compose.ui.modifier.modifierLocalConsumer
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
@@ -445,6 +449,7 @@ object LastFocus {
 }
 
 /** The one building block for everything that can be focused with a controller. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun FocusBox(
     onClick: () -> Unit,
@@ -495,9 +500,24 @@ fun FocusBox(
     // a growing one with room for its glow (FireSpec.REACH) on every side, a row with room above and below, so the lowest
     // row of a panel never ends at the panel's edge
     val rowAirPx = with(androidx.compose.ui.platform.LocalDensity.current) { 26.dp.toPx() }
+    // the scrolling panel the item lies in (Modifier.panelScroll), and where the item is
+    var panel by remember { mutableStateOf<PanelScroll?>(null) }
+    var itemAt by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
     LaunchedEffect(focused) {
         if (focused && itemSize.width > 0) {
             delay(16)
+            // when the item and everything above it fit in the panel, the panel goes right back to its top, so the group
+            // title above the first row is never left scrolled away
+            val pn = panel
+            val view = pn?.coords
+            val at = itemAt
+            if (pn != null && view != null && at != null && view.isAttached && at.isAttached) {
+                val top = runCatching { view.localPositionOf(at, androidx.compose.ui.geometry.Offset.Zero).y }.getOrNull()
+                if (top != null && top + pn.state.value + itemSize.height + rowAirPx <= view.size.height) {
+                    runCatching { pn.state.animateScrollTo(0) }
+                    return@LaunchedEffect
+                }
+            }
             val r =
                 if (grows) {
                     androidx.compose.ui.geometry.Rect(-airPx, -airPx, itemSize.width + airPx, itemSize.height + airPx)
@@ -510,6 +530,8 @@ fun FocusBox(
     Box(
         modifier
             .bringIntoViewRequester(bring).onSizeChanged { itemSize = it }
+            .onGloballyPositioned { itemAt = it }
+            .modifierLocalConsumer { panel = ModifierLocalPanel.current }
             .then(if (plain) Modifier else Modifier.fireItem(focused, kind, corner, surface, rest = if (accentFill) p.accent else if (ownRest) background else null))
             .focusRequester(own)
             .onFocusChanged {
@@ -1043,6 +1065,28 @@ fun Modifier.clearOfCamera(): Modifier {
     val conf = androidx.compose.ui.platform.LocalConfiguration.current
     val uprightNow = conf.screenHeightDp > conf.screenWidthDp * ScaleSpec.UPRIGHT_RATIO
     return if (uprightNow) this else this.padding(com.swordfish.lemuroid.app.flint.ui.firelight.fireCameraSides())
+}
+
+/** A scrolling panel's scroll and its own place on the screen, for the items in it (see [panelScroll]). */
+class PanelScroll(val state: androidx.compose.foundation.ScrollState) {
+    var coords: androidx.compose.ui.layout.LayoutCoordinates? = null
+}
+
+val ModifierLocalPanel = androidx.compose.ui.modifier.modifierLocalOf<PanelScroll?> { null }
+
+/**
+ * A settings or setup panel that scrolls (in place of verticalScroll): a focused row whose rows above it all fit takes the
+ * panel back to its very top, so a group's title above the first row stays in view, as in Hearth, where the list is at
+ * its top then.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+fun Modifier.panelScroll(): Modifier {
+    val state = androidx.compose.foundation.rememberScrollState()
+    val p = remember(state) { PanelScroll(state) }
+    return this.onGloballyPositioned { p.coords = it }
+        .modifierLocalProvider(ModifierLocalPanel) { p }
+        .verticalScroll(state)
 }
 
 /** The popups that hold the focus, the newest last (see [holdFocus]). */

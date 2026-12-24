@@ -125,7 +125,7 @@ fun SetupScreen(st: FlintState) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
               androidx.compose.runtime.CompositionLocalProvider(LocalSetupButtons provides buttons) {
                 Column(
-                    Modifier.weight(1f).fillMaxWidth().clipToBounds().verticalScroll(rememberScrollState())
+                    Modifier.weight(1f).fillMaxWidth().clipToBounds().panelScroll()
                         .padding(start = if (compact) 20.dp else 20.dp, end = if (compact) 20.dp else 24.dp, top = if (compact) 20.dp else 40.dp, bottom = 12.dp),
                     verticalArrangement = if (compact) Arrangement.Center else Arrangement.Top,
                 ) {

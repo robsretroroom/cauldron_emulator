@@ -263,7 +263,7 @@ private fun TabPage(
                 Box(Modifier.weight(1f).fillMaxHeight().fireGlass(f, shape).clip(shape)) {
                     CompositionLocalProvider(LocalAbout provides if (wide) sink else null) {
                         Column(
-                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 10.dp),
+                            Modifier.fillMaxSize().panelScroll().padding(horizontal = 8.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             content()
@@ -304,7 +304,7 @@ private fun Page(
 ) {
     Frame(title, hints, titleSub = "Settings") {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = sidePad(), vertical = 6.dp),
+            Modifier.fillMaxSize().panelScroll().padding(horizontal = sidePad(), vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             content()

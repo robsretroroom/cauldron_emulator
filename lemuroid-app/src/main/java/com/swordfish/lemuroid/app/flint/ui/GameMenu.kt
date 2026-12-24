@@ -355,7 +355,7 @@ private fun HomePage(
             }
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().clipToBounds().verticalScroll(rememberScrollState()).padding(start = sidePad(), end = sidePad(), top = 10.dp, bottom = 8.dp),
+            Modifier.weight(1f).fillMaxWidth().clipToBounds().panelScroll().padding(start = sidePad(), end = sidePad(), top = 10.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(if (sideBySide) 18.dp else 12.dp),
         ) {
             // the buttons wrap to a second row where they don't fit (a phone held upright, the Retroid Classic, multi-disc games)
