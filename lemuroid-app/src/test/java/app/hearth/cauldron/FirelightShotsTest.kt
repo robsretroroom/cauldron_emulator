@@ -2,6 +2,9 @@ package app.hearth.cauldron
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -952,6 +955,53 @@ class FirelightShotsTest {
                 }
                 val d = com.swordfish.lemuroid.app.flint.PadLayouts.defaults(com.swordfish.touchinput.radial.settings.TouchControllerID.SNES, false, w, h)
                 com.swordfish.lemuroid.app.flint.ui.PadEditor(d, d, com.swordfish.lemuroid.app.flint.PadLayouts.Scope.SYSTEM, "SNES", w, h, { _, _ -> }, {})
+            }
+        }
+
+    /** The on-screen controls' parts in the three styles over sky and ground, as the board "every part in each style". */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realPadStyles() =
+        cauldronShot("real_pad_styles") {
+            val f = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current
+            Column(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxWidth().weight(0.45f).background(Color(0xFF4D86BF)))
+                Box(Modifier.fillMaxWidth().weight(0.55f).background(Color(0xFF6A3F1D)))
+            }
+            Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.values().forEach { st ->
+                    val look = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.cauldronPadLook(st, f)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadCross(look, androidx.compose.ui.geometry.Offset.Zero, 110.dp)
+                            com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadCross(look, androidx.compose.ui.geometry.Offset(1f, 0f), 110.dp)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            listOf("X", "Y", "A", "B").forEach { l ->
+                                com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadKey(look, round = true, pressed = l == "A", width = 52.dp, height = 52.dp, label = l)
+                            }
+                            com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadKey(look, round = true, pressed = false, width = 52.dp, height = 52.dp, icon = androidx.compose.ui.res.painterResource(com.swordfish.touchinput.controller.R.drawable.psx_circle))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            listOf("L1", "R1", "OPT 1").forEach { l ->
+                                com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadKey(look, round = false, pressed = l == "R1", width = 90.dp, height = 42.dp, label = l)
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadKey(look, round = false, pressed = false, width = 96.dp, height = 40.dp, label = "Select")
+                            com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadKey(look, round = false, pressed = false, width = 96.dp, height = 40.dp, label = "Coin", icon = androidx.compose.ui.res.painterResource(com.swordfish.touchinput.controller.R.drawable.button_coin))
+                            com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadKey(look, round = true, pressed = true, width = 46.dp, height = 46.dp, icon = androidx.compose.ui.res.painterResource(com.swordfish.touchinput.controller.R.drawable.button_menu))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(110.dp), contentAlignment = Alignment.Center) {
+                                com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStickBase(look)
+                                com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadKey(look, round = true, pressed = false, width = 48.dp, height = 48.dp)
+                            }
+                            Box(Modifier.size(110.dp)) {
+                                com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadCButtons(look, f, androidx.compose.ui.geometry.Offset(1f, 0f))
+                            }
+                        }
+                    }
+                }
             }
         }
 

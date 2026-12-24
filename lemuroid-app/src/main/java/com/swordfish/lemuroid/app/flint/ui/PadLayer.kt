@@ -93,8 +93,9 @@ fun PadKitScope.CauldronPad(
 ) {
     val ctx = LocalContext.current
     val f = remember(ThemeVersion.value) { currentPalette(ctx).fire() }
-    val edge = f.tint(Color(0x73FFE7CF))
-    val glass = f.tint(Color(0x29FFE7CF))
+    // the chosen style (Settings, Controls; the pause menu), read again each time the game comes back
+    val style = remember(ThemeVersion.value, PadStyleVersion.value.intValue) { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.of(com.swordfish.lemuroid.app.flint.FlintPrefs.padStyle(ctx)) }
+    val look = remember(f, style) { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.cauldronPadLook(style, f) }
     Box(Modifier.fillMaxSize()) {
         els.filter { !it.hidden }.forEach { e ->
             Box(
@@ -103,9 +104,20 @@ fun PadKitScope.CauldronPad(
                     .size(e.size.dp)
                     .alpha(e.opacity.coerceIn(0.15f, 1f)),
             ) {
-                // face buttons are round, the others pills as wide as their place; a button with only a picture shows its sign
-                val round = e.group == "face"
-                val label = e.label ?: if (e.key == android.view.KeyEvent.KEYCODE_BUTTON_MODE) "\u2630" else "\u2022"
+                // face buttons, extras and the pause button are round, the others pills as wide as their place; a part with a
+                // picture shows it (the PlayStation shapes, Coin, the microphone…), Select and Start their names
+                val round = e.group == "face" || e.group == "extras" || e.key == PadLayouts.MENU
+                val icon = e.icon?.let { androidx.compose.ui.res.painterResource(it) }
+                val label =
+                    when {
+                        e.label != null -> if (e.group == "system") e.label.lowercase().replaceFirstChar { it.uppercase() } else e.label
+                        e.icon == com.swordfish.touchinput.controller.R.drawable.button_coin -> "Coin"
+                        e.key == android.view.KeyEvent.KEYCODE_BUTTON_SELECT -> "Select"
+                        e.key == android.view.KeyEvent.KEYCODE_BUTTON_START -> "Start"
+                        else -> null
+                    }
+                // Select and Start show their names, not the old pictures
+                val shownIcon = if (e.key == android.view.KeyEvent.KEYCODE_BUTTON_SELECT || e.key == android.view.KeyEvent.KEYCODE_BUTTON_START) null else icon
                 when (e.kind) {
                     Kind.BUTTON ->
                         ControlButton(
@@ -113,7 +125,15 @@ fun PadKitScope.CauldronPad(
                             background = { },
                             foreground = { pressed ->
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    FireTouchControl(label, if (round) CauldronTouchShape.Round else CauldronTouchShape.Pill, f, pressed = pressed.value, size = if (round) e.size.dp else (e.size / 1.6f).dp)
+                                    com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadKey(
+                                        look,
+                                        round = round,
+                                        pressed = pressed.value,
+                                        width = e.size.dp,
+                                        height = if (round) e.size.dp else (e.size * 0.46f).dp,
+                                        label = label,
+                                        icon = shownIcon,
+                                    )
                                 }
                             },
                         )
@@ -121,24 +141,24 @@ fun PadKitScope.CauldronPad(
                         ControlCross(
                             id = Id.DiscreteDirection(e.source),
                             background = { },
-                            foreground = { dir -> FireTouchControl("", CauldronTouchShape.Cross, f, pressed = dir.value != androidx.compose.ui.geometry.Offset.Zero, size = e.size.dp) },
+                            foreground = { dir -> com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadCross(look, dir.value, e.size.dp) },
                         )
                     Kind.CBUTTONS ->
                         ControlCross(
                             id = Id.DiscreteDirection(e.source),
                             allowDiagonals = false,
-                            background = { Box(Modifier.fillMaxSize().clip(CircleShape).background(glass).border(1.5.dp, edge, CircleShape)) },
-                            foreground = { N64CButtonsForeground(it) },
+                            background = { },
+                            foreground = { dir -> com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadCButtons(look, f, dir.value) },
                         )
                     Kind.ANALOG ->
                         ControlAnalog(
                             id = Id.ContinuousDirection(e.source),
                             analogPressId = e.pressKey?.let { Id.Key(it) },
-                            // the stick's room: an outlined round; the stick itself a round key that follows the thumb
-                            background = { Box(Modifier.fillMaxSize().clip(CircleShape).background(glass).border(1.5.dp, edge, CircleShape)) },
+                            // the stick's room, and the knob, a round key that follows the thumb
+                            background = { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStickBase(look) },
                             foreground = { pressed ->
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    FireTouchControl("", CauldronTouchShape.Round, f, pressed = pressed.value, size = (e.size * 0.45f).dp)
+                                    com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadKey(look, round = true, pressed = pressed.value, width = (e.size * 0.44f).dp, height = (e.size * 0.44f).dp)
                                 }
                             },
                         )
@@ -146,6 +166,11 @@ fun PadKitScope.CauldronPad(
             }
         }
     }
+}
+
+/** Bumped when the on-screen controls' style changes, so a running game draws it at once. */
+object PadStyleVersion {
+    val value = androidx.compose.runtime.mutableIntStateOf(0)
 }
 
 private val groupColors =

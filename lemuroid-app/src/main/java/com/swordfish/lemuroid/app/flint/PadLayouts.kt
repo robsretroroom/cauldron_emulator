@@ -150,7 +150,7 @@ object PadLayouts {
     private const val R2 = KeyEvent.KEYCODE_BUTTON_R2
     private const val SELECT = KeyEvent.KEYCODE_BUTTON_SELECT
     private const val START = KeyEvent.KEYCODE_BUTTON_START
-    private const val MENU = KeyEvent.KEYCODE_BUTTON_MODE
+    const val MENU = KeyEvent.KEYCODE_BUTTON_MODE
     private const val THUMBL = KeyEvent.KEYCODE_BUTTON_THUMBL
     private const val THUMBR = KeyEvent.KEYCODE_BUTTON_THUMBR
 

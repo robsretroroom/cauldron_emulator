@@ -1,5 +1,11 @@
 package com.swordfish.lemuroid.app.flint.ui.firelight.cauldron
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireBarFade
 import com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireBand
 import com.swordfish.lemuroid.app.flint.ui.firelight.*
@@ -285,40 +291,240 @@ fun FireCauldronPause(
     }
 }
 
-/** How an on-screen control looks: round face buttons, pill shoulders and Start and Select, the D-pad cross. */
-enum class CauldronTouchShape { Round, Pill, Cross }
+/**
+ * The three looks of Cauldron's on-screen controls (the guide's "On-screen controls (Cauldron)", boards "On-screen
+ * controls" and "On-screen controls, all parts"): one setting for all games. The shapes are the same in all three; only
+ * fill, edge and letters change. The style never changes a part's place or size.
+ */
+enum class CauldronPadStyle(val key: String, val title: String) {
+    /** Dark warm glass, a soft edge, cream letters: hides the least of the game. The default. */
+    Glass("glass", "Glass"),
+    /** The hint bar's light keys with dark letters. */
+    Keys("keys", "Hint keys"),
+    /** An even 2.5 line, see-through. */
+    Outline("outline", "Outlined"),
+    ;
+
+    companion object {
+        fun of(key: String?): CauldronPadStyle = values().firstOrNull { it.key == key } ?: Glass
+    }
+}
+
+/** One style's colours, through the palette's tint so they follow the accent (the guide: no warm colour of a part's own). */
+class CauldronPadLook(
+    val fill: Color,
+    val edge: Color,
+    val edgeWidth: Dp,
+    val ink: Color,
+    /** A stick's room: lighter than its knob in Hint keys, so the knob stands out. */
+    val baseFill: Color,
+    val baseEdge: Color,
+    val baseEdgeWidth: Dp,
+    /** Pressed: cream with the focus glow; in Hint keys, which are light already, dark brown with cream letters. */
+    val pressFill: Color,
+    val pressInk: Color,
+    val ring: Color,
+    val glow: Color,
+)
+
+fun cauldronPadLook(style: CauldronPadStyle, pal: FirePal): CauldronPadLook {
+    val cream = pal.tint(Color(0xFFFFF1E2))
+    return when (style) {
+        CauldronPadStyle.Glass ->
+            CauldronPadLook(
+                pal.tint(Color(0x9E1C0E08)), pal.tint(Color(0x6BFFD6AA)), 1.5.dp, cream,
+                pal.tint(Color(0x9E1C0E08)), pal.tint(Color(0x6BFFD6AA)), 1.5.dp,
+                pal.focusFill, pal.onFocus, pal.ring, pal.glow,
+            )
+        CauldronPadStyle.Keys ->
+            CauldronPadLook(
+                pal.tint(Color(0xD9FFE7CF)), Color.Transparent, 0.dp, pal.tint(Color(0xFF3A1A08)),
+                pal.tint(Color(0x52FFE7CF)), pal.tint(Color(0x99FFE7CF)), 2.dp,
+                pal.tint(Color(0xFF2A1208)), cream, pal.ring, pal.glow,
+            )
+        CauldronPadStyle.Outline ->
+            CauldronPadLook(
+                pal.tint(Color(0x26140A06)), pal.tint(Color(0xE0FFE7CF)), 2.5.dp, cream,
+                pal.tint(Color(0x26140A06)), pal.tint(Color(0xE0FFE7CF)), 2.5.dp,
+                pal.focusFill, pal.onFocus, pal.ring, pal.glow,
+            )
+    }
+}
+
+/** The focus glow round a pressed part, outside its edge only (the kit's GLOW), drawn behind it. */
+private fun Modifier.padGlow(
+    on: Boolean,
+    look: CauldronPadLook,
+    shape: androidx.compose.ui.graphics.Shape,
+): Modifier =
+    if (!on) {
+        this
+    } else {
+        this.drawBehind {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            val paint =
+                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = look.glow.toArgb()
+                    maskFilter = android.graphics.BlurMaskFilter(FireSpec.GLOW.toPx(), android.graphics.BlurMaskFilter.Blur.NORMAL)
+                }
+            drawIntoCanvas { c ->
+                val path = androidx.compose.ui.graphics.Path().apply { addOutline(outline) }
+                c.nativeCanvas.drawPath(path.asAndroidPath(), paint)
+            }
+        }
+    }
 
 /**
- * One on-screen control in the hint keys' style: outlined and see-through, its letter in the middle; [pressed] fills it
- * with the cream of focus. The letters and shapes are the same as the hint badges, so A looks like A everywhere.
- * Shown on touch only.
+ * A round or pill-shaped on-screen button: [label] in bold, or [icon] (a one-colour drawable, tinted with the letters), or
+ * both side by side (Coin). Pressed: [CauldronPadLook.pressFill] with the ring and the focus glow.
  */
 @Composable
-fun FireTouchControl(label: String, shape: CauldronTouchShape, pal: FirePal, modifier: Modifier = Modifier, pressed: Boolean = false, size: Dp = 64.dp) {
-    val fill = if (pressed) pal.focusFill else pal.tint(Color(0x29FFE7CF))
-    val edge = pal.tint(Color(0x73FFE7CF))
-    val fg = if (pressed) pal.onFocus else pal.tint(Color(0xFFFFE7CF))
-    when (shape) {
-        CauldronTouchShape.Cross -> androidx.compose.foundation.Canvas(modifier.size(size)) {
-            val u = this.size.width / 190f
-            val p = androidx.compose.ui.graphics.Path().apply {
-                moveTo(70 * u, 10 * u); lineTo(120 * u, 10 * u); lineTo(120 * u, 70 * u); lineTo(180 * u, 70 * u); lineTo(180 * u, 120 * u)
-                lineTo(120 * u, 120 * u); lineTo(120 * u, 180 * u); lineTo(70 * u, 180 * u); lineTo(70 * u, 120 * u); lineTo(10 * u, 120 * u)
-                lineTo(10 * u, 70 * u); lineTo(70 * u, 70 * u); close()
-            }
-            drawPath(p, fill)
-            drawPath(p, edge, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+fun CauldronPadKey(
+    look: CauldronPadLook,
+    round: Boolean,
+    pressed: Boolean,
+    width: Dp,
+    height: Dp,
+    label: String? = null,
+    icon: androidx.compose.ui.graphics.painter.Painter? = null,
+) {
+    val shape = RoundedCornerShape(50)
+    val ink = if (pressed) look.pressInk else look.ink
+    Row(
+        Modifier.size(width, height)
+            .padGlow(pressed, look, shape)
+            .clip(shape)
+            .background(if (pressed) look.pressFill else look.fill, shape)
+            .then(
+                if (pressed) {
+                    Modifier.border(2.dp, look.ring, shape)
+                } else if (look.edgeWidth > 0.dp) {
+                    Modifier.border(look.edgeWidth, look.edge, shape)
+                } else {
+                    Modifier
+                },
+            ),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val textSize = if (round) (minOf(width, height).value * if ((label?.length ?: 0) > 2) 0.24f else 0.36f).sp else (height.value * if ((label?.length ?: 0) > 2) 0.34f else 0.4f).sp
+        if (icon != null) {
+            androidx.compose.foundation.Image(
+                icon,
+                null,
+                Modifier.size(minOf(width, height) * if (round) 0.44f else 0.5f),
+                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(ink),
+            )
         }
-        else -> {
-            val s = RoundedCornerShape(50)
-            Box(
-                modifier.then(if (shape == CauldronTouchShape.Round) Modifier.size(size) else Modifier.size(size * 1.6f, size * 0.6f))
-                    .clip(s).background(fill, s).border(1.5.dp, if (pressed) Color.Transparent else edge, s),
-                contentAlignment = Alignment.Center,
-            ) {
-                BasicText(label, style = fireText(if (shape == CauldronTouchShape.Round) (size.value / 3 + 4).sp else 13.sp, fg, FontWeight.Bold), maxLines = 1)
+        if (label != null) BasicText(label, style = fireText(textSize, ink, FontWeight.Bold), maxLines = 1)
+    }
+}
+
+/** The rounded D-pad with an arrow in each arm; the pressed arm ([dir], the held direction) lights up. */
+@Composable
+fun CauldronPadCross(
+    look: CauldronPadLook,
+    dir: androidx.compose.ui.geometry.Offset,
+    size: Dp,
+) {
+    androidx.compose.foundation.Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val c = w / 2
+        val a = w * 0.42f
+        val l = w * 0.5f - 1.dp.toPx()
+        val r = w * 0.1f
+        fun arm(x0: Float, y0: Float, x1: Float, y1: Float) = androidx.compose.ui.geometry.RoundRect(x0, y0, x1, y1, androidx.compose.ui.geometry.CornerRadius(r))
+        val cross =
+            androidx.compose.ui.graphics.Path().apply {
+                addRoundRect(arm(c - a / 2, c - l, c + a / 2, c + l))
+                op(this, androidx.compose.ui.graphics.Path().apply { addRoundRect(arm(c - l, c - a / 2, c + l, c + a / 2)) }, androidx.compose.ui.graphics.PathOperation.Union)
+            }
+        val any = dir != androidx.compose.ui.geometry.Offset.Zero
+        if (any) {
+            val paint =
+                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = look.glow.toArgb()
+                    maskFilter = android.graphics.BlurMaskFilter(FireSpec.GLOW.toPx(), android.graphics.BlurMaskFilter.Blur.NORMAL)
+                }
+            drawIntoCanvas { it.nativeCanvas.drawPath(cross.asAndroidPath(), paint) }
+        }
+        drawPath(cross, look.fill)
+        if (look.edgeWidth > 0.dp) drawPath(cross, look.edge, style = androidx.compose.ui.graphics.drawscope.Stroke(look.edgeWidth.toPx()))
+        // the pressed arms, from the centre out
+        val arms =
+            listOf(
+                Triple(dir.y < -0.3f, arm(c - a / 2, c - l, c + a / 2, c), 0f),
+                Triple(dir.y > 0.3f, arm(c - a / 2, c, c + a / 2, c + l), 180f),
+                Triple(dir.x < -0.3f, arm(c - l, c - a / 2, c, c + a / 2), -90f),
+                Triple(dir.x > 0.3f, arm(c, c - a / 2, c + l, c + a / 2), 90f),
+            )
+        arms.forEach { (on, rr, _) -> if (on) drawPath(androidx.compose.ui.graphics.Path().apply { addRoundRect(rr) }, look.pressFill) }
+        val tip = w * 0.17f
+        val chev = w * 0.05f
+        listOf(
+            Triple(androidx.compose.ui.geometry.Offset(c, c - l + tip), 0f, arms[0].first),
+            Triple(androidx.compose.ui.geometry.Offset(c, c + l - tip), 180f, arms[1].first),
+            Triple(androidx.compose.ui.geometry.Offset(c - l + tip, c), -90f, arms[2].first),
+            Triple(androidx.compose.ui.geometry.Offset(c + l - tip, c), 90f, arms[3].first),
+        ).forEach { (o, deg, on) ->
+            rotate(deg, o) {
+                val pth =
+                    androidx.compose.ui.graphics.Path().apply {
+                        moveTo(o.x - chev, o.y + chev * 0.6f)
+                        lineTo(o.x, o.y - chev * 0.6f)
+                        lineTo(o.x + chev, o.y + chev * 0.6f)
+                    }
+                drawPath(pth, if (on) look.pressInk else look.ink, style = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.022f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
             }
         }
+    }
+}
+
+/** A stick's room, behind its knob (the knob is a [CauldronPadKey] that follows the thumb). */
+@Composable
+fun CauldronPadStickBase(look: CauldronPadLook) {
+    Box(
+        Modifier.fillMaxSize().clip(CircleShape).background(look.baseFill, CircleShape)
+            .then(if (look.baseEdgeWidth > 0.dp) Modifier.border(look.baseEdgeWidth, look.baseEdge, CircleShape) else Modifier),
+    )
+}
+
+/** N64's C-buttons: four small round arrow buttons around a C; the one held ([dir]) is pressed. */
+@Composable
+fun CauldronPadCButtons(
+    look: CauldronPadLook,
+    pal: FirePal,
+    dir: androidx.compose.ui.geometry.Offset,
+) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val d = maxWidth * 0.34f
+        @Composable
+        fun one(
+            align: Alignment,
+            deg: Float,
+            on: Boolean,
+        ) = Box(Modifier.align(align)) {
+            Box(contentAlignment = Alignment.Center) {
+                CauldronPadKey(look, round = true, pressed = on, width = d, height = d)
+                androidx.compose.foundation.Canvas(Modifier.size(d * 0.4f)) {
+                    rotate(deg) {
+                        val w = size.width
+                        val pth =
+                            androidx.compose.ui.graphics.Path().apply {
+                                moveTo(w * 0.15f, w * 0.65f)
+                                lineTo(w * 0.5f, w * 0.3f)
+                                lineTo(w * 0.85f, w * 0.65f)
+                            }
+                        drawPath(pth, if (on) look.pressInk else look.ink, style = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.14f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                    }
+                }
+            }
+        }
+        one(Alignment.TopCenter, 0f, dir.y < -0.3f)
+        one(Alignment.BottomCenter, 180f, dir.y > 0.3f)
+        one(Alignment.CenterStart, -90f, dir.x < -0.3f)
+        one(Alignment.CenterEnd, 90f, dir.x > 0.3f)
+        BasicText("C", Modifier.align(Alignment.Center), style = fireText((maxWidth.value * 0.13f).sp, pal.tint(Color(0xFFFFE7CF)), FontWeight.Bold))
     }
 }
 

@@ -882,6 +882,19 @@ private fun ControlsPage(
         FlintPrefs.setTouchMode(ctx, modes[it])
         MenuVersion.value++
     }
+    // the guide's three styles, one setting for all games: the usual choice dialog, with an ember on the one in use
+    val picker = LocalPicker.current
+    val styles = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.values().toList()
+    val style = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.of(FlintPrefs.padStyle(ctx))
+    SettingRow("Button style", "How the on-screen buttons look, in every game", style.title) {
+        picker?.invoke(
+            com.swordfish.lemuroid.app.flint.Dlg.Pick("Button style", styles.map { it.title }, styles.indexOf(style)) { i ->
+                FlintPrefs.setPadStyle(ctx, styles[i].key)
+                PadStyleVersion.value.intValue++
+                MenuVersion.value++
+            },
+        )
+    }
     // the board: › at the right, as a row that opens something
     SettingRow("Edit on-screen layout", "Move, resize and link single buttons", trailing = { Label("\u203A", size = 18, color = LocalPal.current.sub) }) {
         onResult { putExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, true) }

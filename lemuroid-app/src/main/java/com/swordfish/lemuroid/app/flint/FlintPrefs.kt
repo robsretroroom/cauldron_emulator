@@ -82,6 +82,14 @@ object FlintPrefs {
         gameId: Int,
     ) = p(ctx).edit().putBoolean("cauldron_speed_tip_off_$gameId", true).apply()
 
+    /** The on-screen controls' style: glass (the default), keys or outline (CauldronPadStyle). One setting for all games. */
+    fun padStyle(ctx: Context) = p(ctx).getString("cauldron_pad_style", "glass") ?: "glass"
+
+    fun setPadStyle(
+        ctx: Context,
+        v: String,
+    ) = p(ctx).edit().putString("cauldron_pad_style", v).apply()
+
     fun touchMode(ctx: Context) = p(ctx).getString("flint_touch_mode", "auto") ?: "auto"
 
     fun setTouchMode(
