@@ -436,12 +436,12 @@ fun PadEditor(
                     size = 15,
                     weight = FontWeight.SemiBold,
                 )
-                Chip("Link", FlintIcons.link, linkMode) {
+                Chip("Link", null, linkMode) {
                     linkMode = !linkMode
                     picked.clear()
                 }
-                Chip("Snap", FlintIcons.snap, snap) { snap = !snap }
-                Chip("Undo", FlintIcons.undo, false) { undo() }
+                Chip("Snap", null, snap) { snap = !snap }
+                Chip("Undo", null, false) { undo() }
                 Chip("Done", null, true) { saving = true }
             }
 
@@ -583,8 +583,7 @@ private fun ButtonPanel(
             if (hasGroup) Pill(if (alone) "Moves alone" else "Moves with its group", !alone)
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(FlintIcons.size, null, tint = p.accent, modifier = Modifier.size(20.dp))
-            Label("Size", Modifier.width(80.dp).padding(start = 10.dp), 15)
+            Label("Size", Modifier.width(80.dp), 15)
             Slider(
                 e.size,
                 onSize,
@@ -594,8 +593,7 @@ private fun ButtonPanel(
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(FlintIcons.opacity, null, tint = p.accent, modifier = Modifier.size(20.dp))
-            Label("Opacity", Modifier.width(80.dp).padding(start = 10.dp), 15)
+            Label("Opacity", Modifier.width(80.dp), 15)
             Slider(
                 e.opacity,
                 onOpacity,
@@ -606,9 +604,9 @@ private fun ButtonPanel(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (hasGroup) Chip(if (alone) "Move with group" else "Move alone", null, alone, onAlone)
-            Chip(if (e.hidden) "Show" else "Hide", FlintIcons.hide, e.hidden, onHide)
-            Chip("Reset", FlintIcons.undo, false, onReset)
-            if (hasGroup) Chip("Unlink", FlintIcons.unlink, false, onUnlink)
+            Chip(if (e.hidden) "Show" else "Hide", KitIcons.hide, e.hidden, onHide)
+            Chip("Reset", null, false, onReset)
+            if (hasGroup) Chip("Unlink", null, false, onUnlink)
         }
     }
 }
@@ -628,8 +626,8 @@ private fun LinkPanel(
         androidx.compose.foundation.text.BasicText("Groups", style = fireTitle(FireType.CARD_TITLE, p.text))
         SubLabel("Buttons in a group move and resize together; the colour shows which belong together. Pick buttons, then Link. Unlink lets a button move alone.", size = 14, maxLines = 4)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("Link $picked picked", FlintIcons.link, picked >= 2, onLink)
-            Chip("Unlink", FlintIcons.unlink, false, onUnlink)
+            Chip("Link $picked picked", null, picked >= 2, onLink)
+            Chip("Unlink", null, false, onUnlink)
             Chip("Default groups", null, false, onDefaults)
         }
     }
@@ -645,12 +643,12 @@ private fun SavePanel(
     val p = LocalPal.current
     val rows =
         listOf(
-            Triple("Only this game", "Other $systemName games keep their layout", FlintIcons.play),
-            Triple("All $systemName games", null, FlintIcons.pad),
-            Triple("Every system with this pad shape", null, FlintIcons.layers),
-            Triple("Back to default", "Forget the changes for this game, its system and this pad shape", FlintIcons.undo),
-            Triple("Keep editing", null, FlintIcons.edit),
-            Triple("Leave without saving", null, FlintIcons.close),
+            Triple("Only this game", "Other $systemName games keep their layout", KitIcons.play),
+            Triple("All $systemName games", null, KitIcons.pad),
+            Triple("Every system with this pad shape", null, KitIcons.layers),
+            Triple("Back to default", "Forget the changes for this game, its system and this pad shape", null),
+            Triple("Keep editing", null, null),
+            Triple("Leave without saving", null, KitIcons.close),
         )
     val f = LocalFire.current
     val anim = LocalFireAnimate.current
@@ -672,8 +670,11 @@ private fun SavePanel(
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(icon, null, tint = fireInk(on, f.onFocusAccent, f.accent, anim), modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(14.dp))
+                    // a row whose meaning has no icon in the kit has none
+                    if (icon != null) {
+                        Icon(icon, null, tint = fireInk(on, f.onFocusAccent, f.accent, anim), modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(14.dp))
+                    }
                     Column {
                         Label(t, size = 16, color = fireInk(on, f.onFocus, f.text, anim), weight = FontWeight.Medium)
                         if (sub != null) Label(sub, size = 13, color = fireInk(on, f.onFocusSub, f.sub, anim), maxLines = 2)
@@ -754,7 +755,6 @@ fun UndoNote(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(FlintIcons.load, null, tint = p.accent, modifier = Modifier.size(20.dp))
         Label(text, size = 15)
         if (com.swordfish.lemuroid.app.flint.Controller.inUse) HintItems(listOf("Select" to "Undo")) else Label("Tap to undo", size = 14, color = p.sub)
     }
