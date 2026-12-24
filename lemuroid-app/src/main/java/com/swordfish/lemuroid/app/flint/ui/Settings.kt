@@ -868,15 +868,32 @@ private fun ControllersPage(st: FlintState) {
                     }
                 }
             }
-            val sc = shortcuts[device].orEmpty().filter { it.type in device.getLemuroidInputDevice().getSupportedShortcuts() }
-            sc.forEach { s ->
-                SettingRow("Shortcut: " + s.type.displayName(), null, s.name, icon = KitIcons.keys) {
+            // every action a button combination can start, set or not: only the pause menu has one by default
+            val set = shortcuts[device].orEmpty().associateBy { it.type }
+            device.getLemuroidInputDevice().getSupportedShortcuts().forEach { type ->
+                val s = set[type]
+                fun bind() =
                     ctx.startActivity(
                         Intent(ctx, GamePadShortcutBindingActivity::class.java).apply {
                             putExtra(ShortcutBindingUpdater.REQUEST_DEVICE, device)
-                            putExtra(ShortcutBindingUpdater.REQUEST_SHORTCUT_TYPE, s.type.name)
+                            putExtra(ShortcutBindingUpdater.REQUEST_SHORTCUT_TYPE, type.name)
                         },
                     )
+                SettingRow("Shortcut: " + type.displayName(), null, s?.name ?: "Not set", icon = KitIcons.keys) {
+                    if (s == null) {
+                        bind()
+                    } else {
+                        val menu = type == com.swordfish.lemuroid.app.shared.settings.GameShortcutType.MENU
+                        st.dialog =
+                            Dlg.Pick(type.displayName(), listOf("Change", if (menu) "Back to the default" else "Clear"), -1) { i ->
+                                st.dialog = null
+                                if (i == 0) {
+                                    bind()
+                                } else {
+                                    st.scope.launch { st.inputDevices.clearShortcutBinding(device, type) }
+                                }
+                            }
+                    }
                 }
             }
         }

@@ -27,12 +27,22 @@ data class GameShortcut(
     }
 }
 
-enum class GameShortcutType {
-    MENU,
-    QUICK_LOAD,
-    QUICK_SAVE,
-    TOGGLE_FAST_FORWARD,
+/**
+ * Every action a button combination can start in a game. Only the pause menu has a combination by default; the others
+ * have none until the player sets one (Settings, Controls). The names stay: they are the keys of the saved combinations.
+ */
+enum class GameShortcutType(private val label: String) {
+    MENU("Open the pause menu"),
+    QUICK_LOAD("Quick load"),
+    QUICK_SAVE("Quick save"),
+    TOGGLE_FAST_FORWARD("Fast forward"),
+    SAVE_SLOT("Save to the slot"),
+    LOAD_SLOT("Load the slot"),
+    NEXT_SLOT("Next save slot"),
+    PREVIOUS_SLOT("Previous save slot"),
+    SCREENSHOT("Screenshot"),
+    MUTE("Mute"),
     ;
 
-    fun displayName() = name.split('_').joinToString(" ") { it.lowercase().replaceFirstChar { it.uppercase() } }
+    fun displayName() = label
 }

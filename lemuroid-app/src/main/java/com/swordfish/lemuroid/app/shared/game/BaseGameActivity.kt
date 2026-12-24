@@ -266,6 +266,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     is GameViewModelSideEffects.UiEffect.SaveQuickSave -> performSaveQuickSave()
                     is GameViewModelSideEffects.UiEffect.LoadQuickSave -> performLoadQuickSave()
                     is GameViewModelSideEffects.UiEffect.ToggleFastForward -> performToggleFastForward()
+                    is GameViewModelSideEffects.UiEffect.Shortcut -> performShortcut(it.type)
                 }
             }
     }
@@ -276,6 +277,43 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
     private fun performLoadQuickSave() {
         baseGameScreenViewModel.loadQuickSave()
+    }
+
+    /** Cauldron: the actions a button combination starts besides the menu, quick save and fast forward. */
+    private fun performShortcut(type: com.swordfish.lemuroid.app.shared.settings.GameShortcutType) {
+        val slot = com.swordfish.lemuroid.app.flint.FlintPrefs.quickSlot(this)
+        fun say(text: String) = android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_SHORT).show()
+        when (type) {
+            com.swordfish.lemuroid.app.shared.settings.GameShortcutType.SAVE_SLOT ->
+                GlobalScope.launch {
+                    baseGameScreenViewModel.saveSlot(slot)
+                    runOnUiThread { say("Saved in slot ${slot + 1}") }
+                }
+            com.swordfish.lemuroid.app.shared.settings.GameShortcutType.LOAD_SLOT ->
+                GlobalScope.launch {
+                    baseGameScreenViewModel.loadSlot(slot)
+                    com.swordfish.lemuroid.app.flint.UndoLoad.show("Loaded slot ${slot + 1}")
+                }
+            com.swordfish.lemuroid.app.shared.settings.GameShortcutType.NEXT_SLOT,
+            com.swordfish.lemuroid.app.shared.settings.GameShortcutType.PREVIOUS_SLOT -> {
+                val d = if (type == com.swordfish.lemuroid.app.shared.settings.GameShortcutType.NEXT_SLOT) 1 else 3
+                val now = (slot + d) % 4
+                com.swordfish.lemuroid.app.flint.FlintPrefs.setQuickSlot(this, now)
+                say("Save slot ${now + 1}")
+            }
+            com.swordfish.lemuroid.app.shared.settings.GameShortcutType.SCREENSHOT ->
+                GlobalScope.launch {
+                    val bmp = baseGameScreenViewModel.retroGameView.retroGameView?.takeScreenshot(1920, 3)
+                    val ok = bmp != null && com.swordfish.lemuroid.app.flint.Screenshots.save(applicationContext, bmp, game.title)
+                    runOnUiThread { say(if (ok) "Screenshot saved in Pictures/Cauldron" else "Could not take a screenshot") }
+                }
+            com.swordfish.lemuroid.app.shared.settings.GameShortcutType.MUTE ->
+                baseGameScreenViewModel.retroGameView.retroGameView?.apply {
+                    audioEnabled = !audioEnabled
+                    say(if (audioEnabled) "Sound on" else "Muted")
+                }
+            else -> {}
+        }
     }
 
     private fun performToggleFastForward() {
