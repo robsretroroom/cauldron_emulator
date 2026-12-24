@@ -365,7 +365,7 @@ private fun HearthStep(
         }
         SettingRow(
             "Connect Hearth's folder",
-            "Favorites, hidden games, artwork keys and save backups. Android asks once to open the Hearth folder",
+            "Favorites, hidden games, artwork keys and save backups",
             focusRequester = if (live) null else fr,
             trailing = { EmberValue(if (connected) "Connected" else "Not connected", connected) },
         ) {
