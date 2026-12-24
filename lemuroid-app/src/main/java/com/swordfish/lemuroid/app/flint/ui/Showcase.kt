@@ -46,7 +46,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -168,6 +170,32 @@ private fun LastPlayedChip(modifier: Modifier = Modifier) {
 }
 
 /**
+ * A game's wide picture, as Hearth's WidePicture: its wide picture, else its background, else the cover sharp in the middle over
+ * a blurred copy of itself, else its name.
+ */
+@Composable
+fun WidePicture(
+    g: Game,
+    modifier: Modifier = Modifier,
+) {
+    val ctx = LocalContext.current
+    Meta.artVersion
+    val art = remember(g.fileUri, Meta.artVersion) { Meta.art(ctx, g) }
+    val picture = remember(art) { listOfNotNull(art.wide, art.hero).map { java.io.File(it) }.firstOrNull { it.exists() } }
+    val cover = g.displayCoverUrl()
+    Box(modifier.clipToBounds()) {
+        when {
+            picture != null -> AsyncImage(picture, g.displayName(), Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            cover != null -> {
+                AsyncImage(cover, null, Modifier.matchParentSize().blur(20.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current).align(Alignment.Center)) { CoverArt(g, 34) }
+            }
+            else -> Label(g.displayName(), Modifier.align(Alignment.Center).padding(16.dp), size = 20, color = LocalPal.current.sub, maxLines = 3)
+        }
+    }
+}
+
+/**
  * Showcase in landscape: title, a details line and the description of the focused game over one row that scrolls sideways.
  * The game played last comes first as a wide capsule, then the covers. The row is one focus target: left and right move along it.
  */
@@ -261,13 +289,21 @@ fun ShowcaseRow(
                                 if (!on) onAt(i)
                                 if (on || touch) st.openGame(x)
                             }.then(if (i == 0) Modifier.tourTarget("game") else Modifier)
-                        // every cover the same shape, as in Hearth; the game played last says so on its cover
-                        // the star and "Last played" are part of the cover, at its top, also held sideways
-                        Box(Modifier.height(rowH).then(ring).clip(shape).then(tap)) {
-                            Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current)) {
-                                CoverArt(x, 34)
-                                if (x.id == lastId && i == 0) LastPlayedChip(Modifier.align(Alignment.TopStart).padding(7.dp))
-                                if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(7.dp))
+                        // as Hearth: the game played last is the wide card (its wide picture, about two covers wide), the others
+                        // their covers. One rule for the marks: the star at the top right (18, 8 from the edge), "Last played"
+                        // at the bottom left (8 from the edge), never in one corner
+                        if (x.id == lastId && i == 0) {
+                            Box(Modifier.height(rowH).aspectRatio(WIDE).then(ring).clip(shape).background(p.surface2).then(tap)) {
+                                WidePicture(x, Modifier.fillMaxSize())
+                                LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(8.dp))
+                                if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
+                            }
+                        } else {
+                            Box(Modifier.height(rowH).then(ring).clip(shape).then(tap)) {
+                                Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current)) {
+                                    CoverArt(x, 34)
+                                    if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
+                                }
                             }
                         }
                     }
@@ -373,8 +409,8 @@ fun ShowcasePortrait(
                     ) {
                         Box(Modifier.height(coverH).aspectRatio(ratio).clip(RoundedCornerShape(FireSpec.TILE_RADIUS))) {
                             CoverArt(x, 34)
-                            if (x.id == lastId) LastPlayedChip(Modifier.align(Alignment.TopStart).padding(10.dp))
-                            if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(10.dp), 20.dp)
+                            if (x.id == lastId) LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(8.dp))
+                            if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
                         }
                     }
                 }
