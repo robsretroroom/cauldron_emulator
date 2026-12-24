@@ -430,6 +430,13 @@ private fun StartMenuDialog(st: FlintState) {
             st.dialog = null
             FolderActions.rescan(st)
         }
+        // while a system's tab is open: its own page (Hearth's Platform settings, with Hearth's platform icon)
+        st.systemTab?.let { meta ->
+            SettingRow("System settings", null, icon = KitIcons.platform) {
+                st.dialog = null
+                st.open(com.swordfish.lemuroid.app.flint.Screen.SystemPage(meta))
+            }
+        }
         SettingRow("Settings", null, icon = KitIcons.settings) {
             st.dialog = null
             st.open(com.swordfish.lemuroid.app.flint.Screen.Settings())
@@ -502,7 +509,8 @@ private fun CoversDialog(
     fun codeKind(k: Int) = when (k) { 0 -> "cover"; 1 -> "wide"; 3 -> "logo"; else -> "hero" }
     val artKind = when (kind) { 1 -> "wide"; 3 -> "logo"; else -> "hero" }
     val key = tab * 4 + kind
-    val coverRatio = LocalCoverRatio.current
+    // the game's own system shape, as Hearth's picture window
+    val coverRatio = coverRatioOf(game)
     val ratio = when (kind) { 0 -> coverRatio; 1 -> 460f / 215f; 2 -> 16f / 9f; else -> 2f }
     LaunchedEffect(key) {
         if (!results.containsKey(key)) {
@@ -564,7 +572,15 @@ private fun CoversDialog(
             // new pictures start below the old ones, out of view: scroll there so the first new one is built and takes the focus
             LaunchedEffect(focusIdx) { if (focusIdx >= 0) runCatching { gridState.animateScrollToItem(focusIdx + (if (own != null) 1 else 0)) } }
             LazyVerticalGrid(
-                GridCells.Adaptive(if (kind == 0) 104.dp else 200.dp),
+                GridCells.Adaptive(
+                    when {
+                        kind != 0 -> 200.dp
+                        // covers as Hearth: 104 for the tall and square shapes, 140 for 4:3, 190 for 16:9
+                        coverRatio > 1.6f -> 190.dp
+                        coverRatio > 1.2f -> 140.dp
+                        else -> 104.dp
+                    },
+                ),
                 Modifier.heightIn(max = dlgMax(260.dp)),
                 state = gridState,
                 contentPadding = PaddingValues(FireSpec.EDGE),
