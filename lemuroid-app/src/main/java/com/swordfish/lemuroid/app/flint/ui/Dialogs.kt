@@ -1008,6 +1008,24 @@ fun ToastHost(st: FlintState) {
 }
 
 /**
+ * The message before Cauldron closes (the guide's "A message to finish a step"): the kit's FireKeyMessage, with B drawn
+ * as the hint bar's key for a controller, the words alone for Android's back. 12 above the hint bar, never takes focus.
+ */
+@Composable
+fun CloseHintHost(st: FlintState) {
+    val withKey = st.closeHint ?: return
+    val f = LocalFire.current
+    // FireSpec.EDGE above the bar, as every message; it is more than the glow's FireSpec.REACH, so the glow has its room
+    Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR + FireSpec.EDGE, start = FireSpec.REACH, end = FireSpec.REACH), contentAlignment = Alignment.BottomCenter) {
+        if (withKey) {
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireKeyMessage("Press", f, key = "B", after = "again to close Cauldron")
+        } else {
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireKeyMessage("Swipe back again to close Cauldron", f)
+        }
+    }
+}
+
+/**
  * Hearth's segmented choice in the picture window: a glass pill, the chosen word in a quiet light pill, and behind each word
  * an ember ([lit]: lit when that kind has a picture, a coal when not). [focus] goes on the chosen one.
  */

@@ -123,22 +123,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     private val keyRouter by lazy {
         com.swordfish.lemuroid.app.flint.KeyRouter(this) {
             com.swordfish.lemuroid.app.flint.Sounds.back()
-            if (!flint.back()) askToClose()
+            if (flint.backOrClose(byController = true)) finish()
         }
-    }
-
-    /**
-     * Back (Android's, a device's own button, the gesture or B) with nowhere left to go back to would close Cauldron: it
-     * asks first, in Hearth's dialog (Cancel, then Close on the accent with the focus; B cancels). Home and the app
-     * switcher are Android's and are not asked about; "Return to Hearth" in the game menu doesn't ask either.
-     */
-    private fun askToClose() {
-        flint.dialog =
-            com.swordfish.lemuroid.app.flint.Dlg.Confirm(
-                "Close Cauldron?",
-                "Your games, saves and settings stay as they are.",
-                "Close",
-            ) { finish() }
     }
 
     private var folderCb: ((android.net.Uri) -> Unit)? = null
@@ -235,7 +221,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             this,
             object : androidx.activity.OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    if (!flint.back()) askToClose()
+                    if (flint.backOrClose(byController = false)) finish()
                 }
             },
         )

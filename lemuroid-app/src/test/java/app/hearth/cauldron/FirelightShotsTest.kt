@@ -388,6 +388,14 @@ class FirelightShotsTest {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realLibrary() = real("real_library", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() })
 
+    /** B on the library with nowhere left to go: the message before Cauldron closes, with the key (a controller). */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realCloseHint() = real("real_close_hint", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.closeHintMs = 600_000; it.backOrClose(byController = true) })
+
+    /** The same after Android's back: the words alone. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realCloseHintTouch() = real("real_close_hint_touch", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.closeHintMs = 600_000; it.backOrClose(byController = false) })
+
     private val coverColors = listOf(0xFF4B2A5A, 0xFF2E4A3A, 0xFF6A3A26, 0xFF2C3E5E, 0xFF5E2A3C, 0xFF4A4A26, 0xFF2A5056, 0xFF5A3A6A)
 
     private val sampleDetails =

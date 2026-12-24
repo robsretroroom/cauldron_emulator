@@ -225,7 +225,7 @@ private fun TabPage(
     fun go(d: Int) {
         com.swordfish.lemuroid.app.flint.Sounds.tab()
         FocusPark.park()
-        st.replace(Screen.Settings(setCards[(at + d + setCards.size) % setCards.size].page))
+        st.replaceTop(Screen.Settings(setCards[(at + d + setCards.size) % setCards.size].page))
     }
     PadEffect(enabled = st.dialog == null) {
         when (it) {
@@ -251,7 +251,7 @@ private fun TabPage(
                             if (i != at) {
                                 com.swordfish.lemuroid.app.flint.Sounds.tab()
                                 FocusPark.park()
-                                st.replace(Screen.Settings(setCards[i].page))
+                                st.replaceTop(Screen.Settings(setCards[i].page))
                             }
                         }
                     })

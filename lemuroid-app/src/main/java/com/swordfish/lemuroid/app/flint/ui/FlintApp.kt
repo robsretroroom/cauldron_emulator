@@ -82,6 +82,7 @@ fun FlintApp(st: FlintState) {
                 if (step != null && st.current == Screen.Library) TourOverlay(st, step, st.tourDemo)
                 DialogHost(st)
                 ToastHost(st)
+                CloseHintHost(st)
                 FocusParkSpot()
                 if (st.setupAnimation) SetupAnimation { st.setupAnimation = false }
                 if (st.splash && !st.setupAnimation) LaunchSplash { st.splash = false }

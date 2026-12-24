@@ -260,6 +260,50 @@ class FlintState(
         stack.add(s)
     }
 
+    /** Swaps only the screen on top (a settings page for another, with L1/R1), so B still goes back past it. */
+    fun replaceTop(s: Screen) {
+        if (stack.isEmpty()) stack.add(s) else stack[stack.size - 1] = s
+    }
+
+    /**
+     * The message "Press B again to close Cauldron" (true: with the key, a controller's B) or "Swipe back again to close
+     * Cauldron" (false: Android's back), or null. Shown for 3 seconds; a second back meanwhile closes Cauldron.
+     */
+    var closeHint by mutableStateOf<Boolean?>(null)
+        private set
+    private var closeJob: Job? = null
+
+    /** How long the close message stays: 3 seconds (the guide); the picture test waits longer than that. */
+    internal var closeHintMs = 3000L
+
+    /**
+     * The guide's closing rule: B (or Android's back) always goes back one step. Only with nowhere left to go (the library,
+     * or the setup's first step at the very first start) the first one shows the message, and a second one within 3
+     * seconds closes. True when Cauldron should close now.
+     */
+    fun backOrClose(byController: Boolean): Boolean {
+        if (back()) {
+            closeHint = null
+            return false
+        }
+        if (closeHint != null) {
+            closeJob?.cancel()
+            closeHint = null
+            return true
+        }
+        // one message at a time
+        toast = null
+        toastJob?.cancel()
+        closeHint = byController
+        closeJob?.cancel()
+        closeJob =
+            scope.launch {
+                delay(closeHintMs)
+                closeHint = null
+            }
+        return false
+    }
+
     fun canGoBack() = stack.size > 1
 
     /** A screen can take the back button first (the setup goes back one step). Returns true when it handled it. */
@@ -309,6 +353,9 @@ class FlintState(
     private var toastJob: Job? = null
 
     fun say(text: String) {
+        // one message at a time: a new one takes the place of the close message too
+        closeHint = null
+        closeJob?.cancel()
         toast = text
         // Cauldron's own message, also when something didn't work
         Sounds.message()
