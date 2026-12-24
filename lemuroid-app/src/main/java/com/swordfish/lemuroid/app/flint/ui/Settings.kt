@@ -243,7 +243,7 @@ private fun TabPage(
                 if (LocalController.current) com.swordfish.lemuroid.app.flint.ui.firelight.FireHintKey("L1", f, dim = true, size = FireSpec.HINT_KEY_COMPACT, onTap = { go(-1) })
                 Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).horizontalScroll(scroll)) {
                     com.swordfish.lemuroid.app.flint.ui.firelight.FireTabs(tabs, at, f, focused = false, keys = false, animate = anim, tabModifier = { i ->
-                        Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {
+                        Modifier.clickable(interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(), indication = null) {
                             if (i != at) {
                                 com.swordfish.lemuroid.app.flint.Sounds.tab()
                                 st.replace(Screen.Settings(setCards[i].page))
