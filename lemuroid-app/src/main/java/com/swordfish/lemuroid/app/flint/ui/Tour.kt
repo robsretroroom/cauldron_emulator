@@ -352,9 +352,9 @@ fun DemoLibrary() {
             // like the real library: on a phone held upright no button hints, only Search and Menu (here just for show)
             Row(Modifier.fillMaxWidth().height(if (compact && !LocalController.current) 76.dp else 64.dp).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically) {
                 if (compact && !LocalController.current) {
-                    HButton({}, icon = FlintIcons.search, label = "Search")
+                    HButton({}, icon = KitIcons.search, label = "Search")
                     Spacer(Modifier.weight(1f))
-                    HButton({}, icon = FlintIcons.more, label = "Menu")
+                    HButton({}, icon = KitIcons.more, label = "Menu")
                 } else {
                     Spacer(Modifier.weight(1f))
                     Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to "Play", "X" to "Options", "Y" to "Favorite")) }
