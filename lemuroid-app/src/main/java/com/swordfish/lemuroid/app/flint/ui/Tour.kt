@@ -199,7 +199,8 @@ fun TourOverlay(
         }
         // the hints over the veil: Start skips the tour
         if (showHints()) {
-            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            // the library's own hints don't show through: the tour's bar stands on the room's colour, the whole width
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(f.bg)) {
                 com.swordfish.lemuroid.app.flint.ui.firelight.FireBottomBar(
                     f,
                     fireHints(listOf("A" to "Select", "B" to "Back", "Start" to "Skip tour")),
