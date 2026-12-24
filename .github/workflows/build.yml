@@ -17,7 +17,12 @@ jobs:
       - uses: actions/checkout@v4
 
       # The Firelight kit is shared by Hearth, Cauldron, Ember and Wildfire: this app's copy must match Hearth's.
+      # A release-* branch (release candidates, built from firelight-kit) compares with Hearth's firelight-kit, the newest
+      # kit, so Cauldron can publish when it is ready; every other branch compares as the script does. Back to Hearth's
+      # main once Firelight is merged there.
       - name: Check the Firelight kit
+        env:
+          FIRELIGHT_HEARTH_REF: ${{ startsWith(github.ref_name, 'release-') && 'firelight-kit' || '' }}
         run: bash tools/check-firelight.sh lemuroid-app/src/main/java/com/swordfish/lemuroid/app/flint/ui/firelight
 
       - uses: actions/setup-java@v5
