@@ -186,9 +186,30 @@ private fun licenceEntries(ctx: Context): List<LicenceEntry> {
             "Game database", "CC BY-SA 4.0", "Creative Commons Attribution-ShareAlike 4.0", "Made from the libretro database by the libretro contributors and converted to SQLite for Lemuroid",
             listOf("https://github.com/libretro/libretro-database", "The licence: https://creativecommons.org/licenses/by-sa/4.0/"),
         ),
-        LicenceEntry("Emulator cores", "Their own", "Each core's own licence", "Downloaded when needed, not part of the app", licenceParagraphs(section("Emulator cores"))),
-    )
+    ) + coreEntries(ctx)
 }
+
+/**
+ * One entry for each core Cauldron can download, with the licence its own repository has (licences/cores, listed in
+ * cores.json): the name, the licence in short ("non-commercial" where it only allows that) and the full text.
+ */
+private fun coreEntries(ctx: Context): List<LicenceEntry> =
+    runCatching {
+        val arr = org.json.JSONArray(ctx.assets.open("licences/cores/cores.json").bufferedReader().use { it.readText() })
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            val licence = o.getString("licence")
+            val nonCommercial = o.optBoolean("noncommercial")
+            val text = runCatching { ctx.assets.open("licences/cores/" + o.getString("core") + ".txt").bufferedReader().use { it.readText() } }.getOrDefault("")
+            LicenceEntry(
+                o.getString("name"),
+                if (nonCommercial) "Non-commercial" else licence.substringBefore(" ("),
+                licence,
+                "Emulator core, downloaded when needed. Source: github.com/" + o.getString("repo"),
+                licenceParagraphs(text.replace(markdownLink, "$1")),
+            )
+        }.sortedBy { it.name.lowercase() }
+    }.getOrDefault(emptyList())
 
 /**
  * Settings, System, Licences as the board "Licences": the list at the left in glass, the focused one's licence at the

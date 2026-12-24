@@ -167,7 +167,8 @@ abstract class CopyLicences : DefaultTask() {
     fun copy() {
         val dir = assets.get().asFile.resolve("licences")
         dir.mkdirs()
-        texts.files.forEach { it.copyTo(dir.resolve(it.name), overwrite = true) }
+        // the cores' licences keep their folder: licences/cores/<core>.txt and cores.json
+        texts.files.forEach { it.copyTo(dir.resolve(if (it.parentFile.name == "cores") "cores/" + it.name else it.name), overwrite = true) }
     }
 }
 
@@ -176,6 +177,7 @@ androidComponents {
         val copy =
             tasks.register<CopyLicences>("copy${variant.name.replaceFirstChar { it.uppercase() }}Licences") {
                 texts.from(rootProject.file("COPYING"), rootProject.file("NOTICE.md"), rootProject.file("licences/Apache-2.0.txt"), rootProject.file("licences/MIT.txt"))
+                texts.from(rootProject.fileTree("licences/cores"))
             }
         variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyLicences::assets)
     }
