@@ -274,15 +274,15 @@ private fun HomePage(
     if (req.fastForwardSupported) {
         quick +=
             { m ->
-                QuickToggle(m, FlintIcons.fastForward, "Fast forward", req.fastForwardEnabled) {
+                QuickToggle(m, KitIcons.fastForward, "Fast forward", req.fastForwardEnabled) {
                     onResult { putExtra(GameMenuContract.RESULT_ENABLE_FAST_FORWARD, !req.fastForwardEnabled) }
                 }
             }
     }
-    quick += { m -> QuickToggle(m, FlintIcons.mute, "Mute", !req.audioEnabled) { onResult { putExtra(GameMenuContract.RESULT_ENABLE_AUDIO, !req.audioEnabled) } } }
+    quick += { m -> QuickToggle(m, KitIcons.mute, "Mute", !req.audioEnabled) { onResult { putExtra(GameMenuContract.RESULT_ENABLE_AUDIO, !req.audioEnabled) } } }
     quick +=
         { m ->
-            QuickToggle(m, FlintIcons.bolt, "Frame rate", com.swordfish.lemuroid.app.flint.SpeedWatch.showFps) {
+            QuickToggle(m, KitIcons.bolt, "Frame rate", com.swordfish.lemuroid.app.flint.SpeedWatch.showFps) {
                 val on = !com.swordfish.lemuroid.app.flint.SpeedWatch.showFps
                 com.swordfish.lemuroid.app.flint.SpeedWatch.showFps = on
                 FlintPrefs.setShowFps(ctx, on)
@@ -291,28 +291,28 @@ private fun HomePage(
     quick +=
         { m ->
             val tm = modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0)
-            QuickChoice(m, FlintIcons.touch, "On-screen", listOf("Auto", "Show", "Hide")[tm], on = tm != 2) {
+            QuickChoice(m, KitIcons.touch, "On-screen", listOf("Auto", "Show", "Hide")[tm], on = tm != 2) {
                 FlintPrefs.setTouchMode(ctx, modes[(tm + 1) % modes.size])
                 version++
             }
         }
     quick +=
         { m ->
-            NavCard(m, FlintIcons.display, "Picture", FlintPrefs.gameShader(ctx, req.game.id).ifBlank { null }?.let { "Shader: $it" } ?: "Shader: Default") {
+            NavCard(m, KitIcons.display, "Picture", FlintPrefs.gameShader(ctx, req.game.id).ifBlank { null }?.let { "Shader: $it" } ?: "Shader: Default") {
                 nav.tab = 0
                 nav.page = "settings"
             }
         }
     quick +=
         { m ->
-            NavCard(m, FlintIcons.pad, "Controls", "Buttons") {
+            NavCard(m, KitIcons.pad, "Controls", "Buttons") {
                 nav.tab = 1
                 nav.page = "settings"
             }
         }
     quick +=
         { m ->
-            NavCard(m, FlintIcons.chip, "Core options", req.coreConfig.coreID.coreDisplayName) {
+            NavCard(m, KitIcons.chip, "Core options", req.coreConfig.coreID.coreDisplayName) {
                 nav.tab = 2
                 nav.page = "settings"
             }
@@ -360,13 +360,13 @@ private fun HomePage(
         ) {
             // the buttons wrap to a second row where they don't fit (a phone held upright, the Retroid Classic, multi-disc games)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HButton(onClose, icon = FlintIcons.play, label = "Resume", size = 40.dp, focusRequester = first)
-                HButton({ onResult { putExtra(GameMenuContract.RESULT_RESET, true) } }, icon = FlintIcons.restart, label = "Restart", size = 40.dp)
-                HButton({ onResult { putExtra(GameMenuContract.RESULT_SCREENSHOT, true) } }, icon = FlintIcons.camera, label = "Screenshot", size = 40.dp)
-                if (req.numDisks > 1) HButton({ nav.page = "disk" }, icon = FlintIcons.disk, label = "Disc ${req.currentDisk + 1}/${req.numDisks}", size = 40.dp)
+                HButton(onClose, icon = KitIcons.play, label = "Resume", size = 40.dp, focusRequester = first)
+                HButton({ onResult { putExtra(GameMenuContract.RESULT_RESET, true) } }, icon = KitIcons.restart, label = "Restart", size = 40.dp)
+                HButton({ onResult { putExtra(GameMenuContract.RESULT_SCREENSHOT, true) } }, icon = KitIcons.camera, label = "Screenshot", size = 40.dp)
+                if (req.numDisks > 1) HButton({ nav.page = "disk" }, icon = null, label = "Disc ${req.currentDisk + 1}/${req.numDisks}", size = 40.dp)
                 HButton(
                     { onResult { putExtra(GameMenuContract.RESULT_QUIT, true) } },
-                    icon = FlintIcons.quit,
+                    icon = KitIcons.back,
                     label = if (FlintPrefs.fromHearth(ctx)) "Back to Hearth" else "Back to library",
                     size = 40.dp,
                     sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back,
@@ -556,7 +556,7 @@ private fun SpeedTip(req: GameMenuActivity.GameMenuRequest) {
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(FlintIcons.bolt, null, tint = p.warn(), modifier = Modifier.size(20.dp))
+            Icon(KitIcons.bolt, null, tint = p.warn(), modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(10.dp))
             Label(
                 if (answer == 1) "This game starts with ${fastest.coreDisplayName} next time" else "This game runs slowly with ${current.coreDisplayName}",
@@ -954,7 +954,7 @@ private fun ColumnScope.DiskPanel(
 ) {
     val back = LocalBack.current
     Row(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (back != null) HButton(back, icon = FlintIcons.back)
+        if (back != null) HButton(back, icon = KitIcons.back)
         Spacer(Modifier.width(12.dp))
         androidx.compose.foundation.text.BasicText("Swap disc", style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(22.sp, LocalFire.current.text), maxLines = 1)
     }
