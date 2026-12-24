@@ -171,18 +171,22 @@ class FirelightShotsTest {
 
     @Test fun handover() = board("handover_cauldron") { pal -> FireStarting(FireApp.Cauldron, "Super Metroid", pal, progress = 0.42f) }
 
+    /** The on-screen controls over a game in the default style (Glass), as the board "On-screen controls", A pressed. */
     @Test fun touch() = board("cauldron_touch", art = { PageArt() }) { pal ->
+        val look = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.cauldronPadLook(com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.Glass, pal)
+        @androidx.compose.runtime.Composable
+        fun key(x: Int, y: Int, l: String, round: Boolean = true, w: Int = 70, h: Int = 70, p: Boolean = false) =
+            Box(Modifier.offset(x.dp, y.dp)) { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadKey(look, round, p, w.dp, h.dp, label = l) }
         Box(Modifier.fillMaxSize()) {
-            FireTouchControl("", CauldronTouchShape.Cross, pal, Modifier.offset(70.dp, 400.dp), size = 190.dp)
-            FireTouchControl("Y", CauldronTouchShape.Round, pal, Modifier.offset(1000.dp, 420.dp))
-            FireTouchControl("X", CauldronTouchShape.Round, pal, Modifier.offset(1072.dp, 350.dp))
-            FireTouchControl("A", CauldronTouchShape.Round, pal, Modifier.offset(1144.dp, 420.dp), pressed = true)
-            FireTouchControl("B", CauldronTouchShape.Round, pal, Modifier.offset(1072.dp, 490.dp))
-            FireTouchControl("L", CauldronTouchShape.Pill, pal, Modifier.offset(40.dp, 40.dp), size = 68.dp)
-            FireTouchControl("R", CauldronTouchShape.Pill, pal, Modifier.offset(1130.dp, 40.dp), size = 68.dp)
-            FireTouchControl("Select", CauldronTouchShape.Pill, pal, Modifier.offset(520.dp, 650.dp), size = 54.dp)
-            FireTouchControl("Start", CauldronTouchShape.Pill, pal, Modifier.offset(676.dp, 650.dp), size = 54.dp)
-            FireTouchControl("☰", CauldronTouchShape.Pill, pal, Modifier.offset(612.dp, 40.dp), size = 36.dp)
+            Box(Modifier.offset(60.dp, 380.dp)) { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadCross(look, androidx.compose.ui.geometry.Offset.Zero, 180.dp) }
+            key(1000, 435, "Y")
+            key(1072, 363, "X")
+            key(1144, 435, "A", p = true)
+            key(1072, 507, "B")
+            key(40, 124, "L", round = false, w = 150, h = 52)
+            key(1090, 124, "R", round = false, w = 150, h = 52)
+            key(500, 655, "Select", round = false, w = 118, h = 42)
+            key(660, 655, "Start", round = false, w = 118, h = 42)
         }
     }
 
