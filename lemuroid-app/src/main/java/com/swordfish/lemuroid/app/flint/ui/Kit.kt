@@ -893,7 +893,7 @@ fun Frame(
         if (status && upright()) StatusStrip()
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
             if (back != null) {
-                HButton(back, icon = FlintIcons.back, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+                HButton(back, icon = KitIcons.back, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                 Spacer(Modifier.width(12.dp))
             }
             if (headerCenter != null) {
