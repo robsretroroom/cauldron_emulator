@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -511,7 +512,8 @@ private fun CoversDialog(
     val key = tab * 4 + kind
     // the game's own system shape, as Hearth's picture window
     val coverRatio = coverRatioOf(game)
-    val ratio = when (kind) { 0 -> coverRatio; 1 -> 460f / 215f; 2 -> 16f / 9f; else -> 2f }
+    // as Hearth: a cover in its system's shape; the wide capsule, the background and the logo all as 16:9 tiles
+    val ratio = if (kind == 0) coverRatio else 16f / 9f
     LaunchedEffect(key) {
         if (!results.containsKey(key)) {
             val s = sources[tab]
@@ -542,128 +544,125 @@ private fun CoversDialog(
     }
 
     DialogTitle("Pictures for " + game.displayName())
-    // the kinds, each with an ember that is lit when it has a picture
-    Row(Modifier.focusRequester(first), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        kinds.forEachIndexed { i, k ->
-            FocusBox({ kind = i }, Modifier.height(38.dp), RoundedCornerShape(50), background = if (i == kind) f.text.copy(alpha = 0.14f) else Color.Transparent, elevate = false) {
-                Row(Modifier.align(Alignment.Center).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FireEmberDot(inUse[i] != null, f, size = 6.dp)
-                    Label(k, size = 14, weight = if (i == kind) FontWeight.SemiBold else FontWeight.Medium)
-                }
-            }
-        }
-    }
-    Segmented(sources.map { it.name }, tab) { tab = it }
+    // as Hearth's picture window: the kinds, each with an ember behind its word (lit when it has a picture), then the sources
+    PictureSegments(kinds, kind, { if (it != kind) com.swordfish.lemuroid.app.flint.Sounds.tab(); kind = it }, first, inUse.map { it != null })
+    Spacer(Modifier.height(6.dp))
+    PictureSegments(sources.map { it.name }, tab, { if (it != tab) com.swordfish.lemuroid.app.flint.Sounds.tab(); tab = it })
+    Spacer(Modifier.height(4.dp))
     val r = results[key]
     val s = sources[tab]
     val own = opened[kind]?.takeIf { java.io.File(it).exists() }
-    when {
-        r == null -> SubLabel("Searching " + s.name + "…", size = 15)
-        r.isFailure -> {
-            val msg = r.exceptionOrNull()?.message ?: "Something went wrong"
-            SubLabel(if (msg == "No API key" || (s.needsKey() && FlintPrefs.key(ctx, s.name).isBlank())) "Add your " + s.name + " key under Settings, Library." else msg, size = 15, maxLines = 3)
+    val all = r?.getOrNull().orEmpty()
+    val message =
+        when {
+            r == null -> "Searching " + s.name + "…"
+            r.isFailure ->
+                (r.exceptionOrNull()?.message ?: "Something went wrong").let { msg ->
+                    if (msg == "No API key" || (s.needsKey() && FlintPrefs.key(ctx, s.name).isBlank())) "Add your " + s.name + " API key in Settings, Artwork." else msg
+                }
+            all.isEmpty() -> if (kind == 0) "No covers found for this title." else "Nothing found here. SteamGridDB has the most wide pictures and logos."
+            else -> null
         }
-        r.getOrNull().orEmpty().isEmpty() && own == null ->
-            SubLabel(if (kind == 0) "No covers found for this title." else "Nothing found here. SteamGridDB has the most wide capsules, backgrounds and logos.", size = 15, maxLines = 2)
-        else -> {
-            val all = r.getOrNull().orEmpty()
-            val visible = all.take(shown)
-            val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-            // new pictures start below the old ones, out of view: scroll there so the first new one is built and takes the focus
-            LaunchedEffect(focusIdx) { if (focusIdx >= 0) runCatching { gridState.animateScrollToItem(focusIdx + (if (own != null) 1 else 0)) } }
-            LazyVerticalGrid(
-                GridCells.Adaptive(
-                    when {
-                        kind != 0 -> 200.dp
-                        // covers as Hearth: 104 for the tall and square shapes, 140 for 4:3, 190 for 16:9
-                        coverRatio > 1.6f -> 190.dp
-                        coverRatio > 1.2f -> 140.dp
-                        else -> 104.dp
-                    },
-                ),
-                Modifier.heightIn(max = dlgMax(260.dp)),
-                state = gridState,
-                contentPadding = PaddingValues(FireSpec.EDGE),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                // the picture in use (or the one from before) that is not in this list stands first
-                if (own != null) {
-                    item(key = "own") {
-                        FocusBox(
-                            {
-                                if (inUse[kind] != own) {
-                                    st.scope.launch {
-                                        if (kind == 0) Meta.useCoverFile(ctx, st.db, game, java.io.File(own)) else Meta.useArtFile(ctx, game, artKind, own)
-                                        chose(kind, own, null)
-                                    }
-                                }
-                            },
-                            Modifier.fillMaxWidth(),
-                            RoundedCornerShape(12.dp),
-                            elevate = false,
-                            kind = FireFocusKind.Grow,
-                            plain = true,
-                        ) {
-                            FirePictureTile(f, LocalItemFocused.current, inUse[kind] == own && codes[kind] == null, Modifier.fillMaxWidth().aspectRatio(ratio), animate = anim) {
-                                AsyncImage(model = java.io.File(own), contentDescription = "The picture from before", contentScale = if (kind == 3) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            }
-                        }
-                    }
-                }
-                itemsIndexed(visible, key = { i, c -> i.toString() + c.url }) { i, c ->
-                    val itemFr = remember { FocusRequester() }
-                    if (i == focusIdx) {
-                        LaunchedEffect(focusIdx, shown) {
-                            delay(60)
-                            if (runCatching { itemFr.requestFocus() }.isSuccess) focusIdx = -1
-                        }
-                    }
-                    val code = remember(c.url) { Meta.artCode(c.url) }
-                    FocusBox(
-                        {
-                            if (codes[kind] == code || saving != null) return@FocusBox
-                            saving = code
-                            val k = kind
+    val visible = all.take(shown)
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    // new pictures start below the old ones, out of view: scroll there so the first new one is built and takes the focus
+    LaunchedEffect(focusIdx) { if (focusIdx >= 0) runCatching { gridState.animateScrollToItem(focusIdx + (if (own != null) 1 else 0)) } }
+    LazyVerticalGrid(
+        // Hearth's tiles: 100 wide for the tall and square covers, 140 for 4:3, 190 for 16:9 (and every other kind)
+        GridCells.Adaptive(
+            when {
+                ratio > 1.6f -> 190.dp
+                ratio > 1.2f -> 140.dp
+                else -> 100.dp
+            },
+        ),
+        // as high as there is room; the buttons below always stay in view
+        Modifier.heightIn(max = if (LocalCompact.current) 560.dp else dlgMax(260.dp)),
+        state = gridState,
+        contentPadding = PaddingValues(FireSpec.EDGE),
+        horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP),
+        verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
+    ) {
+        // the picture in use (or the one from before) that is not in this list stands first
+        if (own != null) {
+            item(key = "own") {
+                FocusBox(
+                    {
+                        if (inUse[kind] != own) {
                             st.scope.launch {
-                                val path =
-                                    if (k == 0) {
-                                        runCatching { Meta.setCover(ctx, st.db, game, c.url, keepOld = true) }.getOrNull()?.customCoverUri?.let { android.net.Uri.parse(it).path }
-                                    } else if (Meta.setArtFromUrl(ctx, game, artKind, c.url, keepOld = true)) {
-                                        Meta.artPath(ctx, game, artKind)
-                                    } else {
-                                        null
-                                    }
-                                if (path != null) chose(k, path, code) else st.say("Could not download that picture")
-                                saving = null
+                                if (kind == 0) Meta.useCoverFile(ctx, st.db, game, java.io.File(own)) else Meta.useArtFile(ctx, game, artKind, own)
+                                chose(kind, own, null)
                             }
-                        },
-                        Modifier.fillMaxWidth(),
-                        RoundedCornerShape(12.dp),
-                        elevate = false,
-                        focusRequester = itemFr,
-                        kind = FireFocusKind.Grow,
-                        plain = true,
-                    ) {
-                        FirePictureTile(
-                            f, LocalItemFocused.current, codes[kind] == code, Modifier.fillMaxWidth().aspectRatio(ratio),
-                            note = if (saving == code) "Saving…" else null, animate = anim,
-                        ) {
-                            AsyncImage(model = c.thumb, contentDescription = "Picture " + (i + 1), contentScale = if (kind == 3) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
                         }
-                    }
-                }
-                if (shown < all.size) {
-                    item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                        HButton({
-                            focusIdx = shown
-                            shown += 10
-                        }, label = "Load more")
+                    },
+                    Modifier.fillMaxWidth(),
+                    RoundedCornerShape(12.dp),
+                    elevate = false,
+                    kind = FireFocusKind.Grow,
+                    plain = true,
+                ) {
+                    FirePictureTile(f, LocalItemFocused.current, inUse[kind] == own && codes[kind] == null, Modifier.fillMaxWidth().aspectRatio(ratio), animate = anim) {
+                        AsyncImage(model = java.io.File(own), contentDescription = "Picture set before", contentScale = if (kind == 3) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     }
                 }
             }
         }
+        itemsIndexed(visible, key = { i, c -> i.toString() + c.url }) { i, c ->
+            val itemFr = remember { FocusRequester() }
+            if (i == focusIdx) {
+                LaunchedEffect(focusIdx, shown) {
+                    delay(60)
+                    if (runCatching { itemFr.requestFocus() }.isSuccess) focusIdx = -1
+                }
+            }
+            val code = remember(c.url) { Meta.artCode(c.url) }
+            FocusBox(
+                {
+                    if (codes[kind] == code || saving != null) return@FocusBox
+                    saving = code
+                    val k = kind
+                    st.scope.launch {
+                        val path =
+                            if (k == 0) {
+                                runCatching { Meta.setCover(ctx, st.db, game, c.url, keepOld = true) }.getOrNull()?.customCoverUri?.let { android.net.Uri.parse(it).path }
+                            } else if (Meta.setArtFromUrl(ctx, game, artKind, c.url, keepOld = true)) {
+                                Meta.artPath(ctx, game, artKind)
+                            } else {
+                                null
+                            }
+                        if (path != null) chose(k, path, code) else st.say("Could not download that picture")
+                        saving = null
+                    }
+                },
+                Modifier.fillMaxWidth(),
+                RoundedCornerShape(12.dp),
+                elevate = false,
+                focusRequester = itemFr,
+                kind = FireFocusKind.Grow,
+                plain = true,
+            ) {
+                FirePictureTile(
+                    f, LocalItemFocused.current, codes[kind] == code, Modifier.fillMaxWidth().aspectRatio(ratio),
+                    note = if (saving == code) "Saving…" else null, animate = anim,
+                ) {
+                    AsyncImage(model = c.thumb, contentDescription = "Picture " + (i + 1), contentScale = if (kind == 3) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                }
+            }
+        }
+        // as Hearth: what is going on, and Load more, at the end of the pictures, across the whole width
+        if (message != null) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { SubLabel(message, size = 16, maxLines = 3) }
+        if (shown < all.size) {
+            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                Box {
+                    HButton({
+                        focusIdx = shown
+                        shown += 10
+                    }, label = "Load more")
+                }
+            }
+        }
     }
+    Spacer(Modifier.height(4.dp))
     // the buttons below the pictures; Upload and Remove keep the window open, Done closes it
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         HButton({
@@ -682,13 +681,12 @@ private fun CoversDialog(
                 }
             }
         }, label = "Upload my own")
-        if (inUse[kind] != null) {
-            HButton({
-                val k = kind
-                if (k == 0) st.scope.launch { Meta.clearCover(ctx, st.db, game, keepFiles = true) } else Meta.clearArt(ctx, game, artKind, keepFile = true)
-                chose(k, null, null)
-            }, label = "Remove", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
-        }
+        // as Hearth: it stays in its place without a picture, only greyed, so the focus does not get lost
+        HButton({
+            val k = kind
+            if (k == 0) st.scope.launch { Meta.clearCover(ctx, st.db, game, keepFiles = true) } else Meta.clearArt(ctx, game, artKind, keepFile = true)
+            chose(k, null, null)
+        }, label = "Remove", size = 44.dp, enabled = inUse[kind] != null, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
         Spacer(Modifier.weight(1f))
         HButton({ st.dialog = null }, label = "Done", kind = BtnKind.Primary)
     }
@@ -958,6 +956,33 @@ fun ToastHost(st: FlintState) {
             ) {
                 Box(Modifier.padding(top = 6.dp)) { FireEmberDot(true, f) }
                 Label(t, size = 15, maxLines = 6)
+            }
+        }
+    }
+}
+
+/**
+ * Hearth's segmented choice in the picture window: a glass pill, the chosen word in a quiet light pill, and behind each word
+ * an ember ([lit]: lit when that kind has a picture, a coal when not). [focus] goes on the chosen one.
+ */
+@Composable
+private fun PictureSegments(
+    options: List<String>,
+    index: Int,
+    onChange: (Int) -> Unit,
+    focus: FocusRequester? = null,
+    lit: List<Boolean>? = null,
+) {
+    val f = LocalFire.current
+    val shape = RoundedCornerShape(50)
+    Row(Modifier.clip(shape).fireGlass(f, shape).horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(3.dp)) {
+        options.forEachIndexed { i, o ->
+            val m = if (i == index && focus != null) Modifier.focusRequester(focus) else Modifier
+            FocusBox({ onChange(i) }, m.heightIn(min = 40.dp), shape, background = if (i == index) f.text.copy(alpha = 0.14f) else null, elevate = false) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp).align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Label(o, size = 15, weight = if (i == index) FontWeight.SemiBold else FontWeight.Medium)
+                    if (lit != null) FireEmberDot(lit.getOrElse(i) { false }, f, size = 7.dp)
+                }
             }
         }
     }
