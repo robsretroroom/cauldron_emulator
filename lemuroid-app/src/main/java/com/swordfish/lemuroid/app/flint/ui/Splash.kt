@@ -23,6 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -105,13 +108,13 @@ fun LaunchSplash(onDone: () -> Unit) {
 private const val SETUP_S = 5.2f
 
 /**
- * Plays once after the setup, on Hearth's 5.2 second timeline. It carries on from the Done step: the pot with its full flame
- * glides to the middle, three bubbles rise and pop, the flame flares and the rim glows, "Cauldron" comes in under it, and
- * everything fades into the library. Any button or a tap skips it.
+ * Plays once after the setup, in the kit's splash frame (FireSplashFrame: Hearth's 5.2 seconds, the logo 210 wide, the name
+ * 32 in the serif, "by Rob's Retro Room" 12, the same glow and fade). Cauldron's own animation goes inside: the pot with
+ * its full flame glides from where the Done step left it into the frame's logo place, three bubbles rise and pop, the
+ * flame flares and the rim glows. Any button or a tap skips it.
  */
 @Composable
 fun SetupAnimation(onDone: () -> Unit) {
-    val p = LocalPal.current
     val clock = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         clock.animateTo(SETUP_S, tween((SETUP_S * 1000).toInt(), easing = LinearEasing))
@@ -128,37 +131,38 @@ fun SetupAnimation(onDone: () -> Unit) {
     val bubbles =
         listOf(Bubble(20f, 2.2f, 0f), Bubble(28f, 1.8f, 0f), Bubble(24f, 1.5f, 0f), Bubble(21f, 1.6f, 0f), Bubble(27f, 1.4f, 0f))
             .mapIndexed { i, b -> b.copy(progress = (t - starts[i]) / 0.6f) }
-    val fade = 1f - seg(t, 4.6f, 5.2f)
-    val word = seg(t, 1.8f, 2.4f)
-    BoxWithConstraints(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { detectTapGestures { onDone() } }) {
-        val compact = LocalCompact.current
-        // where the Done step leaves the pot: the logo at the top of the setup's side card
-        val startX: Dp = if (compact) maxWidth / 2 else setupPanelWidth() / 2
-        val startY: Dp = if (compact) 120.dp else SETUP_MARK_Y
-        val endX: Dp = maxWidth / 2
-        val endY: Dp = maxHeight / 2 - 30.dp
-        val startSize = if (compact) 96f else SETUP_MARK.value
-        val size = lerp(startSize, 190f, glide)
-        val cx = startX + (endX - startX) * glide
-        val cy = startY + (endY - startY) * glide
-        val glow = (0.25f + 0.1f * seg(t, 1.5f, 1.9f)) * glide * fade
+    val f = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val compact = LocalCompact.current
+    val screenW = LocalScreenSize.current.width
+    // where the Done step leaves the pot: the logo at the top of the setup's side card (in the middle held upright)
+    val startX: Dp = if (compact) screenW / 2 else setupPanelWidth() / 2
+    val startY: Dp = if (compact) 120.dp else SETUP_MARK_Y
+    val startSize = if (compact) 96f else SETUP_MARK.value
+    val logo = com.swordfish.lemuroid.app.flint.ui.firelight.FireSplashSpec.LOGO
+    // the middle of the frame's logo place, measured, so the glide ends exactly there
+    var centre by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    com.swordfish.lemuroid.app.flint.ui.firelight.FireSplashFrame(
+        "Cauldron",
+        f,
+        t / SETUP_S * 100f,
+        Modifier.pointerInput(Unit) { detectTapGestures { onDone() } },
+    ) {
+        val size = lerp(startSize, logo.value, glide)
+        val c = centre
+        val dx = if (c == null) 0.dp else (startX - with(density) { c.x.toDp() }) * (1f - glide)
+        val dy = if (c == null) 0.dp else (startY - with(density) { c.y.toDp() }) * (1f - glide)
         Box(
-            Modifier.offset(cx - 260.dp, cy - 260.dp).size(520.dp).alpha(glow)
-                .background(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.9f), Color.Transparent))),
-        )
-        CauldronMark(
-            size.dp,
-            Modifier.offset(cx - (size / 2).dp, cy - (size / 2).dp).alpha(fade),
-            flame = 1f + pulse + flare,
-            bubbles = if (t < 0.6f) emptyList() else bubbles,
-            rimGlow = flare * 2f,
-        )
-        Column(Modifier.fillMaxWidth().offset(y = endY + 113.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.alpha(word * fade).graphicsLayer { translationY = 8.dp.toPx() * (1f - word) }) {
-                Label("Cauldron", size = 34, weight = FontWeight.SemiBold)
-            }
-            Spacer(Modifier.height(2.dp))
-            Box(Modifier.alpha(seg(t, 2.2f, 2.8f) * 0.85f * fade)) { Label("by Rob\u2019s Retro Room", size = 13, color = p.sub) }
+            Modifier.fillMaxSize().onGloballyPositioned { centre = it.boundsInRoot().center },
+            contentAlignment = Alignment.Center,
+        ) {
+            CauldronMark(
+                size.dp,
+                Modifier.offset(dx, dy).alpha(if (c == null) 0f else 1f),
+                flame = 1f + pulse + flare,
+                bubbles = if (t < 0.6f) emptyList() else bubbles,
+                rimGlow = flare * 2f,
+            )
         }
     }
 }
