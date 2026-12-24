@@ -50,7 +50,34 @@ fun SystemPageScreen(
                         }
                 }
             }
-            item { CoresList(st, null, only = meta.systemIDs.map { it.dbname }.toSet()) }
+            // Cauldron's own, per system (not shared with Hearth): the border around the game and the screen size
+            val ids = meta.systemIDs.map { it.dbname }
+            val borders = com.swordfish.lemuroid.app.flint.GameScreen.borders(ids)
+            if (borders.isNotEmpty()) {
+                item {
+                    SectionTitle("Screen")
+                    val curB = com.swordfish.lemuroid.app.flint.GameScreen.border(ctx, ids.first())
+                    SettingRow("Border", "What is around the game where it doesn't fill the screen", curB.label) {
+                        st.dialog =
+                            Dlg.Pick("Border", borders.map { it.label }, borders.indexOf(curB).coerceAtLeast(0)) {
+                                com.swordfish.lemuroid.app.flint.GameScreen.setBorder(ctx, meta.name, borders[it])
+                                SettingsVersion.value++
+                            }
+                    }
+                    if (com.swordfish.lemuroid.app.flint.GameScreen.wholeOffered(ids)) {
+                        val sizes = listOf("Fill", "Whole pixels")
+                        val curS = if (com.swordfish.lemuroid.app.flint.GameScreen.wholePixels(ctx, ids.first())) 1 else 0
+                        SettingRow("Screen size", "Fill: as big as fits. Whole pixels: a whole multiple of the game's lines, sharper pixels and wider borders", sizes[curS]) {
+                            st.dialog =
+                                Dlg.Pick("Screen size", sizes, curS) {
+                                    com.swordfish.lemuroid.app.flint.GameScreen.setWholePixels(ctx, meta.name, it == 1)
+                                    SettingsVersion.value++
+                                }
+                        }
+                    }
+                }
+            }
+            item { CoresList(st, null, only = ids.toSet()) }
         }
     }
 }
