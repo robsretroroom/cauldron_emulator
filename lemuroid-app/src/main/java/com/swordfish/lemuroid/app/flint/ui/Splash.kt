@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -171,9 +172,10 @@ val SETUP_MARK = 96.dp
 val SETUP_MARK_Y = 16.dp + 44.dp + SETUP_MARK / 2
 
 /**
- * The screen while a game starts: the mark, "Starting" and the game's name, then "Loading the game" with a bar.
- * When Hearth started the game, it opens on Hearth's own Starting picture: the arch fades, Hearth's flame settles low,
- * the pot comes down over it and bubbles. The words never move, only the mark changes.
+ * The screen while a game starts: the kit's FireStarting, laid out exactly as Hearth's, with Cauldron's moving logo as its
+ * mark. When Hearth started the game, it opens on Hearth's own Starting picture: the arch fades, Hearth's flame settles
+ * low, the pot comes down over it and bubbles. The words never move, only the mark changes; then the loading line fills.
+ * What the loading is busy with (a core being fetched) stands low on the screen, out of the kit's frame.
  */
 @Composable
 fun StartingScreen(
@@ -195,10 +197,19 @@ fun StartingScreen(
             loopBubbles(h)
         }
     val ready = h >= 2.0f
+    // the core and game give no share of their loading, so the line fills steadily and slows down towards its end
+    val progress = if (showBar && ready) 0.92f * (1f - kotlin.math.exp(-(h - 2.0f) / 2.5f)) else null
     // Cauldron answers Hearth's launch with its bubbles as its pot lands; started from Cauldron, the launch already sounded
     LaunchedEffect(Unit) { if (fromHearth) Sounds.answer() }
-    Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val f = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current
+    Box(Modifier.fillMaxSize()) {
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireStarting(
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron,
+            title,
+            f,
+            Modifier.fillMaxSize(),
+            progress = progress,
+        ) {
             CauldronMark(
                 64.dp,
                 flame = lerp(1f / 0.6f, 1f, k),
@@ -209,18 +220,9 @@ fun StartingScreen(
                 potDy = lerp(-14f, 0f, pot),
                 bubbles = bubbles,
             )
-            Label(if (ready) "Loading the game" else "Starting", size = 14, color = p.sub)
-            Label(title, size = 24, weight = FontWeight.SemiBold, maxLines = 2)
-            Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
-                if (showBar && ready) {
-                    androidx.compose.material3.LinearProgressIndicator(
-                        Modifier.width(180.dp).height(6.dp).clip(RoundedCornerShape(3.dp)),
-                        color = p.accent,
-                        trackColor = p.surface2,
-                    )
-                }
-            }
-            if (message != null && ready) Label(message, size = 13, color = p.sub)
+        }
+        if (message != null && ready) {
+            Label(message, Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp, start = 24.dp, end = 24.dp), size = 13, color = p.sub, maxLines = 2)
         }
     }
 }
