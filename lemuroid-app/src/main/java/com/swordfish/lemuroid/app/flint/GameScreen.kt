@@ -124,7 +124,8 @@ object GameScreen {
      * The game's rectangle inside [area] (pixels): Fill is as big as fits in the system's shape; Whole pixels makes the height
      * the largest whole multiple of the lines that fits (the width follows the shape), and falls back to Fill when not even
      * one fits. [lines] null: Fill. [align] is the screen position setting: "top", "center" or "bottom". The handheld frame
-     * in Fill leaves the game a little smaller ([inset], about 0.83), so its bezel shows all round.
+     * in Fill leaves the game a little smaller ([inset], about 0.83), and in Whole pixels keeps [margin] free all round, so its
+     * bezel shows all round.
      */
     fun gameRect(
         area: Rect,
@@ -132,8 +133,13 @@ object GameScreen {
         lines: Int?,
         align: String,
         inset: Float = 1f,
+        /** Room kept free all round first (the handheld frame's bezel in Whole pixels), in pixels. */
+        margin: Float = 0f,
     ): Rect {
         if (area.width <= 0f || area.height <= 0f) return area
+        if (margin > 0f && lines != null && area.width > 4 * margin && area.height > 4 * margin) {
+            return gameRect(Rect(area.left + margin, area.top + margin, area.right - margin, area.bottom - margin), aspect, lines, align, inset)
+        }
         var w: Float
         var h: Float
         var n = if (lines != null && lines > 0) kotlin.math.floor(area.height / lines).toInt() else 0

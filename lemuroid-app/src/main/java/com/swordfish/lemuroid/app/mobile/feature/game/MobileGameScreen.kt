@@ -198,6 +198,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }
             val hole = remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
             val handheldFill = border == com.swordfish.lemuroid.app.flint.GameScreen.Border.HANDHELD
+            // the handheld frame's bezel and body around the game in Whole pixels
+            val bezelPx = with(LocalDensity.current) { 30.dp.toPx() }
 
             LaunchedEffect(fullPos, viewPos, pal.value) {
                 val gameView = viewModel.retroGameView.retroGameViewFlow()
@@ -207,7 +209,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         viewPos
                     } else {
                         val lines = if (!whole || pal.value == null) null else if (pal.value == true) spec.pal else spec.ntsc
-                        com.swordfish.lemuroid.app.flint.GameScreen.gameRect(viewPos, spec.aspect, lines, align, if (handheldFill) 0.83f else 1f)
+                        com.swordfish.lemuroid.app.flint.GameScreen.gameRect(viewPos, spec.aspect, lines, align, if (handheldFill) 0.83f else 1f, if (handheldFill) bezelPx else 0f)
                     }
                 hole.value = if (spec == null) null else target.translate(-fullPos.left, -fullPos.top)
                 val viewport =

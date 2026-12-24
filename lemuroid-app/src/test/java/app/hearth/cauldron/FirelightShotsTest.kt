@@ -643,7 +643,7 @@ class FirelightShotsTest {
                     val area = androidx.compose.ui.geometry.Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
                     val spec = com.swordfish.lemuroid.app.flint.GameScreen.spec(system)!!
                     val hand = border == com.swordfish.lemuroid.app.flint.GameScreen.Border.HANDHELD
-                    val r = com.swordfish.lemuroid.app.flint.GameScreen.gameRect(area, spec.aspect, if (whole) spec.ntsc else null, "center", if (hand) 0.83f else 1f)
+                    val r = com.swordfish.lemuroid.app.flint.GameScreen.gameRect(area, spec.aspect, if (whole) spec.ntsc else null, "center", if (hand) 0.83f else 1f, if (hand) 30f else 0f)
                     // the game: sky, clouds, hills and the ground, in whole blocks like a game's pixels
                     Canvas(Modifier.fillMaxSize()) {
                         val px = r.width / 64f
@@ -661,8 +661,9 @@ class FirelightShotsTest {
                 }
             }
         }
-        repeat(10) {
-            Thread.sleep(100)
+        // the blurred art loads on its own thread
+        repeat(25) {
+            Thread.sleep(150)
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200))
             rule.mainClock.advanceTimeBy(200)
         }
