@@ -49,8 +49,8 @@ import com.swordfish.lemuroid.app.flint.Scrapers
 
 private val steps = listOf("Welcome", "Games", "Hearth", "Done")
 
-/** The steps as the side card names them. */
-private val stepNames = listOf("Welcome", "Games", "Controls", "Done")
+/** The steps as the side card names them; the third by what it does (see [SetupScreen]). */
+private val stepNames = listOf("Welcome", "Games", "Artwork", "Done")
 
 @Composable
 fun SetupScreen(st: FlintState) {
@@ -108,7 +108,7 @@ fun SetupScreen(st: FlintState) {
                     ) {
                         com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron, f, SETUP_MARK, flame = flame, label = null)
                         Column(Modifier.width(110.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            // the boards: the third step is called Hearth when Hearth is here, else Controls
+                            // the third step is named by what it does, the same in every step: Hearth when Hearth is here, else Artwork
                             stepNames.mapIndexed { i, n -> if (i == 2 && hearthHere) "Hearth" else n }.forEachIndexed { i, name ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Box(Modifier.width(10.dp), contentAlignment = Alignment.Center) { FireEmberDot(i == step, f) }
