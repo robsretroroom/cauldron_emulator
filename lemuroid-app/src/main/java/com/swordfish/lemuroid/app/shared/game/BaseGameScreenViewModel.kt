@@ -62,6 +62,9 @@ class BaseGameScreenViewModel(
     // Cauldron: what the on-screen controller needs to find its saved layout
     val cauldronGameId: Int = game.id
     val cauldronSystemId: String = system.id.dbname
+
+    /** The game itself: its file name says its region, its pictures make "The game's own art" border. */
+    val cauldronGame: Game = game
     val cauldronDefaultPad: com.swordfish.touchinput.radial.settings.TouchControllerID? =
         systemCoreConfig.controllerConfigs[0]?.firstOrNull()?.touchControllerID
 
