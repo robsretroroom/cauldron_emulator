@@ -300,7 +300,7 @@ class FirelightShotsTest {
             .remove("flint_last_tab")
             .remove("flint_grid_view")
             .remove("flint_fav_cover_ratio")
-            .also { e -> listOf("SNES", "GBA", "PSX").forEach { e.remove("flint_cover_ratio_$it") } }
+            .also { e -> listOf("SNES", "GBA", "PSX").forEach { e.remove("flint_cover_ratio_$it"); e.remove("cauldron_border_$it"); e.remove("cauldron_whole_pixels_$it") } }
             .commit()
     }
 
@@ -621,4 +621,83 @@ class FirelightShotsTest {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realTour3() =
         real("real_tour_3", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.tour = 2 })
+
+    /**
+     * The borders around the game, as the boards "Border: …": the game's rectangle worked out as on the game screen
+     * (GameScreen.gameRect, Fill or Whole pixels), a stand-in for the game drawn in it, the border in front with its hole.
+     * SNES for every border, the Game Boy Color for the handheld frame.
+     */
+    private fun borderShot(
+        name: String,
+        border: com.swordfish.lemuroid.app.flint.GameScreen.Border,
+        whole: Boolean,
+        system: String = "snes",
+    ) {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        com.swordfish.lemuroid.app.flint.ui.TestImages.software = true
+        val art = sampleScene(app, "Super Metroid", 3, 920, 430, "wide")
+        val pal = firePal(FireMode.Dark)
+        rule.setContent {
+            CauldronFireType {
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
+                    val area = androidx.compose.ui.geometry.Rect(0f, 0f, constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+                    val spec = com.swordfish.lemuroid.app.flint.GameScreen.spec(system)!!
+                    val hand = border == com.swordfish.lemuroid.app.flint.GameScreen.Border.HANDHELD
+                    val r = com.swordfish.lemuroid.app.flint.GameScreen.gameRect(area, spec.aspect, if (whole) spec.ntsc else null, "center", if (hand) 0.83f else 1f)
+                    // the game: sky, clouds, hills and the ground, in whole blocks like a game's pixels
+                    Canvas(Modifier.fillMaxSize()) {
+                        val px = r.width / 64f
+                        fun block(x: Float, y: Float, w: Float, h: Float, c: Color) =
+                            drawRect(c, androidx.compose.ui.geometry.Offset(r.left + x * px, r.top + y * px), androidx.compose.ui.geometry.Size(w * px, h * px))
+                        val rows = r.height / px
+                        drawRect(Color(0xFF5A8FE8), androidx.compose.ui.geometry.Offset(r.left, r.top), androidx.compose.ui.geometry.Size(r.width, r.height))
+                        block(8f, 6f, 8f, 2f, Color.White); block(10f, 5f, 4f, 1f, Color.White)
+                        block(40f, 9f, 9f, 2f, Color.White); block(42f, 8f, 5f, 1f, Color.White)
+                        block(6f, rows - 18f, 18f, 8f, Color(0xFF3E8E41)); block(26f, rows - 22f, 22f, 12f, Color(0xFF2F7A35)); block(48f, rows - 16f, 16f, 6f, Color(0xFF3E8E41))
+                        block(0f, rows - 10f, 64f, 2f, Color(0xFFF2B38A)); block(0f, rows - 8f, 64f, 8f, Color(0xFFB8541E))
+                        block(14f, rows - 14f, 3f, 4f, Color(0xFF2A4FD0)); block(14f, rows - 16f, 3f, 2f, Color(0xFFE8B090))
+                    }
+                    com.swordfish.lemuroid.app.flint.ui.GameBorder(border, r, pal, art)
+                }
+            }
+        }
+        repeat(10) {
+            Thread.sleep(100)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(200))
+            rule.mainClock.advanceTimeBy(200)
+        }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/screens/firelight/$name.png")
+    }
+
+    @Test fun borderBlackFill() = borderShot("border_black_fill", com.swordfish.lemuroid.app.flint.GameScreen.Border.BLACK, false)
+
+    @Test fun borderBlackWhole() = borderShot("border_black_whole", com.swordfish.lemuroid.app.flint.GameScreen.Border.BLACK, true)
+
+    @Test fun borderEmbersFill() = borderShot("border_embers_fill", com.swordfish.lemuroid.app.flint.GameScreen.Border.EMBERS, false)
+
+    @Test fun borderEmbersWhole() = borderShot("border_embers_whole", com.swordfish.lemuroid.app.flint.GameScreen.Border.EMBERS, true)
+
+    @Test fun borderArtFill() = borderShot("border_art_fill", com.swordfish.lemuroid.app.flint.GameScreen.Border.ART, false)
+
+    @Test fun borderArtWhole() = borderShot("border_art_whole", com.swordfish.lemuroid.app.flint.GameScreen.Border.ART, true)
+
+    @Test fun borderMarkFill() = borderShot("border_mark_fill", com.swordfish.lemuroid.app.flint.GameScreen.Border.MARK, false)
+
+    @Test fun borderMarkWhole() = borderShot("border_mark_whole", com.swordfish.lemuroid.app.flint.GameScreen.Border.MARK, true)
+
+    @Test fun borderHandheldFill() = borderShot("border_handheld_fill", com.swordfish.lemuroid.app.flint.GameScreen.Border.HANDHELD, false, "gbc")
+
+    @Test fun borderHandheldWhole() = borderShot("border_handheld_whole", com.swordfish.lemuroid.app.flint.GameScreen.Border.HANDHELD, true, "gbc")
+
+    /** A system's page with the new Screen rows: Border and Screen size. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSystemPageScreen() =
+        real("real_system_page_screen", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
+            seedLibrary(snesShape = "4:3")
+            com.swordfish.lemuroid.app.flint.GameScreen.setBorder(org.robolectric.RuntimeEnvironment.getApplication(), "SNES", com.swordfish.lemuroid.app.flint.GameScreen.Border.EMBERS)
+            com.swordfish.lemuroid.app.flint.GameScreen.setWholePixels(org.robolectric.RuntimeEnvironment.getApplication(), "SNES", true)
+        }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.SystemPage("SNES"))
+        })
 }
