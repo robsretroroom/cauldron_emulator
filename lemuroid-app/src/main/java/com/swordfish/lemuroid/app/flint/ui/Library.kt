@@ -928,8 +928,10 @@ private fun GameList(
         if (!compact) {
             val g = current ?: games.firstOrNull()
             if (g != null) {
-                // what is left between the header and the bar, without the line under the cover
-                val room = LocalScreenSize.current.height - FireSpec.HEADER - FireSpec.BAR - 14.dp - 32.dp
+                // the LibraryList board: the cover as high as the panel beside it leaves room for, less the line under it and some
+                // air below that, so the line always stays fully visible (measured, not worked out from the screen's height)
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxHeight()) {
+                val room = (maxHeight - 14.dp - 20.dp - 32.dp).coerceAtLeast(0.dp)
                 val r = LocalCoverRatio.current
                 val coverW = minOf(room * r, 240.dp)
                 Column(Modifier.width(coverW), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -946,6 +948,7 @@ private fun GameList(
                         )
                         if (last != null) androidx.compose.foundation.text.BasicText(agoText(last), style = fireText(FireType.SMALL, f.sub), maxLines = 1)
                     }
+                }
                 }
             }
         }
