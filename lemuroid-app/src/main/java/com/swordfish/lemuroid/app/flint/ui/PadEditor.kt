@@ -870,12 +870,13 @@ fun PadEditor(
                         }
                     }
                 } else {
-                    val chips: @Composable () -> Unit = {
-                        BarSwitch("Only this game", onlyGame, controller && options && optionsIndex == 0) { Sounds.tap(null) { barDo("only") } }
-                        EditorChip("Snap", null, snap, controller && options && optionsIndex == 1) { Sounds.tap(null) { barDo("snap") } }
-                        EditorChip("Undo", null, false, controller && options && optionsIndex == 2) { Sounds.tap(null) { barDo("undo") } }
-                        EditorChip("Reset", null, false, controller && options && optionsIndex == 3) { Sounds.tap(null) { barDo("reset") } }
-                        EditorChip("Done", null, false, controller && options && optionsIndex == 4) { Sounds.tap(null) { barDo("done") } }
+                    // each one in its own box, so the row can centre them as it did before they could wrap
+                    val chips: @Composable (Modifier) -> Unit = { m ->
+                        Box(m) { BarSwitch("Only this game", onlyGame, controller && options && optionsIndex == 0) { Sounds.tap(null) { barDo("only") } } }
+                        Box(m) { EditorChip("Snap", null, snap, controller && options && optionsIndex == 1) { Sounds.tap(null) { barDo("snap") } } }
+                        Box(m) { EditorChip("Undo", null, false, controller && options && optionsIndex == 2) { Sounds.tap(null) { barDo("undo") } } }
+                        Box(m) { EditorChip("Reset", null, false, controller && options && optionsIndex == 3) { Sounds.tap(null) { barDo("reset") } } }
+                        Box(m) { EditorChip("Done", null, false, controller && options && optionsIndex == 4) { Sounds.tap(null) { barDo("done") } } }
                     }
                     Column(
                         Modifier.align(Alignment.TopCenter).padding(top = 12.dp, start = 12.dp, end = 12.dp).clip(RoundedCornerShape(26.dp)).fireSolid(f, RoundedCornerShape(26.dp))
@@ -901,10 +902,10 @@ fun PadEditor(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) {
+                                Box(Modifier.align(Alignment.CenterVertically)) {
                                     Label(title, size = 15, weight = FontWeight.SemiBold, maxLines = 1)
                                 }
-                                chips()
+                                chips(Modifier.align(Alignment.CenterVertically))
                             }
                         }
                     }
