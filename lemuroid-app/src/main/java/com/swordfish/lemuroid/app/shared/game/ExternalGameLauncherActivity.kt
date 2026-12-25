@@ -186,7 +186,8 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         startTitle.value = game.customName ?: game.title
         delay(animationDuration().toLong())
 
-        started(gameLauncher.launchGameAsync(this, game, true))
+        com.swordfish.lemuroid.app.flint.GameStarting.waitForEndingGame(applicationContext)
+        if (!isFinishing) started(gameLauncher.launchGameAsync(this, game, true))
     }
 
     /** Finds the game Hearth asks for by its file path. Cauldron's library must contain the same folder (Hearth/roms). */
@@ -209,7 +210,8 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         }
         val wait = 1300L - (System.currentTimeMillis() - startedAt)
         if (wait > 0) delay(wait)
-        started(gameLauncher.launchGameAsync(this, game, true))
+        com.swordfish.lemuroid.app.flint.GameStarting.waitForEndingGame(applicationContext)
+        if (!isFinishing) started(gameLauncher.launchGameAsync(this, game, true))
     }
 
     private suspend fun findByPath(path: String): com.swordfish.lemuroid.lib.library.db.entity.Game? {
@@ -252,7 +254,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
             BaseGameActivity.REQUEST_PLAY_GAME -> {
                 // the game has ended: Hearth shows at once (the crash screen still comes, as its own screen)
                 gone.value = true
-                com.swordfish.lemuroid.app.flint.GameStarting.end()
+                com.swordfish.lemuroid.app.flint.GameStarting.gameEnded()
                 GlobalScope.safeLaunch {
                     gameLaunchTaskHandler.handleGameFinish(false, this@ExternalGameLauncherActivity, resultCode, data)
                     finish()

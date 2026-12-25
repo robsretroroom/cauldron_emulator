@@ -29,4 +29,27 @@ object GameStarting {
     fun end() {
         since = 0L
     }
+
+    @Volatile private var endedAt = 0L
+
+    /** A game has ended: its own part of Cauldron (":game") still lives on for a moment and closes by itself. */
+    fun gameEnded() {
+        endedAt = SystemClock.elapsedRealtime()
+        end()
+    }
+
+    /**
+     * Before a start: if a game ended only just now and its part of Cauldron is still closing, wait for it, up to
+     * [ENDING] after its end, instead of taking it for a game that is still open. A game still open stays open.
+     */
+    suspend fun waitForEndingGame(context: android.content.Context) {
+        val until = endedAt + ENDING
+        while (SystemClock.elapsedRealtime() < until &&
+            com.swordfish.lemuroid.app.shared.game.GameProcessLock.isHeldByAnotherProcess(context)
+        ) {
+            kotlinx.coroutines.delay(100)
+        }
+    }
+
+    private const val ENDING = 3_000L
 }

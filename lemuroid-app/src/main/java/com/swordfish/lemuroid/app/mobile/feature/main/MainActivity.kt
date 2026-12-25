@@ -514,7 +514,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
         when (requestCode) {
             BaseGameActivity.REQUEST_PLAY_GAME -> {
-                com.swordfish.lemuroid.app.flint.GameStarting.end()
+                com.swordfish.lemuroid.app.flint.GameStarting.gameEnded()
                 GlobalScope.safeLaunch {
                     gameLaunchTaskHandler.handleGameFinish(
                         true,
