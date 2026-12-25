@@ -27,6 +27,15 @@ class GameLauncher(
         }
         // the screen that starts it stays until the game has drawn: a second press then starts nothing
         if (!com.swordfish.lemuroid.app.flint.GameStarting.begin()) return false
+        // which game is open, and in which task: for a later start from Hearth and for the "game running" notification
+        com.swordfish.lemuroid.app.flint.RunningGame.started(
+            activity.applicationContext,
+            game.id,
+            game.customName ?: game.title,
+            game.fileName,
+            (activity as? ExternalGameLauncherActivity)?.hearthPath,
+            activity.taskId,
+        )
 
         GlobalScope.launch {
             try {

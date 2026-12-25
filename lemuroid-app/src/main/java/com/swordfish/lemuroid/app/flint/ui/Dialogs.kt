@@ -194,7 +194,7 @@ fun PickOverlay(
 }
 
 @Composable
-private fun DialogTitle(
+internal fun DialogTitle(
     title: String,
     sub: String? = null,
 ) {

@@ -17,9 +17,14 @@ class NotificationsManager(private val applicationContext: Context) {
     fun gameRunningNotification(gameIntent: Intent): Notification {
         createDefaultNotificationChannel()
 
+        // the game itself, in whichever task it runs (the library's, or its own when started from Hearth), not the library
         val intent =
-            Intent(gameIntent).apply {
-                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            Intent(applicationContext, com.swordfish.lemuroid.app.mobile.feature.game.GameFrontActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra(
+                    com.swordfish.lemuroid.app.mobile.feature.game.GameFrontActivity.EXTRA_GAME_INTENT,
+                    Intent(gameIntent).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+                )
             }
         val contentIntent =
             PendingIntent.getActivity(

@@ -79,6 +79,15 @@
             android:process=":game"
             android:theme="@style/LemuroidMaterialTheme.Game.Play" />
 
+        <!-- The "game running" notification: brings the game's own task to the front, invisible -->
+        <activity
+            android:name=".app.mobile.feature.game.GameFrontActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <service
             android:name=".app.mobile.feature.game.GameService"
             android:foregroundServiceType="dataSync"

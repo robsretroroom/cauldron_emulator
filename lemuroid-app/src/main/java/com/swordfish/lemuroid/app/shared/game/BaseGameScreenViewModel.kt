@@ -307,6 +307,32 @@ class BaseGameScreenViewModel(
         }
     }
 
+    /**
+     * Another game is started from Hearth while this one is open ([com.swordfish.lemuroid.app.flint.SwitchGame]): save
+     * now, also while paused or in the background (as the background save, not on the emulation thread), and close only
+     * when the save is written. [report] says whether it worked; when it didn't, the game stays open as it was.
+     */
+    fun requestSaveAndClose(report: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok =
+                try {
+                    kotlinx.coroutines.withTimeout(10_000) {
+                        val snapshot = saves.captureSaveSnapshot(false)
+                        if (snapshot == null) {
+                            false
+                        } else {
+                            saves.writeSaveSnapshot(snapshot)
+                            true
+                        }
+                    }
+                } catch (e: Throwable) {
+                    false
+                }
+            report(ok)
+            if (ok) sideEffects.requestSuccessfulFinish()
+        }
+    }
+
     fun requestBackgroundSave() {
         if (loadingState.value) return
         GameService.schedule {

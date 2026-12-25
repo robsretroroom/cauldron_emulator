@@ -93,6 +93,13 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         super.onCreate(savedInstanceState)
         setUpExceptionsHandler()
         GameService.startService(applicationContext, intent)
+        // Hearth starts another game while this one is open, and the player chose Start: save, then close
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            switchReceiver,
+            android.content.IntentFilter(com.swordfish.lemuroid.app.flint.SwitchGame.action(this)),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         game = intent.getSerializableExtra(EXTRA_GAME) as Game
         systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as SystemCoreConfig
         system = GameSystem.findById(game.systemId)
@@ -448,7 +455,25 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         super.onStop()
     }
 
+    private val switchReceiver =
+        object : android.content.BroadcastReceiver() {
+            override fun onReceive(
+                context: android.content.Context,
+                intent: Intent,
+            ) {
+                val id = intent.getStringExtra(com.swordfish.lemuroid.app.flint.SwitchGame.EXTRA_ID) ?: return
+                if (!::baseGameScreenViewModel.isInitialized) {
+                    com.swordfish.lemuroid.app.flint.SwitchGame.report(applicationContext, id, false)
+                    return
+                }
+                baseGameScreenViewModel.requestSaveAndClose { ok ->
+                    com.swordfish.lemuroid.app.flint.SwitchGame.report(applicationContext, id, ok)
+                }
+            }
+        }
+
     override fun onDestroy() {
+        runCatching { unregisterReceiver(switchReceiver) }
         if (!isChangingConfigurations) {
             GameService.requestTermination()
         }

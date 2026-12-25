@@ -32,6 +32,9 @@ object GameStarting {
 
     @Volatile private var endedAt = 0L
 
+    /** A game ended less than [ENDING] ago: its part of Cauldron may still be closing. */
+    fun justEnded(): Boolean = endedAt != 0L && SystemClock.elapsedRealtime() - endedAt < ENDING
+
     /** A game has ended: its own part of Cauldron (":game") still lives on for a moment and closes by itself. */
     fun gameEnded() {
         endedAt = SystemClock.elapsedRealtime()
