@@ -1066,7 +1066,8 @@ fun Modifier.holdFocus(
             delay(if (tries < 8) 80 else 200)
         }
     }
-    return this.focusProperties { exit = { if (FocusHolders.letsGo) FocusRequester.Default else FocusRequester.Cancel } }
+    // only the newest holder keeps the focus in: a page under a popup lets it go to the popup
+    return this.focusProperties { exit = { if (FocusHolders.letsGo || FocusHolders.open.lastOrNull() !== token) FocusRequester.Default else FocusRequester.Cancel } }
         .focusRequester(fr)
         .onFocusChanged { has = it.hasFocus }
 }

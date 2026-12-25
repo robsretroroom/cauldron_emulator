@@ -248,7 +248,8 @@ fun PadEditor(
         var windowIndex by remember { mutableStateOf(0) }
         var windowStart by remember { mutableStateOf<List<El>>(emptyList()) }
         var windowAlone by remember { mutableStateOf(false) }
-        val uprightNow = upright()
+        // held upright the window puts Cancel and Apply in a row of their own
+        val uprightNow = hDp > wDp
 
         fun push() {
             history.add(els.toList())
@@ -653,7 +654,8 @@ fun PadEditor(
 
             // the selected button's panel, or the link panel
             val s = sel()
-            Box(Modifier.align(Alignment.Center)) {
+            // under the two strips, so the window never covers them
+            Box(Modifier.align(Alignment.Center).padding(top = if (LocalController.current) 110.dp else 60.dp)) {
                 if (linkMode) {
                     LinkPanel(
                         picked.size,
