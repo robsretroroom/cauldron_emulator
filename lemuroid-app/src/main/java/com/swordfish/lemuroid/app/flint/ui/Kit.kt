@@ -677,7 +677,8 @@ fun SettingRow(
  * Opens a pick list (Hearth's pick dialog). Provided by the library (its dialogs) and by the pause menu (its own); without
  * one, a row with a value moves on to the next value instead.
  */
-val LocalPicker = staticCompositionLocalOf<((com.swordfish.lemuroid.app.flint.Dlg.Pick) -> Unit)?> { null }
+/** Opens a choice ([com.swordfish.lemuroid.app.flint.Dlg.Pick]) or Hearth's slider dialog ([com.swordfish.lemuroid.app.flint.Dlg.Slider]). */
+val LocalPicker = staticCompositionLocalOf<((com.swordfish.lemuroid.app.flint.Dlg) -> Unit)?> { null }
 
 @Composable
 fun Switch(checked: Boolean) {

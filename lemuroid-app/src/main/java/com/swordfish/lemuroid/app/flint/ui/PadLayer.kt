@@ -38,6 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -94,13 +97,15 @@ fun PadKitScope.CauldronPad(
     // the chosen style (Settings, Controls; the pause menu), read again each time the game comes back
     val style = remember(ThemeVersion.value, PadStyleVersion.value.intValue) { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.of(com.swordfish.lemuroid.app.flint.FlintPrefs.padStyle(ctx)) }
     val look = remember(f, style) { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.cauldronPadLook(style, f) }
+    // Button opacity (Settings and the pause menu): all buttons at once, times each button's own opacity
+    val all = remember(PadStyleVersion.value.intValue) { com.swordfish.lemuroid.app.flint.FlintPrefs.padOpacity(ctx) / 100f }
     Box(Modifier.fillMaxSize()) {
         els.filter { !it.hidden }.forEach { e ->
             Box(
                 Modifier
                     .offset((e.x * wDp - e.size / 2f).dp, (e.y * hDp - e.size / 2f).dp)
                     .size(e.size.dp)
-                    .alpha(e.opacity.coerceIn(0.15f, 1f)),
+                    .alpha(e.opacity.coerceIn(0.15f, 1f) * all),
             ) {
                 // face buttons, extras and the pause button are round, the others pills as wide as their place; a part with a
                 // picture shows it (the PlayStation shapes, Coin, the microphone…), Select and Start their names
@@ -167,6 +172,32 @@ fun PadKitScope.CauldronPad(
 }
 
 /** Bumped when the on-screen controls' style changes, so a running game draws it at once. */
+/**
+ * Hearth's slider dialog for Button opacity, in steps of 5 %. The buttons follow while it moves (behind the pause menu they
+ * show once the game is back); Cancel puts the old value back.
+ */
+fun buttonOpacityDialog(
+    ctx: android.content.Context,
+    changed: () -> Unit,
+): com.swordfish.lemuroid.app.flint.Dlg.Slider {
+    val before = com.swordfish.lemuroid.app.flint.FlintPrefs.padOpacity(ctx)
+    return com.swordfish.lemuroid.app.flint.Dlg.Slider(
+        "Button opacity", 20, 100, before, "%", step = 5,
+        onMove = {
+            com.swordfish.lemuroid.app.flint.FlintPrefs.setPadOpacity(ctx, it)
+            PadStyleVersion.value.intValue++
+        },
+        onCancel = {
+            com.swordfish.lemuroid.app.flint.FlintPrefs.setPadOpacity(ctx, before)
+            PadStyleVersion.value.intValue++
+        },
+    ) {
+        com.swordfish.lemuroid.app.flint.FlintPrefs.setPadOpacity(ctx, it)
+        PadStyleVersion.value.intValue++
+        changed()
+    }
+}
+
 object PadStyleVersion {
     val value = androidx.compose.runtime.mutableIntStateOf(0)
 }
@@ -212,6 +243,12 @@ fun PadEditor(
         var snap by remember { mutableStateOf(true) }
         var saving by remember { mutableStateOf(false) }
         var saveIndex by remember { mutableStateOf(0) }
+        // the button's window (the board "Layout editor"): X or a tap opens it; what changes in it is taken back by Cancel
+        var window by remember { mutableStateOf(false) }
+        var windowIndex by remember { mutableStateOf(0) }
+        var windowStart by remember { mutableStateOf<List<El>>(emptyList()) }
+        var windowAlone by remember { mutableStateOf(false) }
+        val uprightNow = upright()
 
         fun push() {
             history.add(els.toList())
@@ -250,9 +287,133 @@ fun PadEditor(
             }
         }
 
+        /** With Snap on, every button of the move sits with its middle on the nearest line of the grid (every 5 %). */
         fun snapNow() {
             if (!snap) return
-            update(moving()) { e -> e.copy(x = (e.x * 100f).let { kotlin.math.round(it) } / 100f, y = (e.y * 100f).let { kotlin.math.round(it) } / 100f) }
+            update(moving()) { e ->
+                val hx = e.size / 2f / wDp
+                val hy = e.size / 2f / hDp
+                e.copy(
+                    x = (kotlin.math.round(e.x * GRID) / GRID).coerceIn(hx, 1f - hx),
+                    y = (kotlin.math.round(e.y * GRID) / GRID).coerceIn(hy, 1f - hy),
+                )
+            }
+        }
+
+        /** One D-pad press: a cell of the grid with Snap on, a small step with Snap off. */
+        fun nudge(
+            sx: Int,
+            sy: Int,
+        ) {
+            push()
+            val step = if (snap) 1f / GRID else 0.01f
+            move(sx * step, sy * step)
+            snapNow()
+        }
+
+        fun hasGroupNow(): Boolean = sel()?.let { s -> els.count { it.group == s.group } > 1 } == true
+
+        /** What the window holds, in the order the controller goes through it. */
+        fun windowItems(): List<String> =
+            listOf("size", "opacity") + (if (hasGroupNow()) listOf("alone") else emptyList()) + listOf("hide", "reset") +
+                (if (hasGroupNow()) listOf("unlink") else emptyList()) + listOf("cancel", "apply")
+
+        fun openWindow() {
+            if (sel() == null || linkMode || saving) return
+            windowStart = els.toList()
+            windowAlone = alone
+            windowIndex = 0
+            window = true
+        }
+
+        fun cancelWindow() {
+            els.clear()
+            els.addAll(windowStart)
+            alone = windowAlone
+            window = false
+        }
+
+        fun applyWindow() {
+            if (els.toList() != windowStart) {
+                history.add(windowStart)
+                if (history.size > 40) history.removeAt(0)
+            }
+            window = false
+        }
+
+        fun defaultSize(e: El): Float = defaults.firstOrNull { it.id == e.id }?.size ?: e.size
+
+        /** Size and opacity change in steps of 5 % (of the default size, and of full opacity), on screen at once. */
+        fun stepSize(d: Int) {
+            val s = sel() ?: return
+            val base = defaultSize(s)
+            val pc = kotlin.math.round(s.size / base * 20f) / 20f + d * 0.05f
+            update(moving()) { it.copy(size = (pc * base).coerceIn(32f, 260f)) }
+        }
+
+        fun stepOpacity(d: Int) {
+            val s = sel() ?: return
+            val v = (kotlin.math.round(s.opacity * 20f) / 20f + d * 0.05f).coerceIn(0.15f, 1f)
+            update(moving()) { it.copy(opacity = v) }
+        }
+
+        fun windowDo(item: String) {
+            val s = sel() ?: return
+            when (item) {
+                "alone" -> alone = !alone
+                "hide" -> update(listOf(s.id)) { it.copy(hidden = !it.hidden) }
+                "reset" -> defaults.firstOrNull { it.id == s.id }?.let { d -> update(listOf(s.id)) { d } }
+                "unlink" -> {
+                    update(listOf(s.id)) { it.copy(group = it.id) }
+                    alone = false
+                    windowIndex = windowIndex.coerceAtMost(windowItems().size - 1)
+                }
+                "cancel" -> cancelWindow()
+                "apply" -> applyWindow()
+            }
+        }
+
+        /** The window's keys: up and down between Size, Opacity and the buttons, left and right change or move along a row. */
+        fun windowKey(code: Int): Boolean {
+            val items = windowItems()
+            val i = windowIndex.coerceIn(0, items.size - 1)
+            val actions = items.size - 2
+            val inActions = i >= actions
+            // upright the buttons stand in two rows: the tools, then Cancel and Apply
+            val rowStart = if (i < 2) i else if (uprightNow && inActions) actions else 2
+            val rowEnd = if (i < 2) i else if (uprightNow && !inActions) actions - 1 else items.size - 1
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_UP ->
+                    windowIndex =
+                        when {
+                            i == 0 -> 0
+                            i == 1 -> 0
+                            uprightNow && inActions -> 2
+                            else -> 1
+                        }
+                KeyEvent.KEYCODE_DPAD_DOWN ->
+                    windowIndex =
+                        when {
+                            i < 2 -> i + 1
+                            uprightNow && !inActions -> items.size - 1
+                            else -> i
+                        }
+                KeyEvent.KEYCODE_DPAD_LEFT ->
+                    when (i) {
+                        0 -> stepSize(-1)
+                        1 -> stepOpacity(-1)
+                        else -> windowIndex = (i - 1).coerceAtLeast(rowStart)
+                    }
+                KeyEvent.KEYCODE_DPAD_RIGHT ->
+                    when (i) {
+                        0 -> stepSize(1)
+                        1 -> stepOpacity(1)
+                        else -> windowIndex = (i + 1).coerceAtMost(rowEnd)
+                    }
+                KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (i >= 2) windowDo(items[i])
+                KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> cancelWindow()
+            }
+            return true
         }
 
         fun resize(k: Float) {
@@ -281,6 +442,7 @@ fun PadEditor(
         // the controller drives the editor while it is open
         val keys by rememberUpdatedState<(Int) -> Boolean>({ code ->
             when {
+                window -> windowKey(code)
                 saving ->
                     when (code) {
                         KeyEvent.KEYCODE_DPAD_UP -> {
@@ -302,23 +464,19 @@ fun PadEditor(
                         else -> true
                     }
                 code == KeyEvent.KEYCODE_DPAD_LEFT -> {
-                    push()
-                    move(-0.01f, 0f)
+                    nudge(-1, 0)
                     true
                 }
                 code == KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                    push()
-                    move(0.01f, 0f)
+                    nudge(1, 0)
                     true
                 }
                 code == KeyEvent.KEYCODE_DPAD_UP -> {
-                    push()
-                    move(0f, -0.01f)
+                    nudge(0, -1)
                     true
                 }
                 code == KeyEvent.KEYCODE_DPAD_DOWN -> {
-                    push()
-                    move(0f, 0.01f)
+                    nudge(0, 1)
                     true
                 }
                 code == KeyEvent.KEYCODE_BUTTON_L1 -> {
@@ -349,16 +507,13 @@ fun PadEditor(
                     if (linkMode) {
                         linkPicked(els, picked)
                     } else {
-                        push()
-                        update(listOfNotNull(selected)) { it.copy(hidden = !it.hidden) }
+                        // X opens the button's window, as X opens a game's options everywhere else
+                        openWindow()
                     }
                     true
                 }
-                code == KeyEvent.KEYCODE_BUTTON_Y -> {
-                    push()
-                    selected?.let { id -> update(listOf(id)) { it.copy(group = it.id) } }
-                    true
-                }
+                // Y unlinked a button before; that is the window's Unlink button now
+                code == KeyEvent.KEYCODE_BUTTON_Y -> true
                 code == KeyEvent.KEYCODE_BUTTON_SELECT -> {
                     linkMode = !linkMode
                     picked.clear()
@@ -382,12 +537,15 @@ fun PadEditor(
 
         val density = LocalDensity.current
         Box(Modifier.fillMaxSize().background(f.bg.copy(alpha = 0.55f))) {
-            // a light grid helps line buttons up
-            if (snap) {
-                Column(Modifier.fillMaxSize()) {
-                    repeat(20) {
-                        Box(Modifier.fillMaxWidth().weight(1f).border(0.5.dp, f.text.copy(alpha = 0.06f)))
-                    }
+            // the grid over the whole screen (the board): a line every 5 %, the middle lines a little stronger
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val px = 1.dp.toPx()
+                for (i in 1 until GRID.toInt()) {
+                    val c = f.text.copy(alpha = if (i * 2 == GRID.toInt()) 0.16f else 0.08f)
+                    val x = size.width * i / GRID
+                    val y = size.height * i / GRID
+                    drawLine(c, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), px)
+                    drawLine(c, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), px)
                 }
             }
             els.forEach { e ->
@@ -406,10 +564,10 @@ fun PadEditor(
                         .offset((e.x * wDp - e.size / 2f).dp, (e.y * hDp - e.size / 2f).dp)
                         .size(e.size.dp)
                         .alpha(if (e.hidden) 0.35f else 1f)
-                        // the selected one glows in the accent, as a focused tile
-                        .then(if (isSel) Modifier.shadow(10.dp, shape, ambientColor = f.accent, spotColor = f.accent) else Modifier)
+                        // the selected one: the accent ring and a glow outside it only; the fill stays the plain one
+                        .then(if (isSel) Modifier.glowOutside(shape, f.accent) else Modifier)
                         .clip(shape)
-                        .background(if (isSel) f.accent.copy(alpha = 0.18f) else f.text.copy(alpha = 0.04f + 0.06f * e.opacity))
+                        .background(f.text.copy(alpha = 0.04f + 0.06f * e.opacity))
                         .border(
                             2.dp,
                             when {
@@ -425,12 +583,17 @@ fun PadEditor(
                                 if (linkMode) {
                                     if (e.id in picked) picked.remove(e.id) else picked.add(e.id)
                                 }
-                                selected = e.id
+                                if (!window) {
+                                    selected = e.id
+                                    // a tap opens the button's window; a drag only moves
+                                    if (!linkMode) openWindow()
+                                }
                             }
                         }
                         .pointerInput(e.id + "drag") {
                             detectDragGestures(
                                 onDragStart = {
+                                    if (window) applyWindow()
                                     push()
                                     selected = e.id
                                 },
@@ -476,12 +639,16 @@ fun PadEditor(
                     maxLines = 1,
                 )
                 Chip("Link", null, linkMode) {
+                    if (window) applyWindow()
                     linkMode = !linkMode
                     picked.clear()
                 }
                 Chip("Snap", null, snap) { snap = !snap }
                 Chip("Undo", null, false) { undo() }
-                Chip("Done", null, false) { saving = true }
+                Chip("Done", null, false) {
+                    if (window) applyWindow()
+                    saving = true
+                }
             }
 
             // the selected button's panel, or the link panel
@@ -505,30 +672,19 @@ fun PadEditor(
                             for (i in els.indices) byId[els[i].id]?.let { d -> els[i] = els[i].copy(group = d.group) }
                         },
                     )
-                } else if (s != null && !saving) {
-                    ButtonPanel(
+                } else if (s != null && !saving && window) {
+                    val items = windowItems()
+                    ButtonWindow(
                         s,
                         alone,
-                        els.count { it.group == s.group } > 1,
-                        onSize = { v ->
-                            update(moving()) { it.copy(size = v) }
-                        },
-                        onOpacity = { v -> update(moving()) { it.copy(opacity = v) } },
-                        onAlone = { alone = !alone },
-                        onHide = {
-                            push()
-                            update(listOf(s.id)) { it.copy(hidden = !it.hidden) }
-                        },
-                        onReset = {
-                            push()
-                            val d = defaults.firstOrNull { it.id == s.id }
-                            if (d != null) update(listOf(s.id)) { d }
-                        },
-                        onUnlink = {
-                            push()
-                            update(listOf(s.id)) { it.copy(group = it.id) }
-                            alone = false
-                        },
+                        hasGroupNow(),
+                        sizePercent = kotlin.math.round(s.size / defaultSize(s) * 100f).toInt(),
+                        sizeFraction = (s.size - 32f) / (260f - 32f),
+                        focused = if (LocalController.current) items.getOrNull(windowIndex) else null,
+                        upright = uprightNow,
+                        onStepSize = { stepSize(it) },
+                        onStepOpacity = { stepOpacity(it) },
+                        onDo = { windowDo(it) },
                     )
                 }
             }
@@ -541,10 +697,10 @@ fun PadEditor(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 HintItems(
-                    if (linkMode) {
-                        listOf("A" to "Pick", "X" to "Link", "Select" to "Leave link mode")
-                    } else {
-                        listOf("D-pad" to "Move", "L1 R1" to "Next button", "L2 R2" to "Size", "A" to if (alone) "Move with group" else "Move alone", "X" to "Hide", "Start" to "Done")
+                    when {
+                        linkMode -> listOf("A" to "Pick", "X" to "Link", "Select" to "Leave link mode")
+                        window -> listOf("D-pad" to "Choose", "\u25C0 \u25B6" to "Change", "A" to "Press", "B" to "Cancel")
+                        else -> listOf("D-pad" to "Move", "L1 R1" to "Next button", "L2 R2" to "Size", "A" to if (alone) "Move with group" else "Move alone", "X" to "Edit button", "Start" to "Done")
                     },
                 )
             }
@@ -570,41 +726,90 @@ private fun Chip(
     label: String,
     icon: ImageVector?,
     on: Boolean,
+    focused: Boolean = false,
     onClick: () -> Unit,
 ) {
     val f = LocalFire.current
-    val shape = RoundedCornerShape(17.dp)
+    val anim = LocalFireAnimate.current
+    val shape = RoundedCornerShape(20.dp)
+    // the controller's place in the button window: the kit's Dense focus (cream, or the cream ring on the accent)
+    val ringPal = if (on) f.copy(innerRing = f.focusFill) else f
     Row(
-        Modifier.heightIn(min = 34.dp).clip(shape)
-            .then(if (on) Modifier.background(f.accent, shape) else Modifier.background(f.text.copy(alpha = 0.08f), shape).border(1.dp, f.line, shape))
+        Modifier.heightIn(min = if (focused || on) 40.dp else 34.dp)
+            .fireFocus(focused, FireFocusKind.Dense, 20.dp, ringPal, anim)
+            .clip(shape)
+            .then(
+                when {
+                    on -> Modifier.background(f.accent, shape)
+                    focused -> Modifier.fireFocusFill(true, f, shape, anim)
+                    else -> Modifier.background(f.text.copy(alpha = 0.08f), shape).border(1.dp, f.line, shape)
+                },
+            )
             .pointerInput(label) { detectTapGestures { onClick() } }
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (icon != null) Icon(icon, null, tint = if (on) f.onAccent else f.text, modifier = Modifier.size(16.dp))
-        Label(label, size = 14, color = if (on) f.onAccent else f.text, weight = FontWeight.SemiBold)
+        val ink = if (on) f.onAccent else fireInk(focused, f.onFocus, f.text, anim)
+        if (icon != null) Icon(icon, null, tint = ink, modifier = Modifier.size(16.dp))
+        Label(label, size = 14, color = ink, weight = FontWeight.SemiBold)
     }
 }
 
+/** The grid of the layout editor: 20 cells across and down, a line every 5 %. Snap puts a button's middle on a line. */
+private const val GRID = 20f
+
+/** The selected button of the editor: the accent ring, and a glow that stays outside the button (never under its fill). */
+private fun Modifier.glowOutside(
+    shape: androidx.compose.ui.graphics.Shape,
+    accent: Color,
+): Modifier =
+    drawBehind {
+        val ring = 2.5.dp.toPx()
+        for (i in 6 downTo 1) {
+            val grow = ring + i * 2.dp.toPx()
+            val o = shape.createOutline(androidx.compose.ui.geometry.Size(size.width + grow * 2, size.height + grow * 2), layoutDirection, this)
+            translate(-grow, -grow) {
+                drawOutline(o, accent.copy(alpha = 0.07f * (7 - i) / 6f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+            }
+        }
+        val o = shape.createOutline(androidx.compose.ui.geometry.Size(size.width + ring, size.height + ring), layoutDirection, this)
+        translate(-ring / 2f, -ring / 2f) { drawOutline(o, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(ring)) }
+    }
+
+/**
+ * The button's window (the boards "Layout editor" and "Layout editor window"): a solid dialog, Size and Opacity with their
+ * value, − and +, then Move alone, Hide, Reset and Unlink, and Cancel and Apply. Held sideways one row, 640 wide; upright the
+ * tools spread over the width and Cancel and Apply stand under them at the right. [focused] is the item the controller is on.
+ */
 @Composable
-private fun ButtonPanel(
+private fun ButtonWindow(
     e: El,
     alone: Boolean,
     hasGroup: Boolean,
-    onSize: (Float) -> Unit,
-    onOpacity: (Float) -> Unit,
-    onAlone: () -> Unit,
-    onHide: () -> Unit,
-    onReset: () -> Unit,
-    onUnlink: () -> Unit,
+    sizePercent: Int,
+    sizeFraction: Float,
+    focused: String?,
+    upright: Boolean,
+    onStepSize: (Int) -> Unit,
+    onStepOpacity: (Int) -> Unit,
+    onDo: (String) -> Unit,
 ) {
+    val f = LocalFire.current
     val p = LocalPal.current
+    val shape = RoundedCornerShape(FireSpec.CARD_RADIUS)
     Column(
-        Modifier.width(360.dp).shadow(24.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).fireSolid(LocalFire.current, RoundedCornerShape(22.dp)).padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier
+            .padding(horizontal = FireSpec.EDGE)
+            .widthIn(max = com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.WIDE)
+            .fillMaxWidth()
+            .clip(shape)
+            .fireSolid(f, shape)
+            .pointerInput(Unit) { detectTapGestures { } }
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // the name in the serif, as the board
             androidx.compose.foundation.text.BasicText(
                 when (e.kind) {
@@ -619,37 +824,73 @@ private fun ButtonPanel(
                     })
                 },
                 Modifier.weight(1f),
-                style = fireTitle(22.sp, p.text),
+                style = fireTitle(24.sp, p.text),
                 maxLines = 1,
             )
             if (hasGroup) Pill(if (alone) "Moves alone" else "Moves with its group", !alone)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Label("Size", Modifier.width(70.dp), 14)
-            Slider(
-                e.size,
-                onSize,
-                Modifier.weight(1f),
-                valueRange = 32f..260f,
-                colors = SliderDefaults.colors(thumbColor = p.text, activeTrackColor = p.accent, inactiveTrackColor = LocalFire.current.coal),
-            )
+        ValueRow("Size", "$sizePercent%", sizeFraction, focused == "size", onStepSize)
+        ValueRow("Opacity", "${kotlin.math.round(e.opacity * 100f).toInt()}%", (e.opacity - 0.15f) / 0.85f, focused == "opacity", onStepOpacity)
+        val tools: @Composable () -> Unit = {
+            if (hasGroup) Chip(if (alone) "Move with group" else "Move alone", null, false, focused == "alone") { onDo("alone") }
+            Chip(if (e.hidden) "Show" else "Hide", KitIcons.hide, false, focused == "hide") { onDo("hide") }
+            Chip("Reset", null, false, focused == "reset") { onDo("reset") }
+            if (hasGroup) Chip("Unlink", null, false, focused == "unlink") { onDo("unlink") }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Label("Opacity", Modifier.width(70.dp), 14)
-            Slider(
-                e.opacity,
-                onOpacity,
-                Modifier.weight(1f),
-                valueRange = 0.15f..1f,
-                colors = SliderDefaults.colors(thumbColor = p.text, activeTrackColor = p.accent, inactiveTrackColor = LocalFire.current.coal),
-            )
+        val actions: @Composable () -> Unit = {
+            Chip("Cancel", null, false, focused == "cancel") { onDo("cancel") }
+            Chip("Apply", null, true, focused == "apply") { onDo("apply") }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (hasGroup) Chip(if (alone) "Move with group" else "Move alone", null, alone, onAlone)
-            Chip(if (e.hidden) "Show" else "Hide", KitIcons.hide, e.hidden, onHide)
-            Chip("Reset", null, false, onReset)
-            if (hasGroup) Chip("Unlink", null, false, onUnlink)
+        if (upright) {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) { tools() }
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) { actions() }
+        } else {
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                tools()
+                Spacer(Modifier.weight(1f))
+                actions()
+            }
         }
+    }
+}
+
+/** A value of the window: its name, a bar, and the kit's stepper (− value +). Left and right with the controller. */
+@Composable
+private fun ValueRow(
+    name: String,
+    value: String,
+    fraction: Float,
+    on: Boolean,
+    onStep: (Int) -> Unit,
+) {
+    val f = LocalFire.current
+    val anim = LocalFireAnimate.current
+    val shape = RoundedCornerShape(14.dp)
+    // on the cream of the focus the ink turns dark, as in every focused row
+    val ink = if (on) f.copy(text = f.onFocus) else f
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp)
+            .fireFocus(on, FireFocusKind.Dense, 14.dp, f, anim)
+            .clip(shape)
+            .fireFocusFill(on, f, shape, anim)
+            .padding(start = 14.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Label(name, Modifier.width(72.dp), 15, color = fireInk(on, f.onFocus, f.text, anim))
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireBarTrack(
+            fraction.coerceIn(0f, 1f),
+            f,
+            if (on) f.onFocus.copy(alpha = 0.18f) else f.text.copy(alpha = 0.12f),
+            Modifier.weight(1f),
+            height = 8.dp,
+        )
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireStepper(
+            value,
+            ink,
+            minusModifier = Modifier.pointerInput(name) { detectTapGestures { onStep(-1) } },
+            plusModifier = Modifier.pointerInput(name + "+") { detectTapGestures { onStep(1) } },
+        )
     }
 }
 

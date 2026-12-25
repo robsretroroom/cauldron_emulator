@@ -82,6 +82,17 @@ object FlintPrefs {
         gameId: Int,
     ) = p(ctx).edit().putBoolean("cauldron_speed_tip_off_$gameId", true).apply()
 
+    /**
+     * How see-through all on-screen buttons are, in percent (20 to 100, 100 the default). One setting for all games, on top of
+     * each button's own opacity from the layout editor.
+     */
+    fun padOpacity(ctx: Context) = p(ctx).getInt("cauldron_pad_opacity", 100).coerceIn(20, 100)
+
+    fun setPadOpacity(
+        ctx: Context,
+        v: Int,
+    ) = p(ctx).edit().putInt("cauldron_pad_opacity", v.coerceIn(20, 100)).apply()
+
     /** The on-screen controls' style: glass (the default), keys or outline (CauldronPadStyle). One setting for all games. */
     fun padStyle(ctx: Context) = p(ctx).getString("cauldron_pad_style", "glass") ?: "glass"
 

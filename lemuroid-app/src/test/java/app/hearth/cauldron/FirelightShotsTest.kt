@@ -547,6 +547,26 @@ class FirelightShotsTest {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realIngameControls() = ingame("real_ingame_controls", 1)
 
+    /** A choice over the pause menu (Button style): the picked row has the focus, as soon as the window is open. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realIngameButtonStyle() =
+        real("real_ingame_button_style", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() }, onActivity = { a ->
+            val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.ui.GameMenuNav
+            nav.tab = 1
+            nav.page = "settings"
+            nav.pick = com.swordfish.lemuroid.app.flint.Dlg.Pick("Button style", listOf("Glass", "Hint keys", "Outlined"), 1) {}
+        })
+
+    /** Button opacity over the pause menu: Hearth's slider dialog, the bar focused. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realIngameButtonOpacity() =
+        real("real_ingame_button_opacity", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() }, onActivity = { a ->
+            val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.ui.GameMenuNav
+            nav.tab = 1
+            nav.page = "settings"
+            nav.pick = com.swordfish.lemuroid.app.flint.ui.buttonOpacityDialog(a) {}
+        })
+
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realIngameCore() = ingame("real_ingame_core", 2)
 
@@ -971,6 +991,36 @@ class FirelightShotsTest {
                 com.swordfish.lemuroid.app.flint.ui.PadEditor(d, d, com.swordfish.lemuroid.app.flint.PadLayouts.Scope.SYSTEM, "SNES", w, h, { _, _ -> }, {})
             }
         }
+
+    /** The editor with the button window open (X) on button A, the focus on Size, as the board "Layout editor". */
+    private fun editorWindow(name: String) =
+        cauldronShot(name) {
+            androidx.compose.runtime.CompositionLocalProvider(com.swordfish.lemuroid.app.flint.ui.LocalController provides true) {
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val w = maxWidth.value
+                    val h = maxHeight.value
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxWidth().weight(0.56f).background(Color(0xFF8AB8EA)))
+                        Box(Modifier.fillMaxWidth().weight(0.14f).background(Color(0xFF3F8A3A)))
+                        Box(Modifier.fillMaxWidth().weight(0.30f).background(Color(0xFFB0743A)))
+                    }
+                    val d = com.swordfish.lemuroid.app.flint.PadLayouts.defaults(com.swordfish.touchinput.radial.settings.TouchControllerID.SNES, h > w, w, h)
+                    // button A first, so it is the one picked
+                    val start = d.sortedBy { it.label != "A" }
+                    com.swordfish.lemuroid.app.flint.ui.PadEditor(start, d, com.swordfish.lemuroid.app.flint.PadLayouts.Scope.SYSTEM, "SNES", w, h, { _, _ -> }, {})
+                    androidx.compose.runtime.LaunchedEffect(Unit) {
+                        kotlinx.coroutines.delay(50)
+                        com.swordfish.lemuroid.app.flint.ui.PadEditorKeys.handler?.invoke(android.view.KeyEvent.KEYCODE_BUTTON_X)
+                    }
+                }
+            }
+        }
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLayoutEditorWindow() = editorWindow("real_layout_editor_window")
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realLayoutEditorWindowUpright() = editorWindow("real_layout_editor_window_upright")
 
     /** The on-screen controls' parts in the three styles over sky and ground, as the board "every part in each style". */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)

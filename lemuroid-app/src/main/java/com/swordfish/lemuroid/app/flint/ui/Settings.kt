@@ -927,6 +927,11 @@ private fun ControlsPage(st: FlintState) {
         // of game with the D-pad, B and a pressed A in its style, the lit ember on the one in use
         Group("Button style")
         ButtonStyleTiles { changed() }
+        // all buttons at once, on top of each button's own opacity from the layout editor
+        val opacity = FlintPrefs.padOpacity(ctx)
+        SettingRow("Button opacity", "How see-through all on-screen buttons are, in every game", "$opacity%") {
+            st.dialog = buttonOpacityDialog(ctx) { changed() }
+        }
         // only offered when a layout was changed: with none, there is nothing to put back (where they are edited is in the
         // row above)
         val n = com.swordfish.lemuroid.app.flint.PadLayouts.savedCount(ctx)
@@ -1251,6 +1256,7 @@ private val entries =
         Entry("Rumble", "Controls, Controllers", SettingsPage.CONTROLS),
         Entry("On-screen controls", "Controls, On-screen", SettingsPage.CONTROLS),
         Entry("Button style", "Controls, On-screen", SettingsPage.CONTROLS),
+        Entry("Button opacity", "Controls, On-screen", SettingsPage.CONTROLS),
         Entry("Reset on-screen layouts", "Controls, On-screen", SettingsPage.CONTROLS),
         Entry("On-screen vibration", "Controls, On-screen", SettingsPage.CONTROLS),
         Entry("Check for updates", "System, Updates", SettingsPage.SYSTEM),

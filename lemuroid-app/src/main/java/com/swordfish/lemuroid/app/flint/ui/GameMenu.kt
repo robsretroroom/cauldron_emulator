@@ -86,8 +86,8 @@ class GameMenuNav {
     var page by mutableStateOf("home")
     var tab by mutableIntStateOf(0)
 
-    /** The pick list open over the pause menu (it has no dialogs of its own), or null. */
-    var pick by mutableStateOf<com.swordfish.lemuroid.app.flint.Dlg.Pick?>(null)
+    /** The pick list or slider dialog open over the pause menu (it has no dialogs of its own), or null. */
+    var pick by mutableStateOf<com.swordfish.lemuroid.app.flint.Dlg?>(null)
 
     /** L1 and R1: the page before or after, around. */
     fun turn(d: Int) {
@@ -155,7 +155,12 @@ fun FlintGameMenu(
                 nav.pick?.let { d ->
                     val opener = remember(d) { LastFocus.focused }
                     // as Hearth: the focus goes back while the list is still there, so it never stops on the first row
-                    PickOverlay(d) { FocusHolders.giveBack(opener); nav.pick = null }
+                    val close = { FocusHolders.giveBack(opener); nav.pick = null }
+                    when (d) {
+                        is com.swordfish.lemuroid.app.flint.Dlg.Pick -> PickOverlay(d, close)
+                        is com.swordfish.lemuroid.app.flint.Dlg.Slider -> SliderOverlay(d, close)
+                        else -> {}
+                    }
                 }
             }
           }
@@ -894,6 +899,11 @@ private fun ControlsPage(
                 MenuVersion.value++
             },
         )
+    }
+    // one value for every button of every game, on top of each button's own opacity (the editor's)
+    val opacity = FlintPrefs.padOpacity(ctx)
+    SettingRow("Button opacity", "All on-screen buttons at once, in every game", "$opacity%") {
+        picker?.invoke(buttonOpacityDialog(ctx) { MenuVersion.value++ })
     }
     // the board: › at the right, as a row that opens something
     SettingRow("Edit on-screen layout", "Move, resize and link single buttons", trailing = { Label("\u203A", size = 18, color = LocalPal.current.sub) }) {

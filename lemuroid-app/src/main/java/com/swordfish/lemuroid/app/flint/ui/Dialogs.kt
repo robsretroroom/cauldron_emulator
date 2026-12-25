@@ -852,8 +852,43 @@ private fun PickList(
 private fun SliderDialog(
     st: FlintState,
     d: Dlg.Slider,
+) = SliderBody(d, { st.dialog = null })
+
+/** A slider dialog over the pause menu (Button opacity): the same card and rows as in the library, as [PickOverlay]. */
+@Composable
+fun SliderOverlay(
+    d: Dlg.Slider,
+    close: () -> Unit,
 ) {
-    val fr = rememberAutoFocus()
+    val f = LocalFire.current
+    val first = rememberAutoFocus()
+    Box(Modifier.fillMaxSize()) {
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
+        Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier
+                    .padding(FireSpec.EDGE)
+                    .widthIn(max = com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.MAX_WIDTH)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(FireSpec.CARD_RADIUS))
+                    .fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .holdFocus(d, first)
+                    .focusGroup()
+                    .padding(com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.PADDING),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) { SliderBody(d, close, first) }
+        }
+    }
+}
+
+@Composable
+private fun SliderBody(
+    d: Dlg.Slider,
+    close: () -> Unit,
+    bar: FocusRequester? = null,
+) {
+    val fr = bar ?: rememberAutoFocus()
     val step = d.step.coerceAtLeast(1)
     fun snap(x: Int) = (d.min + ((x - d.min + step / 2) / step) * step).coerceIn(d.min, d.max)
     var v by remember { mutableStateOf(snap(d.value)) }
@@ -914,10 +949,10 @@ private fun SliderDialog(
     SubLabel("Left and right change the value" + (if (d.step > 1) ", in steps of ${d.step}." else "."), Modifier.padding(top = 2.dp), 13, 1)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Spacer(Modifier.weight(1f))
-        HButton({ st.dialog = null }, label = "Cancel", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+        HButton(close, label = "Cancel", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
         HButton({
             saved = true
-            st.dialog = null
+            close()
             d.onSave(v)
         }, label = "Save", kind = BtnKind.Primary)
     }
