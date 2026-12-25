@@ -88,11 +88,6 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         // Android closed Cauldron while the game ran and makes this screen again to hand it the game's end: no Starting
         launched = savedInstanceState?.getBoolean(KEY_LAUNCHED) == true
         gone.value = launched
-        // The theme is see-through, so Android shows no empty launch window. Before the first frame the screen turns
-        // opaque: Android picks the animation when the screen first draws, and Android 15 plays its slide from below
-        // for a see-through screen from another app, but follows Hearth's "no animation" for an opaque one. Once the
-        // game is on screen it turns see-through again ([onStop]), so the way back shows Hearth at once.
-        if (!launched) setTranslucent(false)
 
         // Cauldron: Hearth starts a game with action app.hearth.cauldron.PLAY and the file's path in "path".
         // The screen opens on Hearth's own Starting picture and hands over to Cauldron's.
@@ -178,7 +173,6 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         super.onStop()
         if (launched) {
             gone.value = true
-            setTranslucent(true)
             com.swordfish.lemuroid.app.flint.GameStarting.end()
         }
     }
@@ -269,7 +263,6 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
             BaseGameActivity.REQUEST_PLAY_GAME -> {
                 // the game has ended: Hearth shows at once (the crash screen still comes, as its own screen)
                 gone.value = true
-                setTranslucent(true)
                 com.swordfish.lemuroid.app.flint.GameStarting.end()
                 GlobalScope.safeLaunch {
                     gameLaunchTaskHandler.handleGameFinish(false, this@ExternalGameLauncherActivity, resultCode, data)
