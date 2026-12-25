@@ -992,6 +992,26 @@ class FirelightShotsTest {
             }
         }
 
+    /** One press, one sound, as Hearth's: a window that opens is heard as A; Save closing it goes up; Cancel goes down; a key that opens one is heard. */
+    @Test fun soundsOnePress() {
+        val S = com.swordfish.lemuroid.app.flint.Sounds
+        val F = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound
+        val got = mutableListOf<com.swordfish.lemuroid.app.flint.ui.firelight.FireSound>()
+        S.heard = { got += it }
+        try {
+            S.tap(F.Select) { S.opened() }
+            S.tap(F.Select) { S.closed() }
+            S.tap(F.Back) { S.closed() }
+            S.tap(null) { S.opened() }
+            S.tap(null) { }
+            S.tap(F.Select) { S.play(F.Launch) }
+            S.tap(F.Select) { S.closed(); S.opened() }
+            org.junit.Assert.assertEquals(listOf(F.Select, F.Select, F.Back, F.Select, F.Launch, F.Select), got)
+        } finally {
+            S.heard = null
+        }
+    }
+
     /** The editor with the button window open (X) on button A, the focus on Size, as the board "Layout editor". */
     private fun editorWindow(name: String) {
         // the hints and the window's focus as with a controller (the override is the screen's "controller" mode)

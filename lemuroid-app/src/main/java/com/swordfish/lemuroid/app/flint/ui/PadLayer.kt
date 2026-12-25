@@ -51,6 +51,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.app.flint.PadLayouts
+import com.swordfish.lemuroid.app.flint.Sounds
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSound
 import com.swordfish.lemuroid.app.flint.PadLayouts.El
 import com.swordfish.lemuroid.app.flint.PadLayouts.Kind
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
@@ -307,9 +309,12 @@ fun PadEditor(
             sy: Int,
         ) {
             push()
+            val before = sel()?.let { it.x to it.y }
             val step = if (snap) 1f / GRID else 0.01f
             move(sx * step, sy * step)
             snapNow()
+            // a tick per step, the edge's bump where it can't go further
+            Sounds.step(sel()?.let { it.x to it.y } != before)
         }
 
         fun hasGroupNow(): Boolean = sel()?.let { s -> els.count { it.group == s.group } > 1 } == true
@@ -325,6 +330,7 @@ fun PadEditor(
             windowAlone = alone
             windowIndex = 0
             window = true
+            Sounds.opened()
         }
 
         fun cancelWindow() {
@@ -332,6 +338,7 @@ fun PadEditor(
             els.addAll(windowStart)
             alone = windowAlone
             window = false
+            Sounds.closed()
         }
 
         fun applyWindow() {
@@ -340,6 +347,8 @@ fun PadEditor(
                 if (history.size > 40) history.removeAt(0)
             }
             window = false
+            // Apply goes up, as every A that closes a window
+            Sounds.play(FireSound.Select)
         }
 
         fun defaultSize(e: El): Float = defaults.firstOrNull { it.id == e.id }?.size ?: e.size
@@ -350,21 +359,34 @@ fun PadEditor(
             val base = defaultSize(s)
             val pc = kotlin.math.round(s.size / base * 20f) / 20f + d * 0.05f
             update(moving()) { it.copy(size = (pc * base).coerceIn(32f, 260f)) }
+            Sounds.step(sel()?.size != s.size)
         }
 
         fun stepOpacity(d: Int) {
             val s = sel() ?: return
             val v = (kotlin.math.round(s.opacity * 20f) / 20f + d * 0.05f).coerceIn(0.15f, 1f)
             update(moving()) { it.copy(opacity = v) }
+            Sounds.step(v != s.opacity)
         }
 
         fun windowDo(item: String) {
             val s = sel() ?: return
             when (item) {
-                "alone" -> alone = !alone
-                "hide" -> update(listOf(s.id)) { it.copy(hidden = !it.hidden) }
-                "reset" -> defaults.firstOrNull { it.id == s.id }?.let { d -> update(listOf(s.id)) { d } }
+                "alone" -> {
+                    alone = !alone
+                    Sounds.switched()
+                }
+                "hide" -> {
+                    update(listOf(s.id)) { it.copy(hidden = !it.hidden) }
+                    // hiding goes down, showing it again up
+                    Sounds.play(if (s.hidden) FireSound.Select else FireSound.Back)
+                }
+                "reset" -> {
+                    defaults.firstOrNull { it.id == s.id }?.let { d -> update(listOf(s.id)) { d } }
+                    Sounds.play(FireSound.Select)
+                }
                 "unlink" -> {
+                    Sounds.play(FireSound.Select)
                     update(listOf(s.id)) { it.copy(group = it.id) }
                     alone = false
                     windowIndex = windowIndex.coerceAtMost(windowItems().size - 1)
@@ -383,6 +405,7 @@ fun PadEditor(
             // upright the buttons stand in two rows: the tools, then Cancel and Apply
             val rowStart = if (i < 2) i else if (uprightNow && inActions) actions else 2
             val rowEnd = if (i < 2) i else if (uprightNow && !inActions) actions - 1 else items.size - 1
+            val was = windowIndex
             when (code) {
                 KeyEvent.KEYCODE_DPAD_UP ->
                     windowIndex =
@@ -414,12 +437,17 @@ fun PadEditor(
                 KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> if (i >= 2) windowDo(items[i])
                 KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> cancelWindow()
             }
+            // the focus moved inside the window: a tick, or the bump at its edge (the value rows make their own)
+            val moves = code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN || (i >= 2 && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT))
+            if (moves) Sounds.step(windowIndex != was)
             return true
         }
 
         fun resize(k: Float) {
             push()
+            val before = sel()?.size
             update(moving()) { it.copy(size = (it.size * k).coerceIn(32f, 260f)) }
+            Sounds.step(sel()?.size != before)
         }
 
         fun nextSelection(d: Int) {
@@ -427,9 +455,16 @@ fun PadEditor(
             val i = visible.indexOf(selected).let { if (it < 0) 0 else it }
             selected = visible[(i + d + visible.size) % visible.size]
             alone = false
+            Sounds.step(true)
         }
 
         fun saveChoice(i: Int) {
+            // Keep editing closes the window, leaving without saving leads back; the rest save and go up
+            when (i) {
+                4 -> Sounds.closed()
+                5 -> Sounds.play(FireSound.Back)
+                else -> Sounds.play(FireSound.Select)
+            }
             when (i) {
                 0 -> onSave(els.toList(), PadLayouts.Scope.GAME)
                 1 -> onSave(els.toList(), PadLayouts.Scope.SYSTEM)
@@ -447,10 +482,12 @@ fun PadEditor(
                 saving ->
                     when (code) {
                         KeyEvent.KEYCODE_DPAD_UP -> {
+                            Sounds.step(saveIndex > 0)
                             saveIndex = (saveIndex - 1).coerceAtLeast(0)
                             true
                         }
                         KeyEvent.KEYCODE_DPAD_DOWN -> {
+                            Sounds.step(saveIndex < 5)
                             saveIndex = (saveIndex + 1).coerceAtMost(5)
                             true
                         }
@@ -460,6 +497,7 @@ fun PadEditor(
                         }
                         KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> {
                             saving = false
+                            Sounds.closed()
                             true
                         }
                         else -> true
@@ -499,14 +537,17 @@ fun PadEditor(
                 code == KeyEvent.KEYCODE_BUTTON_A -> {
                     if (linkMode) {
                         selected?.let { if (it in picked) picked.remove(it) else picked.add(it) }
+                        Sounds.play(FireSound.Select)
                     } else {
                         alone = !alone
+                        Sounds.switched()
                     }
                     true
                 }
                 code == KeyEvent.KEYCODE_BUTTON_X -> {
                     if (linkMode) {
                         linkPicked(els, picked)
+                        Sounds.play(FireSound.Select)
                     } else {
                         // X opens the button's window, as X opens a game's options everywhere else
                         openWindow()
@@ -518,21 +559,31 @@ fun PadEditor(
                 code == KeyEvent.KEYCODE_BUTTON_SELECT -> {
                     linkMode = !linkMode
                     picked.clear()
+                    Sounds.switched()
                     true
                 }
                 code == KeyEvent.KEYCODE_BUTTON_START -> {
                     saving = true
+                    Sounds.opened()
                     true
                 }
                 code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK -> {
-                    if (linkMode) linkMode = false else saving = true
+                    if (linkMode) {
+                        linkMode = false
+                        Sounds.closed()
+                    } else {
+                        // B asks where to save: a window opens
+                        saving = true
+                        Sounds.opened()
+                    }
                     true
                 }
                 else -> false
             }
         })
         DisposableEffect(Unit) {
-            PadEditorKeys.handler = { keys(it) }
+            // one key, one sound (Hearth's Sounds.tap): what it did says it, or nothing when it did nothing
+            PadEditorKeys.handler = { code -> Sounds.tap(null) { keys(code) } }
             onDispose { PadEditorKeys.handler = null }
         }
 
@@ -583,6 +634,7 @@ fun PadEditor(
                             detectTapGestures {
                                 if (linkMode) {
                                     if (e.id in picked) picked.remove(e.id) else picked.add(e.id)
+                                    Sounds.play(FireSound.Select)
                                 }
                                 if (!window) {
                                     selected = e.id
@@ -644,11 +696,15 @@ fun PadEditor(
                     linkMode = !linkMode
                     picked.clear()
                 }
-                Chip("Snap", null, snap) { snap = !snap }
+                Chip("Snap", null, snap) {
+                    snap = !snap
+                    Sounds.switched()
+                }
                 Chip("Undo", null, false) { undo() }
                 Chip("Done", null, false) {
                     if (window) applyWindow()
                     saving = true
+                    Sounds.opened()
                 }
             }
 
@@ -729,6 +785,8 @@ private fun Chip(
     icon: ImageVector?,
     on: Boolean,
     focused: Boolean = false,
+    /** What a tap sounds like when what it does has no sound of its own: Back for Undo and Cancel. */
+    tapSound: FireSound = if (label == "Undo" || label == "Cancel") FireSound.Back else FireSound.Select,
     onClick: () -> Unit,
 ) {
     val f = LocalFire.current
@@ -747,7 +805,8 @@ private fun Chip(
                     else -> Modifier.background(f.text.copy(alpha = 0.08f), shape).border(1.dp, f.line, shape)
                 },
             )
-            .pointerInput(label) { detectTapGestures { onClick() } }
+            // a finger's press, one sound: what it did says it (a window opens or closes), else A's
+            .pointerInput(label) { detectTapGestures { Sounds.tap(tapSound) { onClick() } } }
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -890,8 +949,8 @@ private fun ValueRow(
         com.swordfish.lemuroid.app.flint.ui.firelight.FireStepper(
             value,
             ink,
-            minusModifier = Modifier.pointerInput(name) { detectTapGestures { onStep(-1) } },
-            plusModifier = Modifier.pointerInput(name + "+") { detectTapGestures { onStep(1) } },
+            minusModifier = Modifier.pointerInput(name) { detectTapGestures { Sounds.tap(null) { onStep(-1) } } },
+            plusModifier = Modifier.pointerInput(name + "+") { detectTapGestures { Sounds.tap(null) { onStep(1) } } },
         )
     }
 }
@@ -952,7 +1011,7 @@ private fun SavePanel(
                         .fireFocus(on, FireFocusKind.Dense, 14.dp, f, anim)
                         .clip(shape)
                         .fireFocusFill(on, f, shape, anim)
-                        .pointerInput(i) { detectTapGestures { onChoose(i) } }
+                        .pointerInput(i) { detectTapGestures { Sounds.tap(null) { onChoose(i) } } }
                         .padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

@@ -122,8 +122,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     private lateinit var flint: com.swordfish.lemuroid.app.flint.FlintState
     private val keyRouter by lazy {
         com.swordfish.lemuroid.app.flint.KeyRouter(this) {
-            com.swordfish.lemuroid.app.flint.Sounds.back()
-            if (flint.backOrClose(byController = true)) finish()
+            // B goes down, and a window it closes is heard once (Hearth's back)
+            if (com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { flint.backOrClose(byController = true) }) finish()
         }
     }
 
@@ -221,7 +221,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             this,
             object : androidx.activity.OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    if (flint.backOrClose(byController = false)) finish()
+                    if (com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { flint.backOrClose(byController = false) }) finish()
                 }
             },
         )

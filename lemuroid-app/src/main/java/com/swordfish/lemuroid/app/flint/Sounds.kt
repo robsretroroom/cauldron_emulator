@@ -43,21 +43,98 @@ object Sounds {
         Thread { old.forEach { runCatching { it.deleteRecursively() } } }.apply { isDaemon = true }.start()
     }
 
+    /**
+     * As Hearth's: what a press asked for while it is dealt with ([tap]). The kit has one sound for several things, but how
+     * much they say differs: a window that opens says more than the A that opened it, a closing window less than Save.
+     */
+    private class Ask(val sound: FireSound, val weight: Int, val quietMs: Long)
+
+    private var asked: ArrayList<Ask>? = null
+
+    /** Only for the tests: what is really heard. */
+    @Volatile var heard: ((FireSound) -> Unit)? = null
+
+    // what says most wins; of two that say the same much, the one asked for last (Hearth's numbers)
+    private const val CLOSED = 2
+    private const val OPENED = 4
+    private const val SWITCHED = 5
+    private const val FAILED = 6
+
+    private fun weight(s: FireSound): Int =
+        when (s) {
+            FireSound.Move, FireSound.Edge -> 0
+            FireSound.Select, FireSound.Back -> 1
+            FireSound.Notify -> 3
+            FireSound.Tab -> 5
+            else -> 6
+        }
+
     /** Plays [s]; afterwards the focus stays silent for [quietMs], so the focus that jumps along with it makes no tick. */
     fun play(
         s: FireSound,
         quietMs: Long = 250,
-    ) {
+    ) = play(Ask(s, weight(s), quietMs))
+
+    private fun play(a: Ask) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            main.post { play(s, quietMs) }
+            main.post { play(a) }
             return
         }
         count++
         played++
         val now = System.currentTimeMillis()
-        quietUntil = maxOf(quietUntil, now + quietMs)
-        FireSounds.play(s)
+        quietUntil = maxOf(quietUntil, now + a.quietMs)
+        val list = asked
+        if (list != null) {
+            list += a
+            return
+        }
+        heard?.invoke(a.sound)
+        FireSounds.play(a.sound)
     }
+
+    /**
+     * One press, one sound, as Hearth's Sounds.tap: runs what the press does and collects every sound it asks for (a window
+     * that opens or closes, a switch, a message); only what says most is heard, else [or]. A goes up also when it closes a
+     * window (Save, Apply, an entry that opens a page); only what cancels or removes asks for Back itself.
+     */
+    fun <T> tap(
+        or: FireSound?,
+        act: () -> T,
+    ): T {
+        val outer = asked
+        val mine = ArrayList<Ask>()
+        asked = mine
+        try {
+            return act()
+        } finally {
+            asked = outer
+            var best: Ask? = null
+            for (a in mine) if (best == null || a.weight >= best.weight) best = a
+            if (or == FireSound.Select && best?.weight == CLOSED) best = mine.lastOrNull { it.weight == 1 } ?: Ask(FireSound.Select, 1, 250)
+            val own = best?.takeIf { it.weight > 0 }
+            when {
+                own != null -> play(own)
+                or != null -> play(or)
+                best != null -> play(best)
+            }
+        }
+    }
+
+    /** A menu or a dialog opens (however it was asked for: a row, a button, a hint, a key). */
+    fun opened() = play(Ask(FireSound.Select, OPENED, 250))
+
+    /** It closes again. Inside an A press the A's Select is heard instead. */
+    fun closed() = play(Ask(FireSound.Back, CLOSED, 250))
+
+    /** A switch, on or off. */
+    fun switched() = play(Ask(FireSound.Select, SWITCHED, 250))
+
+    /** Something did not work. */
+    fun failed() = play(Ask(FireSound.Notify, FAILED, 0))
+
+    /** One step of a value, or of a button moved in the layout editor: [moved] false at its end. */
+    fun step(moved: Boolean) = if (moved) play(FireSound.Move, 0) else edge()
 
     /** The focus moved: the smallest tick. Silent right after a press, a page or a dialog that moved the focus by itself. */
     fun move() {

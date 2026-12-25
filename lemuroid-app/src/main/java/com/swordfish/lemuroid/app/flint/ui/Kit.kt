@@ -552,11 +552,9 @@ fun FocusBox(
                 onClick = {
                     // a finger does not move the focus: what it pressed is what a dialog gives the focus back to
                     LastFocus.focused = own
-                    // one press, one sound: what the action says itself, else this item's own
-                    // counted by the sounds really played: the silent focus a closing menu hands back is no sound of the action
-                    val before = com.swordfish.lemuroid.app.flint.Sounds.played
-                    onClick()
-                    if (com.swordfish.lemuroid.app.flint.Sounds.played == before) sound?.let { com.swordfish.lemuroid.app.flint.Sounds.play(it) }
+                    // one press, one sound (Hearth's Sounds.tap): what the action says most (a window opening, a game
+                    // starting, a favourite), else this item's own; A goes up also when it closes a window
+                    com.swordfish.lemuroid.app.flint.Sounds.tap(sound) { onClick() }
                 },
                 onLongClick = onLongClick?.let { lc -> { LastFocus.focused = own; lc() } },
             ),
@@ -1187,7 +1185,8 @@ fun PadEffect(
     val handler by rememberUpdatedState(onPad)
     val on by rememberUpdatedState(enabled)
     LaunchedEffect(Unit) {
-        InputBus.events.collect { if (on) handler(it) }
+        // as Hearth's: a button's press plays one sound for whatever it does (a window it opens, a page it turns)
+        InputBus.events.collect { if (on) com.swordfish.lemuroid.app.flint.Sounds.tap(null) { handler(it) } }
     }
 }
 

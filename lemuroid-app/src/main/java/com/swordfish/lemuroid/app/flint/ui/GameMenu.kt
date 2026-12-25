@@ -86,8 +86,16 @@ class GameMenuNav {
     var page by mutableStateOf("home")
     var tab by mutableIntStateOf(0)
 
-    /** The pick list or slider dialog open over the pause menu (it has no dialogs of its own), or null. */
-    var pick by mutableStateOf<com.swordfish.lemuroid.app.flint.Dlg?>(null)
+    private var pickState by mutableStateOf<com.swordfish.lemuroid.app.flint.Dlg?>(null)
+
+    /** The pick list or slider dialog open over the pause menu (it has no dialogs of its own), or null. Heard as it opens and closes. */
+    var pick: com.swordfish.lemuroid.app.flint.Dlg?
+        get() = pickState
+        set(v) {
+            if (v != null && pickState == null) com.swordfish.lemuroid.app.flint.Sounds.opened()
+            if (v == null && pickState != null) com.swordfish.lemuroid.app.flint.Sounds.closed()
+            pickState = v
+        }
 
     /** L1 and R1: the page before or after, around. */
     fun turn(d: Int) {

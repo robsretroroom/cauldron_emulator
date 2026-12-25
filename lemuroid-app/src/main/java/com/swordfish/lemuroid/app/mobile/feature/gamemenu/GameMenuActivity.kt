@@ -173,8 +173,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
     private val flintNav = com.swordfish.lemuroid.app.flint.ui.GameMenuNav()
     private val keyRouter by lazy {
         com.swordfish.lemuroid.app.flint.KeyRouter(this) {
-            com.swordfish.lemuroid.app.flint.Sounds.back()
-            if (!flintNav.back()) onResult { }
+            if (!com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { flintNav.back() }) onResult { }
         }
     }
 

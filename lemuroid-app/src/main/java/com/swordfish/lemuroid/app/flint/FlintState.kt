@@ -133,8 +133,11 @@ class FlintState(
             if (v != null && dialogState == null) {
                 dialogOpener = com.swordfish.lemuroid.app.flint.ui.LastFocus.focused
                 screenBeforeDialog = current
+                // as Hearth's: every dialog that opens is heard, whatever opened it (a key, a hint, a background job)
+                Sounds.opened()
             }
             if (v == null && dialogState != null) {
+                Sounds.closed()
                 val back = dialogOpener
                 dialogOpener = null
                 if (current == screenBeforeDialog) com.swordfish.lemuroid.app.flint.ui.FocusHolders.giveBack(back)
