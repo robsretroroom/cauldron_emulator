@@ -916,7 +916,7 @@ private fun GameButtonsSection(
     val picker = LocalPicker.current
     val GB = com.swordfish.lemuroid.app.flint.GameButtons
     SectionTitle("Game buttons")
-    val layouts = GB.Layout.values().toList()
+    val layouts = com.swordfish.lemuroid.app.flint.GameButtons.Layout.values().toList()
     val layout = GB.layout(ctx)
     SettingRow("Game buttons", "Which button is the game's A, in every game", layout.title, focusRequester = first) {
         picker?.invoke(
