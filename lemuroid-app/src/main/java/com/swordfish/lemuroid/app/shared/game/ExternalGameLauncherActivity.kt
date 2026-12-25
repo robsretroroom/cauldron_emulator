@@ -240,7 +240,9 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
      * behind this see-through screen. In the recent apps that task shows the game's title, beside the library's card.
      */
     private fun nameTask() {
-        if (startTitle.value.isNotBlank()) setTaskDescription(android.app.ActivityManager.TaskDescription.Builder().setLabel(startTitle.value).build())
+        // the label alone, with the constructor that every Android version from 12 on has (the Builder needs 13)
+        @Suppress("DEPRECATION")
+        if (startTitle.value.isNotBlank()) setTaskDescription(android.app.ActivityManager.TaskDescription(startTitle.value))
     }
 
     /** The game takes the screen from here: see [gone]. */
