@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0-rc5
+**Firelight**, the fifth test version, from testing rc4. It installs over rc4 and earlier and keeps your games, saves and settings.
+
+- **Game buttons:** which of your controller's buttons is the game's A, B, X and Y, in every game: Follow the menu layout (the default: the button that confirms in Cauldron's menus also confirms in games), By position (as on the original pad) or By the letters. In Settings and in the pause menu. Note: with the bottom button confirming in the menus, the bottom button is now the game's A; choose By position for the old way.
+- **Own buttons per core:** in the pause menu, "Own buttons for" the core gives it its own buttons; press A on a row, then the new button (any button, B too). A button that had another job swaps with it.
+- **The pause menu's Controls page, reordered:** Game buttons, Controller, On-screen (On-screen first without a controller). New names: Confirm button in menus, On-screen style, On-screen opacity. One Tilt row, Shortcuts for the controller in use, and which on-screen layout the game uses.
+- **The layout editor, simpler:** the buttons as they look in the game; a tap picks a group, a second tap one button; drag to move, the ring's handle to resize, Edit for size, opacity, hiding and the face buttons' arrangement; drop a button on another to swap them. One bar with Only this game, Snap, Undo, Reset and Done; Done saves at once. Hidden buttons stay visible in the editor, faintly; the menu key can't be hidden.
+- **On-screen buttons:** Fade when not touched (off, 3, 5 or 10 seconds), slightly larger touch areas, the D-pad lights the arm that is pressed, and a group stops as a whole at the screen's edge. The styles are now called Dark, Light and Outline.
+- **Sounds** follow Hearth's rules: one press, one sound, and every window is heard as it opens and closes.
+- The pause menu's choice windows get the focus; the Controls tile shows the controller in use; Hearth's real logo on the Hearth card, row and button.
+
 ## 0.3.0-rc4
 **Firelight**, the fourth test version, from testing rc3. It installs over rc3, rc2, rc1 and 0.2.1 and keeps your games, saves and settings.
 
