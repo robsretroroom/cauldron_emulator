@@ -71,15 +71,23 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
     private val gone = androidx.compose.runtime.mutableStateOf(false)
     private var launched = false
 
+    /** Which game this screen starts: Hearth's path, or the game's address when the start comes from elsewhere. */
+    private var gameKey: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // a second start from Hearth while the first is still on its way (A pressed twice): nothing more is started.
-        // Once the game is on screen a new start goes on as before (and is told when a game is already running).
+        gameKey = intent.getStringExtra("path") ?: intent.dataString
+        // An older Starting screen is still there (still loading, or showing a message): the same game started again
+        // (A pressed twice) starts nothing more; another game closes the old screen and starts. Once the old screen
+        // has handed its game over, or the game is on screen, a new start goes on as before.
         val other = current?.get()
         if (savedInstanceState == null && other != null && !other.isFinishing && !other.gone.value) {
-            finish()
-            overridePendingTransition(0, 0)
-            return
+            if (other.launched || other.gameKey == gameKey) {
+                finish()
+                overridePendingTransition(0, 0)
+                return
+            }
+            other.finish()
         }
         current = java.lang.ref.WeakReference(this)
         // Android closed Cauldron while the game ran and makes this screen again to hand it the game's end: no Starting
