@@ -169,6 +169,9 @@ fun PickOverlay(
     close: () -> Unit,
 ) {
     val f = LocalFire.current
+    // the picked row is asked for by name: the pause menu's page under the list doesn't let its focus go, so holdFocus
+    // clears it first and then asks for this row (not for the card as a whole, which had the focus without a lit row)
+    val first = rememberAutoFocus()
     Box(Modifier.fillMaxSize()) {
         FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
         Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
@@ -180,11 +183,11 @@ fun PickOverlay(
                     .clip(RoundedCornerShape(FireSpec.CARD_RADIUS))
                     .fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                    .holdFocus(d)
+                    .holdFocus(d, first)
                     .focusGroup()
                     .padding(com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.PADDING),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) { PickList(d, close) }
+            ) { PickList(d, close, first) }
         }
     }
 }
@@ -809,8 +812,9 @@ private fun PickDialog(
 private fun PickList(
     d: Dlg.Pick,
     close: () -> Unit,
+    picked: FocusRequester? = null,
 ) {
-    val first = rememberAutoFocus()
+    val first = picked ?: rememberAutoFocus()
     DialogTitle(d.title)
     val marks = d.index >= 0
     LazyColumn(Modifier.heightIn(max = dlgMax(400.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
