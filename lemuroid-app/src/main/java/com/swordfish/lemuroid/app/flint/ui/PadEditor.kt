@@ -838,20 +838,29 @@ fun PadEditor(
                 val title = if (onlyGame) "This game's layout" else "$systemName layout"
                 // the one bar: with a controller the layout's name and the hints, Select shows the options
                 if (controller && !options) {
-                    Row(
-                        Modifier.align(Alignment.TopCenter).padding(top = 12.dp, start = 16.dp, end = 16.dp).clip(RoundedCornerShape(26.dp)).fireSolid(f, RoundedCornerShape(26.dp))
+                    val hints =
+                        when {
+                            window -> listOf("D-pad" to "Choose", "\u25C0 \u25B6" to "Change", "A" to "Press", "B" to "Cancel")
+                            one -> listOf("D-pad" to "Move", "L1 R1" to "Next button", "L2 R2" to "Size", "A" to "Whole group", "X" to "Edit", "Y" to "Swap", "Start" to "Done")
+                            else -> listOf("D-pad" to "Move", "L1 R1" to "Next group", "L2 R2" to "Size", "A" to "Just this button", "X" to "Edit", "Select" to "Options", "Start" to "Done")
+                        }
+                    Column(
+                        Modifier.align(Alignment.TopCenter).padding(top = 12.dp, start = 12.dp, end = 12.dp).clip(RoundedCornerShape(26.dp)).fireSolid(f, RoundedCornerShape(26.dp))
                             .padding(horizontal = 16.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Label(title, size = 15, weight = FontWeight.SemiBold, maxLines = 1)
-                        HintItems(
-                            when {
-                                window -> listOf("D-pad" to "Choose", "\u25C0 \u25B6" to "Change", "A" to "Press", "B" to "Cancel")
-                                one -> listOf("D-pad" to "Move", "L1 R1" to "Next button", "L2 R2" to "Size", "A" to "Whole group", "X" to "Edit", "Y" to "Swap", "Start" to "Done")
-                                else -> listOf("D-pad" to "Move", "L1 R1" to "Next group", "L2 R2" to "Size", "A" to "Just this button", "X" to "Edit", "Select" to "Options", "Start" to "Done")
-                            },
-                        )
+                        if (upright) {
+                            // held upright: the name, then the hints in two rows
+                            Label(title, size = 15, weight = FontWeight.SemiBold, maxLines = 1)
+                            hints.chunked((hints.size + 1) / 2).forEach { part ->
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { HintItems(part) }
+                            }
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Label(title, size = 15, weight = FontWeight.SemiBold, maxLines = 1)
+                                HintItems(hints)
+                            }
+                        }
                     }
                 } else {
                     val chips: @Composable () -> Unit = {
