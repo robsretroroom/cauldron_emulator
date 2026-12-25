@@ -973,6 +973,30 @@ class FirelightShotsTest {
         rule.onRoot().captureRoboImage("build/screens/firelight/$name.png")
     }
 
+    /** A game still open and Hearth starts another, as the board "Game still running" (a stand-in for the game behind). */
+    private fun stillRunning(
+        name: String,
+        state: com.swordfish.lemuroid.app.flint.ui.StillRunning,
+        settleMs: Long = 0,
+    ) = cauldronShot(name, settleMs) {
+        androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.fillMaxSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF6FB8F0), androidx.compose.ui.graphics.Color(0xFF3E9A4A))),
+            ),
+        ) {
+            com.swordfish.lemuroid.app.flint.ui.StillRunningScreen(state, "Super Mario World", {}, {})
+        }
+    }
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realStillRunningAsk() = stillRunning("real_still_running_ask", com.swordfish.lemuroid.app.flint.ui.StillRunning.Ask("Zelda"))
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realStillRunningSaving() = stillRunning("real_still_running_saving", com.swordfish.lemuroid.app.flint.ui.StillRunning.Saving("Zelda"), 600)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realStillRunningFailed() = stillRunning("real_still_running_failed", com.swordfish.lemuroid.app.flint.ui.StillRunning.Failed("Zelda"))
+
     /** The splash at its fullest (0.8 s in), as the board "Splash". */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realSplash() = cauldronShot("real_splash", 800) { com.swordfish.lemuroid.app.flint.ui.LaunchSplash {} }
