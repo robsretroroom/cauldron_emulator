@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0-rc4
+**Firelight**, the fourth test version, from testing rc3. It installs over rc3, rc2, rc1 and 0.2.1 and keeps your games, saves and settings.
+
+- **The layout editor, redone:**
+  - A grid covers the whole screen, a line every 5 %. With Snap on, buttons snap to the grid lines and the D-pad moves them one cell at a time.
+  - The selected button gets an accent ring with the glow only around it, no more orange inside.
+  - No window covers the game while you move a button. X (or a tap on the button) opens its window. It shows Size and Opacity with their values and − and +, and has Move alone, Hide, Reset, Unlink, Cancel and Apply. B is Cancel and puts everything back as it was.
+  - Held sideways all of the window's buttons sit in one row; held upright Cancel and Apply sit in a row of their own.
+- **Button opacity:** makes all on-screen buttons more see-through at once, in every game. In Settings and in the pause menu's Controls page, under Button style; each button's own opacity from the editor stays.
+- **The pause menu's choices** (Button style, On-screen controls) now get the focus as soon as they open.
+
 ## 0.3.0-rc3
 **Firelight**, the third test version, from testing rc2. It installs over rc2, rc1 and 0.2.1 and keeps your games, saves and settings.
 
