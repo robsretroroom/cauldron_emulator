@@ -112,9 +112,9 @@ private val setCards =
         SetCard(SettingsPage.CORES, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.chip, "Cores and BIOS", "A core per system, BIOS files"),
         // Hearth's real logo, dark on focus (the board "Hearth's real logo on a card, a row and a button")
         SetCard(SettingsPage.HEARTH, emptyList(), "Hearth", "Folders, favorites, keys", mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth),
-        SetCard(SettingsPage.LOOK, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.theme, "Look and sound", "Theme, accent, Match Hearth, sounds, animations"),
-        SetCard(SettingsPage.CONTROLS, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.pad, "Controls", "Button layout, confirm button, controllers, vibration"),
-        SetCard(SettingsPage.SYSTEM, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.system, "System", "Backup and import, updates, licences, about"),
+        SetCard(SettingsPage.LOOK, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.theme, "Look and sound", "Theme, accent, sounds"),
+        SetCard(SettingsPage.CONTROLS, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.pad, "Controls", "Buttons and controllers"),
+        SetCard(SettingsPage.SYSTEM, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.system, "System", "Backup, updates, licences"),
     )
 
 /** The page that was open last, for L1 and R1 on the cards (as Hearth). */
