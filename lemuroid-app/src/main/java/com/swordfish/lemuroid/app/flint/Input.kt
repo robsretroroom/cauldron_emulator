@@ -98,6 +98,14 @@ object ConfirmLearn {
     @Volatile var onKey: ((Int) -> Unit)? = null
 }
 
+/**
+ * The pause menu's "Press a button for A": while set, every button of a controller goes here (B too), as it is, before any
+ * other handling. The D-pad keeps moving the focus.
+ */
+object KeyCapture {
+    @Volatile var onKey: ((Int) -> Unit)? = null
+}
+
 /** The long-press action of the item that has the controller focus. A held A button runs it, like a long press with a finger. */
 object LongPress {
     @Volatile var current: (() -> Unit)? = null
@@ -140,6 +148,12 @@ class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) 
         val yKey = if (nintendo) KeyEvent.KEYCODE_BUTTON_X else KeyEvent.KEYCODE_BUTTON_Y
         val code = e.keyCode
         val down = e.action == KeyEvent.ACTION_DOWN
+        KeyCapture.onKey?.let { take ->
+            if (KeyEvent.isGamepadButton(code)) {
+                if (down && e.repeatCount == 0) take(code)
+                return true
+            }
+        }
         ConfirmLearn.onKey?.let { learn ->
             if (code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B) {
                 if (down && e.repeatCount == 0) {

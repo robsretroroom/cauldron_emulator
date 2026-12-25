@@ -316,7 +316,7 @@ internal fun ButtonStyleTiles(changed: () -> Unit) {
                 RoundedCornerShape(18.dp),
                 kind = com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind.Grow,
                 plain = true,
-                onFocus = { about?.onAbout("Button style", abouts[i]) },
+                onFocus = { about?.onAbout("On-screen style", abouts[i]) },
             ) {
                 com.swordfish.lemuroid.app.flint.ui.firelight.FireIconTile(
                     st.title,
@@ -881,10 +881,10 @@ private fun ControlsPage(st: FlintState) {
         // two rows, like Hearth: the layout, and learning it from a button press
         if (hearthSetsButtons(ctx)) {
             val locked: () -> Unit = { st.say("Set by Hearth. Turn off Use Hearth's button layout to choose it here") }
-            SetByHearthRow("Button layout", confirmText(ctx), null, locked)
+            SetByHearthRow("Confirm button in menus", confirmText(ctx), null, locked)
             SetByHearthRow("Learn the confirm button", null, null, locked)
         } else {
-            SegRow("Button layout", confirmText(ctx) + ". Standard: A confirms and B goes back. Swapped: the other way round, as on Nintendo's controllers", listOf("Standard", "Swapped"), if (FlintPrefs.nintendoLayout(ctx)) 1 else 0) {
+            SegRow("Confirm button in menus", "Which button confirms in Cauldron's menus; the other one goes back", listOf("The bottom button", "The right button"), if (FlintPrefs.nintendoLayout(ctx)) 1 else 0) {
                 chooseConfirm(ctx, it == 1)
                 changed()
             }
@@ -898,6 +898,8 @@ private fun ControlsPage(st: FlintState) {
                 }
             }
         }
+        // which of the controller's buttons is the game's A, in every game (each core can have its own in the pause menu)
+        GameButtonsRow { changed() }
         Group("Controllers")
         SettingRow("Controllers and shortcuts", "What is connected, a button test, the mapping and shortcuts") { st.open(Screen.Settings(SettingsPage.CONTROLLERS)) }
         val rumbleKey = ctx.getString(R.string.pref_key_enable_rumble)
@@ -923,13 +925,14 @@ private fun ControlsPage(st: FlintState) {
         }
         // the board "Settings, Controls: Button style" with the kit's tiles (FireIconTile, picked): three tiles, each a strip
         // of game with the D-pad, B and a pressed A in its style, the lit ember on the one in use
-        Group("Button style")
+        Group("On-screen style")
         ButtonStyleTiles { changed() }
         // all buttons at once, on top of each button's own opacity from the layout editor
         val opacity = FlintPrefs.padOpacity(ctx)
-        SettingRow("Button opacity", "How see-through all on-screen buttons are, in every game", "$opacity%") {
+        SettingRow("On-screen opacity", "How see-through all on-screen buttons are, in every game", "$opacity%") {
             st.dialog = buttonOpacityDialog(ctx) { changed() }
         }
+        FadeRow { changed() }
         // only offered when a layout was changed: with none, there is nothing to put back (where they are edited is in the
         // row above)
         val n = com.swordfish.lemuroid.app.flint.PadLayouts.savedCount(ctx)
@@ -1247,14 +1250,16 @@ private val entries =
         Entry("Animations", "Look and sound", SettingsPage.LOOK),
         Entry("Controller", "Controls, Buttons", SettingsPage.CONTROLS),
         Entry("Use Hearth's button layout", "Controls, Buttons", SettingsPage.CONTROLS),
-        Entry("Button layout", "Controls, Buttons", SettingsPage.CONTROLS),
+        Entry("Confirm button in menus", "Controls, Buttons", SettingsPage.CONTROLS),
+        Entry("Game buttons", "Controls, Buttons", SettingsPage.CONTROLS),
         Entry("Learn the confirm button", "Controls, Buttons", SettingsPage.CONTROLS),
         Entry("Controllers and shortcuts", "Controls, Controllers", SettingsPage.CONTROLLERS),
         Entry("Test buttons", "Controls, Controllers", SettingsPage.CONTROLLERS),
         Entry("Rumble", "Controls, Controllers", SettingsPage.CONTROLS),
         Entry("On-screen controls", "Controls, On-screen", SettingsPage.CONTROLS),
-        Entry("Button style", "Controls, On-screen", SettingsPage.CONTROLS),
-        Entry("Button opacity", "Controls, On-screen", SettingsPage.CONTROLS),
+        Entry("On-screen style", "Controls, On-screen", SettingsPage.CONTROLS),
+        Entry("On-screen opacity", "Controls, On-screen", SettingsPage.CONTROLS),
+        Entry("Fade when not touched", "Controls, On-screen", SettingsPage.CONTROLS),
         Entry("Reset on-screen layouts", "Controls, On-screen", SettingsPage.CONTROLS),
         Entry("On-screen vibration", "Controls, On-screen", SettingsPage.CONTROLS),
         Entry("Check for updates", "System, Updates", SettingsPage.SYSTEM),

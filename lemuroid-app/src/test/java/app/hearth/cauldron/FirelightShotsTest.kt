@@ -554,7 +554,7 @@ class FirelightShotsTest {
             val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.ui.GameMenuNav
             nav.tab = 1
             nav.page = "settings"
-            nav.pick = com.swordfish.lemuroid.app.flint.Dlg.Pick("Button style", listOf("Glass", "Hint keys", "Outlined"), 1) {}
+            nav.pick = com.swordfish.lemuroid.app.flint.Dlg.Pick("On-screen style", listOf("Dark", "Light", "Outline"), 1) {}
         })
 
     /** Button opacity over the pause menu: Hearth's slider dialog, the bar focused. */

@@ -63,6 +63,9 @@ sealed class Dlg {
 
     data class Info(val title: String, val body: String) : Dlg()
 
+    /** "Press a button for A" (the pause menu's own buttons): any controller button, B too; Cancel by touch or a 5 s wait. */
+    data class Capture(val title: String, val body: String, val onKey: (Int) -> Unit) : Dlg()
+
     /** A number on a bar, as Hearth's slider: left and right with the controller, a tap or a drag with a finger. */
     data class Slider(
         val title: String,

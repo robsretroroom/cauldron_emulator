@@ -185,7 +185,7 @@ fun buttonOpacityDialog(
 ): com.swordfish.lemuroid.app.flint.Dlg.Slider {
     val before = com.swordfish.lemuroid.app.flint.FlintPrefs.padOpacity(ctx)
     return com.swordfish.lemuroid.app.flint.Dlg.Slider(
-        "Button opacity", 20, 100, before, "%", step = 5,
+        "On-screen opacity", 20, 100, before, "%", step = 5,
         onMove = {
             com.swordfish.lemuroid.app.flint.FlintPrefs.setPadOpacity(ctx, it)
             PadStyleVersion.value.intValue++
@@ -1100,5 +1100,42 @@ fun UndoNote(
     ) {
         Label(text, size = 15)
         if (com.swordfish.lemuroid.app.flint.Controller.inUse) HintItems(listOf("Select" to "Undo")) else Label("Tap to undo", size = 14, color = p.sub)
+    }
+}
+
+/** Fade when not touched (the board "Pause menu Controls page"): Off, or after 3, 5 or 10 seconds; a touch brings them back. */
+@Composable
+fun FadeRow(changed: () -> Unit) {
+    val ctx = LocalContext.current
+    val picker = LocalPicker.current
+    val secs = listOf(0, 3, 5, 10)
+    val names = listOf("Off", "After 3 seconds", "After 5 seconds", "After 10 seconds")
+    val cur = secs.indexOf(com.swordfish.lemuroid.app.flint.FlintPrefs.padFade(ctx)).coerceAtLeast(0)
+    SettingRow("Fade when not touched", "The on-screen buttons fade out when not used; a touch brings them back", names[cur]) {
+        picker?.invoke(
+            com.swordfish.lemuroid.app.flint.Dlg.Pick("Fade when not touched", names, cur) { i ->
+                com.swordfish.lemuroid.app.flint.FlintPrefs.setPadFade(ctx, secs[i])
+                PadStyleVersion.value.intValue++
+                changed()
+            },
+        )
+    }
+}
+
+/** Game buttons in Settings: which of the controller's buttons is the game's A, in every game. */
+@Composable
+fun GameButtonsRow(changed: () -> Unit) {
+    val ctx = LocalContext.current
+    val picker = LocalPicker.current
+    val gb = com.swordfish.lemuroid.app.flint.GameButtons
+    val layouts = gb.Layout.values().toList()
+    val layout = gb.layout(ctx)
+    SettingRow("Game buttons", "Which button is the game's A, in every game. Each core can have its own in the pause menu", layout.title) {
+        picker?.invoke(
+            com.swordfish.lemuroid.app.flint.Dlg.Pick("Game buttons", layouts.map { it.title }, layouts.indexOf(layout), subs = layouts.map { it.sub }) { i ->
+                gb.setLayout(ctx, layouts[i])
+                changed()
+            },
+        )
     }
 }

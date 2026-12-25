@@ -211,11 +211,11 @@ private fun Welcome(
         if (live) HearthButtonsRow(fr) { layoutVersion++ }
         if (live && hearthSetsButtons(ctx)) {
             val locked: () -> Unit = { st.say("Set by Hearth. Turn off Use Hearth's button layout to choose it here") }
-            SetByHearthRow("Button layout", confirmText(ctx), null, locked)
+            SetByHearthRow("Confirm button in menus", confirmText(ctx), null, locked)
             SetByHearthRow("Learn the confirm button", null, null, locked)
         } else {
             val swapped = FlintPrefs.nintendoLayout(ctx)
-            SegRow("Button layout", confirmText(ctx), listOf("Standard", "Swapped"), if (swapped) 1 else 0, focusRequester = if (live) null else fr) {
+            SegRow("Confirm button in menus", confirmText(ctx), listOf("The bottom button", "The right button"), if (swapped) 1 else 0, focusRequester = if (live) null else fr) {
                 chooseConfirm(ctx, it == 1)
                 layoutVersion++
             }

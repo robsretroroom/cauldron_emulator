@@ -59,6 +59,7 @@ import com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.states.GameMenuStatesViewModel
 import com.swordfish.lemuroid.app.mobile.feature.gamemenu.tilt.TiltConfigurationMenuEntry
 import com.swordfish.lemuroid.app.shared.GameMenuContract
+import com.swordfish.lemuroid.app.shared.input.lemuroiddevice.getLemuroidInputDevice
 import com.swordfish.lemuroid.app.shared.coreoptions.CoreOptionsPreferenceHelper
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
@@ -167,6 +168,7 @@ fun FlintGameMenu(
                     when (d) {
                         is com.swordfish.lemuroid.app.flint.Dlg.Pick -> PickOverlay(d, close)
                         is com.swordfish.lemuroid.app.flint.Dlg.Slider -> SliderOverlay(d, close)
+                        is com.swordfish.lemuroid.app.flint.Dlg.Capture -> CaptureOverlay(d, close)
                         else -> {}
                     }
                 }
@@ -876,6 +878,15 @@ private fun PicturePage(
     }
 }
 
+/** The pause menu's process has the controller's shortcuts through its own input manager (set by GameMenuActivity). */
+object MenuInput {
+    @Volatile var devices: com.swordfish.lemuroid.app.shared.input.InputDeviceManager? = null
+}
+
+/**
+ * The board "Pause menu Controls page": Game buttons, Controller and On-screen, in the order they matter while playing; with
+ * no controller connected the on-screen buttons come first. Names say what they change.
+ */
 @Composable
 private fun ControlsPage(
     req: GameMenuActivity.GameMenuRequest,
@@ -883,52 +894,100 @@ private fun ControlsPage(
     first: androidx.compose.ui.focus.FocusRequester,
     onResult: (Intent.() -> Unit) -> Unit,
 ) {
-    val modes = listOf("auto", "always", "never")
-    SectionTitle("On-screen")
-    SegRow(
-        "On-screen controls",
-        // the board "In-game page: Controls" (the setting is the same for every game, so not "in this game")
-        "Auto hides them while a controller is connected. Show and Hide keep them that way.",
-        listOf("Auto", "Show", "Hide"),
-        modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0),
-        focusRequester = first,
-    ) {
-        FlintPrefs.setTouchMode(ctx, modes[it])
-        MenuVersion.value++
+    val withController = playingWith() != "On-screen"
+    if (withController) {
+        GameButtonsSection(req, ctx, first)
+        ControllerSection(req, ctx, null, onResult)
+        OnScreenSection(req, ctx, null, withController, onResult)
+    } else {
+        OnScreenSection(req, ctx, first, withController, onResult)
+        GameButtonsSection(req, ctx, null)
+        ControllerSection(req, ctx, null, onResult)
     }
-    // the guide's three styles, one setting for all games: the usual choice dialog, with an ember on the one in use
+}
+
+/** Game buttons (every game), then the switch for the core's own buttons and, when on, a row per button of its pad. */
+@Composable
+private fun GameButtonsSection(
+    req: GameMenuActivity.GameMenuRequest,
+    ctx: android.content.Context,
+    first: androidx.compose.ui.focus.FocusRequester?,
+) {
     val picker = LocalPicker.current
-    val styles = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.values().toList()
-    val style = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.of(FlintPrefs.padStyle(ctx))
-    SettingRow("Button style", "How the on-screen buttons look, in every game", style.title) {
+    val GB = com.swordfish.lemuroid.app.flint.GameButtons
+    SectionTitle("Game buttons")
+    val layouts = GB.Layout.values().toList()
+    val layout = GB.layout(ctx)
+    SettingRow("Game buttons", "Which button is the game's A, in every game", layout.title, focusRequester = first) {
         picker?.invoke(
-            com.swordfish.lemuroid.app.flint.Dlg.Pick("Button style", styles.map { it.title }, styles.indexOf(style)) { i ->
-                FlintPrefs.setPadStyle(ctx, styles[i].key)
-                PadStyleVersion.value.intValue++
+            com.swordfish.lemuroid.app.flint.Dlg.Pick("Game buttons", layouts.map { it.title }, layouts.indexOf(layout), subs = layouts.map { it.sub }) { i ->
+                GB.setLayout(ctx, layouts[i])
                 MenuVersion.value++
             },
         )
     }
-    // one value for every button of every game, on top of each button's own opacity (the editor's)
-    val opacity = FlintPrefs.padOpacity(ctx)
-    SettingRow("Button opacity", "All on-screen buttons at once, in every game", "$opacity%") {
-        picker?.invoke(buttonOpacityDialog(ctx) { MenuVersion.value++ })
+    val core = req.coreConfig.coreID
+    val pad = req.coreConfig.controllerConfigs[0]?.firstOrNull()?.touchControllerID ?: return
+    val buttons = remember(pad) { com.swordfish.lemuroid.app.flint.PadLayouts.gameButtons(pad) }
+    val on = GB.ownOn(ctx, core.coreName)
+    ToggleRow(
+        "Own buttons for " + core.coreDisplayName,
+        if (on) "These buttons for every game with " + core.coreDisplayName else "Off: every game with " + core.coreDisplayName + " uses the layout above",
+        on,
+    ) {
+        GB.setOwnOn(ctx, core.coreName, it)
+        MenuVersion.value++
     }
-    // the board: › at the right, as a row that opens something
-    SettingRow("Edit on-screen layout", "Move, resize and link single buttons", trailing = { Label("\u203A", size = 18, color = LocalPal.current.sub) }) {
-        onResult { putExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, true) }
-    }
-    SectionTitle("Controllers")
-    if (hearthSetsButtons(ctx)) {
-        SetByHearthRow("Button layout", confirmText(ctx), null)
-    } else {
-        SegRow("Button layout", confirmText(ctx) + " in menus", listOf("Standard", "Swapped"), if (FlintPrefs.nintendoLayout(ctx)) 1 else 0) {
-            chooseConfirm(ctx, it == 1)
-            MenuVersion.value++
+    if (on) {
+        val map = GB.ownComplete(ctx, core.coreName, buttons.map { it.first })
+        buttons.forEach { (game, name) ->
+            val physical = map[game] ?: return@forEach
+            SettingRow(name, null, trailing = { com.swordfish.lemuroid.app.flint.ui.firelight.FireHintKey(keyName(physical), LocalFire.current, dim = !LocalItemFocused.current, size = FireSpec.HINT_KEY_COMPACT) }) {
+                picker?.invoke(
+                    com.swordfish.lemuroid.app.flint.Dlg.Capture(
+                        "Press a button for $name",
+                        "The game's $name, for every game with ${core.coreDisplayName}. Any button of your controller, also B. Wait 5 seconds to keep the one it has.",
+                    ) { code ->
+                        GB.assign(ctx, core.coreName, buttons.map { it.first }, game, code)
+                        MenuVersion.value++
+                    },
+                )
+            }
         }
     }
+}
+
+/** The name of a controller button as its hint key shows it. */
+private fun keyName(code: Int): String =
+    when (code) {
+        android.view.KeyEvent.KEYCODE_BUTTON_A -> "A"
+        android.view.KeyEvent.KEYCODE_BUTTON_B -> "B"
+        android.view.KeyEvent.KEYCODE_BUTTON_X -> "X"
+        android.view.KeyEvent.KEYCODE_BUTTON_Y -> "Y"
+        android.view.KeyEvent.KEYCODE_BUTTON_L1 -> "L1"
+        android.view.KeyEvent.KEYCODE_BUTTON_R1 -> "R1"
+        android.view.KeyEvent.KEYCODE_BUTTON_L2 -> "L2"
+        android.view.KeyEvent.KEYCODE_BUTTON_R2 -> "R2"
+        android.view.KeyEvent.KEYCODE_BUTTON_THUMBL -> "L3"
+        android.view.KeyEvent.KEYCODE_BUTTON_THUMBR -> "R3"
+        android.view.KeyEvent.KEYCODE_BUTTON_SELECT -> "Select"
+        android.view.KeyEvent.KEYCODE_BUTTON_START -> "Start"
+        android.view.KeyEvent.KEYCODE_BUTTON_MODE -> "Home"
+        else -> com.swordfish.lemuroid.app.shared.input.InputKey(code).displayName()
+    }
+
+/** Rumble, the pad the game sees per port, Tilt, the menus' confirm button and the controller's shortcuts. */
+@Composable
+private fun ControllerSection(
+    req: GameMenuActivity.GameMenuRequest,
+    ctx: android.content.Context,
+    first: androidx.compose.ui.focus.FocusRequester?,
+    onResult: (Intent.() -> Unit) -> Unit,
+) {
+    val picker = LocalPicker.current
+    SectionTitle("Controller")
     val rumble = ctx.getString(R.string.pref_key_enable_rumble)
-    ToggleRow("Rumble", null, FlintPrefs.bool(ctx, rumble, false)) {
+    ToggleRow("Rumble", null, FlintPrefs.bool(ctx, rumble, false), first) {
         FlintPrefs.setBool(ctx, rumble, it)
         MenuVersion.value++
     }
@@ -936,19 +995,132 @@ private fun ControlsPage(
         val key = ControllerConfigsManager.getSharedPreferencesId(req.game.systemId, req.coreConfig.coreID, port)
         val names = configs.map { it.name }
         val cur = names.indexOf(FlintPrefs.string(ctx, key, names.first())).coerceAtLeast(0)
-        SegRow("Controller ${port + 1}", "Applies after a restart of the game", configs.map { ctx.getString(it.displayName) }, cur) {
-            FlintPrefs.setString(ctx, key, names[it])
-            MenuVersion.value++
+        val titles = configs.map { ctx.getString(it.displayName) }
+        SettingRow("Controller ${port + 1}", "The pad the game sees. A change applies the next time the game starts", titles[cur]) {
+            picker?.invoke(
+                com.swordfish.lemuroid.app.flint.Dlg.Pick("Controller ${port + 1}", titles, cur, subs = titles.map { "Applies the next time the game starts" }) { i ->
+                    FlintPrefs.setString(ctx, key, names[i])
+                    MenuVersion.value++
+                },
+            )
         }
     }
     if (req.allTiltConfigurations.isNotEmpty()) {
-        SectionTitle("Tilt")
-        req.allTiltConfigurations.map { TiltConfigurationMenuEntry.fromTiltConfiguration(it) }.forEach { e ->
-            val cur = e.configuration == req.currentTiltConfiguration
-            SettingRow("Tilt: " + ctx.getString(e.descriptionId), null, ember = cur) {
-                onResult { putExtra(GameMenuContract.RESULT_CHANGE_TILT_CONFIG, e.configuration) }
-            }
+        val entries = req.allTiltConfigurations.map { TiltConfigurationMenuEntry.fromTiltConfiguration(it) }
+        val cur = entries.indexOfFirst { it.configuration == req.currentTiltConfiguration }.coerceAtLeast(0)
+        val titles = entries.map { ctx.getString(it.descriptionId) }
+        SettingRow("Tilt", "What tilting the device does in this game", titles.getOrNull(cur)) {
+            picker?.invoke(
+                com.swordfish.lemuroid.app.flint.Dlg.Pick("Tilt", titles, cur) { i ->
+                    onResult { putExtra(GameMenuContract.RESULT_CHANGE_TILT_CONFIG, entries[i].configuration) }
+                },
+            )
         }
+    }
+    if (hearthSetsButtons(ctx)) {
+        SetByHearthRow("Confirm button in menus", confirmText(ctx), null)
+    } else {
+        SegRow("Confirm button in menus", "Which button confirms in Cauldron's menus", listOf("The bottom button", "The right button"), if (FlintPrefs.nintendoLayout(ctx)) 1 else 0) {
+            chooseConfirm(ctx, it == 1)
+            MenuVersion.value++
+        }
+    }
+    ShortcutsRow()
+}
+
+/** The controller in use's button combinations (pause menu, fast-forward, saving), the same list as in Settings. */
+@Composable
+private fun ShortcutsRow() {
+    val ctx = LocalContext.current
+    val picker = LocalPicker.current
+    val manager = MenuInput.devices ?: return
+    val device =
+        remember {
+            android.view.InputDevice.getDeviceIds().asSequence().mapNotNull { android.view.InputDevice.getDevice(it) }.firstOrNull { d ->
+                !d.isVirtual && (d.sources and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD
+            }
+        } ?: return
+    val all by remember { manager.getGameShortcutsObservable() }.collectAsState(initial = emptyMap())
+    val set = all[device].orEmpty().associateBy { it.type }
+    val types = device.getLemuroidInputDevice().getSupportedShortcuts()
+    val menu = set[com.swordfish.lemuroid.app.shared.settings.GameShortcutType.MENU]
+    SettingRow("Shortcuts", menu?.let { "Pause menu: " + it.name } ?: "Button combinations for this controller", trailing = { Label("\u203A", size = 18, color = LocalPal.current.sub) }) {
+        picker?.invoke(
+            com.swordfish.lemuroid.app.flint.Dlg.Pick("Shortcuts", types.map { it.displayName() }, -1, subs = types.map { set[it]?.name ?: "Not set" }) { i ->
+                ctx.startActivity(
+                    Intent(ctx, com.swordfish.lemuroid.app.mobile.feature.input.GamePadShortcutBindingActivity::class.java).apply {
+                        putExtra(com.swordfish.lemuroid.app.shared.input.ShortcutBindingUpdater.REQUEST_DEVICE, device)
+                        putExtra(com.swordfish.lemuroid.app.shared.input.ShortcutBindingUpdater.REQUEST_SHORTCUT_TYPE, types[i].name)
+                    },
+                )
+            },
+        )
+    }
+}
+
+/** On-screen: shown or hidden, style, opacity, fading, and the layout editor with the layout in use. */
+@Composable
+private fun OnScreenSection(
+    req: GameMenuActivity.GameMenuRequest,
+    ctx: android.content.Context,
+    first: androidx.compose.ui.focus.FocusRequester?,
+    withController: Boolean,
+    onResult: (Intent.() -> Unit) -> Unit,
+) {
+    val picker = LocalPicker.current
+    val modes = listOf("auto", "always", "never")
+    SectionTitle("On-screen")
+    val mode = FlintPrefs.touchMode(ctx)
+    SegRow(
+        "On-screen controls",
+        when {
+            mode == "auto" && withController -> "Hidden while a controller is connected"
+            mode == "auto" -> "Shown: no controller is connected"
+            else -> "Auto hides them while a controller is connected. Show and Hide keep them that way."
+        },
+        listOf("Auto", "Show", "Hide"),
+        modes.indexOf(mode).coerceAtLeast(0),
+        focusRequester = first,
+    ) {
+        FlintPrefs.setTouchMode(ctx, modes[it])
+        MenuVersion.value++
+    }
+    val styles = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.values().toList()
+    val style = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.of(FlintPrefs.padStyle(ctx))
+    SettingRow("On-screen style", "How the on-screen buttons look, in every game", style.title) {
+        picker?.invoke(
+            com.swordfish.lemuroid.app.flint.Dlg.Pick("On-screen style", styles.map { it.title }, styles.indexOf(style)) { i ->
+                FlintPrefs.setPadStyle(ctx, styles[i].key)
+                PadStyleVersion.value.intValue++
+                MenuVersion.value++
+            },
+        )
+    }
+    val opacity = FlintPrefs.padOpacity(ctx)
+    SettingRow("On-screen opacity", "All on-screen buttons at once, in every game", "$opacity%") {
+        picker?.invoke(buttonOpacityDialog(ctx) { MenuVersion.value++ })
+    }
+    FadeRow { MenuVersion.value++ }
+    val inUse = remember(MenuVersion.value) { layoutInUse(ctx, req) }
+    SettingRow("Edit on-screen layout", inUse?.let { "In use: $it" } ?: "Move and resize the buttons", trailing = { Label("\u203A", size = 18, color = LocalPal.current.sub) }) {
+        onResult { putExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, true) }
+    }
+}
+
+/** Whose on-screen layout this game uses, in the editor bar's words. */
+private fun layoutInUse(
+    ctx: android.content.Context,
+    req: GameMenuActivity.GameMenuRequest,
+): String? {
+    val pad = req.coreConfig.controllerConfigs[0]?.firstOrNull()?.touchControllerID ?: return null
+    val portrait = ctx.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+    val dm = ctx.resources.displayMetrics
+    val w = dm.widthPixels / dm.density
+    val h = dm.heightPixels / dm.density
+    val system = runCatching { ctx.getString(GameSystem.findById(req.game.systemId).shortTitleResId) }.getOrDefault(req.game.systemId)
+    return when (com.swordfish.lemuroid.app.flint.PadLayouts.load(ctx, pad, req.game.id, req.game.systemId, portrait, w, h).second) {
+        com.swordfish.lemuroid.app.flint.PadLayouts.Scope.GAME -> "This game's layout"
+        else -> "$system layout"
     }
 }
 

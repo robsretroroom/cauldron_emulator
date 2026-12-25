@@ -93,6 +93,14 @@ object FlintPrefs {
         v: Int,
     ) = p(ctx).edit().putInt("cauldron_pad_opacity", v.coerceIn(20, 100)).apply()
 
+    /** Fade when not touched: seconds without a touch before the on-screen buttons fade out, 0 for never (the default). */
+    fun padFade(ctx: Context) = p(ctx).getInt("cauldron_pad_fade", 0)
+
+    fun setPadFade(
+        ctx: Context,
+        v: Int,
+    ) = p(ctx).edit().putInt("cauldron_pad_fade", v).apply()
+
     /** The on-screen controls' style: glass (the default), keys or outline (CauldronPadStyle). One setting for all games. */
     fun padStyle(ctx: Context) = p(ctx).getString("cauldron_pad_style", "glass") ?: "glass"
 

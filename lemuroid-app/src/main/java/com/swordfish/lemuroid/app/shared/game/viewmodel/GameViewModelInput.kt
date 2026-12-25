@@ -61,6 +61,9 @@ class GameViewModelInput(
     private data class SingleAxisEvent(val axis: Int, val action: Int, val keyCode: Int, val port: Int)
 
     private val controllerConfigsState = MutableStateFlow<Map<Int, ControllerConfig>>(mapOf())
+
+    // Cauldron: the pause menu's Game buttons and the core's own buttons, after the controller's mapping
+    private val cauldronButtons = com.swordfish.lemuroid.app.flint.GameButtons.Mapper(appContext, systemCoreConfig.coreID.coreName)
     private val keyEventsFlow: MutableSharedFlow<KeyEvent?> = MutableSharedFlow()
     private val motionEventsFlow: MutableSharedFlow<MotionEvent> = MutableSharedFlow()
 
@@ -303,7 +306,7 @@ class GameViewModelInput(
             .safeCollect { (shortcuts, ports, bindings, event) ->
                 val (device, action, keyCode) = event
                 val port = ports(device)
-                val bindKeyCode = bindings(device)[InputKey(keyCode)]?.keyCode ?: keyCode
+                val bindKeyCode = cauldronButtons.map(bindings(device)[InputKey(keyCode)]?.keyCode ?: keyCode, keyCode)
 
                 if (port == 0) {
                     if (bindKeyCode == KeyEvent.KEYCODE_BUTTON_MODE && action == KeyEvent.ACTION_DOWN) {

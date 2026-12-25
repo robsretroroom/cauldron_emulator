@@ -137,6 +137,7 @@ fun DialogHost(st: FlintState) {
                 Dlg.StartMenu -> {}
                 is Dlg.Resume -> ResumeDialog(st, d)
                 is Dlg.Notifications -> NotificationsDialog(st, d)
+                is Dlg.Capture -> CaptureBody(d, { st.dialog = null })
             }
         }
         }
@@ -879,6 +880,62 @@ fun SliderOverlay(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) { SliderBody(d, close, first) }
         }
+    }
+}
+
+/** "Press a button for A" over the pause menu, the same card as [PickOverlay]. */
+@Composable
+fun CaptureOverlay(
+    d: Dlg.Capture,
+    close: () -> Unit,
+) {
+    val f = LocalFire.current
+    Box(Modifier.fillMaxSize()) {
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
+        Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier
+                    .padding(FireSpec.EDGE)
+                    .widthIn(max = com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.MAX_WIDTH)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(FireSpec.CARD_RADIUS))
+                    .fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .padding(com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.PADDING),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) { CaptureBody(d, close) }
+        }
+    }
+}
+
+/**
+ * Waits for one button of the controller (B too, so B can't cancel here): it goes to [Dlg.Capture.onKey] and the window
+ * closes. The bar runs down for 5 seconds; then, or with Cancel by touch, the button keeps what it had.
+ */
+@Composable
+private fun CaptureBody(
+    d: Dlg.Capture,
+    close: () -> Unit,
+) {
+    val left = remember { androidx.compose.animation.core.Animatable(1f) }
+    androidx.compose.runtime.DisposableEffect(d) {
+        com.swordfish.lemuroid.app.flint.KeyCapture.onKey = { code ->
+            com.swordfish.lemuroid.app.flint.KeyCapture.onKey = null
+            com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select) {
+                d.onKey(code)
+                close()
+            }
+        }
+        onDispose { com.swordfish.lemuroid.app.flint.KeyCapture.onKey = null }
+    }
+    androidx.compose.runtime.LaunchedEffect(d) {
+        left.animateTo(0f, androidx.compose.animation.core.tween(5000, easing = androidx.compose.animation.core.LinearEasing))
+        close()
+    }
+    DialogTitle(d.title, d.body)
+    com.swordfish.lemuroid.app.flint.ui.firelight.FireBarTrack(left.value, LocalFire.current, LocalFire.current.text.copy(alpha = 0.12f), height = 6.dp)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        HButton(close, label = "Cancel", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
     }
 }
 

@@ -94,6 +94,8 @@ class GameMenuActivity : RetrogradeComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // the controller's shortcuts, for the Controls page
+        com.swordfish.lemuroid.app.flint.ui.MenuInput.devices = inputDeviceManager
         com.swordfish.lemuroid.app.flint.Immersive.apply(this)
         // from the game's launch extras: this process can't rely on reading the settings live
         com.swordfish.lemuroid.app.flint.ui.ScaleOverride.sim = intent.getIntExtra("cauldron_sim", 0)

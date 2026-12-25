@@ -172,6 +172,34 @@ object PadLayouts {
         val extras: List<F> = emptyList(),
     )
 
+    /**
+     * The buttons of a pad shape's controller that a game reads, in the console's own names and order (face buttons, then
+     * the shoulders, Select and Start), for the pause menu's "Own buttons". The microphone and the DS screen key are not
+     * buttons of the pad and are left out.
+     */
+    fun gameButtons(id: TouchControllerID): List<Pair<Int, String>> {
+        val s = spec(id)
+        fun name(f: F): String =
+            f.label?.takeIf { it.isNotBlank() } ?: when (f.icon) {
+                R.drawable.psx_circle -> "Circle"
+                R.drawable.psx_cross -> "Cross"
+                R.drawable.psx_square -> "Square"
+                R.drawable.psx_triangle -> "Triangle"
+                R.drawable.button_coin -> "Coin"
+                else -> when (f.key) {
+                    SELECT -> "Select"
+                    START -> "Start"
+                    KeyEvent.KEYCODE_BUTTON_A -> "A"
+                    KeyEvent.KEYCODE_BUTTON_B -> "B"
+                    KeyEvent.KEYCODE_BUTTON_X -> "X"
+                    KeyEvent.KEYCODE_BUTTON_Y -> "Y"
+                    else -> "Button"
+                }
+            }
+        val all = s.face + s.left + s.right + listOfNotNull(s.select, s.start)
+        return all.filter { it.key != MENU && it.key != THUMBL && it.key != THUMBR }.distinctBy { it.key }.map { it.key to name(it) }
+    }
+
     private fun spec(id: TouchControllerID): Spec =
         when (id) {
             TouchControllerID.GB, TouchControllerID.NES -> Spec(face = listOf(F(A, "A"), F(B, "B")), faceStyle = "two")
