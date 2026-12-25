@@ -909,9 +909,9 @@ private fun LinkPanel(
         androidx.compose.foundation.text.BasicText("Groups", style = fireTitle(FireType.CARD_TITLE, p.text))
         SubLabel("Buttons in a group move and resize together; the colour shows which belong together. Pick buttons, then Link. Unlink lets a button move alone.", size = 14, maxLines = 4)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("Link $picked picked", null, picked >= 2, onLink)
-            Chip("Unlink", null, false, onUnlink)
-            Chip("Default groups", null, false, onDefaults)
+            Chip("Link $picked picked", null, picked >= 2, onClick = onLink)
+            Chip("Unlink", null, false, onClick = onUnlink)
+            Chip("Default groups", null, false, onClick = onDefaults)
         }
     }
 }

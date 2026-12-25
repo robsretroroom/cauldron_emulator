@@ -805,7 +805,7 @@ private fun TextDialog(
 private fun PickDialog(
     st: FlintState,
     d: Dlg.Pick,
-) = PickList(d) { st.dialog = null }
+) = PickList(d, { st.dialog = null })
 
 /** Hearth's pick dialog: plain rows, the lit ember before the name of the current choice; the current one has the focus. */
 @Composable
