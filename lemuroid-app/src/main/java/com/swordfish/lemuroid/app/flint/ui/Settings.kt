@@ -99,11 +99,8 @@ object SettingsPage {
     const val CORES = 11
 }
 
-/** One card of the Settings board: its page, icon and words. */
-private class SetCard(val page: Int, val icon: List<String>, val title: String, val sub: String)
-
-/** Hearth's own arch, as on the board's Hearth card (the kit has no icon for Hearth itself). */
-private val HEARTH_MARK = listOf("M5 21V11a7 7 0 0 1 14 0v10", "M12 8c.8 2.4 3 3.4 3 6.2a3 3 0 0 1-6 0c0-1.6.8-2.5 1.3-3.4.4.6.7.9.7 1.6.6-1.3.8-2.6 1-4.4z")
+/** One card of the Settings board: its page, icon and words; [mark] an app's own logo in place of the icon (kit 19). */
+private class SetCard(val page: Int, val icon: List<String>, val title: String, val sub: String, val mark: com.swordfish.lemuroid.app.flint.ui.firelight.FireApp? = null)
 
 /** The eight cards and pages in the board's order: Cauldron's five, then the three every app shares. */
 private val setCards =
@@ -112,7 +109,8 @@ private val setCards =
         SetCard(SettingsPage.ARTWORK, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.image, "Artwork", "Covers, details, keys"),
         SetCard(SettingsPage.PLAYING, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.play, "Playing", "Saves, shader, speed"),
         SetCard(SettingsPage.CORES, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.chip, "Cores and BIOS", "A core per system, BIOS files"),
-        SetCard(SettingsPage.HEARTH, HEARTH_MARK, "Hearth", "Folders, favorites, keys from Hearth"),
+        // Hearth's real logo, dark on focus (the board "Hearth's real logo on a card, a row and a button")
+        SetCard(SettingsPage.HEARTH, emptyList(), "Hearth", "Folders, favorites, keys from Hearth", mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth),
         SetCard(SettingsPage.LOOK, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.theme, "Look and sound", "Theme, accent, Match Hearth, sounds, animations"),
         SetCard(SettingsPage.CONTROLS, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.pad, "Controls", "Button layout, confirm button, controllers, vibration"),
         SetCard(SettingsPage.SYSTEM, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.system, "System", "Backup and import, updates, licences, about"),
@@ -195,7 +193,7 @@ private fun SettingsHome(st: FlintState) {
                     plain = true,
                 ) {
                     com.swordfish.lemuroid.app.flint.ui.firelight.FireCard(
-                        com.swordfish.lemuroid.app.flint.ui.firelight.FireCardSpec(c.icon, c.title, c.sub, badge),
+                        com.swordfish.lemuroid.app.flint.ui.firelight.FireCardSpec(c.icon, c.title, c.sub, badge, mark = c.mark),
                         f,
                         LocalItemFocused.current,
                         Modifier.fillMaxSize(),
@@ -508,7 +506,7 @@ private fun ImportHearthPage(st: FlintState) {
         val f = st.hearthFolders
         if (!com.swordfish.lemuroid.app.flint.SuiteFolder.connected(ctx)) {
             SubLabel("Cauldron reads Hearth's newest backup in the Hearth folder. Android asks once to open that folder.", Modifier.padding(4.dp), 14, 3)
-            SettingRow("Connect Hearth", "Opens the picker at the Hearth folder. Tap Use this folder, then Allow", icon = FlintIcons.hearth, focusRequester = first) {
+            SettingRow("Connect Hearth", "Opens the picker at the Hearth folder. Tap Use this folder, then Allow", mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth, focusRequester = first) {
                 st.connectHearth {
                     st.loadHearthFolders()
                     changed()

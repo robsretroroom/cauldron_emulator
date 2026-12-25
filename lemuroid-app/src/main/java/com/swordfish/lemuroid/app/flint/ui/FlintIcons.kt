@@ -31,14 +31,12 @@ object FlintIcons {
         return b.build()
     }
 
-    // Hearth's mark: the arch with the flame, for what leads to Hearth
-    val hearth = icon("hearth", "M5 21V11a7 7 0 0 1 14 0v10", "M12 8c.8 2.4 3 3.4 3 6.2a3 3 0 0 1-6 0c0-1.6.8-2.5 1.3-3.4.4.6.7.9.7 1.6.6-1.3.8-2.6 1-4.4z")
 }
 
 /**
  * The kit's icons (FireIcons), the ones Hearth uses, as image vectors for Cauldron's buttons and rows: the same paths, the same
  * 1.8 stroke and round ends as FireIcon draws them. Every screen takes its icons from here; a row whose meaning has no icon in the
- * kit has none. Hearth's own mark (FlintIcons.hearth) stays for Hearth's rows, as on the boards.
+ * kit has none. Hearth's rows show Hearth's real logo (FireMark, kit 19).
  */
 object KitIcons {
     private val cache = HashMap<String, ImageVector>()

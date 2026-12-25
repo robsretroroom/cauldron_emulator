@@ -1094,7 +1094,7 @@ private fun EmptyLibrary(
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HButton({ FolderActions.rescan(st) }, label = "Rescan", kind = BtnKind.Page, size = 44.dp, focusRequester = first)
-                    HButton({ FolderActions.useHearthFolders(st) }, icon = FlintIcons.hearth, label = "Use Hearth's folders", size = 44.dp)
+                    HButton({ FolderActions.useHearthFolders(st) }, mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth, label = "Use Hearth's folders", size = 44.dp)
                 }
                 Spacer(Modifier.height(4.dp))
                 HButton({ FolderActions.chooseFolder(st) }, label = "Choose another folder", size = 44.dp)
