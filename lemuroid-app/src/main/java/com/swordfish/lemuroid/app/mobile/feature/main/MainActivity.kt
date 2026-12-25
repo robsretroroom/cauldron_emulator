@@ -155,6 +155,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     private var skippedAt = 0L
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        // a game is on its way and the library stays until it has drawn: no button does anything meanwhile
+        if (com.swordfish.lemuroid.app.flint.GameStarting.active) return true
         if (!::flint.isInitialized) return super.dispatchKeyEvent(event)
         // any button skips the splash and the setup animation
         if (flint.splash || flint.setupAnimation) {
@@ -168,6 +170,18 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
         // the release of the button that skipped is swallowed too, so B cannot also go back
         if (System.currentTimeMillis() - skippedAt < 500 && event.action == android.view.KeyEvent.ACTION_UP) return true
         return keyRouter.handle(event) { super.dispatchKeyEvent(it) } ?: super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean =
+        if (com.swordfish.lemuroid.app.flint.GameStarting.active) true else super.dispatchTouchEvent(ev)
+
+    override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean =
+        if (com.swordfish.lemuroid.app.flint.GameStarting.active) true else super.dispatchGenericMotionEvent(ev)
+
+    override fun onStop() {
+        super.onStop()
+        // the game has drawn over the library (or Cauldron went to the background): the library answers again when back
+        com.swordfish.lemuroid.app.flint.GameStarting.end()
     }
 
     private val reviewManager = ReviewManager()
@@ -500,6 +514,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
         when (requestCode) {
             BaseGameActivity.REQUEST_PLAY_GAME -> {
+                com.swordfish.lemuroid.app.flint.GameStarting.end()
                 GlobalScope.safeLaunch {
                     gameLaunchTaskHandler.handleGameFinish(
                         true,

@@ -41,6 +41,11 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
 
         /** The action Hearth used while the emulator was called Cauldron. Still accepted. */
         const val HEARTH_PLAY_OLD = "app.hearth.flint.PLAY"
+
+        private const val KEY_LAUNCHED = "cauldron_launched"
+
+        /** The screen that is starting a game now, so a second start from Hearth starts nothing. */
+        private var current: java.lang.ref.WeakReference<ExternalGameLauncherActivity>? = null
     }
 
     @Inject
@@ -59,37 +64,64 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
     private val startTitle = androidx.compose.runtime.mutableStateOf("")
     private val startedAt = System.currentTimeMillis()
 
+    /**
+     * The game was handed the screen: once it has drawn over this screen (this screen stopped), or ended, this
+     * see-through screen draws nothing, so the way back to Hearth shows Hearth at once and never Starting again.
+     */
+    private val gone = androidx.compose.runtime.mutableStateOf(false)
+    private var launched = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Cauldron's answer to Hearth's launch plays as the handover animation starts
-        com.swordfish.lemuroid.app.flint.Sounds.init(applicationContext)
+        // a second start from Hearth while the first is still on its way (A pressed twice): nothing more is started.
+        // Once the game is on screen a new start goes on as before (and is told when a game is already running).
+        val other = current?.get()
+        if (savedInstanceState == null && other != null && !other.isFinishing && !other.gone.value) {
+            finish()
+            overridePendingTransition(0, 0)
+            return
+        }
+        current = java.lang.ref.WeakReference(this)
+        // Android closed Cauldron while the game ran and makes this screen again to hand it the game's end: no Starting
+        launched = savedInstanceState?.getBoolean(KEY_LAUNCHED) == true
+        gone.value = launched
 
         // Cauldron: Hearth starts a game with action app.hearth.cauldron.PLAY and the file's path in "path".
         // The screen opens on Hearth's own Starting picture and hands over to Cauldron's.
         val hearthPath = if (intent.action == HEARTH_PLAY || intent.action == HEARTH_PLAY_OLD) intent.getStringExtra("path") else null
-        com.swordfish.lemuroid.app.flint.FlintPrefs.setFromHearth(applicationContext, hearthPath != null)
-        if (hearthPath != null) {
-            // Hearth's colors for the starting screen, here and in the game's own loading screen (another process, so saved)
-            val colors = listOf("hearthBg", "hearthText", "hearthSub", "hearthAccent", "hearthDark").map { intent.getStringExtra(it) ?: "" }
-            com.swordfish.lemuroid.app.flint.FlintPrefs.setHearthColors(applicationContext, if (colors.all { it.isNotBlank() }) colors else emptyList())
-        }
         // the first frame must look exactly like Hearth's Starting screen, so the title is Hearth's when it sends one,
         // otherwise the file name without its tags, and it does not change afterwards
         if (hearthPath != null) {
             startTitle.value = intent.getStringExtra("title")?.takeIf { it.isNotBlank() }
                 ?: com.swordfish.lemuroid.app.flint.Meta.cleanTitle(android.net.Uri.decode(hearthPath).substringAfterLast('/').substringBeforeLast('.'))
         }
-        if (hearthPath != null) com.swordfish.lemuroid.app.flint.FlintPrefs.p(applicationContext).edit().putString("cauldron_hearth_title", startTitle.value).commit()
+        // Hearth's colors for the starting screen, here and in the game's own loading screen (another process). Kept in
+        // memory at once for the first frame; written to disk before the game starts ([saveHandover]), not before the frame.
+        val colors =
+            if (hearthPath == null) {
+                null
+            } else {
+                listOf("hearthBg", "hearthText", "hearthSub", "hearthAccent", "hearthDark").map { intent.getStringExtra(it) ?: "" }
+                    .let { if (it.all { c -> c.isNotBlank() }) it else emptyList() }
+            }
+        if (!launched) handover(hearthPath != null, colors).apply()
+        // the whole screen from the first frame, behind the bars and the camera too: nothing of Hearth shows through
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
-            com.swordfish.lemuroid.app.flint.ui.FlintTheme(hearth = true) {
-                com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire { com.swordfish.lemuroid.app.flint.ui.HearthScale { com.swordfish.lemuroid.app.flint.ui.StartingScreen(startTitle.value, null, fromHearth = hearthPath != null, showBar = true) } }
+            if (!gone.value) {
+                com.swordfish.lemuroid.app.flint.ui.FlintTheme(hearth = true) {
+                    com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire { com.swordfish.lemuroid.app.flint.ui.HearthScale { com.swordfish.lemuroid.app.flint.ui.StartingScreen(startTitle.value, null, fromHearth = hearthPath != null, showBar = true) } }
+                }
             }
         }
+        // Cauldron's answer to Hearth's launch plays as the handover animation starts; it only starts loading here
+        com.swordfish.lemuroid.app.flint.Sounds.init(applicationContext)
         if (savedInstanceState == null) {
             val gameId = if (hearthPath != null) null else intent.data?.pathSegments?.let { it[it.size - 1].toInt() }!!
 
             lifecycleScope.launch {
                 loadingState.value = true
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { handover(hearthPath != null, colors).commit() }
                 try {
                     if (hearthPath != null) loadGameByPath(hearthPath) else loadGame(gameId!!)
                 } catch (e: Throwable) {
@@ -102,6 +134,42 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         }
     }
 
+    /** What the game part reads of the handover: from Hearth or not, Hearth's colors and the title. */
+    private fun handover(
+        fromHearth: Boolean,
+        colors: List<String>?,
+    ): android.content.SharedPreferences.Editor =
+        com.swordfish.lemuroid.app.flint.FlintPrefs.p(applicationContext).edit().apply {
+            putBoolean("flint_from_hearth", fromHearth)
+            if (colors != null) putString("cauldron_hearth_colors", colors.joinToString("|"))
+            if (fromHearth) putString("cauldron_hearth_title", startTitle.value)
+            // always a change, so the write to disk really happens before the game part reads it
+            putLong("cauldron_handover_at", System.currentTimeMillis())
+        }
+
+    /** The game takes the screen from here: see [gone]. */
+    private fun started(ok: Boolean) {
+        if (ok) launched = true else finish()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (launched) {
+            gone.value = true
+            com.swordfish.lemuroid.app.flint.GameStarting.end()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_LAUNCHED, launched)
+    }
+
+    override fun onDestroy() {
+        if (current?.get() === this) current = null
+        super.onDestroy()
+    }
+
     private suspend fun loadGame(gameId: Int) {
         waitPendingOperations()
 
@@ -112,16 +180,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         startTitle.value = game.customName ?: game.title
         delay(animationDuration().toLong())
 
-        val gameLaunchSuccessful =
-            gameLauncher.launchGameAsync(
-                this,
-                game,
-                true,
-            )
-
-        if (!gameLaunchSuccessful) {
-            finish()
-        }
+        started(gameLauncher.launchGameAsync(this, game, true))
     }
 
     /** Finds the game Hearth asks for by its file path. Cauldron's library must contain the same folder (Hearth/roms). */
@@ -144,8 +203,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         }
         val wait = 1300L - (System.currentTimeMillis() - startedAt)
         if (wait > 0) delay(wait)
-        val ok = gameLauncher.launchGameAsync(this, game, true)
-        if (!ok) finish()
+        started(gameLauncher.launchGameAsync(this, game, true))
     }
 
     private suspend fun findByPath(path: String): com.swordfish.lemuroid.lib.library.db.entity.Game? {
@@ -186,6 +244,9 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
 
         when (requestCode) {
             BaseGameActivity.REQUEST_PLAY_GAME -> {
+                // the game has ended: Hearth shows at once (the crash screen still comes, as its own screen)
+                gone.value = true
+                com.swordfish.lemuroid.app.flint.GameStarting.end()
                 GlobalScope.safeLaunch {
                     gameLaunchTaskHandler.handleGameFinish(false, this@ExternalGameLauncherActivity, resultCode, data)
                     finish()

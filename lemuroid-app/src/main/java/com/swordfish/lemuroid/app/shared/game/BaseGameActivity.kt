@@ -564,7 +564,12 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 },
                 REQUEST_PLAY_GAME,
             )
-            activity.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+            // from Hearth, Cauldron's Starting screen and the game's first picture are the same: no fade between them
+            if (activity is ExternalGameLauncherActivity && com.swordfish.lemuroid.app.flint.FlintPrefs.fromHearth(activity)) {
+                activity.overridePendingTransition(0, 0)
+            } else {
+                activity.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+            }
         }
     }
 }

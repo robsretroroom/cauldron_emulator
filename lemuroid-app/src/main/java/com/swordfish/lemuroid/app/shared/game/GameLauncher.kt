@@ -25,15 +25,23 @@ class GameLauncher(
             activity.displayToast(R.string.game_process_another_game_running)
             return false
         }
+        // the screen that starts it stays until the game has drawn: a second press then starts nothing
+        if (!com.swordfish.lemuroid.app.flint.GameStarting.begin()) return false
 
         GlobalScope.launch {
-            val system = GameSystem.findById(game.systemId)
-            val systemDefault = coresSelection.getCoreConfigForSystem(system)
-            // Cauldron: a game can use another core than its system (Game settings in the library)
-            val override = com.swordfish.lemuroid.app.flint.FlintPrefs.gameCore(activity.applicationContext, game.id)
-            val coreConfig = system.systemCoreConfigs.firstOrNull { it.coreID.name == override } ?: systemDefault
-            gameLaunchTaskHandler.handleGameStart(activity.applicationContext)
-            BaseGameActivity.launchGame(activity, coreConfig, game, loadSave)
+            try {
+                val system = GameSystem.findById(game.systemId)
+                val systemDefault = coresSelection.getCoreConfigForSystem(system)
+                // Cauldron: a game can use another core than its system (Game settings in the library)
+                val override = com.swordfish.lemuroid.app.flint.FlintPrefs.gameCore(activity.applicationContext, game.id)
+                val coreConfig = system.systemCoreConfigs.firstOrNull { it.coreID.name == override } ?: systemDefault
+                gameLaunchTaskHandler.handleGameStart(activity.applicationContext)
+                BaseGameActivity.launchGame(activity, coreConfig, game, loadSave)
+            } catch (e: Throwable) {
+                // nothing started: the library answers again
+                com.swordfish.lemuroid.app.flint.GameStarting.end()
+                throw e
+            }
         }
 
         return true
