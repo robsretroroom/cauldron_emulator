@@ -101,13 +101,38 @@ fun PadKitScope.CauldronPad(
     val look = remember(f, style) { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.cauldronPadLook(style, f) }
     // Button opacity (Settings and the pause menu): all buttons at once, times each button's own opacity
     val all = remember(PadStyleVersion.value.intValue) { com.swordfish.lemuroid.app.flint.FlintPrefs.padOpacity(ctx) / 100f }
-    Box(Modifier.fillMaxSize()) {
+    // Fade when not touched: after that many seconds without a touch the buttons fade out; any touch brings them back
+    val fadeAfter = remember(PadStyleVersion.value.intValue) { com.swordfish.lemuroid.app.flint.FlintPrefs.padFade(ctx) }
+    var touchedAt by remember { mutableStateOf(android.os.SystemClock.uptimeMillis()) }
+    var faded by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(fadeAfter, touchedAt) {
+        faded = false
+        if (fadeAfter > 0) {
+            kotlinx.coroutines.delay(fadeAfter * 1000L)
+            faded = true
+        }
+    }
+    val shown by androidx.compose.animation.core.animateFloatAsState(if (faded) 0f else 1f, androidx.compose.animation.core.tween(if (faded) 600 else 120), label = "fade")
+    Box(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            // only watches: the touch still goes to the buttons
+            awaitPointerEventScope {
+                while (true) {
+                    awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    touchedAt = android.os.SystemClock.uptimeMillis()
+                }
+            }
+        },
+    ) {
         els.filter { !it.hidden }.forEach { e ->
+            // a button's and the D-pad's touch area is a little larger than what is drawn (as Delta's padding), so a press
+            // just beside it still counts; the drawing stays its size, in the middle
+            val touch = if (e.kind == Kind.BUTTON || e.kind == Kind.CROSS) e.size * TOUCH_AREA else e.size
             Box(
                 Modifier
-                    .offset((e.x * wDp - e.size / 2f).dp, (e.y * hDp - e.size / 2f).dp)
-                    .size(e.size.dp)
-                    .alpha(e.opacity.coerceIn(0.15f, 1f) * all),
+                    .offset((e.x * wDp - touch / 2f).dp, (e.y * hDp - touch / 2f).dp)
+                    .size(touch.dp)
+                    .alpha(e.opacity.coerceIn(0.15f, 1f) * all * shown),
             ) {
                 // face buttons, extras and the pause button are round, the others pills as wide as their place; a part with a
                 // picture shows it (the PlayStation shapes, Coin, the microphone…), Select and Start their names
@@ -147,7 +172,11 @@ fun PadKitScope.CauldronPad(
                             id = Id.DiscreteDirection(e.source),
                             background = { },
                             // the pad reports up as a positive y; drawn, up is the top arm
-                            foreground = { dir -> com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadCross(look, androidx.compose.ui.geometry.Offset(dir.value.x, -dir.value.y), e.size.dp) },
+                            foreground = { dir ->
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadCross(look, androidx.compose.ui.geometry.Offset(dir.value.x, -dir.value.y), e.size.dp)
+                                }
+                            },
                         )
                     Kind.CBUTTONS ->
                         ControlCross(
@@ -200,6 +229,9 @@ fun buttonOpacityDialog(
         changed()
     }
 }
+
+/** How much larger than the drawn button its touch area is. */
+private const val TOUCH_AREA = 1.15f
 
 object PadStyleVersion {
     val value = androidx.compose.runtime.mutableIntStateOf(0)
