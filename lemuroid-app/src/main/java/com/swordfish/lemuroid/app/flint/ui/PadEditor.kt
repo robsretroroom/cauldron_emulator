@@ -161,6 +161,7 @@ private fun PadPart(
  * smaller, Edit opens its window; a button dropped on another swaps with it. One bar: whose layout it is (Only this game),
  * Snap, Undo, Reset, Done. Done saves at once; leaving with B or Back after a change asks first.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun PadEditor(
     start: List<El>,
@@ -856,8 +857,14 @@ fun PadEditor(
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { HintItems(part) }
                             }
                         } else {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Label(title, size = 15, weight = FontWeight.SemiBold, maxLines = 1)
+                            // what doesn't fit beside the name goes on a second row, never cut off
+                            androidx.compose.foundation.layout.FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Box(Modifier.heightIn(min = FireSpec.HINT_KEY).padding(end = 10.dp), contentAlignment = Alignment.CenterStart) {
+                                    Label(title, size = 15, weight = FontWeight.SemiBold, maxLines = 1)
+                                }
                                 HintItems(hints)
                             }
                         }
@@ -889,8 +896,14 @@ fun PadEditor(
                                 EditorChip("Done", null, false, controller && options && optionsIndex == 4) { Sounds.tap(null) { barDo("done") } }
                             }
                         } else {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Label(title, Modifier.weight(1f, fill = false), size = 15, weight = FontWeight.SemiBold, maxLines = 1)
+                            // on a narrow screen the buttons go on a second row instead of being cut off
+                            androidx.compose.foundation.layout.FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) {
+                                    Label(title, size = 15, weight = FontWeight.SemiBold, maxLines = 1)
+                                }
                                 chips()
                             }
                         }

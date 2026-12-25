@@ -1022,17 +1022,23 @@ class FirelightShotsTest {
     }
 
     /** The editor with the button window open (X) on button A, the focus on Size, as the board "Layout editor". */
-    private fun editorWindow(name: String) {
+    private fun editorWindow(
+        name: String,
+        press: Boolean = true,
+    ) {
         // the hints and the window's focus as with a controller (the override is the screen's "controller" mode)
         com.swordfish.lemuroid.app.flint.ui.ScaleOverride.controller = 1
         try {
-            editorWindowShot(name)
+            editorWindowShot(name, press)
         } finally {
             com.swordfish.lemuroid.app.flint.ui.ScaleOverride.controller = null
         }
     }
 
-    private fun editorWindowShot(name: String) =
+    private fun editorWindowShot(
+        name: String,
+        press: Boolean,
+    ) =
         cauldronShot(name, 700) {
             run {
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -1049,7 +1055,7 @@ class FirelightShotsTest {
                     com.swordfish.lemuroid.app.flint.ui.PadEditor(start, d, com.swordfish.lemuroid.app.flint.PadLayouts.Scope.SYSTEM, "SNES", w, h, { _, _ -> }, {})
                     androidx.compose.runtime.LaunchedEffect(Unit) {
                         kotlinx.coroutines.delay(50)
-                        com.swordfish.lemuroid.app.flint.ui.PadEditorKeys.handler?.invoke(android.view.KeyEvent.KEYCODE_BUTTON_X)
+                        if (press) com.swordfish.lemuroid.app.flint.ui.PadEditorKeys.handler?.invoke(android.view.KeyEvent.KEYCODE_BUTTON_X)
                     }
                 }
             }
@@ -1060,6 +1066,10 @@ class FirelightShotsTest {
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
     @Test fun realLayoutEditorWindowUpright() = editorWindow("real_layout_editor_window_upright")
+
+    /** The editor with a controller on a phone-shaped screen: the bar's hints wrap to a second row, never cut off. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w854dp-h480dp-land-mdpi")
+    @Test fun realLayoutEditorController() = editorWindow("real_layout_editor_controller", press = false)
 
     /** The on-screen controls' parts in the three styles over sky and ground, as the board "every part in each style". */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
