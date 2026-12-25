@@ -449,6 +449,48 @@ object LastFocus {
     var focused: FocusRequester? = null
 }
 
+/**
+ * Cauldron's hints for a part of the kit that draws its own bottom bar (settings, setup): each key does what tapping it
+ * does elsewhere in Cauldron; on a phone without a controller there are none, as [HintBar].
+ */
+@Composable
+fun kitHints(hints: List<Pair<String, String>>): List<com.swordfish.lemuroid.app.flint.ui.firelight.FireHint> {
+    if (!showHints()) return emptyList()
+    return hints.map { (k, v) -> com.swordfish.lemuroid.app.flint.ui.firelight.FireHint(k, v, onClick = hintAction(k)) }
+}
+
+/**
+ * What [FocusBox] gives an item, as a modifier for a part of the kit that draws the item itself and takes the app's focus
+ * handling (a settings card, the header's back button): the focus with its sound, A (and a tap, where the kit has none
+ * of its own) with one sound, and the item remembered for a dialog to give the focus back to.
+ */
+@Composable
+fun focusStop(
+    onClick: () -> Unit,
+    onFocused: (Boolean) -> Unit,
+    focusRequester: FocusRequester? = null,
+    sound: com.swordfish.lemuroid.app.flint.ui.firelight.FireSound? = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select,
+): Modifier {
+    val own = focusRequester ?: remember { FocusRequester() }
+    val was = remember { booleanArrayOf(false) }
+    val click by rememberUpdatedState(onClick)
+    val focused by rememberUpdatedState(onFocused)
+    return Modifier
+        .focusRequester(own)
+        .onFocusChanged {
+            if (it.isFocused && !was[0]) com.swordfish.lemuroid.app.flint.Sounds.move()
+            was[0] = it.isFocused
+            if (it.isFocused) LastFocus.focused = own
+            focused(it.isFocused)
+        }
+        // the picture tests only: Robolectric keeps Compose's touch mode, where clickable items take no focus
+        .then(if (TestImages.controller) Modifier.focusable() else Modifier)
+        .clickable(remember { MutableInteractionSource() }, null) {
+            LastFocus.focused = own
+            com.swordfish.lemuroid.app.flint.Sounds.tap(sound) { click() }
+        }
+}
+
 /** The one building block for everything that can be focused with a controller. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
@@ -872,7 +914,7 @@ private fun padFor(key: String): Pad? =
  * the screen's key handling), so it works on every screen and in every dialog, also where there is no back arrow.
  */
 @Composable
-private fun hintAction(key: String): (() -> Unit)? {
+internal fun hintAction(key: String): (() -> Unit)? {
     val ctx = LocalContext.current
     val back = LocalBack.current
     val pad = padFor(key)

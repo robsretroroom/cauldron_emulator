@@ -39,6 +39,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.SolidColor
@@ -105,12 +106,12 @@ private class SetCard(val page: Int, val icon: List<String>, val title: String, 
 /** The eight cards and pages in the board's order: Cauldron's five, then the three every app shares. */
 private val setCards =
     listOf(
-        SetCard(SettingsPage.LIBRARY, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.folder, "Library", "Games folder, new games, hidden games"),
+        SetCard(SettingsPage.LIBRARY, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.folder, "Library", "Games folder, hidden games"),
         SetCard(SettingsPage.ARTWORK, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.image, "Artwork", "Covers, details, keys"),
         SetCard(SettingsPage.PLAYING, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.play, "Playing", "Saves, shader, speed"),
         SetCard(SettingsPage.CORES, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.chip, "Cores and BIOS", "A core per system, BIOS files"),
         // Hearth's real logo, dark on focus (the board "Hearth's real logo on a card, a row and a button")
-        SetCard(SettingsPage.HEARTH, emptyList(), "Hearth", "Folders, favorites, keys from Hearth", mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth),
+        SetCard(SettingsPage.HEARTH, emptyList(), "Hearth", "Folders, favorites, keys", mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth),
         SetCard(SettingsPage.LOOK, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.theme, "Look and sound", "Theme, accent, Match Hearth, sounds, animations"),
         SetCard(SettingsPage.CONTROLS, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.pad, "Controls", "Button layout, confirm button, controllers, vibration"),
         SetCard(SettingsPage.SYSTEM, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.system, "System", "Backup and import, updates, licences, about"),
@@ -168,41 +169,49 @@ private fun SettingsHome(st: FlintState) {
             else -> {}
         }
     }
-    // the Settings board: the eight cards three a row (two on a narrow screen), 138 high, as Hearth's
-    // kit 22: the hints say A Select on the cards too
-    Frame("Settings", listOf("A" to "Select", "B" to "Back", "L1/R1" to "Page", "Y" to "Search")) {
-        val columns = if (LocalScreenSize.current.width >= 800.dp) 3 else 2
-        androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-            androidx.compose.foundation.lazy.grid.GridCells.Fixed(columns),
-            Modifier.fillMaxSize().fireBarFade(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
-            horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP),
-            verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
-        ) {
-            items(setCards.size) { i ->
-                val c = setCards[i]
-                val badge = if (c.page == SettingsPage.SYSTEM && st.update?.let { com.swordfish.lemuroid.app.flint.Updates.isNewer(it.version, com.swordfish.lemuroid.BuildConfig.VERSION_NAME) } == true) "Update" else null
-                FocusBox(
-                    {
-                        lastSetPage = c.page
-                        st.open(Screen.Settings(c.page))
-                    },
-                    Modifier.fillMaxWidth().height(138.dp),
-                    RoundedCornerShape(FireSpec.TILE_RADIUS),
-                    focusRequester = if (i == 0) first else null,
-                    kind = com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind.Grow,
-                    plain = true,
-                ) {
-                    com.swordfish.lemuroid.app.flint.ui.firelight.FireCard(
-                        com.swordfish.lemuroid.app.flint.ui.firelight.FireCardSpec(c.icon, c.title, c.sub, badge, mark = c.mark),
-                        f,
-                        LocalItemFocused.current,
-                        Modifier.fillMaxSize(),
-                        anim,
-                    )
-                }
-            }
+    // the kit's first page of Settings (kit 23), as Hearth's: the back button (a focus stop) and "Settings" in the header,
+    // the clock and battery at the right, every card in one scrolling grid (Cauldron's five, then the three every app has)
+    val back = LocalBack.current
+    val own = setCards.size - com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingsBottomRow.size
+    val specs =
+        setCards.map { c ->
+            val badge = if (c.page == SettingsPage.SYSTEM && st.update?.let { com.swordfish.lemuroid.app.flint.Updates.isNewer(it.version, com.swordfish.lemuroid.BuildConfig.VERSION_NAME) } == true) "Update" else null
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireCardSpec(c.icon, c.title, c.sub, badge, mark = c.mark)
         }
+    var focused by remember { mutableIntStateOf(-1) }
+    var backFocused by remember { mutableStateOf(false) }
+    fun open(i: Int) {
+        lastSetPage = setCards[i].page
+        st.open(Screen.Settings(setCards[i].page))
+    }
+    val cardMods = setCards.indices.map { i -> focusStop({ open(i) }, { if (it) focused = i else if (focused == i) focused = -1 }, if (i == 0) first else null) }
+    val backMod =
+        if (back == null) {
+            Modifier
+        } else {
+            focusStop(back, { backFocused = it }, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+                // shut for a moment while a page is swapped, so the focus never stops on it on the way (see FocusPark)
+                .focusProperties { canFocus = !FocusPark.headerShut }
+        }
+    Column(Modifier.fillMaxSize()) {
+        if (upright()) StatusStrip()
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingsHome(
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron,
+            "Cauldron",
+            specs.take(own),
+            f,
+            focused,
+            Modifier.weight(1f),
+            animate = anim,
+            headerRight = { if (!upright()) StatusBar() },
+            hints = kitHints(listOf("A" to "Open", "B" to "Back", "L1/R1" to "Page", "Y" to "Search")),
+            cardModifier = { cardMods[it] },
+            onCard = { i -> com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select) { open(i) } },
+            onBack = back?.let { b -> { com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { b() } } },
+            backFocused = backFocused,
+            backModifier = backMod,
+            shared = specs.drop(own),
+        )
     }
 }
 
@@ -238,63 +247,64 @@ private fun TabPage(
     var aboutText by remember(page) { mutableStateOf(card.sub) }
     val sink = remember(page) { AboutSink({ null }) { t, d -> aboutTitle = t; aboutText = d.ifBlank { card.sub } } }
     val wide = LocalScreenSize.current.width >= 700.dp
-    Frame(card.title, listOf("A" to "Select", "B" to "Back", "L1/R1" to "Page"), titleSub = "Settings") {
-        Column(Modifier.fillMaxSize()) {
-            // kit 22: Cauldron's own pages, a line, then the three every app has (Look and sound, Controls, System)
-            val own = setCards.size - com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingsBottomRow.size
-            val tabs = com.swordfish.lemuroid.app.flint.ui.firelight.fireSettingsTabs(setCards.take(own).map { com.swordfish.lemuroid.app.flint.ui.firelight.FireCardSpec(it.icon, it.title, it.sub) })
-            val atTab = com.swordfish.lemuroid.app.flint.ui.firelight.fireSettingsTabIndex(at, own)
-            val scroll = rememberScrollState()
-            LaunchedEffect(at, scroll.maxValue) { if (scroll.maxValue in 1 until Int.MAX_VALUE) scroll.animateScrollTo(scroll.maxValue * at / setCards.lastIndex) }
-            Row(Modifier.fillMaxWidth().padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (LocalController.current) TabKey("L1") { go(-1) }
-                Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).horizontalScroll(scroll)) {
-                    com.swordfish.lemuroid.app.flint.ui.firelight.FireTabs(tabs, atTab, f, focused = false, keys = false, animate = anim, tabModifier = { t ->
-                        // the line between the groups is an entry of its own: it takes no taps
-                        val i = if (t < own) t else t - 1
-                        if (t == own) {
-                            Modifier
-                        } else Modifier.clickable(interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(), indication = null) {
-                            if (i != at) {
-                                com.swordfish.lemuroid.app.flint.Sounds.tab()
-                                FocusPark.park()
-                                st.replaceTop(Screen.Settings(setCards[i].page))
-                            }
-                        }
-                    })
-                }
-                if (LocalController.current) TabKey("R1") { go(1) }
-            }
-            Row(Modifier.weight(1f).fillMaxWidth().padding(start = sidePad(), end = sidePad(), top = 10.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
-                val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)
-                Box(Modifier.weight(1f).fillMaxHeight().fireGlass(f, shape).clip(shape)) {
-                    CompositionLocalProvider(LocalAbout provides if (wide) sink else null) {
-                        Column(
-                            Modifier.fillMaxSize().panelScroll().padding(horizontal = 8.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            content()
-                            Spacer(Modifier.size(12.dp))
+    // the kit's page (kit 23), as Hearth's: the back button (a focus stop), the page's name with "Settings" beside it, the
+    // clock and battery; Cauldron's own pages as tabs, a line, then the three every app has; the rows in a glass panel
+    // that fades at its ends, and "About this setting" at the right
+    val back = LocalBack.current
+    var backFocused by remember { mutableStateOf(false) }
+    val backMod =
+        if (back == null) {
+            Modifier
+        } else {
+            focusStop(back, { backFocused = it }, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+                .focusProperties { canFocus = !FocusPark.headerShut }
+        }
+    val own = setCards.size - com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingsBottomRow.size
+    val tabs = com.swordfish.lemuroid.app.flint.ui.firelight.fireSettingsTabs(setCards.take(own).map { com.swordfish.lemuroid.app.flint.ui.firelight.FireCardSpec(it.icon, it.title, it.sub) })
+    val list = rememberScrollState()
+    Column(Modifier.fillMaxSize()) {
+        if (upright()) StatusStrip()
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingsPage(
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron,
+            "Cauldron",
+            card.title,
+            tabs,
+            com.swordfish.lemuroid.app.flint.ui.firelight.fireSettingsTabIndex(at, own),
+            f,
+            Modifier.weight(1f),
+            side = sidePad(),
+            animate = anim,
+            headerRight = { if (!upright()) StatusBar() },
+            hints = kitHints(listOf("A" to "Select", "B" to "Back", "L1/R1" to "Page")),
+            tabModifier = { t ->
+                // the line between the groups is an entry of its own: it takes no taps
+                val i = if (t < own) t else t - 1
+                if (t == own) {
+                    Modifier
+                } else {
+                    Modifier.clickable(interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(), indication = null) {
+                        if (i != at) {
+                            com.swordfish.lemuroid.app.flint.Sounds.tab()
+                            FocusPark.park()
+                            st.replaceTop(Screen.Settings(setCards[i].page))
                         }
                     }
                 }
-                if (wide) com.swordfish.lemuroid.app.flint.ui.firelight.FireAboutPanel(aboutTitle, aboutText, f, Modifier.width(244.dp))
+            },
+            onBack = back?.let { b -> { com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { b() } } },
+            backFocused = backFocused,
+            backModifier = backMod,
+            listState = list,
+            onL1 = { go(-1) },
+            onR1 = { go(1) },
+            about = if (wide) ({ com.swordfish.lemuroid.app.flint.ui.firelight.FireAboutPanel(aboutTitle, aboutText, f, Modifier.width(244.dp)) }) else null,
+        ) {
+            CompositionLocalProvider(LocalAbout provides if (wide) sink else null) {
+                content()
+                Spacer(Modifier.size(12.dp))
             }
         }
     }
-}
-
-/** The quiet L1 or R1 badge beside the tabs, in a touch area of 40 on each side, as the kit's tab row (kit 15). Never focused. */
-@Composable
-private fun TabKey(
-    key: String,
-    onTap: () -> Unit,
-) {
-    Box(
-        Modifier.sizeIn(minWidth = FireSpec.HINT_KEY, minHeight = FireSpec.HINT_KEY)
-            .pointerInput(key) { detectTapGestures { onTap() } },
-        contentAlignment = Alignment.Center,
-    ) { com.swordfish.lemuroid.app.flint.ui.firelight.FireHintKey(key, LocalFire.current, dim = true, size = FireSpec.HINT_KEY_COMPACT) }
 }
 
 /** The three styles of the on-screen controls as tiles (the guide; one setting for all games). */

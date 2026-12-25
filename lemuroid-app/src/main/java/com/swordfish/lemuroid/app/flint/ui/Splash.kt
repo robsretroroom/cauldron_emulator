@@ -135,10 +135,15 @@ fun SetupAnimation(onDone: () -> Unit) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val compact = LocalCompact.current
     val screenW = LocalScreenSize.current.width
-    // where the Done step leaves the pot: the logo at the top of the setup's side card (in the middle held upright)
-    val startX: Dp = if (compact) screenW / 2 else setupPanelWidth() / 2
-    val startY: Dp = if (compact) 120.dp else SETUP_MARK_Y
-    val startSize = if (compact) 96f else SETUP_MARK.value
+    // where the Done step leaves the pot: the logo in the kit's setup panel (FireSetupFrame: 236 wide, the logo and the
+    // steps together in the middle of its height); held upright, where the frame has no panel, in the middle as before
+    val screenH = LocalScreenSize.current.height
+    val stepCount = if (FolderActions.hearthFolderExists() || com.swordfish.lemuroid.app.flint.HearthTheme.answer == com.swordfish.lemuroid.app.flint.HearthTheme.Answer.FOUND) 5 else 4
+    val kitLogo = com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupSpec.LOGO
+    val panelH = screenH - com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.BAR - com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE * 2
+    val startX: Dp = if (compact) screenW / 2 else com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE + com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupSpec.PANEL_WIDTH / 2
+    val startY: Dp = if (compact) 120.dp else com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE + (panelH - (kitLogo + 16.dp + 22.dp * stepCount)) / 2 + kitLogo / 2
+    val startSize = if (compact) 96f else kitLogo.value
     val logo = com.swordfish.lemuroid.app.flint.ui.firelight.FireSplashSpec.LOGO
     // the middle of the frame's logo place, measured, so the glide ends exactly there
     var centre by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }

@@ -88,50 +88,32 @@ fun SetupScreen(st: FlintState) {
         st.setupFinished()
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalBack provides back) {
-      Column(Modifier.fillMaxSize()) {
-        // held upright the kit's strip beside the camera comes first, as Hearth's setup
-        if (upright()) StatusStrip()
-        Row(Modifier.weight(1f).fillMaxWidth()) {
-            if (!compact) {
-                // like Hearth's setup: the pot is there from the start, and the flame under it grows with every step
-                val flame by androidx.compose.animation.core.animateFloatAsState(
-                    com.swordfish.lemuroid.app.flint.ui.firelight.fireSetupFlame(step, steps.size),
-                    androidx.compose.animation.core.tween(if (FlintPrefs.animations(ctx)) 500 else 0),
-                    label = "setupFlame",
-                )
-                // the board "Setup, welcome": a glass card at the left with the logo, its flame growing with each step, and
-                // the steps with an ember: lit for the step you are on, a coal for the others
-                val f = LocalFire.current
-                Box(Modifier.width(setupPanelWidth()).fillMaxHeight().padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = FireSpec.BAR + 12.dp)) {
-                    Column(
-                        Modifier.fillMaxSize().fireGlass(f, RoundedCornerShape(24.dp)).padding(top = 44.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(30.dp),
-                    ) {
-                        com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron, f, SETUP_MARK, flame = flame, label = null)
-                        Column(Modifier.width(110.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            steps.forEachIndexed { i, name ->
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Box(Modifier.width(10.dp), contentAlignment = Alignment.Center) { FireEmberDot(i == step, f) }
-                                    Label(name, size = 14, color = if (i == step) f.text else f.sub, weight = if (i == step) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            val buttons = remember { androidx.compose.runtime.mutableStateOf<Pair<Any, @Composable () -> Unit>?>(null) }
-            Column(Modifier.weight(1f).fillMaxHeight()) {
-              androidx.compose.runtime.CompositionLocalProvider(LocalSetupButtons provides buttons) {
-                Column(
-                    Modifier.weight(1f).fillMaxWidth().clipToBounds().panelScroll()
-                        .padding(start = if (compact) 20.dp else 20.dp, end = if (compact) 20.dp else 24.dp, top = if (compact) 20.dp else 40.dp, bottom = 12.dp),
-                    verticalArrangement = if (compact) Arrangement.Center else Arrangement.Top,
-                ) {
-                    if (compact) com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron, LocalFire.current, 64.dp, flame = com.swordfish.lemuroid.app.flint.ui.firelight.fireSetupFlame(step, steps.size), label = null)
-                    androidx.compose.foundation.text.BasicText("Step ${step + 1} of ${steps.size}".uppercase(), style = com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps(p.accent), maxLines = 1)
-                    Spacer(Modifier.height(10.dp))
+    // the kit's setup frame (kit 25), at Hearth's sizes: the glass panel at the left with the logo, whose flame grows with
+    // each step, and the steps as embers; "STEP n OF m", the step's title and sentence, the step, then its buttons. On a
+    // narrow screen no panel, the logo small above the first step's title
+    val flame by androidx.compose.animation.core.animateFloatAsState(
+        com.swordfish.lemuroid.app.flint.ui.firelight.fireSetupFlame(step, steps.size),
+        androidx.compose.animation.core.tween(if (FlintPrefs.animations(ctx)) 500 else 0),
+        label = "setupFlame",
+    )
+    val buttons = remember { androidx.compose.runtime.mutableStateOf<Pair<Any, @Composable () -> Unit>?>(null) }
+    val words = remember { androidx.compose.runtime.mutableStateOf<Pair<String, String>?>(null) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalBack provides back, LocalSetupButtons provides buttons, LocalSetupText provides words) {
+        Column(Modifier.fillMaxSize()) {
+            // held upright the kit's strip beside the camera comes first, as Hearth's setup
+            if (upright()) StatusStrip()
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupFrame(
+                com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron,
+                LocalFire.current,
+                steps,
+                step,
+                words.value?.first ?: "",
+                Modifier.weight(1f),
+                text = words.value?.second,
+                compact = compact,
+                flame = flame,
+                hints = kitHints(listOf("A" to "Select", "B" to "Back")),
+                content = {
                     when (step) {
                         0 -> Welcome(st) { step = 1 }
                         1 -> Games(st) { step = 2 }
@@ -143,34 +125,25 @@ fun SetupScreen(st: FlintState) {
                                 else -> Done(st) { finish() }
                             }
                     }
-                }
-              }
-                // the step's buttons stay above the hint bar, whatever the step holds
-                buttons.value?.let { (_, content) ->
-                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = if (compact) 20.dp else 24.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) { content() }
-                }
-                HintBar(listOf("A" to "Select", "B" to "Back"))
-            }
+                },
+                buttons = { buttons.value?.second?.invoke() },
+            )
         }
-      }
     }
 }
+
+/** Where a step's title and sentence go: the kit's frame draws them above the step. */
+private val LocalSetupText =
+    androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableState<Pair<String, String>?>?> { null }
 
 @Composable
 private fun StepText(
     title: String,
     body: String,
 ) {
-    // titles in the serif
-    androidx.compose.foundation.text.BasicText(
-        title,
-        style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(34.sp, LocalPal.current.text).copy(lineHeight = 37.sp),
-        maxLines = 2,
-        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-    )
-    Spacer(Modifier.height(10.dp))
-    SubLabel(body, size = 15, maxLines = 6)
-    Spacer(Modifier.height(14.dp))
+    // the kit's frame draws them (FireSetupFrame's title and text)
+    val slot = LocalSetupText.current
+    androidx.compose.runtime.SideEffect { slot?.value = title to body }
 }
 
 /** Where a step's buttons go: under the step, above the hint bar, never scrolled away. */
