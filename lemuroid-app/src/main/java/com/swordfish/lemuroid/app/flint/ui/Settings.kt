@@ -169,7 +169,8 @@ private fun SettingsHome(st: FlintState) {
         }
     }
     // the Settings board: the eight cards three a row (two on a narrow screen), 138 high, as Hearth's
-    Frame("Settings", listOf("A" to "Open", "B" to "Back", "L1/R1" to "Page", "Y" to "Search")) {
+    // kit 22: the hints say A Select on the cards too
+    Frame("Settings", listOf("A" to "Select", "B" to "Back", "L1/R1" to "Page", "Y" to "Search")) {
         val columns = if (LocalScreenSize.current.width >= 800.dp) 3 else 2
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
             androidx.compose.foundation.lazy.grid.GridCells.Fixed(columns),
@@ -239,14 +240,21 @@ private fun TabPage(
     val wide = LocalScreenSize.current.width >= 700.dp
     Frame(card.title, listOf("A" to "Select", "B" to "Back", "L1/R1" to "Page"), titleSub = "Settings") {
         Column(Modifier.fillMaxSize()) {
-            val tabs = setCards.map { com.swordfish.lemuroid.app.flint.ui.firelight.FireTab(it.title) }
+            // kit 22: Cauldron's own pages, a line, then the three every app has (Look and sound, Controls, System)
+            val own = setCards.size - com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingsBottomRow.size
+            val tabs = com.swordfish.lemuroid.app.flint.ui.firelight.fireSettingsTabs(setCards.take(own).map { com.swordfish.lemuroid.app.flint.ui.firelight.FireCardSpec(it.icon, it.title, it.sub) })
+            val atTab = com.swordfish.lemuroid.app.flint.ui.firelight.fireSettingsTabIndex(at, own)
             val scroll = rememberScrollState()
             LaunchedEffect(at, scroll.maxValue) { if (scroll.maxValue in 1 until Int.MAX_VALUE) scroll.animateScrollTo(scroll.maxValue * at / setCards.lastIndex) }
             Row(Modifier.fillMaxWidth().padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (LocalController.current) TabKey("L1") { go(-1) }
                 Box(Modifier.weight(1f, fill = false).clip(RoundedCornerShape(50)).horizontalScroll(scroll)) {
-                    com.swordfish.lemuroid.app.flint.ui.firelight.FireTabs(tabs, at, f, focused = false, keys = false, animate = anim, tabModifier = { i ->
-                        Modifier.clickable(interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(), indication = null) {
+                    com.swordfish.lemuroid.app.flint.ui.firelight.FireTabs(tabs, atTab, f, focused = false, keys = false, animate = anim, tabModifier = { t ->
+                        // the line between the groups is an entry of its own: it takes no taps
+                        val i = if (t < own) t else t - 1
+                        if (t == own) {
+                            Modifier
+                        } else Modifier.clickable(interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(), indication = null) {
                             if (i != at) {
                                 com.swordfish.lemuroid.app.flint.Sounds.tab()
                                 FocusPark.park()

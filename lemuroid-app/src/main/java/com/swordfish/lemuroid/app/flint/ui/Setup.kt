@@ -96,7 +96,7 @@ fun SetupScreen(st: FlintState) {
             if (!compact) {
                 // like Hearth's setup: the pot is there from the start, and the flame under it grows with every step
                 val flame by androidx.compose.animation.core.animateFloatAsState(
-                    0.32f + 0.68f * step / (steps.size - 1),
+                    com.swordfish.lemuroid.app.flint.ui.firelight.fireSetupFlame(step, steps.size),
                     androidx.compose.animation.core.tween(if (FlintPrefs.animations(ctx)) 500 else 0),
                     label = "setupFlame",
                 )
@@ -129,7 +129,7 @@ fun SetupScreen(st: FlintState) {
                         .padding(start = if (compact) 20.dp else 20.dp, end = if (compact) 20.dp else 24.dp, top = if (compact) 20.dp else 40.dp, bottom = 12.dp),
                     verticalArrangement = if (compact) Arrangement.Center else Arrangement.Top,
                 ) {
-                    if (compact) com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron, LocalFire.current, 64.dp, flame = 0.32f + 0.68f * step / (steps.size - 1), label = null)
+                    if (compact) com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron, LocalFire.current, 64.dp, flame = com.swordfish.lemuroid.app.flint.ui.firelight.fireSetupFlame(step, steps.size), label = null)
                     androidx.compose.foundation.text.BasicText("Step ${step + 1} of ${steps.size}".uppercase(), style = com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps(p.accent), maxLines = 1)
                     Spacer(Modifier.height(10.dp))
                     when (step) {
