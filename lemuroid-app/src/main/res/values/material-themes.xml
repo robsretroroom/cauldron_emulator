@@ -67,12 +67,31 @@
          screen, or the library) stays until the game has drawn. The game itself stays opaque. -->
     <style name="LemuroidMaterialTheme.Game.Play">
         <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowAnimationStyle">@style/CauldronNoWindowAnimation</item>
+    </style>
+
+    <!-- The device's own slides switched off for the handover from Hearth (Cauldron's Starting screen and the game):
+         one picture, no movement. Where Cauldron asks for a fade itself (from the library), the fade still plays. -->
+    <style name="CauldronNoWindowAnimation">
+        <item name="android:activityOpenEnterAnimation">@anim/cauldron_none</item>
+        <item name="android:activityOpenExitAnimation">@anim/cauldron_none</item>
+        <item name="android:activityCloseEnterAnimation">@anim/cauldron_none</item>
+        <item name="android:activityCloseExitAnimation">@anim/cauldron_none</item>
+        <item name="android:taskOpenEnterAnimation">@anim/cauldron_none</item>
+        <item name="android:taskOpenExitAnimation">@anim/cauldron_none</item>
+        <item name="android:taskCloseEnterAnimation">@anim/cauldron_none</item>
+        <item name="android:taskCloseExitAnimation">@anim/cauldron_none</item>
+        <item name="android:taskToFrontEnterAnimation">@anim/cauldron_none</item>
+        <item name="android:taskToFrontExitAnimation">@anim/cauldron_none</item>
+        <item name="android:taskToBackEnterAnimation">@anim/cauldron_none</item>
+        <item name="android:taskToBackExitAnimation">@anim/cauldron_none</item>
     </style>
 
     <!-- The activity Hearth starts games through: see-through, so Android shows no launch window and Hearth's Starting
          screen stays until Cauldron's first frame, which fills the whole screen, opaque (ExternalGameLauncherActivity) -->
     <style name="LemuroidMaterialTheme.Launch" parent="LemuroidMaterialTheme.Game">
         <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@style/CauldronNoWindowAnimation</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

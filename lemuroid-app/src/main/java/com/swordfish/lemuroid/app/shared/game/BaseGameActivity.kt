@@ -556,19 +556,23 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             loadSave: Boolean,
         ) {
             val gameActivity = GameActivity::class.java
-            activity.startActivityForResult(
-                Intent(activity, gameActivity).apply {
-                    putExtra(EXTRA_GAME, game)
-                    putExtra(EXTRA_LOAD_SAVE, loadSave)
-                    putExtra(EXTRA_SYSTEM_CORE_CONFIG, systemCoreConfig)
-                },
-                REQUEST_PLAY_GAME,
-            )
-            // from Hearth, Cauldron's Starting screen and the game's first picture are the same: no fade between them
-            if (activity is ExternalGameLauncherActivity && com.swordfish.lemuroid.app.flint.FlintPrefs.fromHearth(activity)) {
-                activity.overridePendingTransition(0, 0)
-            } else {
-                activity.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+            // Android takes the animation only on the main thread, straight after the start (this is called from a
+            // coroutine elsewhere, where it was ignored and the device's own slide played)
+            activity.runOnUiThread {
+                activity.startActivityForResult(
+                    Intent(activity, gameActivity).apply {
+                        putExtra(EXTRA_GAME, game)
+                        putExtra(EXTRA_LOAD_SAVE, loadSave)
+                        putExtra(EXTRA_SYSTEM_CORE_CONFIG, systemCoreConfig)
+                    },
+                    REQUEST_PLAY_GAME,
+                )
+                // from Hearth, Cauldron's Starting screen and the game's first picture are the same: no movement between them
+                if (activity is ExternalGameLauncherActivity && com.swordfish.lemuroid.app.flint.FlintPrefs.fromHearth(activity)) {
+                    activity.overridePendingTransition(0, 0)
+                } else {
+                    activity.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+                }
             }
         }
     }

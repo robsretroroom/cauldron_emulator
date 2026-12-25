@@ -3,6 +3,7 @@
     <!-- as in values: see-through, so Android shows no launch window; the splash colours only as a safety net -->
     <style name="LemuroidMaterialTheme.Launch" parent="LemuroidMaterialTheme.Game">
         <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@style/CauldronNoWindowAnimation</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
