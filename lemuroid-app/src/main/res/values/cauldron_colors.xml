@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- close to Hearth's default dark background; Android's splash can't follow the colors Hearth sends -->
-    <color name="cauldron_launch_bg">#FF140B08</color>
-</resources>

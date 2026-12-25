@@ -82,9 +82,6 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
             return
         }
         current = java.lang.ref.WeakReference(this)
-        // no slide when Hearth opens this screen or when it closes: Hearth's Starting screen simply becomes Cauldron's.
-        // Hearth asks for no animation too, but with a see-through screen the device ignores Hearth's request.
-        noSlide()
         // Android closed Cauldron while the game ran and makes this screen again to hand it the game's end: no Starting
         launched = savedInstanceState?.getBoolean(KEY_LAUNCHED) == true
         gone.value = launched
@@ -149,20 +146,6 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
             // always a change, so the write to disk really happens before the game part reads it
             putLong("cauldron_handover_at", System.currentTimeMillis())
         }
-
-    private fun noSlide() {
-        if (android.os.Build.VERSION.SDK_INT >= 34) {
-            overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
-            overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
-        } else {
-            overridePendingTransition(0, 0)
-        }
-    }
-
-    override fun finish() {
-        super.finish()
-        if (android.os.Build.VERSION.SDK_INT < 34) overridePendingTransition(0, 0)
-    }
 
     /** The game takes the screen from here: see [gone]. */
     private fun started(ok: Boolean) {
