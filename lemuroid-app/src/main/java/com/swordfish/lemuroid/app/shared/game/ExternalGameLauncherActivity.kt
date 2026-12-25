@@ -107,6 +107,12 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         if (!launched) handover(hearthPath != null, colors).apply()
         // the whole screen from the first frame, behind the bars and the camera too: nothing of Hearth shows through
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        // the bars hidden before the first frame too, not only once the screen has the focus (the clock flashed)
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+        hideSystemUI()
         setContent {
             if (!gone.value) {
                 com.swordfish.lemuroid.app.flint.ui.FlintTheme(hearth = true) {
