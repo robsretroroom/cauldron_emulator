@@ -161,7 +161,77 @@ private fun PadPart(
  * smaller, Edit opens its window; a button dropped on another swaps with it. One bar: whose layout it is (Only this game),
  * Snap, Undo, Reset, Done. Done saves at once; leaving with B or Back after a change asks first.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/** The layout's name at the bar's start, in the title type so it stands out (board "Editor bar name", 1). */
+@Composable
+private fun BarTitle(
+    title: String,
+    modifier: Modifier = Modifier,
+) = androidx.compose.foundation.text.BasicText(title, modifier, style = fireTitle(21.sp, LocalFire.current.text), maxLines = 1)
+
+/**
+ * The bar's parts in one row while they fit. Otherwise, with a controller, two rows of four columns, each column
+ * starting at the same place and the name first; by touch, the name and the switch on top with the four buttons
+ * spread evenly under them (board "Editor bar name", B3-1).
+ */
+@Composable
+private fun BarRows(
+    touch: Boolean,
+    content: @Composable () -> Unit,
+) = androidx.compose.ui.layout.Layout(content) { ms, c ->
+    val ps = ms.map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
+    val gap = (if (touch) 8.dp else 12.dp).roundToPx()
+    val rowGap = 6.dp.roundToPx()
+    val oneW = ps.sumOf { it.width } + gap * (ps.size - 1)
+    if (oneW <= c.maxWidth) {
+        val h = ps.maxOf { it.height }
+        layout(oneW, h) {
+            var x = 0
+            ps.forEach {
+                it.placeRelative(x, (h - it.height) / 2)
+                x += it.width + gap
+            }
+        }
+    } else if (touch) {
+        val top = ps.take(2)
+        val bot = ps.drop(2)
+        val g1 = 14.dp.roundToPx()
+        val w = maxOf(top.sumOf { it.width } + g1 * (top.size - 1), bot.sumOf { it.width } + gap * (bot.size - 1))
+        val h1 = top.maxOf { it.height }
+        val h2 = bot.maxOf { it.height }
+        layout(w, h1 + rowGap + h2) {
+            var x = 0
+            top.forEach {
+                it.placeRelative(x, (h1 - it.height) / 2)
+                x += it.width + g1
+            }
+            val step = if (bot.size > 1) (w - bot.sumOf { it.width }) / (bot.size - 1) else 0
+            x = 0
+            bot.forEach {
+                it.placeRelative(x, h1 + rowGap + (h2 - it.height) / 2)
+                x += it.width + step
+            }
+        }
+    } else {
+        // the hints already end with their own space, so the columns need only a little more
+        val cols = 4
+        val colGap = 4.dp.roundToPx()
+        val rows = ps.chunked(cols)
+        val colW = IntArray(cols) { i -> rows.maxOf { r -> r.getOrNull(i)?.width ?: 0 } }
+        val rowH = rows.map { r -> r.maxOf { it.height } }
+        layout(colW.sum() + colGap * (cols - 1), rowH.sum() + rowGap * (rows.size - 1)) {
+            var y = 0
+            rows.forEachIndexed { ri, r ->
+                var x = 0
+                r.forEachIndexed { i, p ->
+                    p.placeRelative(x, y + (rowH[ri] - p.height) / 2)
+                    x += colW[i] + colGap
+                }
+                y += rowH[ri] + rowGap
+            }
+        }
+    }
+}
+
 @Composable
 fun PadEditor(
     start: List<El>,
@@ -852,31 +922,25 @@ fun PadEditor(
                     ) {
                         if (upright) {
                             // held upright: the name, then the hints in two rows
-                            Label(title, size = 15, weight = FontWeight.SemiBold, maxLines = 1)
+                            BarTitle(title)
                             hints.chunked((hints.size + 1) / 2).forEach { part ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { HintItems(part) }
                             }
                         } else {
-                            // what doesn't fit beside the name goes on a second row, never cut off
-                            androidx.compose.foundation.layout.FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Box(Modifier.heightIn(min = FireSpec.HINT_KEY).padding(end = 10.dp), contentAlignment = Alignment.CenterStart) {
-                                    Label(title, size = 15, weight = FontWeight.SemiBold, maxLines = 1)
-                                }
+                            // one row while it fits; otherwise two rows in four lined-up columns, the name first (board "Editor bar name", B3-1)
+                            BarRows(touch = false) {
+                                BarTitle(title, Modifier.padding(end = 10.dp))
                                 HintItems(hints)
                             }
                         }
                     }
                 } else {
-                    // each one in its own box, so the row can centre them as it did before they could wrap
-                    val chips: @Composable (Modifier) -> Unit = { m ->
-                        Box(m) { BarSwitch("Only this game", onlyGame, controller && options && optionsIndex == 0) { Sounds.tap(null) { barDo("only") } } }
-                        Box(m) { EditorChip("Snap", null, snap, controller && options && optionsIndex == 1) { Sounds.tap(null) { barDo("snap") } } }
-                        Box(m) { EditorChip("Undo", null, false, controller && options && optionsIndex == 2) { Sounds.tap(null) { barDo("undo") } } }
-                        Box(m) { EditorChip("Reset", null, false, controller && options && optionsIndex == 3) { Sounds.tap(null) { barDo("reset") } } }
-                        Box(m) { EditorChip("Done", null, false, controller && options && optionsIndex == 4) { Sounds.tap(null) { barDo("done") } } }
+                    val chips: @Composable () -> Unit = {
+                        BarSwitch("Only this game", onlyGame, controller && options && optionsIndex == 0) { Sounds.tap(null) { barDo("only") } }
+                        EditorChip("Snap", null, snap, controller && options && optionsIndex == 1) { Sounds.tap(null) { barDo("snap") } }
+                        EditorChip("Undo", null, false, controller && options && optionsIndex == 2) { Sounds.tap(null) { barDo("undo") } }
+                        EditorChip("Reset", null, false, controller && options && optionsIndex == 3) { Sounds.tap(null) { barDo("reset") } }
+                        EditorChip("Done", null, false, controller && options && optionsIndex == 4) { Sounds.tap(null) { barDo("done") } }
                     }
                     Column(
                         Modifier.align(Alignment.TopCenter).padding(top = 12.dp, start = 12.dp, end = 12.dp).clip(RoundedCornerShape(26.dp)).fireSolid(f, RoundedCornerShape(26.dp))
@@ -886,7 +950,7 @@ fun PadEditor(
                         if (upright) {
                             // held upright: the name and the switch, then Snap, Undo, Reset and Done
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Label(title, Modifier.weight(1f), size = 15, weight = FontWeight.SemiBold, maxLines = 1)
+                                BarTitle(title, Modifier.weight(1f))
                                 BarSwitch("Only this game", onlyGame, controller && options && optionsIndex == 0) { Sounds.tap(null) { barDo("only") } }
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -897,15 +961,10 @@ fun PadEditor(
                                 EditorChip("Done", null, false, controller && options && optionsIndex == 4) { Sounds.tap(null) { barDo("done") } }
                             }
                         } else {
-                            // on a narrow screen the buttons go on a second row instead of being cut off
-                            androidx.compose.foundation.layout.FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Box(Modifier.align(Alignment.CenterVertically)) {
-                                    Label(title, size = 15, weight = FontWeight.SemiBold, maxLines = 1)
-                                }
-                                chips(Modifier.align(Alignment.CenterVertically))
+                            // one row while it fits; otherwise the name and the switch, with Snap, Undo, Reset and Done spread under them
+                            BarRows(touch = true) {
+                                BarTitle(title)
+                                chips()
                             }
                         }
                     }

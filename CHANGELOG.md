@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-rc6
+**Firelight**, the sixth test version. It installs over rc5 and earlier and keeps your games, saves and settings.
+
+- **The layout editor's bar no longer gets cut off** on narrower phones. When it doesn't fit in one row it takes two: with a controller the hints line up in four columns with the layout's name first; by touch the name and Only this game sit on top, with Snap, Undo, Reset and Done spread out under them.
+- **The layout's name stands out** in the bar, in the title type.
+
 ## 0.3.0-rc5
 **Firelight**, the fifth test version, from testing rc4. It installs over rc4 and earlier and keeps your games, saves and settings.
 
