@@ -557,6 +557,16 @@ class FirelightShotsTest {
             nav.pick = com.swordfish.lemuroid.app.flint.Dlg.Pick("On-screen style", listOf("Dark", "Light", "Outline"), 1) {}
         })
 
+    /** "Press a button for A" over the pause menu: any button, B too; the bar runs down, Cancel by touch. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realIngamePressButton() =
+        real("real_ingame_press_button", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() }, onActivity = { a ->
+            val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.ui.GameMenuNav
+            nav.tab = 1
+            nav.page = "settings"
+            nav.pick = com.swordfish.lemuroid.app.flint.Dlg.Capture("Press a button for A", "The game's A, for every game with Snes9x. Any button of your controller, also B. Wait 5 seconds to keep the one it has.") {}
+        })
+
     /** Button opacity over the pause menu: Hearth's slider dialog, the bar focused. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realIngameButtonOpacity() =
@@ -995,18 +1005,17 @@ class FirelightShotsTest {
     /** One press, one sound, as Hearth's: a window that opens is heard as A; Save closing it goes up; Cancel goes down; a key that opens one is heard. */
     @Test fun soundsOnePress() {
         val S = com.swordfish.lemuroid.app.flint.Sounds
-        val F = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound
         val got = mutableListOf<com.swordfish.lemuroid.app.flint.ui.firelight.FireSound>()
         S.heard = { got += it }
         try {
-            S.tap(F.Select) { S.opened() }
-            S.tap(F.Select) { S.closed() }
-            S.tap(F.Back) { S.closed() }
+            S.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select) { S.opened() }
+            S.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select) { S.closed() }
+            S.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { S.closed() }
             S.tap(null) { S.opened() }
             S.tap(null) { }
-            S.tap(F.Select) { S.play(F.Launch) }
-            S.tap(F.Select) { S.closed(); S.opened() }
-            org.junit.Assert.assertEquals(listOf(F.Select, F.Select, F.Back, F.Select, F.Launch, F.Select), got)
+            S.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select) { S.play(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Launch) }
+            S.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select) { S.closed(); S.opened() }
+            org.junit.Assert.assertEquals(listOf(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select, com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select, com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back, com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select, com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Launch, com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select), got)
         } finally {
             S.heard = null
         }
