@@ -146,14 +146,15 @@ fun PadKitScope.CauldronPad(
                         ControlCross(
                             id = Id.DiscreteDirection(e.source),
                             background = { },
-                            foreground = { dir -> com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadCross(look, dir.value, e.size.dp) },
+                            // the pad reports up as a positive y; drawn, up is the top arm
+                            foreground = { dir -> com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadCross(look, androidx.compose.ui.geometry.Offset(dir.value.x, -dir.value.y), e.size.dp) },
                         )
                     Kind.CBUTTONS ->
                         ControlCross(
                             id = Id.DiscreteDirection(e.source),
                             allowDiagonals = false,
                             background = { },
-                            foreground = { dir -> com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadCButtons(look, f, dir.value) },
+                            foreground = { dir -> com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadCButtons(look, f, androidx.compose.ui.geometry.Offset(dir.value.x, -dir.value.y)) },
                         )
                     Kind.ANALOG ->
                         ControlAnalog(
@@ -283,24 +284,26 @@ fun PadEditor(
             dx: Float,
             dy: Float,
         ) {
-            update(moving()) { e ->
-                val hx = e.size / 2f / wDp
-                val hy = e.size / 2f / hDp
-                e.copy(x = (e.x + dx).coerceIn(hx, 1f - hx), y = (e.y + dy).coerceIn(hy, 1f - hy))
-            }
+            // the group moves as one: it stops as soon as one of its buttons reaches the edge, so the buttons never pile up
+            // against it or change places
+            val group = els.filter { it.id in moving() }
+            if (group.isEmpty()) return
+            fun limit(
+                d: Float,
+                lo: Float,
+                hi: Float,
+            ) = if (lo > hi) 0f else d.coerceIn(lo, hi)
+            val mx = limit(dx, group.maxOf { it.size / 2f / wDp - it.x }, group.minOf { 1f - it.size / 2f / wDp - it.x })
+            val my = limit(dy, group.maxOf { it.size / 2f / hDp - it.y }, group.minOf { 1f - it.size / 2f / hDp - it.y })
+            update(group.map { it.id }) { e -> e.copy(x = e.x + mx, y = e.y + my) }
         }
 
         /** With Snap on, every button of the move sits with its middle on the nearest line of the grid (every 5 %). */
         fun snapNow() {
             if (!snap) return
-            update(moving()) { e ->
-                val hx = e.size / 2f / wDp
-                val hy = e.size / 2f / hDp
-                e.copy(
-                    x = (kotlin.math.round(e.x * GRID) / GRID).coerceIn(hx, 1f - hx),
-                    y = (kotlin.math.round(e.y * GRID) / GRID).coerceIn(hy, 1f - hy),
-                )
-            }
+            // the selected button's middle goes onto the nearest line, and its group moves with it by the same step
+            val s = sel() ?: return
+            move(kotlin.math.round(s.x * GRID) / GRID - s.x, kotlin.math.round(s.y * GRID) / GRID - s.y)
         }
 
         /** One D-pad press: a cell of the grid with Snap on, a small step with Snap off. */
