@@ -161,6 +161,14 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
             putLong("cauldron_handover_at", System.currentTimeMillis())
         }
 
+    /**
+     * A start from Hearth runs in a task of its own (taskAffinity "<package>.play"), so Cauldron's library is never right
+     * behind this see-through screen. In the recent apps that task shows the game's title, beside the library's card.
+     */
+    private fun nameTask() {
+        if (startTitle.value.isNotBlank()) setTaskDescription(android.app.ActivityManager.TaskDescription.Builder().setLabel(startTitle.value).build())
+    }
+
     /** The game takes the screen from here: see [gone]. */
     private fun started(ok: Boolean) {
         if (ok) launched = true else finish()
@@ -192,6 +200,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
                 ?: throw IllegalArgumentException("Game not found: $gameId")
 
         startTitle.value = game.customName ?: game.title
+        nameTask()
         delay(animationDuration().toLong())
 
         com.swordfish.lemuroid.app.flint.GameStarting.waitForEndingGame(applicationContext)
@@ -218,6 +227,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         }
         val wait = 1300L - (System.currentTimeMillis() - startedAt)
         if (wait > 0) delay(wait)
+        nameTask()
         com.swordfish.lemuroid.app.flint.GameStarting.waitForEndingGame(applicationContext)
         if (!isFinishing) started(gameLauncher.launchGameAsync(this, game, true))
     }
