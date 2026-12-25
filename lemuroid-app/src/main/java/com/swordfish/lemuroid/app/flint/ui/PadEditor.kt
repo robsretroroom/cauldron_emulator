@@ -177,7 +177,13 @@ fun PadEditor(
         val f = LocalFire.current
         val anim = LocalFireAnimate.current
         val density = LocalDensity.current
-        val controller = LocalController.current
+        // outside HearthScale, so asked the way it asks: the screen's controller mode, else a controller in use
+        val controller =
+            when (ScaleOverride.controller ?: com.swordfish.lemuroid.app.flint.FlintPrefs.controllerMode(ctx)) {
+                1 -> true
+                2 -> false
+                else -> com.swordfish.lemuroid.app.flint.Controller.inUse
+            }
         val look =
             remember(ThemeVersion.value, PadStyleVersion.value.intValue) {
                 com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.cauldronPadLook(
@@ -861,9 +867,18 @@ fun PadEditor(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         if (upright) {
-                            // held upright: the name and the switch, then the buttons
-                            Label(title, size = 15, weight = FontWeight.SemiBold, maxLines = 1)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { chips() }
+                            // held upright: the name and the switch, then Snap, Undo, Reset and Done
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Label(title, Modifier.weight(1f), size = 15, weight = FontWeight.SemiBold, maxLines = 1)
+                                BarSwitch("Only this game", onlyGame, controller && options && optionsIndex == 0) { Sounds.tap(null) { barDo("only") } }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                EditorChip("Snap", null, snap, controller && options && optionsIndex == 1) { Sounds.tap(null) { barDo("snap") } }
+                                EditorChip("Undo", null, false, controller && options && optionsIndex == 2) { Sounds.tap(null) { barDo("undo") } }
+                                EditorChip("Reset", null, false, controller && options && optionsIndex == 3) { Sounds.tap(null) { barDo("reset") } }
+                                Spacer(Modifier.weight(1f))
+                                EditorChip("Done", null, false, controller && options && optionsIndex == 4) { Sounds.tap(null) { barDo("done") } }
+                            }
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Label(title, Modifier.weight(1f, fill = false), size = 15, weight = FontWeight.SemiBold, maxLines = 1)
