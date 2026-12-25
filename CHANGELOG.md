@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-rc7
+**Firelight**, the seventh test version. It installs over rc6 and earlier and keeps your games, saves and settings.
+
+- **The handover from Hearth without an empty screen.** Cauldron no longer shows Android's empty blue-grey window between Hearth's Starting screen and its own, the game no longer shows a black one, and nothing slides or fades between them.
+- **Back to Hearth at once.** Leaving a game started from Hearth shows Hearth straight away, without Cauldron's Starting screen on the way.
+- **A game starts only once.** A second press of A in the library, or any other button while the game is on its way, does nothing; a second start from Hearth while the first is on its way starts nothing either.
+
 ## 0.3.0-rc6
 **Firelight**, the sixth test version. It installs over rc5 and earlier and keeps your games, saves and settings.
 
