@@ -183,7 +183,7 @@ fun PickOverlay(
                     .clip(RoundedCornerShape(FireSpec.CARD_RADIUS))
                     .fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                    .holdFocus(d, first)
+                    .holdFocus(d, first, over = true)
                     .focusGroup()
                     .padding(com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.PADDING),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -873,7 +873,7 @@ fun SliderOverlay(
                     .clip(RoundedCornerShape(FireSpec.CARD_RADIUS))
                     .fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                    .holdFocus(d, first)
+                    .holdFocus(d, first, over = true)
                     .focusGroup()
                     .padding(com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.PADDING),
                 verticalArrangement = Arrangement.spacedBy(12.dp),

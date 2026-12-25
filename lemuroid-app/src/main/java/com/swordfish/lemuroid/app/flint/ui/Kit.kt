@@ -1025,6 +1025,11 @@ fun Modifier.holdFocus(
     key: Any?,
     /** The popup's first item: asked for itself, so the focus never stays on the popup as a whole without a row. */
     first: FocusRequester? = null,
+    /**
+     * A popup over a page (a choice or slider over the pause menu): it stays the newest even when the page under it comes
+     * in later (the pause menu opened straight onto a choice), so the page never takes the focus back from it.
+     */
+    over: Boolean = false,
 ): Modifier {
     val fr = remember { FocusRequester() }
     var has by remember { mutableStateOf(false) }
@@ -1033,8 +1038,18 @@ fun Modifier.holdFocus(
     // it is on top again instead of taking the focus back, as Hearth has only one dialog at a time
     val token = remember { Any() }
     androidx.compose.runtime.DisposableEffect(token) {
-        FocusHolders.open += token
-        onDispose { FocusHolders.open -= token }
+        if (over) {
+            FocusHolders.over += token
+            FocusHolders.open += token
+        } else {
+            // a page goes under every popup that is already open
+            val at = FocusHolders.open.indexOfFirst { it in FocusHolders.over }
+            if (at < 0) FocusHolders.open += token else FocusHolders.open.add(at, token)
+        }
+        onDispose {
+            FocusHolders.open -= token
+            FocusHolders.over -= token
+        }
     }
     LaunchedEffect(key, FocusHolders.open.lastOrNull() === token) {
         if (FocusHolders.open.lastOrNull() !== token) return@LaunchedEffect
@@ -1093,6 +1108,9 @@ fun Modifier.panelScroll(): Modifier {
 /** The popups that hold the focus, the newest last (see [holdFocus]). */
 object FocusHolders {
     val open = androidx.compose.runtime.mutableStateListOf<Any>()
+
+    /** The holders in [open] that are popups over a page (holdFocus with over): always above the pages. */
+    internal val over = mutableSetOf<Any>()
 
     /** True for the moment a closing popup hands the focus back: the only time it may leave the popup (Hearth's dialogLetsGo). */
     var letsGo = false

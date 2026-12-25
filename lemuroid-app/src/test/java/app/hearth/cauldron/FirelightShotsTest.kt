@@ -993,9 +993,19 @@ class FirelightShotsTest {
         }
 
     /** The editor with the button window open (X) on button A, the focus on Size, as the board "Layout editor". */
-    private fun editorWindow(name: String) =
-        cauldronShot(name) {
-            androidx.compose.runtime.CompositionLocalProvider(com.swordfish.lemuroid.app.flint.ui.LocalController provides true) {
+    private fun editorWindow(name: String) {
+        // the hints and the window's focus as with a controller (the override is the screen's "controller" mode)
+        com.swordfish.lemuroid.app.flint.ui.ScaleOverride.controller = 1
+        try {
+            editorWindowShot(name)
+        } finally {
+            com.swordfish.lemuroid.app.flint.ui.ScaleOverride.controller = null
+        }
+    }
+
+    private fun editorWindowShot(name: String) =
+        cauldronShot(name, 700) {
+            run {
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
                     val w = maxWidth.value
                     val h = maxHeight.value
