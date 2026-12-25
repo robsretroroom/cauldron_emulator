@@ -297,13 +297,14 @@ fun FireCauldronPause(
  * controls" and "On-screen controls, all parts"): one setting for all games. The shapes are the same in all three; only
  * fill, edge and letters change. The style never changes a part's place or size.
  */
+/** The on-screen buttons' three styles; shown as Dark, Light and Outline (named by what they look like). The keys stay as saved. */
 enum class CauldronPadStyle(val key: String, val title: String) {
     /** Dark warm glass, a soft edge, cream letters: hides the least of the game. The default. */
-    Glass("glass", "Glass"),
+    Glass("glass", "Dark"),
     /** The hint bar's light keys with dark letters. */
-    Keys("keys", "Hint keys"),
+    Keys("keys", "Light"),
     /** An even 2.5 line, see-through. */
-    Outline("outline", "Outlined"),
+    Outline("outline", "Outline"),
     ;
 
     companion object {

@@ -318,7 +318,8 @@ private fun HomePage(
         }
     quick +=
         { m ->
-            NavCard(m, KitIcons.pad, "Controls", "Buttons") {
+            // what the game is played with right now: the connected controller's name, or the on-screen buttons
+            NavCard(m, KitIcons.pad, "Controls", playingWith()) {
                 nav.tab = 1
                 nav.page = "settings"
             }
@@ -1004,3 +1005,11 @@ private fun ColumnScope.DiskPanel(
         }
     }
 }
+
+/** The name of the connected controller (a real one, not a virtual device), or "On-screen" when none is connected. */
+private fun playingWith(): String =
+    android.view.InputDevice.getDeviceIds().asSequence().mapNotNull { android.view.InputDevice.getDevice(it) }.firstOrNull { d ->
+        !d.isVirtual &&
+            ((d.sources and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD ||
+                (d.sources and android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK)
+    }?.name?.takeIf { it.isNotBlank() } ?: "On-screen"

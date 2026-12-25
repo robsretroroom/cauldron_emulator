@@ -299,12 +299,12 @@ internal fun ButtonStyleTiles(changed: () -> Unit) {
     val anim = LocalFireAnimate.current
     val about = LocalAbout.current
     val chosen = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.of(FlintPrefs.padStyle(ctx))
-    val subs = listOf("The default", "Light keys, dark letters", "Lines only")
+    val subs = listOf("The default", "Dark letters", "Lines only")
     val abouts =
         listOf(
-            "Glass: dark glass with cream letters. Hides the least of the game and stays readable on bright and dark games. The default. Your layouts stay as they are",
-            "Hint keys: the light keys with dark letters of the hint bar. The easiest to see; covers a little more of the game. Your layouts stay as they are",
-            "Outlined: lines only, see-through. Covers the least, but is harder to see on bright games. Your layouts stay as they are",
+            "Dark: dark glass with cream letters. Hides the least of the game and stays readable on bright and dark games. The default. Your layouts stay as they are",
+            "Light: light keys with dark letters, like the hint bar's. The easiest to see; covers a little more of the game. Your layouts stay as they are",
+            "Outline: lines only, see-through. Covers the least, but is harder to see on bright games. Your layouts stay as they are",
         )
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
         com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.values().forEachIndexed { i, st ->
