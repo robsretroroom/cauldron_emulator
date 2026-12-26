@@ -176,7 +176,8 @@ fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
                     .clickable(interactionSource = MutableInteractionSource(), indication = null) { at = i }
             },
             hints = fireHints(listOf("L1" to "", "R1" to "Scroll", "B" to "Back")),
-            sub = "Cauldron",
+            // "Settings" beside the title, as on the settings pages
+            sub = "Settings",
             textScroll = text,
             onBack = back,
         )

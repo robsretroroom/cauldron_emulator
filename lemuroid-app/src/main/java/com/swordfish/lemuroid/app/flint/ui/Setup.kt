@@ -112,7 +112,8 @@ fun SetupScreen(st: FlintState) {
                 text = words.value?.second,
                 compact = compact,
                 flame = flame,
-                hints = kitHints(listOf("A" to "Select", "B" to "Back")),
+                // as Hearth's setup: B goes back from the second step on, so the first step shows only A
+                hints = kitHints(if (step == 0) listOf("A" to "Select") else listOf("A" to "Select", "B" to "Back")),
                 content = {
                     when (step) {
                         0 -> Welcome(st) { step = 1 }
@@ -330,9 +331,11 @@ private fun Artwork(
     StepPanel {
         KeyRows(st, version, changed, fr, fromHearth.value)
     }
+    // a step that can be skipped: one button, "Skip" until all its keys are set, then "Next" (the guide; fireSetupNext).
+    // Skip goes forward, so it sounds like Select. `version` changes with every key set, so the word follows.
+    val allSet = remember(version) { Scrapers.all.filter { it.needsKey() }.all { FlintPrefs.key(ctx, it.name).isNotBlank() } }
     Buttons {
-        HButton(next, label = "Next")
-        HButton(next, label = "Set up later")
+        HButton(next, label = com.swordfish.lemuroid.app.flint.ui.firelight.fireSetupNext(skippable = true, allDone = allSet))
     }
 }
 
