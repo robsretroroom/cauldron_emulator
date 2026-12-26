@@ -415,18 +415,22 @@ private fun StartMenuDialog(
     }
     SettingsVersion.value
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        val views = listOf("Grid", "List")
-        val view = if (FlintPrefs.gridView(ctx)) 0 else 1
-        SettingRow("View", null, views[view], icon = if (view == 0) KitIcons.grid else KitIcons.list, focusRequester = first) {
-            st.dialog =
-                Dlg.Pick("View", views, view) {
-                    FlintPrefs.setGridView(ctx, it == 0)
-                    SettingsVersion.value++
-                }
+        // View (grid or list) only where it changes something: Showcase has its own row of covers
+        val showcase = FlintPrefs.libraryStyle(ctx) == 1
+        if (!showcase) {
+            val views = listOf("Grid", "List")
+            val view = if (FlintPrefs.gridView(ctx)) 0 else 1
+            SettingRow("View", null, views[view], icon = if (view == 0) KitIcons.grid else KitIcons.list, focusRequester = first) {
+                st.dialog =
+                    Dlg.Pick("View", views, view) {
+                        FlintPrefs.setGridView(ctx, it == 0)
+                        SettingsVersion.value++
+                    }
+            }
         }
         val sorts = listOf("A–Z", "Recent", "Most played")
         val sort = FlintPrefs.sort(ctx).coerceIn(0, sorts.lastIndex)
-        SettingRow("Sort", null, sorts[sort], icon = KitIcons.list) {
+        SettingRow("Sort", null, sorts[sort], icon = KitIcons.list, focusRequester = if (showcase) first else null) {
             st.dialog =
                 Dlg.Pick("Sort", sorts, sort) {
                     FlintPrefs.setSort(ctx, it)

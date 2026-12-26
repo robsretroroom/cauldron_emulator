@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -102,4 +103,52 @@ fun StillRunningScreen(
             }
         }
     }
+}
+
+/**
+ * The same window in Cauldron's library: another game is started there while one is open. Drawn over the library (see
+ * [LibrarySwitchHost]); Cancel, B and OK leave the library as it was and the open game open.
+ */
+object LibrarySwitch {
+    val state = androidx.compose.runtime.mutableStateOf<StillRunning?>(null)
+    internal var newTitle = ""
+    private var startNew: (() -> Unit)? = null
+
+    fun ask(
+        openTitle: String,
+        title: String,
+        start: () -> Unit,
+    ) {
+        newTitle = title
+        startNew = start
+        state.value = StillRunning.Ask(openTitle)
+    }
+
+    fun cancel() {
+        if (state.value is StillRunning.Saving) return
+        state.value = null
+        startNew = null
+    }
+
+    /** Start: save the open game, close it once the save is written and it has closed, then start the new one. */
+    internal suspend fun start(ctx: android.content.Context) {
+        val q = state.value as? StillRunning.Ask ?: return
+        state.value = StillRunning.Saving(q.title)
+        if (com.swordfish.lemuroid.app.flint.SwitchGame.saveAndClose(ctx)) {
+            state.value = null
+            val go = startNew
+            startNew = null
+            go?.invoke()
+        } else {
+            state.value = StillRunning.Failed(q.title)
+        }
+    }
+}
+
+@Composable
+fun LibrarySwitchHost() {
+    val q = LibrarySwitch.state.value ?: return
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    StillRunningScreen(q, LibrarySwitch.newTitle, onStart = { scope.launch { LibrarySwitch.start(ctx.applicationContext) } }, onBack = { LibrarySwitch.cancel() })
 }

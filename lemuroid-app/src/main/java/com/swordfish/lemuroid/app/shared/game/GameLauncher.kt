@@ -22,6 +22,17 @@ class GameLauncher(
         loadSave: Boolean,
     ): Boolean {
         if (GameProcessLock.isHeldByAnotherProcess(activity.applicationContext)) {
+            val open = com.swordfish.lemuroid.app.flint.RunningGame.last(activity.applicationContext)
+            // the same game: it simply carries on where it was, in whichever task it runs (one started from Hearth has
+            // its own), with no message
+            if (open != null && open.id == game.id && com.swordfish.lemuroid.app.flint.RunningGame.bringToFront(activity, open.taskId)) return false
+            // another game, started in the library: the window from the board "Game still running", over the dimmed library
+            if (activity is com.swordfish.lemuroid.app.mobile.feature.main.MainActivity) {
+                com.swordfish.lemuroid.app.flint.ui.LibrarySwitch.ask(open?.title ?: "", game.customName ?: game.title) {
+                    launchGameAsync(activity, game, loadSave)
+                }
+                return false
+            }
             activity.displayToast(R.string.game_process_another_game_running)
             return false
         }

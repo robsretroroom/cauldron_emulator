@@ -157,6 +157,25 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         // a game is on its way and the library stays until it has drawn: no button does anything meanwhile
         if (com.swordfish.lemuroid.app.flint.GameStarting.active) return true
+        // the window for a game that is still open: B cancels, A and the D-pad answer it, every other button waits
+        com.swordfish.lemuroid.app.flint.ui.LibrarySwitch.state.value?.let { q ->
+            if (q is com.swordfish.lemuroid.app.flint.ui.StillRunning.Saving) return true
+            val nintendo = com.swordfish.lemuroid.app.flint.FlintPrefs.nintendoLayout(this)
+            val backKey = if (nintendo) android.view.KeyEvent.KEYCODE_BUTTON_A else android.view.KeyEvent.KEYCODE_BUTTON_B
+            when (event.keyCode) {
+                backKey, android.view.KeyEvent.KEYCODE_BACK, android.view.KeyEvent.KEYCODE_ESCAPE -> {
+                    if (event.action == android.view.KeyEvent.ACTION_UP) {
+                        com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { com.swordfish.lemuroid.app.flint.ui.LibrarySwitch.cancel() }
+                    }
+                    return true
+                }
+                android.view.KeyEvent.KEYCODE_BUTTON_X, android.view.KeyEvent.KEYCODE_BUTTON_Y, android.view.KeyEvent.KEYCODE_BUTTON_L1,
+                android.view.KeyEvent.KEYCODE_BUTTON_R1, android.view.KeyEvent.KEYCODE_BUTTON_L2, android.view.KeyEvent.KEYCODE_BUTTON_R2,
+                android.view.KeyEvent.KEYCODE_BUTTON_START, android.view.KeyEvent.KEYCODE_BUTTON_SELECT,
+                android.view.KeyEvent.KEYCODE_BUTTON_THUMBL, android.view.KeyEvent.KEYCODE_BUTTON_THUMBR,
+                -> return true
+            }
+        }
         if (!::flint.isInitialized) return super.dispatchKeyEvent(event)
         // any button skips the splash and the setup animation
         if (flint.splash || flint.setupAnimation) {

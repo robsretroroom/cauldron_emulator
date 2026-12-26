@@ -288,6 +288,11 @@ class FlintState(
      * seconds closes. True when Cauldron should close now.
      */
     fun backOrClose(byController: Boolean): Boolean {
+        // the window for a game that is still open (a back gesture, too): Cancel
+        if (com.swordfish.lemuroid.app.flint.ui.LibrarySwitch.state.value != null) {
+            com.swordfish.lemuroid.app.flint.ui.LibrarySwitch.cancel()
+            return false
+        }
         if (back()) {
             closeHint = null
             return false

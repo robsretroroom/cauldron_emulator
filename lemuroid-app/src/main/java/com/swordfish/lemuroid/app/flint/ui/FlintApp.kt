@@ -81,6 +81,8 @@ fun FlintApp(st: FlintState) {
                 val step = st.tour
                 if (step != null && st.current == Screen.Library) TourOverlay(st, step, st.tourDemo)
                 DialogHost(st)
+                // another game started in the library while one is open: the window over the dimmed library
+                LibrarySwitchHost()
                 ToastHost(st)
                 CloseHintHost(st)
                 FocusParkSpot()
