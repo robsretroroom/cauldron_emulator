@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -122,8 +123,12 @@ fun ShowcaseBackdrop(
                 null
             } else {
                 {
-                    val req = coil.request.ImageRequest.Builder(ctx).data(hero).allowHardware(false).size(coil.size.Size.ORIGINAL)
-                    val model = if (blur <= 0) req.build() else req.transformations(BlurTransformation(blur)).build()
+                    // the same request as long as the picture and the blur are the same: a new one would load the picture again
+                    val model =
+                        remember(hero, blur) {
+                            val req = coil.request.ImageRequest.Builder(ctx).data(hero).allowHardware(false).size(coil.size.Size.ORIGINAL)
+                            if (blur <= 0) req.build() else req.transformations(BlurTransformation(blur)).build()
+                        }
                     AsyncImage(
                         model = model,
                         contentDescription = null,
@@ -142,19 +147,22 @@ fun ShowcaseBackdrop(
 @Composable
 fun ShowcaseBackground(game: Game?) {
     val ctx = LocalContext.current
-    Meta.artVersion
     var bgId by remember { mutableStateOf<Int?>(null) }
     var bgGame by remember { mutableStateOf<Game?>(null) }
     LaunchedEffect(game?.id) {
         // scrolling quickly does not flicker: the background changes once the focus rests
         delay(300)
-        bgId = game?.id
+        // the game before its number: the new page looks it up as soon as the number changes
         bgGame = game
+        bgId = game?.id
     }
     val blur = FlintPrefs.showcaseBlur(ctx)
-    Crossfade(bgId, label = "showcaseBg") { id ->
-        val g = if (id == bgGame?.id) bgGame else null
-        ShowcaseBackdrop(g?.let { fileOf(Meta.art(ctx, it).hero) }, blur)
+    Crossfade(bgId, animationSpec = tween(if (LocalFireAnimate.current) 300 else 0), label = "showcaseBg") { id ->
+        // each page keeps its own game as long as it is there, so the old picture stays while the new one fades in over it
+        val g = remember(id) { bgGame }
+        // read here, so new artwork for the game shown appears at once
+        val hero = remember(g, Meta.artVersion) { g?.let { fileOf(Meta.art(ctx, it).hero) } }
+        ShowcaseBackdrop(hero, blur)
     }
 }
 
