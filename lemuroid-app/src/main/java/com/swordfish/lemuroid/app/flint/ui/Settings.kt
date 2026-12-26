@@ -640,13 +640,13 @@ private fun LookPage(st: FlintState) {
     TabPage(st, SettingsPage.LOOK) {
         Group("Theme")
         MatchHearthRow(first) { changed() }
-        val themes = listOf("Dark", "Light", "Black")
+        val themes = listOf("Dark", "Light", "AMOLED")
         if (follow) {
-            val mode = mapOf("light" to "Light", "dark" to "Dark", "amoled" to "Black", "system" to "Follow system")[hearthRow?.mode.orEmpty()]
+            val mode = mapOf("light" to "Light", "dark" to "Dark", "amoled" to "AMOLED", "system" to "Follow system")[hearthRow?.mode.orEmpty()]
             SetInHearthRow("Theme", mode, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's theme. Turn Match Hearth off above to choose here.", onTap = locked)
             SetInHearthRow("Accent", hearthRow?.accentName?.ifBlank { null }, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's accent colour. Turn Match Hearth off above to choose here.", onTap = locked)
         } else {
-            SegRow("Theme", "Dark, Light or Black. While Match Hearth is on, Cauldron follows Hearth's theme and accent", themes, FlintPrefs.theme(ctx)) {
+            SegRow("Theme", "Dark, Light or AMOLED. While Match Hearth is on, Cauldron follows Hearth's theme and accent", themes, FlintPrefs.theme(ctx)) {
                 FlintPrefs.setTheme(ctx, it)
                 choseOwnTheme(ctx)
                 changed()
