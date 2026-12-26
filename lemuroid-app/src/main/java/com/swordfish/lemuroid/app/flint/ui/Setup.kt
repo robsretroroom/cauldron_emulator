@@ -83,7 +83,7 @@ fun SetupScreen(st: FlintState) {
         FlintPrefs.setSetupDone(ctx, true)
         FlintPrefs.setSetupStep(ctx, 0)
         // the setup animation picks up the stone where the Done step leaves it, then fades into the library
-        if (firstTime && FlintPrefs.animations(ctx)) st.setupAnimation = true
+        if (firstTime && FlintPrefs.moves(ctx)) st.setupAnimation = true
         st.replace(Screen.Library)
         st.setupFinished()
     }
@@ -93,7 +93,7 @@ fun SetupScreen(st: FlintState) {
     // narrow screen no panel, the logo small above the first step's title
     val flame by androidx.compose.animation.core.animateFloatAsState(
         com.swordfish.lemuroid.app.flint.ui.firelight.fireSetupFlame(step, steps.size),
-        androidx.compose.animation.core.tween(if (FlintPrefs.animations(ctx)) 500 else 0),
+        androidx.compose.animation.core.tween(if (FlintPrefs.moves(ctx)) 500 else 0),
         label = "setupFlame",
     )
     val buttons = remember { androidx.compose.runtime.mutableStateOf<Pair<Any, @Composable () -> Unit>?>(null) }

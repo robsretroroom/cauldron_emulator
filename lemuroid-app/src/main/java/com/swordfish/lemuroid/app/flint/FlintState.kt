@@ -529,7 +529,7 @@ class FlintState(
     }
 
     /** Plays the splash once Cauldron opens; the setup animation once after the setup. */
-    var splash by mutableStateOf(FlintPrefs.animations(context) && FlintPrefs.setupDone(context))
+    var splash by mutableStateOf(FlintPrefs.moves(context) && FlintPrefs.setupDone(context))
     var setupAnimation by mutableStateOf(false)
 
     suspend fun coreOf(game: Game): com.swordfish.lemuroid.lib.library.SystemCoreConfig {

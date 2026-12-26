@@ -89,7 +89,7 @@ val LocalItemSurface = staticCompositionLocalOf { FireSurface.Glass }
 fun ProvideFire(pal: Pal = LocalPal.current, surface: FireSurface = FireSurface.Glass, content: @Composable () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val fire = pal.fire()
-    val animate = com.swordfish.lemuroid.app.flint.FlintPrefs.animations(ctx) && systemAnimations(ctx)
+    val animate = com.swordfish.lemuroid.app.flint.FlintPrefs.moves(ctx)
     CompositionLocalProvider(
         LocalFire provides fire,
         LocalFireBand provides false,
@@ -98,10 +98,6 @@ fun ProvideFire(pal: Pal = LocalPal.current, surface: FireSurface = FireSurface.
         LocalItemSurface provides surface,
     ) { CauldronFireType(content) }
 }
-
-/** False when Android's "Remove animations" is on. */
-private fun systemAnimations(ctx: android.content.Context): Boolean =
-    runCatching { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }.getOrDefault(true)
 
 /** What an item sits on when it is not focused. */
 enum class FireSurface { Glass, Solid, None }

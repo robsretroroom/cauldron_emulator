@@ -921,7 +921,7 @@ private fun CaptureBody(
     d: Dlg.Capture,
     close: () -> Unit,
 ) {
-    val left = remember { androidx.compose.animation.core.Animatable(1f) }
+    var left by remember { mutableStateOf(1f) }
     androidx.compose.runtime.DisposableEffect(d) {
         com.swordfish.lemuroid.app.flint.KeyCapture.onKey = { code ->
             com.swordfish.lemuroid.app.flint.KeyCapture.onKey = null
@@ -933,11 +933,13 @@ private fun CaptureBody(
         onDispose { com.swordfish.lemuroid.app.flint.KeyCapture.onKey = null }
     }
     androidx.compose.runtime.LaunchedEffect(d) {
-        left.animateTo(0f, androidx.compose.animation.core.tween(5000, easing = androidx.compose.animation.core.LinearEasing))
+        // the time itself, not an animation: with Android's "Remove animations" an animation ends at once, and so did the wait
+        val start = androidx.compose.runtime.withFrameNanos { it }
+        while (left > 0f) androidx.compose.runtime.withFrameNanos { left = (1f - (it - start) / 5e9f).coerceAtLeast(0f) }
         close()
     }
     DialogTitle(d.title, d.body)
-    com.swordfish.lemuroid.app.flint.ui.firelight.FireBarTrack(left.value, LocalFire.current, LocalFire.current.text.copy(alpha = 0.12f), height = 6.dp)
+    com.swordfish.lemuroid.app.flint.ui.firelight.FireBarTrack(left, LocalFire.current, LocalFire.current.text.copy(alpha = 0.12f), height = 6.dp)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
         HButton(close, label = "Cancel", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
     }

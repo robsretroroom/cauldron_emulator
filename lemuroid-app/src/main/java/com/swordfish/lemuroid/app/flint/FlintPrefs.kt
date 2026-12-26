@@ -301,6 +301,14 @@ object FlintPrefs {
     /** Short animations, the setup animation and the splash. Off: instant changes, like Hearth's Animations switch. */
     fun animations(ctx: Context) = p(ctx).getBoolean("flint_animations", true)
 
+    /**
+     * Whether anything moves or fades: the Animations switch, and Android's "Remove animations", which counts like the
+     * switch being off (the guide). What draws asks this; only the switch itself asks [animations].
+     */
+    fun moves(ctx: Context) =
+        animations(ctx) &&
+            runCatching { android.provider.Settings.Global.getFloat(ctx.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }.getOrDefault(true)
+
     fun setAnimations(
         ctx: Context,
         v: Boolean,

@@ -112,7 +112,8 @@ fun PadKitScope.CauldronPad(
             faded = true
         }
     }
-    val shown by androidx.compose.animation.core.animateFloatAsState(if (faded) 0f else 1f, androidx.compose.animation.core.tween(if (faded) 600 else 120), label = "fade")
+    val moves = remember(PadStyleVersion.value.intValue) { com.swordfish.lemuroid.app.flint.FlintPrefs.moves(ctx) }
+    val shown by androidx.compose.animation.core.animateFloatAsState(if (faded) 0f else 1f, androidx.compose.animation.core.tween(if (!moves) 0 else if (faded) 600 else 120), label = "fade")
     Box(
         Modifier.fillMaxSize().pointerInput(Unit) {
             // only watches: the touch still goes to the buttons
