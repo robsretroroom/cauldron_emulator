@@ -22,6 +22,7 @@ import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 @Composable
 fun FlintApp(st: FlintState) {
     FlintTheme { ProvideFire {
+        StartScreenFollowsTheme()
         val p = LocalPal.current
         val scanning by remember { PendingOperationsMonitor(st.context).isDirectoryScanInProgress() }.collectAsState(initial = false)
         // after a scan, new games get their artwork by themselves

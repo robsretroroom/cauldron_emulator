@@ -35,6 +35,27 @@
         <item name="elevationOverlayColor">?attr/colorOnSurface</item>
     </style>
 
+    <!-- Cauldron itself. Android's start screen, while the app loads: Firelight's background without a logo, because
+         Cauldron's own splash follows. Dark is what a new install starts with; from then on StartScreen.kt names the one
+         that fits the theme in use (setSplashScreenTheme). The screens Hearth starts games through have none. -->
+    <style name="LemuroidMaterialTheme.Main">
+        <item name="android:windowSplashScreenBackground">@color/cauldron_start_dark</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="android:windowBackground">@color/cauldron_start_dark</item>
+    </style>
+
+    <style name="CauldronStart" parent="LemuroidMaterialTheme.Main" />
+
+    <style name="CauldronStart.Amoled">
+        <item name="android:windowSplashScreenBackground">@color/cauldron_start_amoled</item>
+        <item name="android:windowBackground">@color/cauldron_start_amoled</item>
+    </style>
+
+    <style name="CauldronStart.Light">
+        <item name="android:windowSplashScreenBackground">@color/cauldron_start_light</item>
+        <item name="android:windowBackground">@color/cauldron_start_light</item>
+    </style>
+
     <style name="LemuroidMaterialTheme.Invisible" parent="LemuroidMaterialTheme">
         <item name="android:background">#00000000</item>
         <item name="android:windowNoTitle">true</item>
