@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0-rc12
+**Firelight**, the twelfth test version. It installs over rc11 and earlier and keeps your games, saves and settings.
+
+- **Showcase no longer flickers** from game to game: the old background stays while the new one fades in.
+- **Settings that Hearth decides** are greyed and say "Set in Hearth". They can still be selected, and the panel beside them says why and where to change them.
+- **The back button on Licences** can be reached with the D-pad, and the licence you were reading stays marked.
+- **Both searches** use the wider keys, open on the first key, and Select clears what you typed; Shift counts for one key. Lists end softly at their edges.
+- **Which keyboard:** held upright, a finger on a search or another text field opens Android's keyboard, also on a device with buttons. Opened with a button, Cauldron's own keys stand there.
+- **Sound volume** follows Hearth's only while Match Hearth is on; otherwise Cauldron's own slider counts. In a game started from Hearth, the menu sounds are always as loud as in Hearth, and silent when Hearth is.
+- **Android's "Remove animations"** counts like Animations off: no splash, no setup animation and no fades.
+- **The first moment of opening** shows Firelight's background in your theme instead of grey.
+- **The black theme is called AMOLED**, as in Hearth.
+- **The hints at the bottom** only name buttons that do something: on an empty save slot, on Platform settings and in the searches.
+
 ## 0.3.0-rc11
 **Firelight**, the eleventh test version. It installs over rc10 and earlier and keeps your games, saves and settings.
 
