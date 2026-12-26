@@ -1306,11 +1306,12 @@ private fun SettingsSearch(st: FlintState) {
     var q by remember { mutableStateOf("") }
     var shift by remember { mutableStateOf(false) }
     val results = remember(q) { if (q.isBlank()) emptyList() else entries.filter { it.title.contains(q.trim(), true) || it.where.contains(q.trim(), true) } }
-    // the phone's own keyboard only on a narrow screen without a controller (as in Search)
-    val compact = LocalCompact.current && !LocalController.current
+    // as in Search: Android's keyboard for a finger on a screen held upright, else the app's own keys
+    val which = rememberWhichKeys()
+    val compact = which.android
 
-    // as in Search: the page opens with the focus on the first key
-    val first = rememberAutoFocus()
+    // as in Search: the page opens with the focus on the first key, or in the field with Android's keyboard
+    val first = rememberAutoFocus(compact)
 
     // as in Search: a space only after something else, and Shift counts for one key
     fun type(s: String) {
@@ -1329,11 +1330,18 @@ private fun SettingsSearch(st: FlintState) {
         }
     }
     // A only opens once there are results; X, Y and Select are in the bar once something is typed: before that they do nothing
-    Frame("Search settings", listOf("A" to if (results.isEmpty()) "Type" else "Type or open") + (if (q.isEmpty()) emptyList() else listOf("X" to "Delete", "Y" to "Space")) + listOf("B" to "Back", "L1" to "Shift") + (if (q.isEmpty()) emptyList() else listOf("Select" to "Clear"))) {
+    // with Android's keyboard as in Search: only Open, once there are results, and Back
+    val hints =
+        if (compact) {
+            (if (results.isEmpty()) emptyList() else listOf("A" to "Open")) + listOf("B" to "Back")
+        } else {
+            listOf("A" to if (results.isEmpty()) "Type" else "Type or open") + (if (q.isEmpty()) emptyList() else listOf("X" to "Delete", "Y" to "Space")) + listOf("B" to "Back", "L1" to "Shift") + (if (q.isEmpty()) emptyList() else listOf("Select" to "Clear"))
+        }
+    Frame("Search settings", hints) {
         val wideKeys = LocalScreenSize.current.width >= 800.dp
         val keys = @Composable { mod: Modifier ->
             Column(mod) {
-                SearchField(q, "Type a setting")
+                SearchField(q, "Type a setting", which.onTouch)
                 Spacer(Modifier.size(6.dp))
                 HearthKeyboard(onType = ::type, onDelete = { q = q.dropLast(1) }, onClear = { q = "" }, shift = shift, onShift = { shift = !shift }, first = first, small = !wideKeys)
             }
@@ -1345,7 +1353,8 @@ private fun SettingsSearch(st: FlintState) {
                 if (compact) {
                     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surface).padding(14.dp)) {
                         if (q.isEmpty()) Label("Type a setting", size = 18, color = p.sub)
-                        BasicTextField(q, { q = it }, singleLine = true, textStyle = TextStyle(color = p.text, fontSize = 18.sp), cursorBrush = SolidColor(p.accent), modifier = Modifier.fillMaxWidth())
+                        var typed by rememberCaret(q)
+                        BasicTextField(typed, { typed = it; q = it.text }, singleLine = true, textStyle = TextStyle(color = p.text, fontSize = 18.sp), cursorBrush = SolidColor(p.accent), modifier = Modifier.fillMaxWidth().focusRequester(first))
                     }
                 }
                 if (q.isBlank()) {

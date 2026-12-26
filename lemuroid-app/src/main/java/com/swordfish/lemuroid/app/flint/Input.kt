@@ -89,6 +89,11 @@ object Controller {
     }
 }
 
+/** What was used last: a finger on the screen, or a button. It decides which keyboard a text field gets (the guide). */
+object LastInput {
+    @Volatile var finger = false
+}
+
 object InputBus {
     val events = MutableSharedFlow<Pad>(extraBufferCapacity = 8)
 }

@@ -155,6 +155,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     private var skippedAt = 0L
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        // a button, not a key of Android's own keyboard (that one is no real device)
+        if (event.action == android.view.KeyEvent.ACTION_DOWN && event.device?.isVirtual == false) com.swordfish.lemuroid.app.flint.LastInput.finger = false
         // a game is on its way and the library stays until it has drawn: no button does anything meanwhile
         if (com.swordfish.lemuroid.app.flint.GameStarting.active) return true
         // the window for a game that is still open: B cancels, A and the D-pad answer it, every other button waits
@@ -191,8 +193,10 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
         return keyRouter.handle(event) { super.dispatchKeyEvent(it) } ?: super.dispatchKeyEvent(event)
     }
 
-    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean =
-        if (com.swordfish.lemuroid.app.flint.GameStarting.active) true else super.dispatchTouchEvent(ev)
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) com.swordfish.lemuroid.app.flint.LastInput.finger = true
+        return if (com.swordfish.lemuroid.app.flint.GameStarting.active) true else super.dispatchTouchEvent(ev)
+    }
 
     override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean =
         if (com.swordfish.lemuroid.app.flint.GameStarting.active) true else super.dispatchGenericMotionEvent(ev)

@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -61,13 +63,55 @@ import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalItemFocused
 private val plainRows = listOf("1234567890", "qwertyuiop", "asdfghjkl;", "zxcvbnm,./", "-=[]\\'`")
 private val shiftedRows = listOf("!@#$%^&*()", "QWERTYUIOP", "ASDFGHJKL:", "ZXCVBNM<>?", "_+{}|\"~")
 
-/** Hearth's search field: a pill showing what was typed, or the hint. */
+/** Which keyboard a text field has: see [rememberWhichKeys]. */
+class WhichKeys(private val touched: androidx.compose.runtime.MutableState<Boolean>, private val upright: Boolean, private val phone: Boolean) {
+    /** Android's keyboard, with a real text field; otherwise the app's own keys. */
+    val android: Boolean get() = phone || (upright && touched.value)
+
+    /** What a finger on the field does while the app's own keys are there: Android's keyboard, held upright only. */
+    val onTouch: (() -> Unit)? get() = if (upright && !android) ({ touched.value = true }) else null
+}
+
+/**
+ * The guide, "Which keyboard". Held upright, a finger gets Android's keyboard: when the screen was opened by touch or its
+ * field is touched, also with a controller connected or built in. Opened with a button: the app's own keys, because
+ * Android's keyboard can't be used with a controller. Held sideways: the app's own keys, except on a narrow screen without
+ * a controller.
+ */
+@Composable
+fun rememberWhichKeys(): WhichKeys {
+    val touched = remember { mutableStateOf(com.swordfish.lemuroid.app.flint.LastInput.finger) }
+    return WhichKeys(touched, upright(), LocalCompact.current && !LocalController.current)
+}
+
+/**
+ * A text field's value with its caret: what the app's own keys typed stays when Android's keyboard takes over, and typing
+ * goes on at its end ([atEnd]).
+ */
+@Composable
+fun rememberCaret(
+    text: String,
+    atEnd: Boolean = true,
+): androidx.compose.runtime.MutableState<androidx.compose.ui.text.input.TextFieldValue> {
+    fun made(end: Boolean) = androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(if (end) text.length else 0))
+    val state = remember { mutableStateOf(made(atEnd)) }
+    // changed by something else (X deletes, Select clears)
+    if (state.value.text != text) state.value = made(true)
+    return state
+}
+
+/** A finger on the whole field; no focus stop, so the D-pad moves as before. */
+fun Modifier.fingerTap(onTap: (() -> Unit)?): Modifier =
+    if (onTap == null) this else pointerInput(Unit) { detectTapGestures { onTap() } }
+
+/** Hearth's search field: a pill showing what was typed, or the hint. [onTouch]: a finger on it asks for Android's keyboard. */
 @Composable
 fun SearchField(
     text: String,
     hint: String,
+    onTouch: (() -> Unit)? = null,
 ) {
-    FireField(text, hint, LocalFire.current, focused = false, modifier = Modifier.fillMaxWidth(), height = 42.dp, textSize = 17f, animate = LocalFireAnimate.current)
+    FireField(text, hint, LocalFire.current, focused = false, modifier = Modifier.fillMaxWidth().fingerTap(onTouch), height = 42.dp, textSize = 17f, animate = LocalFireAnimate.current)
 }
 
 /**
@@ -150,9 +194,11 @@ fun SearchScreen(st: FlintState) {
     val hidden = remember(st.hiddenVersion) { st.hiddenNames() }
     val visible = remember(results, hidden) { results.filter { com.swordfish.lemuroid.app.flint.HearthLink.nameOf(it.fileUri) !in hidden } }
     var focused by remember { mutableStateOf<Game?>(null) }
-    val first = rememberAutoFocus()
-    // the phone's own keyboard only on a narrow screen without a controller; with a controller, Hearth's on-screen keys
-    val compact = LocalCompact.current && !LocalController.current
+    // Android's keyboard for a finger on a screen held upright, else Hearth's on-screen keys
+    val which = rememberWhichKeys()
+    val compact = which.android
+    // the first key has the focus, also when the screen is turned and the keys come back
+    val first = rememberAutoFocus(compact)
     // the search starts empty every time
     DisposableEffect(Unit) { onDispose { query = "" } }
 
@@ -273,9 +319,13 @@ fun SearchScreen(st: FlintState) {
             if (compact) {
                 Box(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(50)).fireGlass(fire, RoundedCornerShape(50)).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) Label("Type a title", size = 17, color = p.sub)
+                    var typed by rememberCaret(query)
                     BasicTextField(
-                        query,
-                        { query = it },
+                        typed,
+                        {
+                            typed = it
+                            query = it.text
+                        },
                         singleLine = true,
                         textStyle = TextStyle(color = p.text, fontSize = 17.sp),
                         cursorBrush = SolidColor(fire.accent),
@@ -283,7 +333,7 @@ fun SearchScreen(st: FlintState) {
                     )
                 }
             } else {
-                SearchField(query, "Type a title")
+                SearchField(query, "Type a title", which.onTouch)
             }
         },
     ) {

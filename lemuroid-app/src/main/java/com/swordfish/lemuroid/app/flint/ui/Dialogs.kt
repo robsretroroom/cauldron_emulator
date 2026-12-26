@@ -764,19 +764,66 @@ private fun TextDialog(
 ) {
     val p = LocalPal.current
     var value by remember { mutableStateOf(d.value) }
-    val fr = rememberAutoFocus()
+    // held upright and opened with a button: the app's own keys, as in Search (the guide, "Which keyboard"). Held sideways
+    // Android's keyboard, as ever
+    val which = rememberWhichKeys()
+    val own = upright() && !which.android
+    val keysFirst = remember { own }
+    val fr = rememberAutoFocus(own)
     DialogTitle(d.title, d.hint)
     // Hearth's field: a rounded rectangle with a 2 wide accent outline and the accent caret
     val f = LocalFire.current
     val shape = RoundedCornerShape(FireSpec.ROW_RADIUS)
     // left and right move the cursor here, which is no end of a list
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        com.swordfish.lemuroid.app.flint.Sounds.typing = true
+    androidx.compose.runtime.DisposableEffect(own) {
+        com.swordfish.lemuroid.app.flint.Sounds.typing = !own
         onDispose { com.swordfish.lemuroid.app.flint.Sounds.typing = false }
     }
+    if (own) {
+        var shift by remember { mutableStateOf(false) }
+        fun type(s: String) {
+            value += s
+            shift = false
+        }
+        PadEffect {
+            when (it) {
+                com.swordfish.lemuroid.app.flint.Pad.X -> value = value.dropLast(1)
+                com.swordfish.lemuroid.app.flint.Pad.Y -> type(" ")
+                com.swordfish.lemuroid.app.flint.Pad.L1 -> shift = !shift
+                com.swordfish.lemuroid.app.flint.Pad.SELECT -> value = ""
+                else -> {}
+            }
+        }
+        // the same field without a caret: the keys always write at its end, so the end is what shows
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .clip(shape).background(f.text.copy(alpha = 0.08f)).border(2.dp, f.accent, shape)
+                .fingerTap(which.onTouch)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            val end = androidx.compose.foundation.rememberScrollState()
+            LaunchedEffect(value, end.maxValue) { end.scrollTo(end.maxValue) }
+            androidx.compose.foundation.text.BasicText(
+                value,
+                Modifier.horizontalScroll(end, enabled = false),
+                style = androidx.compose.ui.text.TextStyle(color = f.text, fontSize = 16.sp),
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            HearthKeyboard(onType = ::type, onDelete = { value = value.dropLast(1) }, onClear = { value = "" }, shift = shift, onShift = { shift = !shift }, first = fr, small = true)
+        }
+    } else {
+    // the caret starts where it always did; after the app's own keys, behind what they typed
+    var typed by rememberCaret(value, atEnd = keysFirst)
     androidx.compose.foundation.text.BasicTextField(
-        value = value,
-        onValueChange = { value = it },
+        value = typed,
+        onValueChange = {
+            typed = it
+            value = it.text
+        },
         singleLine = true,
         textStyle = androidx.compose.ui.text.TextStyle(color = f.text, fontSize = 16.sp),
         cursorBrush = androidx.compose.ui.graphics.SolidColor(f.accent),
@@ -796,6 +843,7 @@ private fun TextDialog(
             ) { inner() }
         },
     )
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Spacer(Modifier.weight(1f))
         HButton({ st.dialog = null }, label = "Cancel", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)

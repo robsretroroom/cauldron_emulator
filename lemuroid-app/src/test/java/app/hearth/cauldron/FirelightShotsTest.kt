@@ -322,6 +322,10 @@ class FirelightShotsTest {
         // a test's screen is never closed as on a device, so a locked row it left with the focus would keep A out of the next hints
         @Suppress("UNCHECKED_CAST")
         (Class.forName("com.swordfish.lemuroid.app.flint.ui.LockedFocus").getDeclaredField("row\$delegate").apply { isAccessible = true }.get(null) as androidx.compose.runtime.MutableState<Any?>).value = null
+        // no finger yet, and the volume of the library
+        com.swordfish.lemuroid.app.flint.LastInput.finger = false
+        com.swordfish.lemuroid.app.flint.Sounds.forLibrary()
+        com.swordfish.lemuroid.app.flint.Sounds.hearthVolume = null
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.time = "9:41"
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.battery = 82
         com.swordfish.lemuroid.app.flint.ui.TestImages.software = true
@@ -634,6 +638,99 @@ class FirelightShotsTest {
         real("real_settings_search", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
             it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SEARCH))
         }, keys = listOf(android.view.KeyEvent.KEYCODE_BUTTON_X), taps = listOf(70f to 317f, 70f to 317f))
+
+    /** Held upright, opened with a button: Cauldron's own keys. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realSearchUpright() =
+        real("real_search_upright", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Search)
+        })
+
+    /** Held upright, opened with a finger: a real text field for Android's keyboard, also with a controller. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realSearchUprightFinger() =
+        real("real_search_upright_finger", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            com.swordfish.lemuroid.app.flint.LastInput.finger = true
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Search)
+        })
+
+    /** The same for Search settings. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realSettingsSearchUprightFinger() =
+        real("real_settings_search_upright_finger", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            com.swordfish.lemuroid.app.flint.LastInput.finger = true
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SEARCH))
+        })
+
+    /** A text field in a window, held upright and opened with a button: Cauldron's own keys under it. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realTextDialogUpright() =
+        real("real_text_dialog_upright", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Text("Name of the new collection", "") {}
+        })
+
+    /** The same window opened with a finger: Android's keyboard. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realTextDialogUprightFinger() =
+        real("real_text_dialog_upright_finger", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            com.swordfish.lemuroid.app.flint.LastInput.finger = true
+            it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Text("Name of the new collection", "") {}
+        })
+
+    /** Whose sound volume counts: the guide's "Sound volume" and "Handover". */
+    @Test fun whoseVolume() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val p = com.swordfish.lemuroid.app.flint.FlintPrefs
+        val s = com.swordfish.lemuroid.app.flint.Sounds
+        fun check(
+            what: String,
+            want: Int,
+        ) = org.junit.Assert.assertEquals(what, want, s.volumeNow(app))
+        freshInstall()
+        p.setSoundVolume(app, 35)
+        try {
+            s.hearthVolume = 80
+            check("Match Hearth off: its own", 35)
+            org.junit.Assert.assertFalse(s.hearthSetsVolume(app))
+            p.setFollowHearth(app, true)
+            check("Match Hearth on: Hearth's", 80)
+            org.junit.Assert.assertTrue(s.hearthSetsVolume(app))
+            s.hearthVolume = -1
+            check("an older Hearth: the kit's", 60)
+            s.hearthVolume = null
+            check("Hearth not installed: its own", 35)
+            org.junit.Assert.assertFalse(s.hearthSetsVolume(app))
+            p.setFollowHearth(app, false)
+            s.hearthVolume = 80
+            s.forHearthsGame(0)
+            check("a game from Hearth, silent", 0)
+            s.forHearthsGame(25)
+            check("a game from Hearth", 25)
+            s.forHearthsGame(null)
+            check("a game from an older Hearth: soundVolume", 80)
+            s.forLibrary()
+            check("back in the library: its own", 35)
+        } finally {
+            p.p(app).edit().remove("flint_sound_volume").commit()
+            freshInstall()
+        }
+    }
+
+    /** Android's "Remove animations" counts like the Animations switch being off. */
+    @Test fun removeAnimations() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val p = com.swordfish.lemuroid.app.flint.FlintPrefs
+        freshInstall()
+        val scale = android.provider.Settings.Global.ANIMATOR_DURATION_SCALE
+        android.provider.Settings.Global.putFloat(app.contentResolver, scale, 1f)
+        org.junit.Assert.assertTrue(p.moves(app))
+        android.provider.Settings.Global.putFloat(app.contentResolver, scale, 0f)
+        org.junit.Assert.assertFalse(p.moves(app))
+        android.provider.Settings.Global.putFloat(app.contentResolver, scale, 1f)
+        p.setAnimations(app, false)
+        org.junit.Assert.assertFalse(p.moves(app))
+        freshInstall()
+    }
 
     /** A sample game, as the database has it. */
     private fun sampleGame(title: String): com.swordfish.lemuroid.lib.library.db.entity.Game {
