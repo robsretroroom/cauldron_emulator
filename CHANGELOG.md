@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-rc14
+**Firelight**, the fourteenth test version. It installs over rc13 and earlier and keeps your games, saves and settings.
+
+- **Showcase opens on your game:** the cover is selected right away, also when the games take a moment to load.
+- **Cores show how far they are** while they download, when the server says how big the file is.
+- **Setup:** "Next" and "Start playing" are orange (your accent colour) until you select them, and "Next" is no longer squashed on the first step with Hearth installed.
+
 ## 0.3.0-rc13
 **Firelight**, the thirteenth test version. It installs over rc12 and earlier and keeps your games, saves and settings.
 
