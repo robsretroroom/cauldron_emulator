@@ -174,6 +174,8 @@ fun CoresList(
                         onCoreRow(focusedSystem != null)
                     },
                 focusRequester = if (system == systems.first()) first else null,
+                // the core downloader doesn't tell a size: the bar's light moves, without a number
+                download = if (busy == core) RowDownload(null, core.coreDisplayName, "Downloading") else null,
                 onFocus = { focusedSystem = system },
                 below = {
                     // the fastest core: a lit ember when it is the one in use, a coal with the way to switch when not (the guide's Embers)
@@ -194,7 +196,6 @@ fun CoresList(
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (noBios) Pill("BIOS missing", false)
                         when {
-                            busy == core -> Pill("Downloading")
                             ready -> Pill("Ready", true)
                             else -> Pill("Download", false)
                         }
