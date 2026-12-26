@@ -260,7 +260,12 @@ fun SearchScreen(st: FlintState) {
     val field = remember { FocusRequester() }
     Frame(
         "Search",
-        if (compact) listOf("A" to "Play", "B" to "Back") else listOf("A" to "Type or play", "X" to "Delete", "Y" to "Space", "B" to "Back", "L1" to "Shift", "Select" to "Clear"),
+        // while nothing is typed there is nothing to delete or clear, and a space does nothing
+        when {
+            compact -> listOf("A" to "Play", "B" to "Back")
+            query.isEmpty() -> listOf("A" to "Type or play", "B" to "Back", "L1" to "Shift")
+            else -> listOf("A" to "Type or play", "X" to "Delete", "Y" to "Space", "B" to "Back", "L1" to "Shift", "Select" to "Clear")
+        },
         headerCenter = {
             if (compact) {
                 Box(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(50)).fireGlass(fire, RoundedCornerShape(50)).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {

@@ -610,6 +610,13 @@ class FirelightShotsTest {
             it.open(com.swordfish.lemuroid.app.flint.Screen.Search)
         })
 
+    /** The search with a character typed: Delete, Space and Clear are in the bar again. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSearchTyped() =
+        real("real_search_typed", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Search)
+        }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_CENTER))
+
     /** A sample game, as the database has it. */
     private fun sampleGame(title: String): com.swordfish.lemuroid.lib.library.db.entity.Game {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
