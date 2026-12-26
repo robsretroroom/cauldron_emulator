@@ -1306,13 +1306,28 @@ private fun SettingsSearch(st: FlintState) {
     val results = remember(q) { if (q.isBlank()) emptyList() else entries.filter { it.title.contains(q.trim(), true) || it.where.contains(q.trim(), true) } }
     // the phone's own keyboard only on a narrow screen without a controller (as in Search)
     val compact = LocalCompact.current && !LocalController.current
-    Frame("Search settings", listOf("A" to "Type or open", "X" to "Delete", "Y" to "Space", "B" to "Back")) {
+
+    // as in Search: a space only after something else
+    fun type(s: String) {
+        if (s == " " && q.isEmpty()) return
+        q += s
+    }
+
+    PadEffect(enabled = st.dialog == null) {
+        when (it) {
+            com.swordfish.lemuroid.app.flint.Pad.X -> q = q.dropLast(1)
+            com.swordfish.lemuroid.app.flint.Pad.Y -> type(" ")
+            else -> {}
+        }
+    }
+    // X and Y are in the bar once something is typed: before that they do nothing
+    Frame("Search settings", listOf("A" to "Type or open") + (if (q.isEmpty()) emptyList() else listOf("X" to "Delete", "Y" to "Space")) + listOf("B" to "Back")) {
         val wideKeys = LocalScreenSize.current.width >= 800.dp
         val keys = @Composable { mod: Modifier ->
             Column(mod) {
                 SearchField(q, "Type a setting")
                 Spacer(Modifier.size(6.dp))
-                HearthKeyboard(onType = { q += it }, onDelete = { q = q.dropLast(1) }, onClear = { q = "" }, small = !wideKeys)
+                HearthKeyboard(onType = ::type, onDelete = { q = q.dropLast(1) }, onClear = { q = "" }, small = !wideKeys)
             }
         }
         val list = @Composable { mod: Modifier ->
