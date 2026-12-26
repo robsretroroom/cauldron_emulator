@@ -258,6 +258,8 @@ class FirelightShotsTest {
         onActivity: ((android.app.Activity) -> Unit)? = null,
         /** Pressed one after the other at the very end (KeyEvent.KEYCODE_DPAD_DOWN …), to move the focus as the D-pad does. */
         keys: List<Int> = emptyList(),
+        /** Tapped before [keys], in pixels of the picture: A doesn't press an item here (TestImages.controller puts the focus around it). */
+        taps: List<Pair<Float, Float>> = emptyList(),
     ) {
         freshInstall()
         prepare()
@@ -285,6 +287,15 @@ class FirelightShotsTest {
         if (then != null) {
             val st = a.javaClass.getDeclaredField("flint").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.FlintState
             then(st)
+            settle()
+        }
+        taps.forEach { (x, y) ->
+            val t = android.os.SystemClock.uptimeMillis()
+            val down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0)
+            a.dispatchTouchEvent(down)
+            main.idleFor(java.time.Duration.ofMillis(40))
+            val up = android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, x, y, 0)
+            a.dispatchTouchEvent(up)
             settle()
         }
         keys.forEach { k ->
@@ -610,19 +621,19 @@ class FirelightShotsTest {
             it.open(com.swordfish.lemuroid.app.flint.Screen.Search)
         })
 
-    /** The search with a character typed: Delete, Space and Clear are in the bar again. */
+    /** The search with an "e" typed: Delete, Space and Clear are in the bar again. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realSearchTyped() =
         real("real_search_typed", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
             it.open(com.swordfish.lemuroid.app.flint.Screen.Search)
-        }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_CENTER))
+        }, taps = listOf(197f to 194f))
 
-    /** Search settings: two characters typed, one deleted with X. */
+    /** Search settings: "aa" typed, then X deletes one: "a" finds settings, "aa" none. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realSettingsSearch() =
         real("real_settings_search", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
             it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SEARCH))
-        }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_BUTTON_X))
+        }, keys = listOf(android.view.KeyEvent.KEYCODE_BUTTON_X), taps = listOf(70f to 317f, 70f to 317f))
 
     /** A sample game, as the database has it. */
     private fun sampleGame(title: String): com.swordfish.lemuroid.lib.library.db.entity.Game {
