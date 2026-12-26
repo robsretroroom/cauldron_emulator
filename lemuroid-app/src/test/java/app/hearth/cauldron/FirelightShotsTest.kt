@@ -324,6 +324,7 @@ class FirelightShotsTest {
         (Class.forName("com.swordfish.lemuroid.app.flint.ui.LockedFocus").getDeclaredField("row\$delegate").apply { isAccessible = true }.get(null) as androidx.compose.runtime.MutableState<Any?>).value = null
         // no finger yet, and the volume of the library
         com.swordfish.lemuroid.app.flint.LastInput.finger = false
+        controllerInUse(false)
         com.swordfish.lemuroid.app.flint.Sounds.forLibrary()
         com.swordfish.lemuroid.app.flint.Sounds.hearthVolume = null
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.time = "9:41"
@@ -639,10 +640,18 @@ class FirelightShotsTest {
             it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SEARCH))
         }, keys = listOf(android.view.KeyEvent.KEYCODE_BUTTON_X), taps = listOf(70f to 317f, 70f to 317f))
 
+    /** A controller built in or connected, as on a handheld held upright (the tests' machine has none). */
+    private fun controllerInUse(on: Boolean) {
+        val c = com.swordfish.lemuroid.app.flint.Controller
+        @Suppress("UNCHECKED_CAST")
+        (c.javaClass.getDeclaredField("inUse\$delegate").apply { isAccessible = true }.get(c) as androidx.compose.runtime.MutableState<Boolean>).value = on
+    }
+
     /** Held upright, opened with a button: Cauldron's own keys. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
     @Test fun realSearchUpright() =
         real("real_search_upright", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            controllerInUse(true)
             it.open(com.swordfish.lemuroid.app.flint.Screen.Search)
         })
 
@@ -650,6 +659,7 @@ class FirelightShotsTest {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
     @Test fun realSearchUprightFinger() =
         real("real_search_upright_finger", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            controllerInUse(true)
             com.swordfish.lemuroid.app.flint.LastInput.finger = true
             it.open(com.swordfish.lemuroid.app.flint.Screen.Search)
         })
@@ -658,6 +668,7 @@ class FirelightShotsTest {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
     @Test fun realSettingsSearchUprightFinger() =
         real("real_settings_search_upright_finger", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            controllerInUse(true)
             com.swordfish.lemuroid.app.flint.LastInput.finger = true
             it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SEARCH))
         })
@@ -666,6 +677,7 @@ class FirelightShotsTest {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
     @Test fun realTextDialogUpright() =
         real("real_text_dialog_upright", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            controllerInUse(true)
             it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Text("Name of the new collection", "") {}
         })
 
@@ -673,6 +685,7 @@ class FirelightShotsTest {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
     @Test fun realTextDialogUprightFinger() =
         real("real_text_dialog_upright_finger", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            controllerInUse(true)
             com.swordfish.lemuroid.app.flint.LastInput.finger = true
             it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Text("Name of the new collection", "") {}
         })
