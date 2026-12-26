@@ -189,14 +189,14 @@ fun SearchScreen(st: FlintState) {
                 Box(mod, contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         androidx.compose.foundation.text.BasicText("Search every system", style = fireTitle(FireType.CARD_TITLE, fire.text), maxLines = 1)
-                        SubLabel(if (compact) "Type a title above." else "Pick letters on the left. Results show up here.", size = 16, maxLines = 3)
+                        SubLabel(if (compact) "Type a title above." else "Pick letters on the left. Results show up here.", size = 16, maxLines = 3, align = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
             visible.isEmpty() ->
                 Box(mod, contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         androidx.compose.foundation.text.BasicText("Nothing found", style = fireTitle(FireType.CARD_TITLE, fire.text), maxLines = 1)
-                        SubLabel("No game title contains \"$query\".", size = 16)
+                        SubLabel("No game title contains \"$query\".", size = 16, align = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
             else ->

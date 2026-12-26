@@ -413,6 +413,7 @@ fun Label(
     color: Color? = null,
     weight: FontWeight = FontWeight.Normal,
     maxLines: Int = 1,
+    align: androidx.compose.ui.text.style.TextAlign? = null,
 ) {
     Text(
         text,
@@ -420,6 +421,7 @@ fun Label(
         color = color ?: LocalPal.current.text,
         fontSize = size.sp,
         fontWeight = weight,
+        textAlign = align,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
@@ -431,7 +433,8 @@ fun SubLabel(
     modifier: Modifier = Modifier,
     size: Int = 14,
     maxLines: Int = 2,
-) = Label(text, modifier, size, LocalPal.current.sub, maxLines = maxLines)
+    align: androidx.compose.ui.text.style.TextAlign? = null,
+) = Label(text, modifier, size, LocalPal.current.sub, maxLines = maxLines, align = align)
 
 /** A soft drop shadow that follows [shape]. Dark themes get a stronger one. */
 @Composable
