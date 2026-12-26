@@ -126,7 +126,7 @@ private fun Rows(
         val curB = GameScreen.border(ctx, ids.first())
         SettingRow(
             "Border",
-            "What is around the game where it doesn't fill the screen: black, the Firelight embers, the game's own art, the Cauldron mark" + (if (GameScreen.Border.HANDHELD in borders) " or a handheld frame" else ""),
+            "What is around the game where it doesn't fill the screen: black, or a warm bezel with a power light",
             curB.label,
             focusRequester = if (fromHearth != null) first else null,
         ) {

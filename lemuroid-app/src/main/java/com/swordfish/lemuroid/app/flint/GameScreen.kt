@@ -54,19 +54,22 @@ object GameScreen {
     /** The system's picture, or null where it changes too much to frame (arcade, DOS, the DS and 3DS): then today's screen. */
     fun spec(systemId: String): Spec? = table[systemId]
 
-    enum class Border(val key: String, val label: String) {
+    /**
+     * Black, or the bezel (board "Bezel ideas", A): a warm dark bezel, the game in a black lens with an amber line along
+     * its top, a power ember at the left. The bezel leaves the game a little smaller in Fill ([inset]) and keeps
+     * [marginDp] free all round in Whole pixels, so the lens shows all round. Borders that were removed (embers, the
+     * game's art, the Cauldron mark, the handheld frame) are no longer read: a system that had one shows Black.
+     */
+    enum class Border(val key: String, val label: String, val inset: Float = 1f, val marginDp: Float = 0f) {
         BLACK("black", "Black"),
-        EMBERS("embers", "Embers"),
-        ART("art", "The game's own art"),
-        MARK("mark", "Cauldron mark"),
-        HANDHELD("handheld", "Handheld frame"),
+        BEZEL("bezel", "Bezel", inset = 0.94f, marginDp = 18f),
     }
 
-    /** The borders a system offers: the handheld frame only for the handheld systems. */
+    /** The borders a system offers: both, for every system whose picture Cauldron knows. */
     fun borders(systemIds: Collection<String>): List<Border> {
         val specs = systemIds.mapNotNull { spec(it) }
         if (specs.isEmpty()) return emptyList()
-        return Border.values().filter { it != Border.HANDHELD || specs.all { s -> s.handheld } }
+        return Border.values().toList()
     }
 
     /** Whole pixels is offered where every system of the tab has reliable lines. */

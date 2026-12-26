@@ -197,9 +197,8 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 }
             }
             val hole = remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-            val handheldFill = border == com.swordfish.lemuroid.app.flint.GameScreen.Border.HANDHELD
-            // the handheld frame's bezel and body around the game in Whole pixels
-            val bezelPx = with(LocalDensity.current) { 30.dp.toPx() }
+            // the bezel's lens around the game: a little smaller in Fill, room kept free all round in Whole pixels
+            val bezelPx = with(LocalDensity.current) { border.marginDp.dp.toPx() }
 
             LaunchedEffect(fullPos, viewPos, pal.value) {
                 val gameView = viewModel.retroGameView.retroGameViewFlow()
@@ -209,7 +208,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                         viewPos
                     } else {
                         val lines = if (!whole || pal.value == null) null else if (pal.value == true) spec.pal else spec.ntsc
-                        com.swordfish.lemuroid.app.flint.GameScreen.gameRect(viewPos, spec.aspect, lines, align, if (handheldFill) 0.83f else 1f, if (handheldFill) bezelPx else 0f)
+                        com.swordfish.lemuroid.app.flint.GameScreen.gameRect(viewPos, spec.aspect, lines, align, border.inset, bezelPx)
                     }
                 hole.value = if (spec == null) null else target.translate(-fullPos.left, -fullPos.top)
                 val viewport =
@@ -226,11 +225,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             val holeRect = hole.value
             if (holeRect != null && border != com.swordfish.lemuroid.app.flint.GameScreen.Border.BLACK) {
                 val fire = remember(com.swordfish.lemuroid.app.flint.ui.ThemeVersion.value) { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.fireOf(screenCtx) }
-                val art =
-                    remember {
-                        com.swordfish.lemuroid.app.flint.Meta.art(screenCtx, viewModel.cauldronGame).let { a -> listOfNotNull(a.wide, a.hero).map { java.io.File(it) }.firstOrNull { it.exists() } }
-                    }
-                com.swordfish.lemuroid.app.flint.ui.GameBorder(border, holeRect, fire, art)
+                com.swordfish.lemuroid.app.flint.ui.GameBorder(border, holeRect, fire)
             }
 
             ConstraintLayout(
