@@ -324,6 +324,7 @@ class FirelightShotsTest {
             .remove("flint_grid_view")
             .remove("flint_fav_cover_ratio")
             .remove("flint_follow_hearth")
+            .remove("flint_hearth_buttons")
             .remove("flint_collections")
             // per game settings (a game's own shader) don't outlive their test
             .also { e -> com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).all.keys.filter { it.startsWith("flint_game_shader_") || it.startsWith("flint_game_core_") }.forEach { e.remove(it) } }
@@ -1166,4 +1167,24 @@ class FirelightShotsTest {
             hearthFound()
             it.open(com.swordfish.lemuroid.app.flint.Screen.SystemPage("SNES"))
         })
+
+    /** Look and sound with Match Hearth on, the focus on Theme, which Hearth sets: greyed, "Set in Hearth", and why at the right. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLockedRow() =
+        real("real_locked_row", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
+            seedLibrary()
+            hearthShapes(org.robolectric.RuntimeEnvironment.getApplication(), "snes=4:3,favorites=2:3")
+        }, then = {
+            hearthFound()
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.LOOK))
+        }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN))
+
+    /** The setup's first step with Hearth's button layout in use, the focus on the locked Confirm button in menus (no About panel). */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLockedRowSetup() =
+        real("real_locked_row_setup", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
+            val app = org.robolectric.RuntimeEnvironment.getApplication()
+            com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putInt("flint_setup_step", 0).putBoolean("flint_hearth_buttons", true).commit()
+            hearthShapes(app, "snes=2:3")
+        }, then = { hearthFound() }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN))
 }

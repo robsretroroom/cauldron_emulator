@@ -184,9 +184,10 @@ private fun Welcome(
         ThemeVersion.value
         if (live) HearthButtonsRow(fr) { layoutVersion++ }
         if (live && hearthSetsButtons(ctx)) {
-            val locked: () -> Unit = { st.say("Set by Hearth. Turn off Use Hearth's button layout to choose it here") }
-            SetByHearthRow("Confirm button in menus", confirmText(ctx), null, locked)
-            SetByHearthRow("Learn the confirm button", null, null, locked)
+            val locked: () -> Unit = { st.say("Set in Hearth. Turn off Use Hearth's button layout to choose it here") }
+            val why = "Set in Hearth: Use Hearth's button layout is on. Turn it off above to choose here."
+            SetInHearthRow("Confirm button in menus", confirmText(ctx), why, confirmShort(ctx), locked)
+            SetInHearthRow("Learn the confirm button", null, why, onTap = locked)
         } else {
             val swapped = FlintPrefs.nintendoLayout(ctx)
             SegRow("Confirm button in menus", "Which button confirms in Cauldron's menus; the other one goes back", listOf("The bottom button", "The right button"), if (swapped) 1 else 0, focusRequester = if (live) null else fr) {

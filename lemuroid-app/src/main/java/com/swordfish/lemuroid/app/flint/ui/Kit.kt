@@ -690,6 +690,8 @@ fun SettingRow(
     lit: Boolean = false,
     /** What a press sounds like when the action has none of its own (Back for Close or Hide). */
     sound: com.swordfish.lemuroid.app.flint.ui.firelight.FireSound? = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select,
+    /** Can't be changed here ([SetInHearthRow]): what is on the row is greyed as the kit's locked rows, the focus stays whole. */
+    locked: Boolean = false,
     onClick: () -> Unit,
 ) {
     val p = LocalPal.current
@@ -706,7 +708,7 @@ fun SettingRow(
         val p = LocalPal.current
         val f = LocalFire.current
         val on = LocalItemFocused.current
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = if (LocalDenseRows.current) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().alpha(if (locked) FireSpec.LOCKED_ALPHA else 1f).padding(horizontal = 14.dp, vertical = if (LocalDenseRows.current) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (ember != null) {
                 if (ember) FireEmberDot(true, f) else Spacer(Modifier.size(8.dp))
             }
@@ -748,30 +750,42 @@ fun ToggleRow(
     onChange: (Boolean) -> Unit,
 ) = SettingRow(title, sub, focusRequester = focusRequester, trailing = { Switch(checked) }) { onChange(!checked) }
 
-/** A cover shape that Hearth sets right now (Match Hearth): greyed out, skipped by the controller, "Set in Hearth". */
+/** The keys that press an item: on a locked row they do nothing. */
+private val pressKeys =
+    setOf(
+        androidx.compose.ui.input.key.Key.DirectionCenter,
+        androidx.compose.ui.input.key.Key.Enter,
+        androidx.compose.ui.input.key.Key.NumPadEnter,
+        androidx.compose.ui.input.key.Key.Spacebar,
+    )
+
+/**
+ * A setting that Hearth decides right now (the guide, "Every row of a list is a focus stop"): greyed, "Set in Hearth", still a
+ * focus stop, and A does nothing. [why] is for "About this setting": why it can't be changed here, and where it can. A finger's
+ * tap may say it in a message ([onTap]). Drawn as Cauldron's other rows, with the kit's strength for a locked one.
+ */
 @Composable
 fun SetInHearthRow(
     title: String,
     value: String?,
-    onClick: () -> Unit = {},
-) = SettingRow(
-    title,
-    "Set in Hearth",
-    // beside an About panel the line under the name is hidden and this row can't take focus, so the value says it
-    if (LocalAbout.current != null) listOfNotNull(value, "Set in Hearth").joinToString(" · ") else value,
-    Modifier.alpha(0.45f).focusProperties { canFocus = false },
-    null,
-    onClick = onClick,
-)
-
-/** A setting that Hearth decides right now: greyed out and skipped by the controller. A finger on it says why. */
-@Composable
-fun SetByHearthRow(
-    title: String,
-    value: String?,
-    icon: ImageVector?,
-    onClick: () -> Unit = {},
-) = SettingRow(title, "Set by Hearth", value, Modifier.alpha(0.45f).focusProperties { canFocus = false }, icon, onClick = onClick)
+    why: String,
+    /** A shorter [value] for beside an About panel, where "Set in Hearth" stands behind it. */
+    short: String? = value,
+    onTap: (() -> Unit)? = null,
+) {
+    val about = LocalAbout.current != null
+    SettingRow(
+        title,
+        // beside an About panel the line under the name is hidden: the panel says why, and the value says "Set in Hearth"
+        if (about) why else "Set in Hearth",
+        if (about) listOfNotNull(short, "Set in Hearth").joinToString(" \u00B7 ") else value,
+        Modifier.onPreviewKeyEvent { it.key in pressKeys },
+        // a tap that says nothing makes no sound either
+        sound = if (onTap == null) null else com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select,
+        locked = true,
+        onClick = { onTap?.invoke() },
+    )
+}
 
 /** Match Hearth: the colors. Shown in Look and sound, on the Hearth page and in the setup. */
 @Composable
@@ -834,6 +848,9 @@ fun chooseConfirm(
 
 /** "The bottom button confirms": by place, since the letters differ between controllers. */
 fun confirmText(ctx: Context) = if (FlintPrefs.nintendoLayout(ctx)) "The right button confirms" else "The bottom button confirms"
+
+/** The same, short enough to stand before "Set in Hearth". */
+fun confirmShort(ctx: Context) = if (FlintPrefs.nintendoLayout(ctx)) "Right button" else "Bottom button"
 
 @Composable
 fun SectionTitle(text: String) {

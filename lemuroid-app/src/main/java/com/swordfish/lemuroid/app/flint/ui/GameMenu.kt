@@ -1018,7 +1018,7 @@ private fun ControllerSection(
         }
     }
     if (hearthSetsButtons(ctx)) {
-        SetByHearthRow("Confirm button in menus", confirmText(ctx), null)
+        SetInHearthRow("Confirm button in menus", confirmText(ctx), "Set in Hearth: Use Hearth's button layout is on. Turn it off in Cauldron's Settings, Controls, to choose here.", confirmShort(ctx))
     } else {
         SegRow("Confirm button in menus", "Which button confirms in Cauldron's menus", listOf("The bottom button", "The right button"), if (FlintPrefs.nintendoLayout(ctx)) 1 else 0) {
             chooseConfirm(ctx, it == 1)

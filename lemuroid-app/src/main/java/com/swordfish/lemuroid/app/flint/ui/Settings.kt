@@ -633,7 +633,7 @@ private fun LookPage(st: FlintState) {
     SettingsVersion.value
     val first = rememberAutoFocus()
     val follow = hearthSetsTheme(ctx)
-    val locked: () -> Unit = { st.say("Set by Hearth. Turn off Match Hearth to choose it here") }
+    val locked: () -> Unit = { st.say("Set in Hearth. Turn off Match Hearth to choose it here") }
     val hearthRow = com.swordfish.lemuroid.app.flint.HearthTheme.last(ctx)
     TabPage(st, SettingsPage.LOOK) {
         Group("Theme")
@@ -641,8 +641,8 @@ private fun LookPage(st: FlintState) {
         val themes = listOf("Dark", "Light", "Black")
         if (follow) {
             val mode = mapOf("light" to "Light", "dark" to "Dark", "amoled" to "Black", "system" to "Follow system")[hearthRow?.mode.orEmpty()]
-            SetByHearthRow("Theme", mode, null, locked)
-            SetByHearthRow("Accent", hearthRow?.accentName?.ifBlank { null }, null, locked)
+            SetInHearthRow("Theme", mode, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's theme. Turn Match Hearth off above to choose here.", onTap = locked)
+            SetInHearthRow("Accent", hearthRow?.accentName?.ifBlank { null }, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's accent colour. Turn Match Hearth off above to choose here.", onTap = locked)
         } else {
             SegRow("Theme", "Dark, Light or Black. While Match Hearth is on, Cauldron follows Hearth's theme and accent", themes, FlintPrefs.theme(ctx)) {
                 FlintPrefs.setTheme(ctx, it)
@@ -714,7 +714,7 @@ private fun LookPage(st: FlintState) {
         // as Hearth: each system has its own shape (on its page: hold its tab); Favorites and Recent mix systems and have one
         val favHearth = FlintPrefs.hearthCoverRatio(ctx, "favorites")
         if (favHearth != null) {
-            SetInHearthRow("Favorites and Recent cover shape", favHearth) { st.say("Set in Hearth. Turn off Match Hearth to choose it here") }
+            SetInHearthRow("Favorites and Recent cover shape", favHearth, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's cover shapes. Turn Match Hearth off above to choose here.", onTap = locked)
         } else {
             val fav = shapes.indexOf(FlintPrefs.ownFavCoverRatio(ctx)).coerceAtLeast(0)
             SettingRow("Favorites and Recent cover shape", "One shape for the covers of these lists, which mix systems. Each system's own shape is on its page: hold its tab", shapes[fav]) {
@@ -739,7 +739,7 @@ private fun LookPage(st: FlintState) {
         val snd = com.swordfish.lemuroid.app.flint.Sounds
         if (snd.hearthSetsVolume()) {
             // Hearth's "Sound volume" counts while Hearth is installed, as its look does
-            SetByHearthRow("Sound volume", snd.volumeNow(ctx).toString() + "%", null)
+            SetInHearthRow("Sound volume", snd.volumeNow(ctx).toString() + "%", "Set in Hearth: while Hearth is installed, Cauldron's menu sounds are as loud as Hearth's. Change Sound volume in Hearth.")
         } else {
             val now = FlintPrefs.soundVolume(ctx)
             SettingRow("Sound volume", "How loud the menu sounds are next to your games and videos", "$now%") {
@@ -898,9 +898,10 @@ private fun ControlsPage(st: FlintState) {
         HearthButtonsRow(first) { changed() }
         // two rows, like Hearth: the layout, and learning it from a button press
         if (hearthSetsButtons(ctx)) {
-            val locked: () -> Unit = { st.say("Set by Hearth. Turn off Use Hearth's button layout to choose it here") }
-            SetByHearthRow("Confirm button in menus", confirmText(ctx), null, locked)
-            SetByHearthRow("Learn the confirm button", null, null, locked)
+            val locked: () -> Unit = { st.say("Set in Hearth. Turn off Use Hearth's button layout to choose it here") }
+            val why = "Set in Hearth: Use Hearth's button layout is on. Turn it off above to choose here."
+            SetInHearthRow("Confirm button in menus", confirmText(ctx), why, confirmShort(ctx), locked)
+            SetInHearthRow("Learn the confirm button", null, why, onTap = locked)
         } else {
             SegRow("Confirm button in menus", "Which button confirms in Cauldron's menus; the other one goes back", listOf("The bottom button", "The right button"), if (FlintPrefs.nintendoLayout(ctx)) 1 else 0) {
                 chooseConfirm(ctx, it == 1)
