@@ -1304,31 +1304,34 @@ private val entries =
 private fun SettingsSearch(st: FlintState) {
     val p = LocalPal.current
     var q by remember { mutableStateOf("") }
+    var shift by remember { mutableStateOf(false) }
     val results = remember(q) { if (q.isBlank()) emptyList() else entries.filter { it.title.contains(q.trim(), true) || it.where.contains(q.trim(), true) } }
     // the phone's own keyboard only on a narrow screen without a controller (as in Search)
     val compact = LocalCompact.current && !LocalController.current
 
-    // as in Search: a space only after something else
+    // as in Search: a space only after something else, and Shift counts for one key
     fun type(s: String) {
         if (s == " " && q.isEmpty()) return
         q += s
+        shift = false
     }
 
     PadEffect(enabled = st.dialog == null) {
         when (it) {
             com.swordfish.lemuroid.app.flint.Pad.X -> q = q.dropLast(1)
             com.swordfish.lemuroid.app.flint.Pad.Y -> type(" ")
+            com.swordfish.lemuroid.app.flint.Pad.L1 -> shift = !shift
             else -> {}
         }
     }
     // A only opens once there are results; X and Y are in the bar once something is typed: before that they do nothing
-    Frame("Search settings", listOf("A" to if (results.isEmpty()) "Type" else "Type or open") + (if (q.isEmpty()) emptyList() else listOf("X" to "Delete", "Y" to "Space")) + listOf("B" to "Back")) {
+    Frame("Search settings", listOf("A" to if (results.isEmpty()) "Type" else "Type or open") + (if (q.isEmpty()) emptyList() else listOf("X" to "Delete", "Y" to "Space")) + listOf("B" to "Back", "L1" to "Shift")) {
         val wideKeys = LocalScreenSize.current.width >= 800.dp
         val keys = @Composable { mod: Modifier ->
             Column(mod) {
                 SearchField(q, "Type a setting")
                 Spacer(Modifier.size(6.dp))
-                HearthKeyboard(onType = ::type, onDelete = { q = q.dropLast(1) }, onClear = { q = "" }, small = !wideKeys)
+                HearthKeyboard(onType = ::type, onDelete = { q = q.dropLast(1) }, onClear = { q = "" }, shift = shift, onShift = { shift = !shift }, small = !wideKeys)
             }
         }
         val list = @Composable { mod: Modifier ->
