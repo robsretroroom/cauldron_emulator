@@ -205,7 +205,7 @@ private fun SettingsHome(st: FlintState) {
             Modifier.weight(1f),
             animate = anim,
             headerRight = { if (!upright()) StatusBar() },
-            hints = kitHints(listOf("A" to "Open", "B" to "Back", "L1/R1" to "Page", "Y" to "Search")),
+            hints = kitHints(listOf("A" to "Open", "Y" to "Search", "B" to "Back", "L1/R1" to "Page")),
             cardModifier = { cardMods[it] },
             onCard = { i -> com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select) { open(i) } },
             onBack = back?.let { b -> { com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { b() } } },
