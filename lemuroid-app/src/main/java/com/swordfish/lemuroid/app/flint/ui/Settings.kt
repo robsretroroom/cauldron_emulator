@@ -189,9 +189,10 @@ private fun SettingsHome(st: FlintState) {
         if (back == null) {
             Modifier
         } else {
-            focusStop(back, { backFocused = it }, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
-                // shut for a moment while a page is swapped, so the focus never stops on it on the way (see FocusPark)
-                .focusProperties { canFocus = !FocusPark.headerShut }
+            // shut for a moment while a page is swapped, so the focus never stops on it on the way (see FocusPark); before the
+            // focus stop, as it only counts for what comes after it
+            Modifier.focusProperties { canFocus = !FocusPark.headerShut }
+                .then(focusStop(back, { backFocused = it }, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back))
         }
     Column(Modifier.fillMaxSize()) {
         if (upright()) StatusStrip()
@@ -256,8 +257,8 @@ private fun TabPage(
         if (back == null) {
             Modifier
         } else {
-            focusStop(back, { backFocused = it }, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
-                .focusProperties { canFocus = !FocusPark.headerShut }
+            Modifier.focusProperties { canFocus = !FocusPark.headerShut }
+                .then(focusStop(back, { backFocused = it }, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back))
         }
     val own = setCards.size - com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingsBottomRow.size
     val tabs = com.swordfish.lemuroid.app.flint.ui.firelight.fireSettingsTabs(setCards.take(own).map { com.swordfish.lemuroid.app.flint.ui.firelight.FireCardSpec(it.icon, it.title, it.sub) })

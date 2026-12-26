@@ -695,6 +695,19 @@ class FirelightShotsTest {
             it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.PLAYING))
         })
 
+    /** Up from the first card, and from a page's first row, reaches the back button. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSettingsBack() =
+        real("real_settings_back", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Settings())
+        }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_UP))
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSettingsPageBack() =
+        real("real_settings_page_back", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.PLAYING))
+        }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_UP))
+
     /** The tour, card 2: the hole around the tabs. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realTour2() =
