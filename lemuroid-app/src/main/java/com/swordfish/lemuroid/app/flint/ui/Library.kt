@@ -252,7 +252,8 @@ fun LibraryScreen(st: FlintState) {
     val showGames = remember(games, lastGame?.id) { if (lastGame != null) listOf(lastGame) + games.filter { it.id != lastGame.id } else games }
     var showAt by remember(tab?.key) { mutableIntStateOf(0) }
     val at = showAt.coerceIn(0, (showGames.size - 1).coerceAtLeast(0))
-    val showFr = rememberAutoFocus(tab?.key to showcase)
+    // asked for again once the games are there, as the lists below do: before that there is no cover to give the focus to
+    val showFr = rememberAutoFocus(Triple(tab?.key, showcase, showGames.isEmpty()))
     if (showcase) {
         LaunchedEffect(at, showGames) { focused = showGames.getOrNull(at) }
         LaunchedEffect(jump.shownAt) { jump.target?.let { t -> games.getOrNull(t)?.let { g -> showAt = showGames.indexOfFirst { it.id == g.id }.coerceAtLeast(0) } } }
