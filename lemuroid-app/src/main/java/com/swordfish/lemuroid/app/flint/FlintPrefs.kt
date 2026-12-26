@@ -313,7 +313,7 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("flint_ui_sounds", v).apply()
 
-    /** How loud the menu sounds are, 0 to 100 in steps of 5, 60 at first. Used while Hearth is not installed. */
+    /** How loud the menu sounds are, 0 to 100 in steps of 5, 60 at first. Used unless Match Hearth is on and Hearth answers. */
     fun soundVolume(ctx: Context) = p(ctx).getInt("flint_sound_volume", 60).coerceIn(0, 100)
 
     fun setSoundVolume(

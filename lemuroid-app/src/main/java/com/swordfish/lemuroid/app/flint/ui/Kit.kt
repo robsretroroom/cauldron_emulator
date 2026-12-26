@@ -252,10 +252,8 @@ fun FlintTheme(
 ) {
     val ctx = LocalContext.current
     val version = ThemeVersion.value
-    val match = remember(version) { FlintPrefs.followHearth(ctx) }
-    // always asked: the sound volume follows Hearth's whenever Hearth is there; the colours and buttons only when chosen
+    // always asked, also without Match Hearth: whether Hearth is there, its folder, and its volume for a game it starts
     HearthTheme.Follow(true)
-    match
     val pal =
         remember(version, hearth, HearthTheme.last(ctx)) {
             (if (hearth && FlintPrefs.fromHearth(ctx)) hearthPalette(FlintPrefs.hearthColors(ctx)) else null) ?: currentPalette(ctx)
@@ -823,6 +821,8 @@ fun MatchHearthRow(
     val on = FlintPrefs.followHearth(ctx)
     ToggleRow("Match Hearth", if (on && HearthTheme.answer == HearthTheme.Answer.MISSING) HEARTH_MISSING else "Theme and accent colour come from Hearth", on, focusRequester) {
         FlintPrefs.setFollowHearth(ctx, it)
+        // the sound volume follows Hearth's only while this is on
+        com.swordfish.lemuroid.app.flint.Sounds.reload(ctx)
         if (it) HearthTheme.refresh(ctx)
         ThemeVersion.value++
         changed()
@@ -857,6 +857,7 @@ fun hearthSetsButtons(ctx: Context) = FlintPrefs.hearthButtons(ctx) && HearthThe
 /** A theme or accent was chosen here: Match Hearth goes off, in case it was still on without an answer. */
 fun choseOwnTheme(ctx: Context) {
     FlintPrefs.setFollowHearth(ctx, false)
+    com.swordfish.lemuroid.app.flint.Sounds.reload(ctx)
     ThemeVersion.value++
 }
 

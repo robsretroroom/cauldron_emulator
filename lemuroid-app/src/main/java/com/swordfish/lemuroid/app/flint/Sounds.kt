@@ -190,22 +190,20 @@ object Sounds {
         FireSounds.stop(FireSound.OpenCauldron)
     }
 
-    /** Sounds on or off from Cauldron's setting, and the volume: Hearth's while Hearth answers, else Cauldron's own. */
+    /** Sounds on or off from Cauldron's setting, and the volume ([volumeNow]). */
     fun reload(ctx: Context) {
         FireSounds.enabled = FlintPrefs.uiSounds(ctx)
         FireSounds.volume = volumeNow(ctx) / 100f
     }
 
-    /** The volume in use, 0 to 100. */
-    fun volumeNow(ctx: Context): Int =
-        when (val h = hearthVolume) {
-            null -> FlintPrefs.soundVolume(ctx)
-            -1 -> (FireSounds.DEFAULT_VOLUME * 100).toInt()
-            else -> h
-        }
+    /** The volume in use, 0 to 100: Hearth's while Match Hearth is on and Hearth answers, else Cauldron's own. */
+    fun volumeNow(ctx: Context): Int = (if (FlintPrefs.followHearth(ctx)) hearthAnswer() else null) ?: FlintPrefs.soundVolume(ctx)
+
+    /** Hearth's "Sound volume", the kit's own one when an older Hearth doesn't send it, null without an answer. */
+    private fun hearthAnswer(): Int? = hearthVolume?.let { if (it < 0) (FireSounds.DEFAULT_VOLUME * 100).toInt() else it }
 
     /** Whether Hearth sets the volume right now (then Cauldron's own slider is not shown). */
-    fun hearthSetsVolume() = hearthVolume != null
+    fun hearthSetsVolume(ctx: Context) = FlintPrefs.followHearth(ctx) && hearthVolume != null
 
     /** While the slider moves: the volume is heard at once, without saving it. */
     fun tryVolume(v: Int) {

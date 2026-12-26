@@ -739,9 +739,9 @@ private fun LookPage(st: FlintState) {
             changed()
         }
         val snd = com.swordfish.lemuroid.app.flint.Sounds
-        if (snd.hearthSetsVolume()) {
-            // Hearth's "Sound volume" counts while Hearth is installed, as its look does
-            SetInHearthRow("Sound volume", snd.volumeNow(ctx).toString() + "%", "Set in Hearth: while Hearth is installed, Cauldron's menu sounds are as loud as Hearth's. Change Sound volume in Hearth.")
+        if (snd.hearthSetsVolume(ctx)) {
+            // Hearth's "Sound volume" counts while Match Hearth is on and Hearth is installed, as its look does
+            SetInHearthRow("Sound volume", snd.volumeNow(ctx).toString() + "%", "Set in Hearth: Match Hearth is on, so Cauldron's menu sounds are as loud as Hearth's. Turn Match Hearth off above to choose here.", onTap = locked)
         } else {
             val now = FlintPrefs.soundVolume(ctx)
             SettingRow("Sound volume", "How loud the menu sounds are next to your games and videos", "$now%") {

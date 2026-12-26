@@ -70,7 +70,7 @@ object HearthTheme {
             // a later question (for example after a change to dark mode) has the newer answer
             if (turn != asked) return@launch
             answer = if (new == null) Answer.MISSING else Answer.FOUND
-            // the sound volume follows Hearth's whenever Hearth answers, also without Match Hearth
+            // kept also without Match Hearth; Sounds decides whether it counts
             if (new != null) Sounds.hearthVolume = new.soundVolume ?: -1 else Sounds.hearthVolume = null
             Sounds.reload(app)
             if (new != null && new.text() != row?.text()) {
