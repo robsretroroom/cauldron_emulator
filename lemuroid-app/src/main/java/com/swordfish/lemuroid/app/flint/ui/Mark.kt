@@ -6,20 +6,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.Dp
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireCauldronGap
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireFlame
 
 // The logo's colours come from the palette, as the kit's logo does: the pot, its rim and legs and the fire under it in the
-// mark colour, the bubbles in the quieter one, the fire's cut and the gap between fire and pot in the cut colour.
-private class Ink(val mark: Color, val dim: Color, val cut: Color, val glow: Color)
+// mark colour, the bubbles in the quieter one. The fire's heart and the gap between fire and pot are real holes, never painted.
+private class Ink(val mark: Color, val dim: Color, val glow: Color)
 
 /** One bubble of the cauldron: x on the 48 grid, radius, and how far it has risen (0 to 1, it pops near the end). */
 data class Bubble(val x: Float, val r: Float, val progress: Float)
@@ -29,11 +31,6 @@ val logoBubbles = listOf(Bubble(20f, 2f, -1f), Bubble(27f, 1.5f, -2f), Bubble(24
 
 private val potRim = "M9 16h30v3H9z"
 private val potBody = "M11 19h26c0 9-5 14-13 14s-13-5-13-14z"
-private val flamePaths =
-    listOf(
-        "M24,37c-4.4,0 -7,-2.8 -7,-6.4c0,-3 2,-5 3.7,-7c0.6,1.6 1.5,2.4 2.5,3c0,-3.2 1.6,-6.4 4,-8.6c0.4,4 4.8,6.2 4.8,12.2c0,3.8 -3,6.8 -8,6.8z",
-        "M24,37c-2.2,0 -3.6,-1.4 -3.6,-3.2c0,-1.9 1.4,-3 2.2,-4.2c0.5,0.9 1.2,1.3 1.7,1.7c0.4,-1.4 1.3,-2.4 2,-3.3c0.9,2 1.3,3.2 1.3,4.8c0,2.4 -1.8,4.2 -3.6,4.2z",
-    )
 private val archPaths =
     listOf(
         "M7.000 21.100A17 17 0 0 1 9.322 13.423L12.670 15.625A13 13 0 0 0 11.000 21.100Z",
@@ -66,13 +63,12 @@ fun CauldronMark(
     rimGlow: Float = 0f,
 ) {
     val f = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current
-    val ink = Ink(f.mark, f.markDim, f.markCut, f.accent)
+    val ink = Ink(f.mark, f.markDim, f.accent)
     val parsed =
         remember {
             Parsed(
                 PathParser().parsePathString(potRim).toPath(),
                 PathParser().parsePathString(potBody).toPath(),
-                flamePaths.map { PathParser().parsePathString(it).toPath() },
                 archPaths.map { PathParser().parsePathString(it).toPath() },
             )
         }
@@ -85,22 +81,19 @@ fun CauldronMark(
                     parsed.arch.forEach { drawPath(it, ink.mark, alpha = arch.coerceIn(0f, 1f)) }
                 }
             }
-            // the kit's Cauldron logo (FireMarks): the fire under the pot at 60 % of Hearth's flame in the mark colour, its cut
-            // in the cut colour, and a thin gap in the cut colour (the pot's outline, 2.6 wide) only where it crosses the fire
+            // the kit's Cauldron logo (FireMarks): the fire under the pot at 60 % of Hearth's flame in the mark colour, and
+            // between the two a thin gap, a real hole that moves with the pot; without the pot the flame is whole
             val s = flame * 0.6f
             if (s > 0f) {
                 withTransform({
+                    if (potAlpha > 0f) {
+                        translate(0f, potDy)
+                        clipPath(fireCauldronGap, ClipOp.Difference)
+                        translate(0f, -potDy)
+                    }
                     translate(0f, flameDy)
                     scale(s, s, Offset(24f, 37f))
-                }) {
-                    drawPath(parsed.flame[0], ink.mark)
-                    drawPath(parsed.flame[1], ink.cut)
-                    clipPath(parsed.flame[0]) {
-                        scale(1f / s, 1f / s, Offset(24f, 37f)) {
-                            translate(0f, potDy - flameDy) { drawPath(parsed.body, ink.cut, alpha = potAlpha.coerceIn(0f, 1f), style = Stroke(2.6f)) }
-                        }
-                    }
-                }
+                }) { drawPath(fireFlame, ink.mark) }
             }
             if (potAlpha > 0f) {
                 translate(0f, potDy) { drawPot(parsed, ink, potAlpha.coerceIn(0f, 1f), bubbles, rimGlow) }
@@ -112,7 +105,6 @@ fun CauldronMark(
 private class Parsed(
     val rim: androidx.compose.ui.graphics.Path,
     val body: androidx.compose.ui.graphics.Path,
-    val flame: List<androidx.compose.ui.graphics.Path>,
     val arch: List<androidx.compose.ui.graphics.Path>,
 )
 
