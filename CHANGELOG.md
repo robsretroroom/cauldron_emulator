@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-rc10
+**Firelight**, the tenth test version. It installs over rc9 and earlier and keeps your games, saves and settings.
+
+- **A new border: Bezel.** A warm, dark bezel around the game, with the game in a black lens with an amber line along its top and a glowing power light at the left. It fits every game shape and every screen.
+- **Fewer borders.** Platform settings offer only Black and Bezel. Embers, the game's own art, the Cauldron mark and the handheld frame are gone; a system that used one of them shows Black.
+- **Platform settings** show a changed Cover shape, Border or Screen size at once, without leaving and opening the page again.
+
 ## 0.3.0-rc9
 **Firelight**, the ninth test version. It installs over rc8 and earlier and keeps your games, saves and settings.
 
