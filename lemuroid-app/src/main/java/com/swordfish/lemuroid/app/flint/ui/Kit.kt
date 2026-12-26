@@ -2,7 +2,7 @@
 
 package com.swordfish.lemuroid.app.flint.ui
 
-import com.swordfish.lemuroid.app.flint.ui.firelight.markOnFocus
+import com.swordfish.lemuroid.app.flint.ui.firelight.markAsIcon
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -618,7 +618,7 @@ fun HButton(
     icon: ImageVector? = null,
     label: String? = null,
     kind: BtnKind = BtnKind.Normal,
-    /** An app's own logo in place of [icon] (Hearth's for "Use Hearth's folders"), dark on the focus colour. */
+    /** An app's own logo in place of [icon] (Hearth's for "Use Hearth's folders"), in the colour of the button's text. */
     mark: com.swordfish.lemuroid.app.flint.ui.firelight.FireApp? = null,
     size: Dp = 40.dp,
     enabled: Boolean = true,
@@ -652,8 +652,7 @@ fun HButton(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (mark != null) {
-                val f = LocalFire.current
-                com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(mark, if (focused) f.markOnFocus() else f, 22.dp, label = null)
+                com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(mark, LocalFire.current.markAsIcon(fg), 22.dp, label = null)
             } else if (icon != null) {
                 Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(20.dp))
             }
@@ -680,7 +679,7 @@ fun SettingRow(
     focusRequester: FocusRequester? = null,
     onFocus: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
-    /** An app's own logo in place of [icon] (Hearth's for "Connect Hearth"), dark on the focus colour. */
+    /** An app's own logo in place of [icon] (Hearth's for "Connect Hearth"), in the icon's colour. */
     mark: com.swordfish.lemuroid.app.flint.ui.firelight.FireApp? = null,
     /** Kept for older calls; rows no longer stack, the value always stands on the right. */
     wide: Boolean = false,
@@ -714,10 +713,11 @@ fun SettingRow(
             if (ember != null) {
                 if (ember) FireEmberDot(true, f) else Spacer(Modifier.size(8.dp))
             }
+            val iconInk = if (on) p.accent else f.accent
             if (mark != null) {
-                com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(mark, if (on) f.markOnFocus() else f, 24.dp, label = null)
+                com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(mark, f.markAsIcon(iconInk), 24.dp, label = null)
             } else if (icon != null) {
-                Icon(icon, null, tint = if (on) p.accent else f.accent, modifier = Modifier.size(20.dp))
+                Icon(icon, null, tint = iconInk, modifier = Modifier.size(20.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Label(title, size = 16, weight = FontWeight.Medium, maxLines = 2)
