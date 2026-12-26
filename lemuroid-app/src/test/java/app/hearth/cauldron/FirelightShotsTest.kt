@@ -690,6 +690,26 @@ class FirelightShotsTest {
             it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Text("Name of the new collection", "") {}
         })
 
+    /** An update that downloads: the kit's row for downloads. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realUpdateDownloading() =
+        real("real_update_downloading", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SYSTEM))
+            it.update = com.swordfish.lemuroid.app.flint.Updates.Release("9.0.0", "", null, "", false)
+            it.updating = true
+            it.updateProgress = 0.52f
+        })
+
+    /** The same while the size is not known, as a core that downloads has it: no number. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realUpdateDownloadingNoSize() =
+        real("real_update_downloading_no_size", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SYSTEM))
+            it.update = com.swordfish.lemuroid.app.flint.Updates.Release("9.0.0", "", null, "", false)
+            it.updating = true
+            it.updateProgress = null
+        })
+
     /** Whose sound volume counts: the guide's "Sound volume" and "Handover". */
     @Test fun whoseVolume() {
         val app = org.robolectric.RuntimeEnvironment.getApplication()

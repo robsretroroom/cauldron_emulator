@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0-rc13
+**Firelight**, the thirteenth test version. It installs over rc12 and earlier and keeps your games, saves and settings.
+
+- **Only what you have selected is cream.** Play, Continue and Rescan are orange (your accent colour) until you select them, so you see at once where you are.
+- **Downloads look the same everywhere:** the name, "Downloading" under it and a bar, for Cauldron's own updates and for cores. An update also shows how far it is.
+- **The logos have real gaps:** the background shows through the flame and between the fire and the pot, also while the logo moves.
+- **Hearth's logo** on "Connect Hearth" and "Use Hearth's folders" has the colour of the icons and text around it.
+
 ## 0.3.0-rc12
 **Firelight**, the twelfth test version. It installs over rc11 and earlier and keeps your games, saves and settings.
 
