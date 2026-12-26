@@ -750,6 +750,25 @@ fun ToggleRow(
     onChange: (Boolean) -> Unit,
 ) = SettingRow(title, sub, focusRequester = focusRequester, trailing = { Switch(checked) }) { onChange(!checked) }
 
+/**
+ * The locked row that has the focus, if one has. The guide ("Screen layout", 3): a hint is only there while its button does
+ * something, so A leaves the bar then ([whileItWorks]) and is back on the next row.
+ */
+private object LockedFocus {
+    private var row by mutableStateOf<Any?>(null)
+    val on get() = row != null
+
+    fun set(
+        who: Any,
+        focused: Boolean,
+    ) {
+        if (focused) row = who else if (row === who) row = null
+    }
+}
+
+/** A page's hints without A while the focus is on a locked row, where A does nothing. */
+fun whileItWorks(hints: List<Pair<String, String>>): List<Pair<String, String>> = if (LockedFocus.on) hints.filter { it.first != "A" } else hints
+
 /** The keys that press an item: on a locked row they do nothing. */
 private val pressKeys =
     setOf(
@@ -774,12 +793,14 @@ fun SetInHearthRow(
     onTap: (() -> Unit)? = null,
 ) {
     val about = LocalAbout.current != null
+    val me = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { LockedFocus.set(me, false) } }
     SettingRow(
         title,
         // beside an About panel the line under the name is hidden: the panel says why, and the value says "Set in Hearth"
         if (about) why else "Set in Hearth",
         if (about) listOfNotNull(short, "Set in Hearth").joinToString(" \u00B7 ") else value,
-        Modifier.onPreviewKeyEvent { it.key in pressKeys },
+        Modifier.onFocusChanged { LockedFocus.set(me, it.hasFocus) }.onPreviewKeyEvent { it.key in pressKeys },
         // a tap that says nothing makes no sound either
         sound = if (onTap == null) null else com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select,
         locked = true,

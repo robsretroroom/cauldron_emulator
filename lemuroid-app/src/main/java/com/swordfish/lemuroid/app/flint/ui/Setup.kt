@@ -113,7 +113,7 @@ fun SetupScreen(st: FlintState) {
                 compact = compact,
                 flame = flame,
                 // as Hearth's setup: B goes back from the second step on, so the first step shows only A
-                hints = kitHints(if (step == 0) listOf("A" to "Select") else listOf("A" to "Select", "B" to "Back")),
+                hints = kitHints(whileItWorks(if (step == 0) listOf("A" to "Select") else listOf("A" to "Select", "B" to "Back"))),
                 content = {
                     when (step) {
                         0 -> Welcome(st) { step = 1 }

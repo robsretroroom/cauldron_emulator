@@ -60,7 +60,7 @@ fun SystemPageScreen(
     var aboutText by remember(metaName) { mutableStateOf(intro) }
     val sink = remember(metaName) { AboutSink({ null }) { t, d -> aboutTitle = t; aboutText = d.ifBlank { intro } } }
     val wide = LocalScreenSize.current.width >= 700.dp
-    Frame(title, listOf("A" to "Select", "X" to "Change core", "B" to "Back"), titleSub = "Platform settings") {
+    Frame(title, whileItWorks(listOf("A" to "Select", "X" to "Change core", "B" to "Back")), titleSub = "Platform settings") {
         Row(Modifier.fillMaxSize().padding(start = sidePad(), end = sidePad(), top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)
             Box(Modifier.weight(1f).fillMaxHeight().fireGlass(f, shape).clip(shape)) {

@@ -275,7 +275,7 @@ private fun TabPage(
             side = sidePad(),
             animate = anim,
             headerRight = { if (!upright()) StatusBar() },
-            hints = kitHints(listOf("A" to "Select", "B" to "Back", "L1/R1" to "Page")),
+            hints = kitHints(whileItWorks(listOf("A" to "Select", "B" to "Back", "L1/R1" to "Page"))),
             tabModifier = { t ->
                 // the line between the groups is an entry of its own: it takes no taps
                 val i = if (t < own) t else t - 1

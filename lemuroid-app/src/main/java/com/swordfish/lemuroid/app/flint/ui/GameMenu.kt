@@ -429,7 +429,9 @@ private fun HomePage(
                 f,
                 fireHints(
                     if (focusedSlot >= 0) {
-                        listOf("A" to "Load", "X" to "Save here", "Y" to "Delete", "B" to "Resume")
+                        // an empty slot has nothing to delete
+                        val used = state.entries.getOrNull(focusedSlot)?.enabled == true && focusedSlot !in deleted
+                        listOf("A" to "Load", "X" to "Save here") + (if (used) listOf("Y" to "Delete") else emptyList()) + listOf("B" to "Resume")
                     } else {
                         listOf("A" to "Select", "B" to "Resume")
                     },
@@ -743,7 +745,7 @@ private fun SettingsPanel(
         if (noOptions) "Settings the emulator core offers for this system. $core offers none." else aboutText,
         Modifier.holdFocus(nav.tab to noOptions).focusGroup(),
         // a page without settings has nothing for A to change
-        hints = fireHints(listOf("L1" to "", "R1" to "Page") + (if (noOptions) emptyList() else listOf("A" to "Change")) + listOf("B" to "Back to the menu")),
+        hints = fireHints(whileItWorks(listOf("L1" to "", "R1" to "Page") + (if (noOptions) emptyList() else listOf("A" to "Change")) + listOf("B" to "Back to the menu"))),
         side = sidePad(),
         about = wide,
         aboutExtra = picture,
