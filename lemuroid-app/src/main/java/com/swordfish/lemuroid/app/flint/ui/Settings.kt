@@ -1320,8 +1320,8 @@ private fun SettingsSearch(st: FlintState) {
             else -> {}
         }
     }
-    // X and Y are in the bar once something is typed: before that they do nothing
-    Frame("Search settings", listOf("A" to "Type or open") + (if (q.isEmpty()) emptyList() else listOf("X" to "Delete", "Y" to "Space")) + listOf("B" to "Back")) {
+    // A only opens once there are results; X and Y are in the bar once something is typed: before that they do nothing
+    Frame("Search settings", listOf("A" to if (results.isEmpty()) "Type" else "Type or open") + (if (q.isEmpty()) emptyList() else listOf("X" to "Delete", "Y" to "Space")) + listOf("B" to "Back")) {
         val wideKeys = LocalScreenSize.current.width >= 800.dp
         val keys = @Composable { mod: Modifier ->
             Column(mod) {
