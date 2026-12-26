@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -59,13 +60,18 @@ fun CoresScreen(st: FlintState) {
     }
 }
 
-/** One row per system (its core, ready or not), then the BIOS files. X changes the core of the focused system. */
+/**
+ * One row per system (its core, ready or not), then the BIOS files. X changes the core of the focused system; on a page of one
+ * system it is always that system's.
+ */
 @Composable
 fun CoresList(
     st: FlintState,
     first: androidx.compose.ui.focus.FocusRequester?,
     /** Only these systems (database ids) and their BIOS files: a system's own page. Null: every system. */
     only: Set<String>? = null,
+    /** Told whether one of the core rows has the focus. */
+    onCoreRow: (Boolean) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
@@ -132,7 +138,8 @@ fun CoresList(
     }
 
     PadEffect(enabled = st.dialog == null) {
-        if (it == Pad.X) focusedSystem?.let { s -> changeCore(s) }
+        // once it is known which core each system uses, so the pick list marks the right one
+        if (it == Pad.X) (focusedSystem ?: systems.singleOrNull()?.takeIf { only != null && selected.isNotEmpty() })?.let { s -> changeCore(s) }
     }
 
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -159,6 +166,13 @@ fun CoresList(
             SettingRow(
                 stringResource(system.titleResId),
                 sub,
+                modifier =
+                    Modifier.onFocusChanged {
+                        // on a system's own page X only counts while a core row has the focus (or there is just the one)
+                        if (only != null && !it.hasFocus && focusedSystem == system) focusedSystem = null
+                        if (only != null && it.hasFocus) focusedSystem = system
+                        onCoreRow(focusedSystem != null)
+                    },
                 focusRequester = if (system == systems.first()) first else null,
                 onFocus = { focusedSystem = system },
                 below = {

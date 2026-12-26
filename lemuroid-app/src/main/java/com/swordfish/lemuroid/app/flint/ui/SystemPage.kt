@@ -60,7 +60,10 @@ fun SystemPageScreen(
     var aboutText by remember(metaName) { mutableStateOf(intro) }
     val sink = remember(metaName) { AboutSink({ null }) { t, d -> aboutTitle = t; aboutText = d.ifBlank { intro } } }
     val wide = LocalScreenSize.current.width >= 700.dp
-    Frame(title, whileItWorks(listOf("A" to "Select", "X" to "Change core", "B" to "Back")), titleSub = "Platform settings") {
+    // X changes the core of a page's one system from anywhere; with several it needs one of their rows, and so does its hint
+    var onCore by remember(metaName) { mutableStateOf(false) }
+    val coreHint = if (meta != null && (meta.systemIDs.size == 1 || onCore)) listOf("X" to "Change core") else emptyList()
+    Frame(title, whileItWorks(listOf("A" to "Select") + coreHint + listOf("B" to "Back")), titleSub = "Platform settings") {
         Row(Modifier.fillMaxSize().padding(start = sidePad(), end = sidePad(), top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)
             Box(Modifier.weight(1f).fillMaxHeight().fireGlass(f, shape).clip(shape)) {
@@ -72,7 +75,7 @@ fun SystemPageScreen(
                         if (meta == null) {
                             SubLabel("This system has no games any more.", Modifier.padding(12.dp), 14)
                         } else {
-                            Rows(st, meta, first)
+                            Rows(st, meta, first) { onCore = it }
                         }
                         Spacer(Modifier.size(12.dp))
                     }
@@ -94,6 +97,7 @@ private fun Rows(
     st: FlintState,
     meta: MetaSystemID,
     first: androidx.compose.ui.focus.FocusRequester,
+    onCoreRow: (Boolean) -> Unit,
 ) {
     // read here too: the rows are drawn again as soon as Cover shape, Border or Screen size changes
     SettingsVersion.value
@@ -157,6 +161,6 @@ private fun Rows(
         }
     }
     Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
-        CoresList(st, if (fromHearth != null && borders.isEmpty()) first else null, only = ids.toSet())
+        CoresList(st, if (fromHearth != null && borders.isEmpty()) first else null, only = ids.toSet(), onCoreRow = onCoreRow)
     }
 }
