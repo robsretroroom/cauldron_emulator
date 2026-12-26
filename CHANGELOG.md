@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-rc9
+**Firelight**, the ninth test version. It installs over rc8 and earlier and keeps your games, saves and settings.
+
+- **The same game from the library while it's open** simply carries on where it was, also when it was started from Hearth, with no "Please close the current game".
+- **Another game from the library while one is open** asks, as from Hearth: "Zelda is still running. Save and close it, and start …?" over the dimmed library. Start saves and closes the open game, then starts the new one; Cancel and B leave it open.
+- **The Start menu in Showcase** no longer shows View, which only changes the other views.
+
 ## 0.3.0-rc8
 **Firelight**, the eighth test version. It installs over rc7 and earlier and keeps your games, saves and settings.
 
