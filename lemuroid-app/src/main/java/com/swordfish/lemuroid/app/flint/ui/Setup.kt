@@ -190,7 +190,7 @@ private fun Welcome(
             SetInHearthRow("Learn the confirm button", null, why, onTap = locked)
         } else {
             val swapped = FlintPrefs.nintendoLayout(ctx)
-            SegRow("Confirm button in menus", "Which button confirms in Cauldron's menus; the other one goes back", listOf("The bottom button", "The right button"), if (swapped) 1 else 0, focusRequester = if (live) null else fr) {
+            SegRow("Confirm button in menus", "The other one goes back", listOf("The bottom button", "The right button"), if (swapped) 1 else 0, focusRequester = if (live) null else fr) {
                 chooseConfirm(ctx, it == 1)
                 layoutVersion++
             }
