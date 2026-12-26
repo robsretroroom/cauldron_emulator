@@ -32,6 +32,33 @@ object Sounds {
      */
     @Volatile var hearthVolume: Int? = null
 
+    /**
+     * Hearth started the game on screen: its sounds (the answer to Hearth's launch, the pause menu) are as loud as Hearth's,
+     * also with Match Hearth off. [handedVolume] is the "hearthVolume" Hearth sent along, 0 to 100 and 0 for silence, null
+     * from an older Hearth: then the volume its theme provider says.
+     */
+    @Volatile private var hearthsGame = false
+
+    @Volatile private var handedVolume: Int? = null
+
+    /** On the screen Hearth starts a game through, before [init]: [sent] is what Hearth sent along as "hearthVolume". */
+    fun forHearthsGame(sent: Int?) {
+        hearthsGame = true
+        handedVolume = sent
+    }
+
+    /** In the game's own part and after a crash, before [init]: as the start of the game on screen was ([FlintPrefs]). */
+    fun forRunningGame(ctx: Context) {
+        hearthsGame = FlintPrefs.fromHearth(ctx)
+        handedVolume = if (hearthsGame) FlintPrefs.handedVolume(ctx) else null
+    }
+
+    /** In Cauldron's own library and for games started there: the usual volume. */
+    fun forLibrary() {
+        hearthsGame = false
+        handedVolume = null
+    }
+
     /** A text field has the focus: there left and right move the cursor, which is no end of a list. */
     @Volatile var typing = false
 
@@ -196,8 +223,16 @@ object Sounds {
         FireSounds.volume = volumeNow(ctx) / 100f
     }
 
-    /** The volume in use, 0 to 100: Hearth's while Match Hearth is on and Hearth answers, else Cauldron's own. */
-    fun volumeNow(ctx: Context): Int = (if (FlintPrefs.followHearth(ctx)) hearthAnswer() else null) ?: FlintPrefs.soundVolume(ctx)
+    /**
+     * The volume in use, 0 to 100: Hearth's while Match Hearth is on and Hearth answers, else Cauldron's own. In a game
+     * that Hearth started always Hearth's: the one it sent along, else the one it answers with.
+     */
+    fun volumeNow(ctx: Context): Int =
+        when {
+            hearthsGame -> handedVolume ?: hearthAnswer()
+            FlintPrefs.followHearth(ctx) -> hearthAnswer()
+            else -> null
+        } ?: FlintPrefs.soundVolume(ctx)
 
     /** Hearth's "Sound volume", the kit's own one when an older Hearth doesn't send it, null without an answer. */
     private fun hearthAnswer(): Int? = hearthVolume?.let { if (it < 0) (FireSounds.DEFAULT_VOLUME * 100).toInt() else it }

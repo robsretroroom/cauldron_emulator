@@ -143,6 +143,8 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                         ?: emptyList(),
             )
 
+        // a game that Hearth started sounds as loud as Hearth
+        com.swordfish.lemuroid.app.flint.Sounds.forRunningGame(applicationContext)
         com.swordfish.lemuroid.app.flint.Sounds.init(applicationContext)
         setContent {
             val saveVm: GameMenuStatesViewModel =

@@ -197,6 +197,13 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean =
         if (com.swordfish.lemuroid.app.flint.GameStarting.active) true else super.dispatchGenericMotionEvent(ev)
 
+    override fun onStart() {
+        super.onStart()
+        // the library is in front again: its own volume, not that of a game Hearth started
+        com.swordfish.lemuroid.app.flint.Sounds.forLibrary()
+        com.swordfish.lemuroid.app.flint.Sounds.reload(applicationContext)
+    }
+
     override fun onStop() {
         super.onStop()
         // the game has drawn over the library (or Cauldron went to the background): the library answers again when back

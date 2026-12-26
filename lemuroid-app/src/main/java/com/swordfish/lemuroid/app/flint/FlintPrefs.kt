@@ -441,6 +441,9 @@ object FlintPrefs {
         v: List<String>,
     ) = p(ctx).edit().putString("cauldron_hearth_colors", v.joinToString("|")).commit()
 
+    /** Hearth's volume from the last start by Hearth ("hearthVolume"), 0 to 100. Null when it sent none. */
+    fun handedVolume(ctx: Context): Int? = p(ctx).getInt("cauldron_hearth_volume", -1).takeIf { it in 0..100 }
+
     /** Per-game choices; empty means the system's default from the Emulation tab. */
     fun gameCore(
         ctx: Context,

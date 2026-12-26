@@ -77,6 +77,9 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
     /** The path Hearth sent (a start from Hearth), for [com.swordfish.lemuroid.app.flint.RunningGame]. */
     internal var hearthPath: String? = null
 
+    /** How loud Hearth's sounds are (its "hearthVolume", 0 to 100, 0 silent), or null when it sent none. */
+    private var hearthVolume: Int? = null
+
     /** A game is still open and another one is asked for: the question, then saving (board "Game still running"). */
     private val still = androidx.compose.runtime.mutableStateOf<com.swordfish.lemuroid.app.flint.ui.StillRunning?>(null)
 
@@ -115,6 +118,11 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         // The screen opens on Hearth's own Starting picture and hands over to Cauldron's.
         val hearthPath = if (intent.action == HEARTH_PLAY || intent.action == HEARTH_PLAY_OLD) intent.getStringExtra("path") else null
         this.hearthPath = hearthPath
+        // Hearth sends every value as text; a number is understood too
+        @Suppress("DEPRECATION")
+        hearthVolume = if (hearthPath == null) null else intent.extras?.get("hearthVolume")?.toString()?.trim()?.toIntOrNull()?.coerceIn(0, 100)
+        // before anything here makes a sound: as loud as Hearth, also with Match Hearth off
+        if (hearthPath != null) com.swordfish.lemuroid.app.flint.Sounds.forHearthsGame(hearthVolume) else com.swordfish.lemuroid.app.flint.Sounds.forLibrary()
         val gameId = if (hearthPath != null) null else intent.data?.pathSegments?.lastOrNull()?.toIntOrNull()
         // the first frame must look exactly like Hearth's Starting screen, so the title is Hearth's when it sends one,
         // otherwise the file name without its tags, and it does not change afterwards
@@ -222,7 +230,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         overridePendingTransition(0, 0)
     }
 
-    /** What the game part reads of the handover: from Hearth or not, Hearth's colors and the title. */
+    /** What the game part reads of the handover: from Hearth or not, Hearth's colors, the title and the volume. */
     private fun handover(
         fromHearth: Boolean,
         colors: List<String>?,
@@ -231,6 +239,8 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
             putBoolean("flint_from_hearth", fromHearth)
             if (colors != null) putString("cauldron_hearth_colors", colors.joinToString("|"))
             if (fromHearth) putString("cauldron_hearth_title", startTitle.value)
+            // for the pause menu, in the game's own process
+            if (fromHearth) putInt("cauldron_hearth_volume", hearthVolume ?: -1)
             // always a change, so the write to disk really happens before the game part reads it
             putLong("cauldron_handover_at", System.currentTimeMillis())
         }

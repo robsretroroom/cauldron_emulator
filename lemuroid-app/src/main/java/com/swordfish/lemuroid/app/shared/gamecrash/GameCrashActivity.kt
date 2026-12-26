@@ -70,6 +70,7 @@ class GameCrashActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Sounds.forRunningGame(applicationContext)
         Sounds.init(applicationContext)
         val details = intent.getStringExtra(EXTRA_DETAILS) ?: "The game stopped"
         val game = intent.getStringExtra(EXTRA_GAME)
