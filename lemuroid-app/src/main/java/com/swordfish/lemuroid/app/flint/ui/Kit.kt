@@ -669,6 +669,12 @@ class AboutSink(val fallback: (String) -> String?, val onAbout: (String, String)
 
 val LocalAbout = staticCompositionLocalOf<AboutSink?> { null }
 
+/**
+ * What a row stands for is being downloaded, drawn as in every Firelight app (the kit's FireDownloading): [name], under it
+ * [text], at the right the percentage and under both the bar. [progress] 0 to 1, or null while the size is not known.
+ */
+class RowDownload(val progress: Float?, val name: String, val text: String)
+
 @Composable
 fun SettingRow(
     title: String,
@@ -693,6 +699,8 @@ fun SettingRow(
     sound: com.swordfish.lemuroid.app.flint.ui.firelight.FireSound? = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select,
     /** Can't be changed here ([SetInHearthRow]): what is on the row is greyed as the kit's locked rows, the focus stays whole. */
     locked: Boolean = false,
+    /** While it downloads: takes the place of the row's words, its value and what stands behind them. */
+    download: RowDownload? = null,
     onClick: () -> Unit,
 ) {
     val p = LocalPal.current
@@ -705,7 +713,7 @@ fun SettingRow(
         about?.let { a -> a.onAbout(title, sub ?: a.fallback(title) ?: "") }
     }
     // Hearth's plain list row: nothing at rest, the cream of focus; the value on the right, in the quiet colour
-    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = if (shownSub == null) 44.dp else if (LocalDenseRows.current) 48.dp else 52.dp), background = null, elevate = false, focusRequester = focusRequester, onFocus = focusAll, sound = sound) {
+    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = if (shownSub == null && download == null) 44.dp else if (LocalDenseRows.current) 48.dp else 52.dp), background = null, elevate = false, focusRequester = focusRequester, onFocus = focusAll, sound = sound) {
         val p = LocalPal.current
         val f = LocalFire.current
         val on = LocalItemFocused.current
@@ -719,14 +727,23 @@ fun SettingRow(
             } else if (icon != null) {
                 Icon(icon, null, tint = iconInk, modifier = Modifier.size(20.dp))
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Label(title, size = 16, weight = FontWeight.Medium, maxLines = 2)
-                if (shownSub != null) SubLabel(shownSub, size = 13, maxLines = subLines)
-                if (below != null) below()
+            if (download != null) {
+                com.swordfish.lemuroid.app.flint.ui.firelight.FireDownloading(download.progress, f, on, Modifier.weight(1f), com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Label(download.name, size = 16, weight = FontWeight.Medium, maxLines = 2)
+                        SubLabel(download.text, size = 13, maxLines = 1)
+                    }
+                }
+            } else {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Label(title, size = 16, weight = FontWeight.Medium, maxLines = 2)
+                    if (shownSub != null) SubLabel(shownSub, size = 13, maxLines = subLines)
+                    if (below != null) below()
+                }
+                if (lit) com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(true, f)
+                if (value != null) Label(value, Modifier.widthIn(max = 220.dp), 15, p.sub, FontWeight.Medium)
+                if (trailing != null) trailing()
             }
-            if (lit) com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(true, f)
-            if (value != null) Label(value, Modifier.widthIn(max = 220.dp), 15, p.sub, FontWeight.Medium)
-            if (trailing != null) trailing()
         }
     }
 }
