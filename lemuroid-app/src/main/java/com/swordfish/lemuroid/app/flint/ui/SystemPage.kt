@@ -95,6 +95,8 @@ private fun Rows(
     meta: MetaSystemID,
     first: androidx.compose.ui.focus.FocusRequester,
 ) {
+    // read here too: the rows are drawn again as soon as Cover shape, Border or Screen size changes
+    SettingsVersion.value
     val ctx = LocalContext.current
     val f = LocalFire.current
     val ids = meta.systemIDs.map { it.dbname }
