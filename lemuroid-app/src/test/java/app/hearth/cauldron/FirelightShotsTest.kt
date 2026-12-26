@@ -308,12 +308,17 @@ class FirelightShotsTest {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         // Hearth's last answer is read once per process: forget it, so a test that sets one (shapes from Hearth) is alone
         runCatching { com.swordfish.lemuroid.app.flint.HearthTheme::class.java.getDeclaredField("loaded").apply { isAccessible = true }.setBoolean(null, false) }
+        // a test's screen is never closed as on a device, so a locked row it left with the focus would keep A out of the next hints
+        @Suppress("UNCHECKED_CAST")
+        (Class.forName("com.swordfish.lemuroid.app.flint.ui.LockedFocus").getDeclaredField("row\$delegate").apply { isAccessible = true }.get(null) as androidx.compose.runtime.MutableState<Any?>).value = null
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.time = "9:41"
         com.swordfish.lemuroid.app.flint.ui.StatusFixed.battery = 82
         com.swordfish.lemuroid.app.flint.ui.TestImages.software = true
         com.swordfish.lemuroid.app.flint.ui.TestImages.controller = true
         com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit()
             .putBoolean("flint_setup_done", false)
+            // the setup starts at its first step, not at the one the test before left
+            .remove("flint_setup_step")
             .putBoolean("cauldron_tour_done", false)
             .putBoolean("flint_animations", true)
             .putBoolean("cauldron_tip_art", false)
@@ -1197,12 +1202,12 @@ class FirelightShotsTest {
             it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.LOOK))
         }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN))
 
-    /** The setup's first step with Hearth's button layout in use, the focus on the locked Confirm button in menus (no About panel). */
+    /** The setup's first step with Hearth's button layout in use, the focus on the locked Confirm button in menus (no About panel): down to Next, then up over both locked rows. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realLockedRowSetup() =
         real("real_locked_row_setup", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
             val app = org.robolectric.RuntimeEnvironment.getApplication()
             com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putInt("flint_setup_step", 0).putBoolean("flint_hearth_buttons", true).commit()
             hearthShapes(app, "snes=2:3")
-        }, then = { hearthFound() }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN))
+        }, then = { hearthFound() }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_UP))
 }
