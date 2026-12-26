@@ -429,9 +429,9 @@ private fun HomePage(
                 f,
                 fireHints(
                     if (focusedSlot >= 0) {
-                        // an empty slot has nothing to delete
                         val used = state.entries.getOrNull(focusedSlot)?.enabled == true && focusedSlot !in deleted
-                        listOf("A" to "Load", "X" to "Save here") + (if (used) listOf("Y" to "Delete") else emptyList()) + listOf("B" to "Resume")
+                        // in an empty slot A saves (X does the same there), and there is nothing to delete
+                        if (used) listOf("A" to "Load", "X" to "Save here", "Y" to "Delete", "B" to "Resume") else listOf("A" to "Save here", "B" to "Resume")
                     } else {
                         listOf("A" to "Select", "B" to "Resume")
                     },

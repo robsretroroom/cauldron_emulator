@@ -541,6 +541,11 @@ class FirelightShotsTest {
     @Test fun realPause() =
         real("real_pause", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() })
 
+    /** The focus on an empty save slot: A saves there. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realPauseEmptySlot() =
+        real("real_pause_empty_slot", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN))
+
     /** Opens a page of the pause menu's game settings: 0 Picture, 1 Controls, 2 Core options. */
     private fun ingame(name: String, tab: Int) =
         real(name, com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() }, onActivity = { a ->
