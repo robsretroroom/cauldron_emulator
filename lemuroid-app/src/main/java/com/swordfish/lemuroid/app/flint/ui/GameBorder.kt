@@ -10,12 +10,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -48,15 +51,23 @@ fun GameBorder(
 }
 
 /**
- * Black all round with a glowing power light and "POWER" under it, a quarter of the way down the game, centred in the
- * space left of the game. No frame, names or logos.
+ * Plain black; the game in a dark lens with rounded corners and a thin rim; a glowing power light with "POWER" under it,
+ * a quarter of the way down the game, centred in the space left of the lens (board "Bezel power light", B). No names or
+ * logos.
  */
 @Composable
 private fun Bezel(hole: Rect) {
     val d = LocalDensity.current
-    Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black) }
-    // the power light: only when there is room for it left of the game
-    val side = hole.left
+    val lens = with(d) { 12.dp.toPx() }
+    Canvas(Modifier.fillMaxSize()) {
+        drawRect(Color.Black)
+        val r = RoundRect(hole.left - lens, hole.top - lens, hole.right + lens, hole.bottom + lens, CornerRadius(16.dp.toPx()))
+        val lensPath = Path().apply { addRoundRect(r) }
+        drawPath(lensPath, Color(0xFF0A0604))
+        drawPath(lensPath, Color(0x29FFF1E2), style = Stroke(1.5.dp.toPx()))
+    }
+    // the power light: only when there is room for it left of the lens
+    val side = hole.left - lens
     if (side >= with(d) { 44.dp.toPx() }) {
         val colW = with(d) { side.toDp() }
         val cy = hole.top + hole.height * 0.25f

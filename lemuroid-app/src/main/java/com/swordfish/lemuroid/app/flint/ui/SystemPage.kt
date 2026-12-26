@@ -128,7 +128,7 @@ private fun Rows(
         val curB = GameScreen.border(ctx, ids.first())
         SettingRow(
             "Border",
-            "What is around the game where it doesn't fill the screen: black, or black with a power light",
+            "What is around the game where it doesn't fill the screen: black, or a lens with a power light",
             curB.label,
             focusRequester = if (fromHearth != null) first else null,
         ) {
