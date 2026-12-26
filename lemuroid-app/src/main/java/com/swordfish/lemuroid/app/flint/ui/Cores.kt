@@ -76,6 +76,8 @@ fun CoresList(
     val ctx = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf<CoreID?>(null) }
+    // how far the core that downloads is, 0 to 1; null until its size is known
+    var progress by remember { mutableStateOf<Float?>(null) }
     var focusedSystem by remember { mutableStateOf<GameSystem?>(null) }
     val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = emptyList())
     val withGames = counts.filter { it.count > 0 }.map { it.systemId }.toSet()
@@ -99,12 +101,13 @@ fun CoresList(
     ) {
         if (busy != null) return
         busy = core
+        progress = null
         st.scope.launch {
             val r =
                 runCatching {
                     withContext(Dispatchers.IO) {
                         if (fresh) coreFile(st, core)?.takeIf { it.canWrite() }?.delete()
-                        st.coreUpdater.downloadCores(ctx, listOf(core))
+                        st.coreUpdater.downloadCores(ctx, listOf(core)) { share -> st.scope.launch { if (busy == core) progress = share } }
                     }
                 }
             busy = null
@@ -174,8 +177,8 @@ fun CoresList(
                         onCoreRow(focusedSystem != null)
                     },
                 focusRequester = if (system == systems.first()) first else null,
-                // the core downloader doesn't tell a size: the bar's light moves, without a number
-                download = if (busy == core) RowDownload(null, core.coreDisplayName, "Downloading") else null,
+                // without a size from the server the bar's light moves, and there is no number
+                download = if (busy == core) RowDownload(progress, core.coreDisplayName, "Downloading") else null,
                 onFocus = { focusedSystem = system },
                 below = {
                     // the fastest core: a lit ember when it is the one in use, a coal with the way to switch when not (the guide's Embers)
