@@ -1309,6 +1309,9 @@ private fun SettingsSearch(st: FlintState) {
     // the phone's own keyboard only on a narrow screen without a controller (as in Search)
     val compact = LocalCompact.current && !LocalController.current
 
+    // as in Search: the page opens with the focus on the first key
+    val first = rememberAutoFocus()
+
     // as in Search: a space only after something else, and Shift counts for one key
     fun type(s: String) {
         if (s == " " && q.isEmpty()) return
@@ -1331,7 +1334,7 @@ private fun SettingsSearch(st: FlintState) {
             Column(mod) {
                 SearchField(q, "Type a setting")
                 Spacer(Modifier.size(6.dp))
-                HearthKeyboard(onType = ::type, onDelete = { q = q.dropLast(1) }, onClear = { q = "" }, shift = shift, onShift = { shift = !shift }, small = !wideKeys)
+                HearthKeyboard(onType = ::type, onDelete = { q = q.dropLast(1) }, onClear = { q = "" }, shift = shift, onShift = { shift = !shift }, first = first, small = !wideKeys)
             }
         }
         val list = @Composable { mod: Modifier ->
