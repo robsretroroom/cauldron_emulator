@@ -524,7 +524,6 @@ fun FocusBox(
     val own = focusRequester ?: remember { FocusRequester() }
     // Firelight draws the item: glass (solid over a game) or nothing at rest, the accent for a main button, cream while focused
     val accentFill = background != null && background == p.accent
-    val creamFill = background != null && background == LocalFire.current.focusFill
     val surface =
         when {
             background == null || background == Color.Transparent -> FireSurface.None
@@ -604,11 +603,11 @@ fun FocusBox(
                 onLongClick = onLongClick?.let { lc -> { LastFocus.focused = own; lc() } },
             ),
     ) {
-        CompositionLocalProvider(LocalPal provides p.inside(focused || creamFill, accentFill), LocalItemFocused provides focused) { content() }
+        CompositionLocalProvider(LocalPal provides p.inside(focused, accentFill), LocalItemFocused provides focused) { content() }
     }
 }
 
-/** Normal: glass. Primary: the accent, for a dialog's main action. Page: cream, for a page's main action (Play). */
+/** Normal: glass. Primary: a dialog's main action. Page: a page's main action (Play). Both in the accent, and cream only with the focus. */
 enum class BtnKind { Normal, Primary, Danger, Page }
 
 /** The one button of the app. Always a full pill: with only an icon it is a circle. */
@@ -630,7 +629,8 @@ fun HButton(
 ) {
     val p = LocalPal.current
     // Firelight: the accent only for a main action; deleting keeps the normal look (red is only for switching off)
-    val fill = if (kind == BtnKind.Primary) p.accent else if (kind == BtnKind.Page) LocalFire.current.focusFill else p.btn
+    val main = kind == BtnKind.Primary || kind == BtnKind.Page
+    val fill = if (main) p.accent else p.btn
     val iconOnly = label == null
     val sizeMod = if (iconOnly) Modifier.size(size) else Modifier.heightIn(min = size)
     FocusBox(
@@ -645,7 +645,7 @@ fun HButton(
         // the boards: Delete and Save filled with the accent, the text on it as the kit picks it (dark brown on the orange).
         // Focused, the button is cream with the focus colours like every other.
         val focused = LocalItemFocused.current
-        val fg = if (kind == BtnKind.Primary && !focused) p.onAccent else LocalPal.current.text
+        val fg = if (main && !focused) p.onAccent else LocalPal.current.text
         Row(
             Modifier.align(Alignment.Center).padding(horizontal = if (iconOnly) 0.dp else 18.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -657,7 +657,7 @@ fun HButton(
             } else if (icon != null) {
                 Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(20.dp))
             }
-            if (label != null) Label(label, size = 15, color = fg, weight = if (kind == BtnKind.Primary) FontWeight.SemiBold else FontWeight.Medium)
+            if (label != null) Label(label, size = 15, color = fg, weight = if (main) FontWeight.SemiBold else FontWeight.Medium)
         }
     }
 }
