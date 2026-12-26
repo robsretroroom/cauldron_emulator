@@ -55,14 +55,13 @@ object GameScreen {
     fun spec(systemId: String): Spec? = table[systemId]
 
     /**
-     * Black, or the bezel (board "Bezel ideas", A): a warm dark bezel, the game in a black lens with an amber line along
-     * its top, a power ember at the left. The bezel leaves the game a little smaller in Fill ([inset]) and keeps
-     * [marginDp] free all round in Whole pixels, so the lens shows all round. Borders that were removed (embers, the
-     * game's art, the Cauldron mark, the handheld frame) are no longer read: a system that had one shows Black.
+     * Black, or the bezel (board "Bezel power light", 1): black all round with a power light a quarter of the way down,
+     * centred in the space left of the game; the game as big as with Black. Borders that were removed (embers, the game's
+     * art, the Cauldron mark, the handheld frame) are no longer read: a system that had one shows Black.
      */
     enum class Border(val key: String, val label: String, val inset: Float = 1f, val marginDp: Float = 0f) {
         BLACK("black", "Black"),
-        BEZEL("bezel", "Bezel", inset = 0.94f, marginDp = 18f),
+        BEZEL("bezel", "Bezel"),
     }
 
     /** The borders a system offers: both, for every system whose picture Cauldron knows. */
