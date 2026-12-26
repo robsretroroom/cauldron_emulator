@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.InputMode
@@ -123,7 +125,8 @@ private fun coreEntries(ctx: Context): List<LicenceEntry> =
 
 /**
  * Settings, System, Licences: the kit's FireLicences, as in every app. The list at the left (Cauldron's own focus on its
- * rows), the focused one's text at the right; L1 and R1 scroll the text, B goes back, a finger has the back button.
+ * rows), the focused one's text at the right; L1 and R1 scroll the text, B goes back. The back button is a focus stop, as on
+ * the settings pages.
  */
 @Composable
 fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
@@ -150,6 +153,12 @@ fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
         }
     }
     val back: () -> Unit = LocalBack.current ?: { st.back() }
+    // the back button as on Settings' cards and pages (SettingsHome, TabPage). While the list is still being read the button is
+    // the only thing on the screen: it stays shut until then, so the focus never stops on it on the way in
+    var backFocused by remember { mutableStateOf(false) }
+    val backMod =
+        Modifier.focusProperties { canFocus = licences.isNotEmpty() && !FocusPark.headerShut }
+            .then(focusStop(back, { backFocused = it }, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back))
     // held upright the kit's strip beside the camera comes first, as on Cauldron's other screens
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
     if (upright()) StatusStrip()
@@ -179,7 +188,9 @@ fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
             // "Settings" beside the title, as on the settings pages
             sub = "Settings",
             textScroll = text,
-            onBack = back,
+            onBack = { com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { back() } },
+            backFocused = backFocused,
+            backModifier = backMod,
         )
     }
     }

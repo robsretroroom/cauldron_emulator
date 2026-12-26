@@ -256,6 +256,8 @@ class FirelightShotsTest {
         intent: (() -> android.content.Intent)? = null,
         /** Runs once the first screen is there, with the activity itself (the pause menu's pages). */
         onActivity: ((android.app.Activity) -> Unit)? = null,
+        /** Pressed one after the other at the very end (KeyEvent.KEYCODE_DPAD_DOWN …), to move the focus as the D-pad does. */
+        keys: List<Int> = emptyList(),
     ) {
         freshInstall()
         prepare()
@@ -283,6 +285,11 @@ class FirelightShotsTest {
         if (then != null) {
             val st = a.javaClass.getDeclaredField("flint").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.FlintState
             then(st)
+            settle()
+        }
+        keys.forEach { k ->
+            a.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, k))
+            a.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, k))
             settle()
         }
         a.window.decorView.captureRoboImage("build/screens/firelight/$name.png")
@@ -930,6 +937,13 @@ class FirelightShotsTest {
         real("real_licences", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
             it.open(com.swordfish.lemuroid.app.flint.Screen.Licences)
         })
+
+    /** The licences with the focus on the back button: up from the first row. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLicencesBack() =
+        real("real_licences_back", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Licences)
+        }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_UP))
 
     /** Cauldron's own screens drawn alone, with its theme (the splash, the crash screen, the layout editor). */
     private fun cauldronShot(
