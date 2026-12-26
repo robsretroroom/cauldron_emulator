@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -200,10 +201,12 @@ fun SearchScreen(st: FlintState) {
                 }
             else ->
               androidx.compose.foundation.layout.BoxWithConstraints(mod) {
+                // the list ends softly where more of it lies (the guide, "The same everywhere", 5)
+                val at = rememberLazyListState()
                 if (maxWidth < 200.dp) {
                     // very narrow results (Retroid Classic): no system headings; the system of the focused result in one line under the list
                     Column(Modifier.fillMaxSize()) {
-                        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        LazyColumn(Modifier.weight(1f).fillMaxWidth().fireListFade(at), at, contentPadding = PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             items(groups.flatMap { it.second }, key = { it.id }) { g ->
                                 FocusBox(
                                     { st.play(g) },
@@ -224,7 +227,7 @@ fun SearchScreen(st: FlintState) {
                     }
                 } else {
                 // as Hearth's results: one list, each with its cover (46 high, corners 8), its name and its system under it
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                LazyColumn(Modifier.fillMaxSize().fireListFade(at), at, contentPadding = PaddingValues(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     groups.forEach { (sid, list) ->
                         items(list, key = { it.id }) { g ->
                             val ctx = androidx.compose.ui.platform.LocalContext.current

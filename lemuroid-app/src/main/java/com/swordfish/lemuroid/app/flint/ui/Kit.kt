@@ -96,6 +96,7 @@ import kotlinx.coroutines.delay
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireEdgeFade
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.layout.onSizeChanged
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireHintKey
@@ -1197,6 +1198,21 @@ fun Modifier.panelScroll(): Modifier {
         .modifierLocalProvider(ModifierLocalPanel) { p }
         .verticalScroll(state)
 }
+
+/** The kit's soft ends (fireListFade) for a lazy list: an edge fades while more of the list lies beyond it, as far as it does. */
+fun Modifier.fireListFade(state: androidx.compose.foundation.lazy.LazyListState): Modifier =
+    this.fireEdgeFade(
+        above = { if (state.firstVisibleItemIndex > 0) Int.MAX_VALUE else state.firstVisibleItemScrollOffset },
+        below = {
+            val info = state.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()
+            when {
+                last == null -> 0
+                last.index < info.totalItemsCount - 1 -> Int.MAX_VALUE
+                else -> last.offset + last.size + info.afterContentPadding - info.viewportEndOffset
+            }
+        },
+    )
 
 /** The popups that hold the focus, the newest last (see [holdFocus]). */
 object FocusHolders {

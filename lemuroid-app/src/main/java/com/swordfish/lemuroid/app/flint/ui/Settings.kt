@@ -71,6 +71,7 @@ import androidx.compose.runtime.SideEffect
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireBarFade
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireGlass
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireListFade
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalItemFocused
@@ -1331,7 +1332,9 @@ private fun SettingsSearch(st: FlintState) {
             }
         }
         val list = @Composable { mod: Modifier ->
-            Column(mod.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            // ends softly where more of it lies (the guide, "The same everywhere", 5)
+            val at = rememberScrollState()
+            Column(mod.fireListFade(at).verticalScroll(at), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (compact) {
                     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surface).padding(14.dp)) {
                         if (q.isEmpty()) Label("Type a setting", size = 18, color = p.sub)
