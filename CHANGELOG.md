@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-rc11
+**Firelight**, the eleventh test version. It installs over rc10 and earlier and keeps your games, saves and settings.
+
+- **The Bezel is calmer.** Plain black around the game, which sits in a dark lens with a thin rim; the power light with "POWER" now sits a quarter of the way down, left of the lens. No warm glow and no amber line any more.
+
 ## 0.3.0-rc10
 **Firelight**, the tenth test version. It installs over rc9 and earlier and keeps your games, saves and settings.
 
