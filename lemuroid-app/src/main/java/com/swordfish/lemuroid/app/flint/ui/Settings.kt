@@ -1324,11 +1324,12 @@ private fun SettingsSearch(st: FlintState) {
             com.swordfish.lemuroid.app.flint.Pad.X -> q = q.dropLast(1)
             com.swordfish.lemuroid.app.flint.Pad.Y -> type(" ")
             com.swordfish.lemuroid.app.flint.Pad.L1 -> shift = !shift
+            com.swordfish.lemuroid.app.flint.Pad.SELECT -> q = ""
             else -> {}
         }
     }
-    // A only opens once there are results; X and Y are in the bar once something is typed: before that they do nothing
-    Frame("Search settings", listOf("A" to if (results.isEmpty()) "Type" else "Type or open") + (if (q.isEmpty()) emptyList() else listOf("X" to "Delete", "Y" to "Space")) + listOf("B" to "Back", "L1" to "Shift")) {
+    // A only opens once there are results; X, Y and Select are in the bar once something is typed: before that they do nothing
+    Frame("Search settings", listOf("A" to if (results.isEmpty()) "Type" else "Type or open") + (if (q.isEmpty()) emptyList() else listOf("X" to "Delete", "Y" to "Space")) + listOf("B" to "Back", "L1" to "Shift") + (if (q.isEmpty()) emptyList() else listOf("Select" to "Clear"))) {
         val wideKeys = LocalScreenSize.current.width >= 800.dp
         val keys = @Composable { mod: Modifier ->
             Column(mod) {
