@@ -28,13 +28,12 @@ import com.swordfish.lemuroid.app.flint.PadLayouts
 import com.swordfish.lemuroid.app.flint.ui.Bubble
 import com.swordfish.lemuroid.app.flint.ui.CauldronMark
 import com.swordfish.lemuroid.app.flint.ui.CauldronPad
-import com.swordfish.lemuroid.app.flint.ui.FlintIcons
+import com.swordfish.lemuroid.app.flint.ui.KitIcons
 import com.swordfish.lemuroid.app.flint.ui.FlintTheme
 import com.swordfish.lemuroid.app.flint.ui.HearthKeyboard
 import com.swordfish.lemuroid.app.flint.ui.HintItems
 import com.swordfish.lemuroid.app.flint.ui.hearthPalette
 import com.swordfish.lemuroid.app.flint.ui.Label
-import com.swordfish.lemuroid.app.flint.ui.LicencesPopup
 import com.swordfish.lemuroid.app.flint.ui.LocalPal
 import com.swordfish.lemuroid.app.flint.ui.PadEditor
 import com.swordfish.lemuroid.app.flint.ui.SearchField
@@ -96,11 +95,11 @@ class ScreensTest {
             var seg by remember { mutableStateOf(0) }
             val first = rememberAutoFocus()
             Column(Modifier.padding(horizontal = 28.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SettingRow("Games folder", "One folder per system inside it, like Hearth/Roms", "Hearth/Roms", icon = FlintIcons.folder, focusRequester = first) {}
+                SettingRow("Games folder", "One folder per system inside it, like Hearth/Roms", "Hearth/Roms", icon = KitIcons.folder, focusRequester = first) {}
                 ToggleRow("Interface sounds", "Soft ticks when you move, select or go back", on) { on = it }
-                SegRow("On-screen controls", "Auto hides them while a controller is connected", listOf("Auto", "Show", "Hide"), seg, FlintIcons.touch) { seg = it }
+                SegRow("On-screen controls", "Auto hides them while a controller is connected", listOf("Auto", "Show", "Hide"), seg, KitIcons.touch) { seg = it }
                 SectionTitle("Covers and details")
-                SettingRow("Sources and order", "Libretro, SteamGridDB", "Libretro first", icon = FlintIcons.order) {}
+                SettingRow("Sources and order", "Libretro, SteamGridDB", "Libretro first") {}
                 Row { HintItems(listOf("A" to "Change", "B" to "Back")) }
             }
         }
@@ -125,18 +124,6 @@ class ScreensTest {
         shot("03_search_keyboard")
     }
 
-    @Test fun licences() {
-        screen { LicencesPopup {} }
-        // the text is read from the app's files in the background
-        rule.waitUntil(5000) { rule.onAllNodesWithText("Notices").fetchSemanticsNodes().isNotEmpty() }
-        rule.mainClock.advanceTimeBy(600)
-        shot("08_licences_top")
-        // the buttons alone must reach the very last paragraph
-        rule.onRoot().performKeyInput { repeat(1200) { pressKey(androidx.compose.ui.input.key.Key.DirectionDown) } }
-        rule.waitForIdle()
-        rule.onNodeWithText("why-not-lgpl.html", substring = true).assertExists()
-        shot("08_licences_end")
-    }
 
     @Test fun marks() {
         screen {

@@ -2,6 +2,7 @@
 
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.markOnFocus
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -17,6 +18,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -90,8 +93,29 @@ import com.swordfish.lemuroid.app.flint.InputBus
 import com.swordfish.lemuroid.app.flint.LongPress
 import com.swordfish.lemuroid.app.flint.Pad
 import kotlinx.coroutines.delay
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.layout.onSizeChanged
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireHintKey
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireStatus
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSwitch
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireGlass
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSolid
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.FireSurface
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalItemFocused
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalItemSurface
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.fireItem
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.inside
 import java.util.Date
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.modifier.modifierLocalProvider
+import androidx.compose.ui.modifier.modifierLocalConsumer
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
@@ -123,12 +147,6 @@ val Danger = Color(0xFFD93B3B)
  * A see-through layer for text in the theme's colours to sit on, over a game or a picture: near-black in the dark themes,
  * the theme's own background in Light, a little stronger there so dark text on it stays easy to read.
  */
-/** Green for "ready" and "in use": the light shade on dark themes, a deeper one on Light so it stays readable there. */
-fun Pal.good(): Color = if (dark) Color(0xFF6FD08C) else Color(0xFF1E7A3E)
-
-/** Amber for "needs something", with a deeper shade on Light for the same reason. */
-fun Pal.warn(): Color = if (dark) Color(0xFFFFB454) else Color(0xFF9A5A00)
-
 fun Pal.veil(alpha: Float): Color = if (dark) Color(0xFF0A0B0E).copy(alpha = alpha) else bg.copy(alpha = (alpha + 0.08f).coerceAtMost(0.97f))
 
 fun palette(
@@ -163,8 +181,24 @@ val LocalCompact = staticCompositionLocalOf { false }
 /** An on-screen back button for touch use. Null when there is nothing to go back to. */
 val LocalBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 
-/** Width divided by height of the covers, from the cover shape setting. */
+/** Rows a little tighter, where a panel holds them as on its board (the setup's steps). */
+val LocalDenseRows = staticCompositionLocalOf { false }
+
+/**
+ * Width divided by height of the covers on the screen at hand. The library provides its tab's shape: the system's own, or
+ * the Favorites and Recent shape on those two tabs. Where one game's cover stands alone, [coverRatioOf] gives its system's.
+ */
 val LocalCoverRatio = staticCompositionLocalOf { 2f / 3f }
+
+/** The cover shape of [game]'s system, as Hearth's platform box art shape. Read again after every settings change. */
+@Composable
+fun coverRatioOf(game: com.swordfish.lemuroid.lib.library.db.entity.Game): Float {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val v = SettingsVersion.value
+    // read here, so a new answer from Hearth (its cover shapes, while Match Hearth is on) draws the covers again
+    val hearth = com.swordfish.lemuroid.app.flint.HearthTheme.last(ctx)
+    return remember(game.systemId, v, hearth) { ratioValue(com.swordfish.lemuroid.app.flint.FlintPrefs.gameCoverRatio(ctx, game.systemId)) }
+}
 
 fun ratioValue(r: String): Float {
     val w = r.substringBefore(':').toFloatOrNull() ?: 2f
@@ -191,7 +225,10 @@ fun hearthPalette(v: List<String>): Pal? {
     val dark = v[4].trim().equals("true", true)
     val s1 = lerp(bg, text, 0.06f)
     val s2 = lerp(bg, text, 0.12f)
-    val onAccent = if (accent.luminance() > 0.45f) Color(0xFF14161B) else Color.White
+    // text on the accent: dark brown or cream, whichever stands out more, as the kit decides it (FirePalette)
+    val brown = Color(0xFF2A1208)
+    val cream = Color(0xFFFFF3E6)
+    val onAccent = if ((accent.luminance() + 0.05f) / (brown.luminance() + 0.05f) >= (cream.luminance() + 0.05f) / (accent.luminance() + 0.05f)) brown else cream
     return Pal(bg, s1, s2, text, sub, text.copy(alpha = 0.13f), accent, onAccent, dark, s2)
 }
 
@@ -215,7 +252,9 @@ fun FlintTheme(
     val ctx = LocalContext.current
     val version = ThemeVersion.value
     val match = remember(version) { FlintPrefs.followHearth(ctx) }
-    HearthTheme.Follow(match || remember(version) { FlintPrefs.hearthButtons(ctx) })
+    // always asked: the sound volume follows Hearth's whenever Hearth is there; the colours and buttons only when chosen
+    HearthTheme.Follow(true)
+    match
     val pal =
         remember(version, hearth, HearthTheme.last(ctx)) {
             (if (hearth && FlintPrefs.fromHearth(ctx)) hearthPalette(FlintPrefs.hearthColors(ctx)) else null) ?: currentPalette(ctx)
@@ -253,7 +292,7 @@ fun sheetWidth(wanted: Dp, least: Dp): Dp {
 @Composable
 fun upright(): Boolean = LocalScreenSize.current.let { it.height > it.width * ScaleSpec.UPRIGHT_RATIO }
 
-/** The setup's side panel with the pot: at most 45% of the screen, as in Hearth. */
+/** The setup's side card with the pot and the steps, with its margins: at most 45% of the screen. */
 @Composable
 fun setupPanelWidth(): Dp = minOf(SETUP_PANEL, LocalScreenSize.current.width * 0.45f)
 
@@ -283,9 +322,27 @@ object ScaleOverride {
  * With a simulated screen (Settings, System) the app is drawn in a box of exactly that many units, as large as fits.
  * The on-screen controls are not inside this, so their saved sizes stay as they are.
  */
+/**
+ * For the picture tests, off on a device: pictures decoded in software, without fading in, so the test can draw them; and
+ * the screen in controller mode, as a handheld is once a button is pressed, so the focused item shows.
+ */
+object TestImages {
+    @Volatile var software = false
+    @Volatile var controller = false
+}
+
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun HearthScale(content: @Composable () -> Unit) {
     val ctx = LocalContext.current
+    if (TestImages.controller) {
+        val im = androidx.compose.ui.platform.LocalInputModeManager.current
+        LaunchedEffect(Unit) {
+            // after the test has taken the window out of touch mode, before the screen's first item asks for the focus
+            delay(30)
+            runCatching { im.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
+        }
+    }
     remember { com.swordfish.lemuroid.app.flint.Controller.start(ctx) }
     SettingsVersion.value
     val sim = ScaleOverride.sim ?: FlintPrefs.simScreen(ctx)
@@ -387,41 +444,138 @@ fun Modifier.lift(
     return this.shadow(e, shape, clip = false, ambientColor = tint, spotColor = tint)
 }
 
+/** The item that has the controller's focus right now, so a dialog can give the focus back to what opened it. */
+object LastFocus {
+    var focused: FocusRequester? = null
+}
+
+/**
+ * Cauldron's hints for a part of the kit that draws its own bottom bar (settings, setup): each key does what tapping it
+ * does elsewhere in Cauldron; on a phone without a controller there are none, as [HintBar].
+ */
+@Composable
+fun kitHints(hints: List<Pair<String, String>>): List<com.swordfish.lemuroid.app.flint.ui.firelight.FireHint> {
+    if (!showHints()) return emptyList()
+    return hints.map { (k, v) -> com.swordfish.lemuroid.app.flint.ui.firelight.FireHint(k, v, onClick = hintAction(k)) }
+}
+
+/**
+ * What [FocusBox] gives an item, as a modifier for a part of the kit that draws the item itself and takes the app's focus
+ * handling (a settings card, the header's back button): the focus with its sound, A (and a tap, where the kit has none
+ * of its own) with one sound, and the item remembered for a dialog to give the focus back to.
+ */
+@Composable
+fun focusStop(
+    onClick: () -> Unit,
+    onFocused: (Boolean) -> Unit,
+    focusRequester: FocusRequester? = null,
+    sound: com.swordfish.lemuroid.app.flint.ui.firelight.FireSound? = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select,
+): Modifier {
+    val own = focusRequester ?: remember { FocusRequester() }
+    val was = remember { booleanArrayOf(false) }
+    val click by rememberUpdatedState(onClick)
+    val focused by rememberUpdatedState(onFocused)
+    return Modifier
+        .focusRequester(own)
+        .onFocusChanged {
+            if (it.isFocused && !was[0]) com.swordfish.lemuroid.app.flint.Sounds.move()
+            was[0] = it.isFocused
+            if (it.isFocused) LastFocus.focused = own
+            focused(it.isFocused)
+        }
+        // the picture tests only: Robolectric keeps Compose's touch mode, where clickable items take no focus
+        .then(if (TestImages.controller) Modifier.focusable() else Modifier)
+        .clickable(remember { MutableInteractionSource() }, null) {
+            LastFocus.focused = own
+            com.swordfish.lemuroid.app.flint.Sounds.tap(sound) { click() }
+        }
+}
+
 /** The one building block for everything that can be focused with a controller. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun FocusBox(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(12.dp),
+    shape: Shape = RoundedCornerShape(FireSpec.ROW_RADIUS),
     background: Color? = null,
     onFocus: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     elevate: Boolean = true,
     focusRequester: FocusRequester? = null,
+    /** Firelight's focus: Grow for tiles, cards and covers, Dense (the default) for rows, keys, tabs and buttons. */
+    kind: FireFocusKind = FireFocusKind.Dense,
+    /** The corner of the focus ring; a pill ([RoundedCornerShape] 50) needs none. */
+    radius: Dp? = null,
+    /** Draws nothing itself: a part of the Firelight kit inside draws the item and its focus, reading [LocalItemFocused]. */
+    plain: Boolean = false,
+    /**
+     * What a press sounds like when what it does has no sound of its own: Select (A goes up), Back for what cancels, leads
+     * back or removes, null for none. A press whose action plays a sound (a game starts, a favourite, a message) plays only that.
+     */
+    sound: com.swordfish.lemuroid.app.flint.ui.firelight.FireSound? = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val p = LocalPal.current
     var focused by remember { mutableStateOf(false) }
     val focused0 = remember { booleanArrayOf(false) }
     val own = focusRequester ?: remember { FocusRequester() }
-    // Cauldron: no growing on focus, so the ring never leaves the item and no list can cut it off
-    val scale = 1f
-    val keepFill = background == p.accent || background == Danger
-    val rest = background ?: Color.Transparent
-    val raised = elevate && background != null && background != Color.Transparent
-    val elev by animateDpAsState(if (!elevate) 0.dp else if (raised) 2.dp else 0.dp, tween(120), label = "focusLift")
+    // Firelight draws the item: glass (solid over a game) or nothing at rest, the accent for a main button, cream while focused
+    val accentFill = background != null && background == p.accent
+    val creamFill = background != null && background == LocalFire.current.focusFill
+    val surface =
+        when {
+            background == null || background == Color.Transparent -> FireSurface.None
+            else -> LocalItemSurface.current
+        }
+    // the app's surfaces become glass (solid over a game); another colour is the item's own rest fill (a quiet active tab)
+    val ownRest = background != null && !accentFill && background != Color.Transparent && background != p.surface && background != p.surface2 && background != p.btn
+    // as Hearth's rows: the focus has the row's corners, 16 (FireSpec.ROW_RADIUS), unless the item says otherwise
+    val corner = radius ?: if (shape == RoundedCornerShape(50) || shape == CircleShape) 999.dp else if (shape == RoundedCornerShape(FireSpec.ROW_RADIUS)) FireSpec.ROW_RADIUS else 12.dp
     val longClick by rememberUpdatedState(onLongClick)
     SideEffect { if (focused) LongPress.current = longClick }
+    // a growing item is scrolled into view with room for its glow (FireSpec.REACH) on every side
+    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var itemSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val airPx = with(androidx.compose.ui.platform.LocalDensity.current) { FireSpec.REACH.toPx() }
+    val grows = kind == FireFocusKind.Grow
+    // every focused item is scrolled in with air around it, as Hearth's lists do (LocalBringIntoViewSpec, 26 above and below):
+    // a growing one with room for its glow (FireSpec.REACH) on every side, a row with room above and below, so the lowest
+    // row of a panel never ends at the panel's edge
+    val rowAirPx = with(androidx.compose.ui.platform.LocalDensity.current) { 26.dp.toPx() }
+    // the scrolling panel the item lies in (Modifier.panelScroll), and where the item is
+    var panel by remember { mutableStateOf<PanelScroll?>(null) }
+    var itemAt by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    LaunchedEffect(focused) {
+        if (focused && itemSize.width > 0) {
+            delay(16)
+            // when the item and everything above it fit in the panel, the panel goes right back to its top, so the group
+            // title above the first row is never left scrolled away
+            val pn = panel
+            val view = pn?.coords
+            val at = itemAt
+            if (pn != null && view != null && at != null && view.isAttached && at.isAttached) {
+                val top = runCatching { view.localPositionOf(at, androidx.compose.ui.geometry.Offset.Zero).y }.getOrNull()
+                if (top != null && top + pn.state.value + itemSize.height + rowAirPx <= view.size.height) {
+                    runCatching { pn.state.animateScrollTo(0) }
+                    return@LaunchedEffect
+                }
+            }
+            val r =
+                if (grows) {
+                    androidx.compose.ui.geometry.Rect(-airPx, -airPx, itemSize.width + airPx, itemSize.height + airPx)
+                } else {
+                    androidx.compose.ui.geometry.Rect(0f, -rowAirPx, itemSize.width.toFloat(), itemSize.height + rowAirPx)
+                }
+            runCatching { bring.bringIntoView(r) }
+        }
+    }
     Box(
         modifier
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .lift(elev, shape)
-            .clip(shape)
-            .background(if (focused && !keepFill) p.surface2 else rest, shape)
-            .then(if (focused) Modifier.border(2.dp, if (keepFill) p.text else p.accent, shape) else Modifier)
+            .bringIntoViewRequester(bring).onSizeChanged { itemSize = it }
+            .onGloballyPositioned { itemAt = it }
+            .modifierLocalConsumer { panel = ModifierLocalPanel.current }
+            .then(if (plain) Modifier else Modifier.fireItem(focused, kind, corner, surface, rest = if (accentFill) p.accent else if (ownRest) background else null))
             .focusRequester(own)
             .onFocusChanged {
                 focused = it.isFocused
@@ -429,23 +583,31 @@ fun FocusBox(
                 focused0[0] = it.isFocused
                 if (it.isFocused) {
                     LongPress.current = longClick
+                    LastFocus.focused = own
                     onFocus?.invoke()
                 }
             }
+            // the picture tests only: Robolectric keeps Compose's touch mode, where clickable items take no focus
+            .then(if (TestImages.controller) Modifier.focusable() else Modifier)
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = {
-                    com.swordfish.lemuroid.app.flint.Sounds.select()
-                    onClick()
+                    // a finger does not move the focus: what it pressed is what a dialog gives the focus back to
+                    LastFocus.focused = own
+                    // one press, one sound (Hearth's Sounds.tap): what the action says most (a window opening, a game
+                    // starting, a favourite), else this item's own; A goes up also when it closes a window
+                    com.swordfish.lemuroid.app.flint.Sounds.tap(sound) { onClick() }
                 },
-                onLongClick = onLongClick,
+                onLongClick = onLongClick?.let { lc -> { LastFocus.focused = own; lc() } },
             ),
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(LocalPal provides p.inside(focused || creamFill, accentFill), LocalItemFocused provides focused) { content() }
+    }
 }
 
-enum class BtnKind { Normal, Primary, Danger }
+/** Normal: glass. Primary: the accent, for a dialog's main action. Page: cream, for a page's main action (Play). */
+enum class BtnKind { Normal, Primary, Danger, Page }
 
 /** The one button of the app. Always a full pill: with only an icon it is a circle. */
 @Composable
@@ -455,24 +617,18 @@ fun HButton(
     icon: ImageVector? = null,
     label: String? = null,
     kind: BtnKind = BtnKind.Normal,
+    /** An app's own logo in place of [icon] (Hearth's for "Use Hearth's folders"), dark on the focus colour. */
+    mark: com.swordfish.lemuroid.app.flint.ui.firelight.FireApp? = null,
     size: Dp = 40.dp,
     enabled: Boolean = true,
     focusRequester: FocusRequester? = null,
     onFocus: (() -> Unit)? = null,
+    /** Back for a button that cancels or leads back (Cancel, Close, Not now, Later). */
+    sound: com.swordfish.lemuroid.app.flint.ui.firelight.FireSound? = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select,
 ) {
     val p = LocalPal.current
-    val fill =
-        when (kind) {
-            BtnKind.Primary -> p.accent
-            BtnKind.Danger -> Danger
-            else -> p.btn
-        }
-    val fg =
-        when (kind) {
-            BtnKind.Primary -> p.onAccent
-            BtnKind.Danger -> Color.White
-            else -> p.text
-        }
+    // Firelight: the accent only for a main action; deleting keeps the normal look (red is only for switching off)
+    val fill = if (kind == BtnKind.Primary) p.accent else if (kind == BtnKind.Page) LocalFire.current.focusFill else p.btn
     val iconOnly = label == null
     val sizeMod = if (iconOnly) Modifier.size(size) else Modifier.heightIn(min = size)
     FocusBox(
@@ -482,17 +638,35 @@ fun HButton(
         background = fill,
         focusRequester = focusRequester,
         onFocus = onFocus,
+        sound = sound,
     ) {
+        // the boards: Delete and Save filled with the accent, the text on it as the kit picks it (dark brown on the orange).
+        // Focused, the button is cream with the focus colours like every other.
+        val focused = LocalItemFocused.current
+        val fg = if (kind == BtnKind.Primary && !focused) p.onAccent else LocalPal.current.text
         Row(
             Modifier.align(Alignment.Center).padding(horizontal = if (iconOnly) 0.dp else 18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (icon != null) Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(20.dp))
-            if (label != null) Label(label, size = 15, color = fg, weight = FontWeight.Medium)
+            if (mark != null) {
+                val f = LocalFire.current
+                com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(mark, if (focused) f.markOnFocus() else f, 22.dp, label = null)
+            } else if (icon != null) {
+                Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(20.dp))
+            }
+            if (label != null) Label(label, size = 15, color = fg, weight = if (kind == BtnKind.Primary) FontWeight.SemiBold else FontWeight.Medium)
         }
     }
 }
+
+/**
+ * Told which setting has the focus, so a page with "About this setting" can say what it does: the row's description, or
+ * [fallback] for a row without one.
+ */
+class AboutSink(val fallback: (String) -> String?, val onAbout: (String, String) -> Unit)
+
+val LocalAbout = staticCompositionLocalOf<AboutSink?> { null }
 
 @Composable
 fun SettingRow(
@@ -504,69 +678,67 @@ fun SettingRow(
     focusRequester: FocusRequester? = null,
     onFocus: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
-    /** The trailing part is wide (a 3-way switch): on a narrow row it goes under the title instead of squeezing it. */
+    /** An app's own logo in place of [icon] (Hearth's for "Connect Hearth"), dark on the focus colour. */
+    mark: com.swordfish.lemuroid.app.flint.ui.firelight.FireApp? = null,
+    /** Kept for older calls; rows no longer stack, the value always stands on the right. */
     wide: Boolean = false,
     /** An extra line under the description, such as the fastest-core hint. */
     below: (@Composable () -> Unit)? = null,
+    /** An ember before the title, for the rows of a pick list: lit on the current choice; false keeps its room empty. */
+    ember: Boolean? = null,
+    /** A lit ember right before [value]: something entered that is in use now (a key that is set), as Hearth's. */
+    lit: Boolean = false,
+    /** What a press sounds like when the action has none of its own (Back for Close or Hide). */
+    sound: com.swordfish.lemuroid.app.flint.ui.firelight.FireSound? = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select,
+    /** Can't be changed here ([SetInHearthRow]): what is on the row is greyed as the kit's locked rows, the focus stays whole. */
+    locked: Boolean = false,
     onClick: () -> Unit,
 ) {
     val p = LocalPal.current
-    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = 52.dp), background = p.surface, elevate = false, focusRequester = focusRequester, onFocus = onFocus) {
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // measured on this row's own width: the same row stacks in a narrow sheet but not on a wide settings page
-            val stack = (wide || value != null) && maxWidth < ScaleSpec.STACK_ROW_BELOW.dp
-            val head = @Composable {
-                if (icon != null) {
-                    Icon(icon, null, tint = p.accent, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(14.dp))
-                }
+    val about = LocalAbout.current
+    // beside an About panel the description is there in full, so the row shows only its name (the boards, Hearth's settings)
+    val subLines = 2
+    val shownSub = if (about != null) null else sub
+    val focusAll: () -> Unit = {
+        onFocus?.invoke()
+        about?.let { a -> a.onAbout(title, sub ?: a.fallback(title) ?: "") }
+    }
+    // Hearth's plain list row: nothing at rest, the cream of focus; the value on the right, in the quiet colour
+    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = if (shownSub == null) 44.dp else if (LocalDenseRows.current) 48.dp else 52.dp), background = null, elevate = false, focusRequester = focusRequester, onFocus = focusAll, sound = sound) {
+        val p = LocalPal.current
+        val f = LocalFire.current
+        val on = LocalItemFocused.current
+        Row(Modifier.fillMaxWidth().alpha(if (locked) FireSpec.LOCKED_ALPHA else 1f).padding(horizontal = 14.dp, vertical = if (LocalDenseRows.current) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (ember != null) {
+                if (ember) FireEmberDot(true, f) else Spacer(Modifier.size(8.dp))
             }
-            if (stack) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        head()
-                        Column(Modifier.weight(1f)) {
-                            Label(title, size = 16, weight = FontWeight.Medium, maxLines = 2)
-                            if (sub != null) SubLabel(sub, size = 13)
-                            if (below != null) below()
-                        }
-                    }
-                    Row(Modifier.padding(start = if (icon != null) 36.dp else 0.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (value != null) Label(value, size = 15, color = p.accent, maxLines = 1)
-                        if (trailing != null) trailing()
-                    }
-                }
-            } else {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    head()
-                    Column(Modifier.weight(1f)) {
-                        Label(title, size = 16, weight = FontWeight.Medium)
-                        if (sub != null) SubLabel(sub, size = 13)
-                        if (below != null) below()
-                    }
-                    if (value != null) {
-                        Spacer(Modifier.width(12.dp))
-                        Label(value, size = 15, color = p.accent, maxLines = 1)
-                    }
-                    if (trailing != null) {
-                        Spacer(Modifier.width(12.dp))
-                        trailing()
-                    }
-                }
+            if (mark != null) {
+                com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(mark, if (on) f.markOnFocus() else f, 24.dp, label = null)
+            } else if (icon != null) {
+                Icon(icon, null, tint = if (on) p.accent else f.accent, modifier = Modifier.size(20.dp))
             }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Label(title, size = 16, weight = FontWeight.Medium, maxLines = 2)
+                if (shownSub != null) SubLabel(shownSub, size = 13, maxLines = subLines)
+                if (below != null) below()
+            }
+            if (lit) com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(true, f)
+            if (value != null) Label(value, Modifier.widthIn(max = 220.dp), 15, p.sub, FontWeight.Medium)
+            if (trailing != null) trailing()
         }
     }
 }
 
+/**
+ * Opens a pick list (Hearth's pick dialog). Provided by the library (its dialogs) and by the pause menu (its own); without
+ * one, a row with a value moves on to the next value instead.
+ */
+/** Opens a choice ([com.swordfish.lemuroid.app.flint.Dlg.Pick]) or Hearth's slider dialog ([com.swordfish.lemuroid.app.flint.Dlg.Slider]). */
+val LocalPicker = staticCompositionLocalOf<((com.swordfish.lemuroid.app.flint.Dlg) -> Unit)?> { null }
+
 @Composable
 fun Switch(checked: Boolean) {
-    val p = LocalPal.current
-    Box(
-        Modifier.size(width = 44.dp, height = 24.dp).clip(RoundedCornerShape(50)).background(if (checked) p.accent else p.line),
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
-    ) {
-        Box(Modifier.padding(3.dp).size(18.dp).clip(CircleShape).background(if (checked) p.onAccent else p.sub))
-    }
+    FireSwitch(checked, LocalFire.current, onFocusFill = LocalItemFocused.current)
 }
 
 @Composable
@@ -578,14 +750,63 @@ fun ToggleRow(
     onChange: (Boolean) -> Unit,
 ) = SettingRow(title, sub, focusRequester = focusRequester, trailing = { Switch(checked) }) { onChange(!checked) }
 
-/** A setting that Hearth decides right now: greyed out and skipped by the controller. A finger on it says why. */
+/**
+ * The locked row that has the focus, if one has. The guide ("Screen layout", 3): a hint is only there while its button does
+ * something, so A leaves the bar then ([whileItWorks]) and is back on the next row.
+ */
+private object LockedFocus {
+    private var row by mutableStateOf<Any?>(null)
+    val on get() = row != null
+
+    fun set(
+        who: Any,
+        focused: Boolean,
+    ) {
+        if (focused) row = who else if (row === who) row = null
+    }
+}
+
+/** A page's hints without A while the focus is on a locked row, where A does nothing. */
+fun whileItWorks(hints: List<Pair<String, String>>): List<Pair<String, String>> = if (LockedFocus.on) hints.filter { it.first != "A" } else hints
+
+/** The keys that press an item: on a locked row they do nothing. */
+private val pressKeys =
+    setOf(
+        androidx.compose.ui.input.key.Key.DirectionCenter,
+        androidx.compose.ui.input.key.Key.Enter,
+        androidx.compose.ui.input.key.Key.NumPadEnter,
+        androidx.compose.ui.input.key.Key.Spacebar,
+    )
+
+/**
+ * A setting that Hearth decides right now (the guide, "Every row of a list is a focus stop"): greyed, "Set in Hearth", still a
+ * focus stop, and A does nothing. [why] is for "About this setting": why it can't be changed here, and where it can. A finger's
+ * tap may say it in a message ([onTap]). Drawn as Cauldron's other rows, with the kit's strength for a locked one.
+ */
 @Composable
-fun SetByHearthRow(
+fun SetInHearthRow(
     title: String,
     value: String?,
-    icon: ImageVector,
-    onClick: () -> Unit = {},
-) = SettingRow(title, "Set by Hearth", value, Modifier.alpha(0.45f).focusProperties { canFocus = false }, icon, onClick = onClick)
+    why: String,
+    /** A shorter [value] for beside an About panel, where "Set in Hearth" stands behind it. */
+    short: String? = value,
+    onTap: (() -> Unit)? = null,
+) {
+    val about = LocalAbout.current != null
+    val me = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { LockedFocus.set(me, false) } }
+    SettingRow(
+        title,
+        // beside an About panel the line under the name is hidden: the panel says why, and the value says "Set in Hearth"
+        if (about) why else "Set in Hearth",
+        if (about) listOfNotNull(short, "Set in Hearth").joinToString(" \u00B7 ") else value,
+        Modifier.onFocusChanged { LockedFocus.set(me, it.hasFocus) }.onPreviewKeyEvent { it.key in pressKeys },
+        // a tap that says nothing makes no sound either
+        sound = if (onTap == null) null else com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select,
+        locked = true,
+        onClick = { onTap?.invoke() },
+    )
+}
 
 /** Match Hearth: the colors. Shown in Look and sound, on the Hearth page and in the setup. */
 @Composable
@@ -649,9 +870,17 @@ fun chooseConfirm(
 /** "The bottom button confirms": by place, since the letters differ between controllers. */
 fun confirmText(ctx: Context) = if (FlintPrefs.nintendoLayout(ctx)) "The right button confirms" else "The bottom button confirms"
 
+/** The same, short enough to stand before "Set in Hearth". */
+fun confirmShort(ctx: Context) = if (FlintPrefs.nintendoLayout(ctx)) "Right button" else "Bottom button"
+
 @Composable
 fun SectionTitle(text: String) {
-    Label(text.uppercase(), Modifier.padding(start = 6.dp, top = 14.dp, bottom = 4.dp), 12, LocalPal.current.sub, FontWeight.SemiBold)
+    androidx.compose.foundation.text.BasicText(
+        text.uppercase(),
+        Modifier.padding(start = 6.dp, top = 14.dp, bottom = 4.dp),
+        style = com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps(LocalPal.current.sub),
+        maxLines = 1,
+    )
 }
 
 /** Cycles through options with A, so one row replaces a group of radio buttons. */
@@ -674,10 +903,11 @@ fun Segmented(
     onChange: (Int) -> Unit,
 ) {
     val p = LocalPal.current
-    Row(modifier.lift(2.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(p.surface).horizontalScroll(rememberScrollState()).padding(3.dp)) {
+    val shape = RoundedCornerShape(50)
+    Row(modifier.clip(shape).then(if (LocalItemSurface.current == FireSurface.Solid) Modifier.fireSolid(LocalFire.current, shape) else Modifier.fireGlass(LocalFire.current, shape)).horizontalScroll(rememberScrollState()).padding(3.dp)) {
         options.forEachIndexed { i, o ->
-            FocusBox({ onChange(i) }, Modifier.heightIn(min = 38.dp), RoundedCornerShape(50), background = if (i == index) p.accent else Color.Transparent, elevate = false) {
-                Label(o, Modifier.padding(horizontal = 16.dp, vertical = 9.dp).align(Alignment.Center), 14, if (i == index) p.onAccent else p.text)
+            FocusBox({ onChange(i) }, Modifier.heightIn(min = 38.dp), shape, background = if (i == index) p.accent else Color.Transparent, elevate = false) {
+                Label(o, Modifier.padding(horizontal = 16.dp, vertical = 9.dp).align(Alignment.Center), 14)
             }
         }
     }
@@ -689,15 +919,20 @@ fun Pill(
     ok: Boolean? = null,
     color: Color? = null,
 ) {
+    // as Hearth's: a lit ember when [ok], a coal when not, the words in the quiet colour; a quiet pill when it is neither
+    // (the guide's Embers: one sign for on and off, no green or amber)
     val p = LocalPal.current
-    val c =
-        when (ok) {
-            true -> p.good()
-            false -> p.warn()
-            null -> color ?: p.sub
+    if (ok == null) {
+        val on = LocalItemFocused.current
+        val c = color?.let { if (on) LocalFire.current.onFocusAccent else it } ?: p.sub
+        Box(Modifier.clip(RoundedCornerShape(50)).background(if (color != null) c.copy(alpha = 0.16f) else p.text.copy(alpha = 0.10f)).padding(horizontal = 10.dp, vertical = 3.dp)) {
+            Label(text, size = 13, color = c)
         }
-    Box(Modifier.clip(RoundedCornerShape(50)).background(c.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 3.dp)) {
-        Label(text, size = 13, color = c)
+    } else {
+        Row(Modifier.padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(ok, LocalFire.current)
+            Label(text, size = 13, color = p.sub)
+        }
     }
 }
 
@@ -712,44 +947,70 @@ private fun padFor(key: String): Pad? =
         else -> null
     }
 
-/** A round hint key. A finger can press it too: it sends the same event as the controller button. */
+/**
+ * What a finger on a hint does: the same as the controller button. B goes back the way the controller's B does (through
+ * the screen's key handling), so it works on every screen and in every dialog, also where there is no back arrow.
+ */
 @Composable
-fun HintKey(key: String) {
-    val p = LocalPal.current
+internal fun hintAction(key: String): (() -> Unit)? {
+    val ctx = LocalContext.current
     val back = LocalBack.current
     val pad = padFor(key)
-    val act: (() -> Unit)? =
-        when {
-            pad != null -> ({ InputBus.events.tryEmit(pad); Unit })
-            key == "B" -> back
-            else -> null
-        }
-    val shape = RoundedCornerShape(50)
-    val size = Modifier.heightIn(min = 38.dp).widthIn(min = 38.dp)
-    val glyph = @Composable { Text(key, color = p.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, style = tightStyle) }
-    if (act != null) {
-        FocusBox(act, size, shape, background = p.btn) {
-            Box(Modifier.align(Alignment.Center).padding(horizontal = 8.dp)) { glyph() }
-        }
-    } else {
-        Box(size.lift(3.dp, shape).clip(shape).background(p.btn).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) { glyph() }
+    // only the library's and the pause menu's activities route Back like the controller's B; in a running game it stays the screen's own
+    val routed = ctx.findActivity().let { it is com.swordfish.lemuroid.app.mobile.feature.main.MainActivity || it is com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity }
+    return when {
+        pad != null -> ({ InputBus.events.tryEmit(pad); Unit })
+        key == "B" && back != null && !routed -> back
+        key == "B" && routed -> ({
+            val a = ctx.findActivity()
+            if (a != null) {
+                val t = android.os.SystemClock.uptimeMillis()
+                a.dispatchKeyEvent(android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_BACK, 0))
+                a.dispatchKeyEvent(android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_BACK, 0))
+            }
+            Unit
+        })
+        else -> null
     }
+}
+
+private tailrec fun Context.findActivity(): android.app.Activity? =
+    when (this) {
+        is android.app.Activity -> this
+        is android.content.ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }
+
+/** Hints for the kit's bar (FireBottomBar), each also a touch target that does what its button does. */
+@Composable
+fun fireHints(hints: List<Pair<String, String>>): List<com.swordfish.lemuroid.app.flint.ui.firelight.FireHint> =
+    hints.map { (k, v) -> com.swordfish.lemuroid.app.flint.ui.firelight.FireHint(k, v, onClick = hintAction(k)) }
+
+/** A hint key in Firelight's look. A finger can press it; the controller never stops on it (it has the button itself). */
+@Composable
+fun HintKey(key: String) {
+    FireHintKey(key, LocalFire.current, onTap = hintAction(key))
 }
 
 @Composable
 fun HintItems(hints: List<Pair<String, String>>) {
-    val p = LocalPal.current
+    val f = LocalFire.current
     hints.forEach { (k, v) ->
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            HintKey(k)
-            Text(
+        val act = hintAction(k)
+        // the key and the word beside it are one touch target; their places are known, so a Start menu can open right above
+        Row(
+            Modifier.tourTarget("hint-$k").then(if (act != null) Modifier.focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, null, onClick = act) else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.tourTarget("key-$k")) { FireHintKey(k, f, onTap = act) }
+            // a key without a word ("L2" before "R2 Jump to a letter") stands close to the next one
+            // the word in the kit's hint type, as FireHintItem draws it; the boards: 8 after the key, 14 to the next hint
+            if (v.isEmpty()) Spacer(Modifier.width(6.dp)) else androidx.compose.foundation.text.BasicText(
                 v.removePrefix("~"),
-                Modifier.padding(start = 6.dp, end = 12.dp),
-                color = p.sub,
-                fontSize = 14.sp,
+                Modifier.padding(start = 8.dp, end = 14.dp),
+                style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.HINT, f.tint(if (f.isDark) Color(0xFFFFE7CF) else Color(0xFF4A3426)))
+                    .copy(textDecoration = if (v.startsWith("~")) TextDecoration.LineThrough else null),
                 maxLines = 1,
-                style = tightStyle,
-                textDecoration = if (v.startsWith("~")) TextDecoration.LineThrough else null,
             )
         }
     }
@@ -780,27 +1041,51 @@ fun Frame(
     headerCenter: (@Composable () -> Unit)? = null,
     status: Boolean = true,
     bar: (@Composable () -> Unit)? = null,
+    /** A quiet word beside the title, as Hearth's settings: "Look and sound  Settings". */
+    titleSub: String? = null,
+    /** The words lie right on a sharp picture (a game page held sideways): the clock sits on a label of its own. */
+    onArt: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val back = LocalBack.current
     val side = sidePad()
     val compact = LocalCompact.current
     Column(Modifier.fillMaxSize()) {
+        // held upright the kit's strip beside the camera takes the system's status bar's place: the time and the battery
+        if (status && upright()) StatusStrip()
         Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
             if (back != null) {
-                HButton(back, icon = FlintIcons.back)
+                // shut for a moment while a page is swapped, so the focus never stops on it on the way (see FocusPark)
+                HButton(back, Modifier.focusProperties { canFocus = !FocusPark.headerShut }, icon = KitIcons.back, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                 Spacer(Modifier.width(12.dp))
             }
             if (headerCenter != null) {
                 Box(Modifier.weight(1f)) { headerCenter() }
             } else {
-                Label(title, Modifier.weight(1f), 24, weight = FontWeight.SemiBold)
+                // screen titles in the serif
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.text.BasicText(
+                        title,
+                        Modifier.weight(1f, fill = false),
+                        style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.SCREEN_TITLE, LocalFire.current.text),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (titleSub != null && !compact) {
+                        androidx.compose.foundation.text.BasicText(
+                            titleSub,
+                            Modifier.padding(start = 12.dp),
+                            style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.BODY, LocalFire.current.sub),
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
             trailing()
             // the clock and battery on every screen held sideways (a narrow handheld too), not on a phone held upright
             if (status && !upright()) {
                 Spacer(Modifier.width(16.dp))
-                StatusBar()
+                if (onArt) com.swordfish.lemuroid.app.flint.ui.firelight.FireArtLabel(LocalFire.current) { Box(Modifier.offset(x = (-4).dp)) { StatusBar() } } else StatusBar()
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
@@ -814,6 +1099,8 @@ fun rememberAutoFocus(key: Any? = Unit): FocusRequester {
     val fr = remember { FocusRequester() }
     LaunchedEffect(key) {
         delay(80)
+        // the focus a new screen or dialog sets by itself makes no tick
+        com.swordfish.lemuroid.app.flint.Sounds.quiet()
         runCatching { fr.requestFocus() }
     }
     return fr
@@ -826,26 +1113,161 @@ fun rememberAutoFocus(key: Any? = Unit): FocusRequester {
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun Modifier.holdFocus(key: Any?): Modifier {
+fun Modifier.holdFocus(
+    key: Any?,
+    /** The popup's first item: asked for itself, so the focus never stays on the popup as a whole without a row. */
+    first: FocusRequester? = null,
+    /**
+     * A popup over a page (a choice or slider over the pause menu): it stays the newest even when the page under it comes
+     * in later (the pause menu opened straight onto a choice), so the page never takes the focus back from it.
+     */
+    over: Boolean = false,
+): Modifier {
     val fr = remember { FocusRequester() }
     var has by remember { mutableStateOf(false) }
     val fm = androidx.compose.ui.platform.LocalFocusManager.current
-    LaunchedEffect(key) {
+    // the newest popup on the screen holds the focus; one under it (the pause menu's page under a pick list) waits until
+    // it is on top again instead of taking the focus back, as Hearth has only one dialog at a time
+    val token = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(token) {
+        if (over) {
+            FocusHolders.over += token
+            FocusHolders.open += token
+        } else {
+            // a page goes under every popup that is already open
+            val at = FocusHolders.open.indexOfFirst { it in FocusHolders.over }
+            if (at < 0) FocusHolders.open += token else FocusHolders.open.add(at, token)
+        }
+        onDispose {
+            FocusHolders.open -= token
+            FocusHolders.over -= token
+        }
+    }
+    LaunchedEffect(key, FocusHolders.open.lastOrNull() === token) {
+        if (FocusHolders.open.lastOrNull() !== token) return@LaunchedEffect
         // the popup's own first item asks first (rememberAutoFocus, 80 ms); only if that fails does this step in
         delay(140)
         var tries = 0
-        while (tries < 30) {
+        while (tries < 30 && FocusHolders.open.lastOrNull() === token) {
             if (!has) {
+                com.swordfish.lemuroid.app.flint.Sounds.quiet()
                 runCatching { fm.clearFocus(true) }
-                runCatching { fr.requestFocus() }
+                if (first == null || runCatching { first.requestFocus() }.isFailure) runCatching { fr.requestFocus() }
             }
             tries++
             delay(if (tries < 8) 80 else 200)
         }
     }
-    return this.focusProperties { exit = { FocusRequester.Cancel } }
+    // only the newest holder keeps the focus in: a page under a popup lets it go to the popup
+    return this.focusProperties { exit = { if (FocusHolders.letsGo || FocusHolders.open.lastOrNull() !== token) FocusRequester.Default else FocusRequester.Cancel } }
         .focusRequester(fr)
         .onFocusChanged { has = it.hasFocus }
+}
+
+/**
+ * Clear of the camera, as Hearth's. Held sideways the kit's fireCameraSides: the cutout and FIRE_CAMERA_GAP beside it.
+ * Held upright nothing moves: the kit's strip beside the camera (StatusStrip) takes the status bar's place at the top of
+ * every full screen.
+ */
+@Composable
+fun Modifier.clearOfCamera(): Modifier {
+    val conf = androidx.compose.ui.platform.LocalConfiguration.current
+    val uprightNow = conf.screenHeightDp > conf.screenWidthDp * ScaleSpec.UPRIGHT_RATIO
+    return if (uprightNow) this else this.padding(com.swordfish.lemuroid.app.flint.ui.firelight.fireCameraSides())
+}
+
+/** A scrolling panel's scroll and its own place on the screen, for the items in it (see [panelScroll]). */
+class PanelScroll(val state: androidx.compose.foundation.ScrollState) {
+    var coords: androidx.compose.ui.layout.LayoutCoordinates? = null
+}
+
+val ModifierLocalPanel = androidx.compose.ui.modifier.modifierLocalOf<PanelScroll?> { null }
+
+/**
+ * A settings or setup panel that scrolls (in place of verticalScroll): a focused row whose rows above it all fit takes the
+ * panel back to its very top, so a group's title above the first row stays in view, as in Hearth, where the list is at
+ * its top then.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+fun Modifier.panelScroll(): Modifier {
+    val state = androidx.compose.foundation.rememberScrollState()
+    val p = remember(state) { PanelScroll(state) }
+    return this.onGloballyPositioned { p.coords = it }
+        .modifierLocalProvider(ModifierLocalPanel) { p }
+        .verticalScroll(state)
+}
+
+/** The popups that hold the focus, the newest last (see [holdFocus]). */
+object FocusHolders {
+    val open = androidx.compose.runtime.mutableStateListOf<Any>()
+
+    /** The holders in [open] that are popups over a page (holdFocus with over): always above the pages. */
+    internal val over = mutableSetOf<Any>()
+
+    /** True for the moment a closing popup hands the focus back: the only time it may leave the popup (Hearth's dialogLetsGo). */
+    var letsGo = false
+        private set
+
+    /**
+     * As Hearth: call right before a popup closes. The focus goes straight back to [to], the item that opened it, while
+     * the popup is still there, so it never stops on the screen's first item on the way; once more 160 ms later, unless
+     * another popup has opened meanwhile.
+     */
+    fun giveBack(to: FocusRequester?) {
+        if (to == null) return
+        val depth = open.size
+        com.swordfish.lemuroid.app.flint.Sounds.quiet()
+        letsGo = true
+        runCatching { to.requestFocus() }
+        letsGo = false
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (open.size < depth) {
+                com.swordfish.lemuroid.app.flint.Sounds.quiet()
+                runCatching { to.requestFocus() }
+            }
+        }, 160)
+    }
+}
+
+/**
+ * As Hearth's parkFocus: when a page is swapped for another one (Settings with L1/R1), the row with the focus goes away
+ * with its page and Android would put the focus on the back arrow until the new page asks for it. [park] moves it to an
+ * unseen place first ([FocusParkSpot], at the app's root) and shuts the header's buttons for a moment; from there it goes
+ * straight to the new page's first row.
+ */
+object FocusPark {
+    val spot = FocusRequester()
+    var on by mutableStateOf(false)
+    var headerShut by mutableStateOf(false)
+    private var parked = false
+
+    fun park() {
+        on = true
+        headerShut = true
+        runCatching { spot.requestFocus() }
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        h.postDelayed({ headerShut = false }, 300)
+        // by touch nothing has the focus, so there is nothing to keep: then the spot closes again
+        h.postDelayed({ if (!parked) on = false }, 600)
+    }
+
+    internal fun changed(focused: Boolean) {
+        if (parked && !focused) on = false
+        parked = focused
+    }
+}
+
+/** The unseen place of [FocusPark]: only focusable while a page is swapped, so the D-pad never finds it. */
+@Composable
+fun FocusParkSpot() {
+    Box(
+        Modifier.size(1.dp)
+            .focusProperties { canFocus = FocusPark.on }
+            .focusRequester(FocusPark.spot)
+            .onFocusChanged { FocusPark.changed(it.isFocused) }
+            .focusable(),
+    )
 }
 
 /** Listens for the controller buttons that Compose does not handle (L1, R1, X, Y and so on). */
@@ -857,30 +1279,44 @@ fun PadEffect(
     val handler by rememberUpdatedState(onPad)
     val on by rememberUpdatedState(enabled)
     LaunchedEffect(Unit) {
-        InputBus.events.collect { if (on) handler(it) }
+        // as Hearth's: a button's press plays one sound for whatever it does (a window it opens, a page it turns)
+        InputBus.events.collect { if (on) com.swordfish.lemuroid.app.flint.Sounds.tap(null) { handler(it) } }
     }
 }
 
+/** A fixed clock and battery for the picture tests, so their pictures don't change by themselves. Null on a device. */
+object StatusFixed {
+    @Volatile var time: String? = null
+    @Volatile var battery: Int? = null
+}
+
+/** The time and the battery, read again every half minute. */
 @Composable
-fun StatusBar() {
+private fun rememberStatus(): Pair<String, Int?> {
     val ctx = LocalContext.current
-    val p = LocalPal.current
     var time by remember { mutableStateOf("") }
     var level by remember { mutableStateOf(-1) }
     LaunchedEffect(Unit) {
         while (true) {
-            time = android.text.format.DateFormat.getTimeFormat(ctx).format(Date())
-            level = batteryLevel(ctx)
+            time = StatusFixed.time ?: android.text.format.DateFormat.getTimeFormat(ctx).format(Date())
+            level = StatusFixed.battery ?: batteryLevel(ctx)
             delay(30_000)
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Label(time, size = 15)
-        if (level >= 0) {
-            BatteryIcon(level, p.text)
-            Label("$level%", size = 15)
-        }
-    }
+    return time to level.takeIf { it >= 0 }
+}
+
+@Composable
+fun StatusBar() {
+    val (time, battery) = rememberStatus()
+    FireStatus(time, battery, LocalFire.current)
+}
+
+/** The kit's strip beside the camera, for screens held upright (the board "Library held upright"). */
+@Composable
+fun StatusStrip() {
+    val (time, battery) = rememberStatus()
+    com.swordfish.lemuroid.app.flint.ui.firelight.FireCameraStrip(time, battery, LocalFire.current)
 }
 
 @Composable
@@ -972,8 +1408,8 @@ private val hearthFlame =
     )
 
 /**
- * A setting with a few choices, shown right in the row as a segmented control. A or left/right with the
- * controller change it in place, a finger taps the choice. Used instead of a dialog for two to five options.
+ * A setting with a few choices, as Hearth's rows: the value on the right; A opens the pick list, left and right with the
+ * controller step through the values in place.
  */
 @Composable
 fun SegRow(
@@ -985,45 +1421,35 @@ fun SegRow(
     focusRequester: FocusRequester? = null,
     onChange: (Int) -> Unit,
 ) {
-    val p = LocalPal.current
     val n = options.size
     val cur = index.coerceIn(0, (n - 1).coerceAtLeast(0))
+    val picker = LocalPicker.current
     SettingRow(
         title,
         sub,
+        options.getOrElse(cur) { "" },
         modifier =
             Modifier.onPreviewKeyEvent { e ->
                 if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (e.key) {
-                    androidx.compose.ui.input.key.Key.DirectionLeft -> {
-                        if (cur > 0) onChange(cur - 1)
-                        true
+                val step =
+                    when (e.key) {
+                        androidx.compose.ui.input.key.Key.DirectionLeft -> -1
+                        androidx.compose.ui.input.key.Key.DirectionRight -> 1
+                        else -> return@onPreviewKeyEvent false
                     }
-                    androidx.compose.ui.input.key.Key.DirectionRight -> {
-                        if (cur < n - 1) onChange(cur + 1)
-                        true
-                    }
-                    else -> false
+                val next = cur + step
+                if (next in 0 until n) {
+                    com.swordfish.lemuroid.app.flint.Sounds.move()
+                    onChange(next)
+                } else {
+                    com.swordfish.lemuroid.app.flint.Sounds.edge()
                 }
+                true
             },
         icon = icon,
         focusRequester = focusRequester,
-        wide = true,
-        trailing = {
-            Row(Modifier.clip(RoundedCornerShape(50)).background(p.bg).padding(3.dp)) {
-                options.forEachIndexed { i, o ->
-                    val on = i == cur
-                    Box(
-                        Modifier.heightIn(min = 32.dp).clip(RoundedCornerShape(50)).background(if (on) p.accent else Color.Transparent)
-                            .focusProperties { canFocus = false }
-                            .clickable { onChange(i) }
-                            .padding(horizontal = 13.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Label(o, size = 14, color = if (on) p.onAccent else p.sub, weight = if (on) FontWeight.SemiBold else FontWeight.Medium)
-                    }
-                }
-            }
-        },
-    ) { if (n > 0) onChange((cur + 1) % n) }
+    ) {
+        if (n == 0) return@SettingRow
+        if (picker != null) picker(com.swordfish.lemuroid.app.flint.Dlg.Pick(title, options, cur) { onChange(it) }) else onChange((cur + 1) % n)
+    }
 }

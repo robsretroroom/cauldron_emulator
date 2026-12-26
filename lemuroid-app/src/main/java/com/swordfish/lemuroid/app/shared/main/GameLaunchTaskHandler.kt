@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.shared.main
 
+import kotlinx.coroutines.launch
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -33,17 +34,20 @@ class GameLaunchTaskHandler(
         rescheduleBackgroundWork(activity.applicationContext)
         when (resultCode) {
             Activity.RESULT_OK -> handleSuccessfulGameFinish(activity, enableRatingFlow, data)
+            // Cauldron's crash screen: what stopped (the core's own message, or what went wrong), with the game and its core
             BaseGameActivity.RESULT_ERROR ->
-                handleUnsuccessfulGameFinish(
+                GameCrashActivity.launch(
                     activity,
-                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR)!!,
-                    null,
+                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR) ?: "The game stopped",
+                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_GAME_TITLE),
+                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_CORE_NAME),
                 )
             BaseGameActivity.RESULT_UNEXPECTED_ERROR ->
-                handleUnsuccessfulGameFinish(
+                GameCrashActivity.launch(
                     activity,
-                    activity.getString(R.string.lemuroid_crash_disclamer),
-                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR),
+                    "Game crashed: " + (data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_ERROR) ?: "unknown error"),
+                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_GAME_TITLE),
+                    data?.getStringExtra(BaseGameActivity.PLAY_GAME_RESULT_CORE_NAME),
                 )
         }
     }
@@ -58,14 +62,6 @@ class GameLaunchTaskHandler(
         // Let's slightly delay the sync. Maybe the user wants to play another game.
         SaveSyncWork.enqueueAutoWork(context, 5)
         CacheCleanerWork.enqueueCleanCacheLRU(context)
-    }
-
-    private fun handleUnsuccessfulGameFinish(
-        activity: Activity,
-        message: String,
-        messageDetail: String?,
-    ) {
-        GameCrashActivity.launch(activity, message, messageDetail)
     }
 
     private suspend fun handleSuccessfulGameFinish(
@@ -83,6 +79,11 @@ class GameLaunchTaskHandler(
         val game = data?.extras?.getSerializable(BaseGameActivity.PLAY_GAME_RESULT_GAME) as Game
 
         updateGamePlayedTimestamp(game)
+        // Cauldron: the game's saves into Hearth/Saves/<system>/ after every game, when Cauldron has the Hearth folder
+        val ctx = activity.applicationContext
+        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.swordfish.lemuroid.app.flint.SuiteFolder.backUp(ctx, game) }
+        }
         if (enableRatingFlow) {
             displayReviewRequest(activity, duration)
         }

@@ -164,6 +164,14 @@ class InputDeviceManager(
         }
     }
 
+    /** Cauldron: takes a combination away (the pause menu's goes back to its default, the others have none). */
+    suspend fun clearShortcutBinding(
+        inputDevice: InputDevice,
+        shortcutType: GameShortcutType,
+    ) = withContext(Dispatchers.IO) {
+        sharedPreferences.edit(commit = true) { remove(computeGameShortcutPreference(inputDevice, shortcutType)) }
+    }
+
     suspend fun resetAllBindings() =
         withContext(Dispatchers.IO) {
             sharedPreferences.edit(commit = true) {

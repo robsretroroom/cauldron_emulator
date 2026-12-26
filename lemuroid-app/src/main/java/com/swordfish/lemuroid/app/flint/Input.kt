@@ -98,6 +98,14 @@ object ConfirmLearn {
     @Volatile var onKey: ((Int) -> Unit)? = null
 }
 
+/**
+ * The pause menu's "Press a button for A": while set, every button of a controller goes here (B too), as it is, before any
+ * other handling. The D-pad keeps moving the focus.
+ */
+object KeyCapture {
+    @Volatile var onKey: ((Int) -> Unit)? = null
+}
+
 /** The long-press action of the item that has the controller focus. A held A button runs it, like a long press with a finger. */
 object LongPress {
     @Volatile var current: (() -> Unit)? = null
@@ -140,6 +148,12 @@ class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) 
         val yKey = if (nintendo) KeyEvent.KEYCODE_BUTTON_X else KeyEvent.KEYCODE_BUTTON_Y
         val code = e.keyCode
         val down = e.action == KeyEvent.ACTION_DOWN
+        KeyCapture.onKey?.let { take ->
+            if (KeyEvent.isGamepadButton(code)) {
+                if (down && e.repeatCount == 0) take(code)
+                return true
+            }
+        }
         ConfirmLearn.onKey?.let { learn ->
             if (code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B) {
                 if (down && e.repeatCount == 0) {
@@ -193,6 +207,30 @@ class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) 
             if (e.action == KeyEvent.ACTION_UP) onBack()
             return true
         }
+        if (code in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT) return walk(e, superDispatch)
         return null
+    }
+
+    private var atEdge = false
+
+    /**
+     * The arrows, as ever. When a press led nowhere, neither to another item nor to anything that answered with a sound,
+     * it sounds like the end of the list: once, also while it is held.
+     */
+    private fun walk(
+        e: KeyEvent,
+        superDispatch: (KeyEvent) -> Boolean,
+    ): Boolean {
+        if (e.action != KeyEvent.ACTION_DOWN) {
+            atEdge = false
+            return superDispatch(e)
+        }
+        val answered = Sounds.count
+        val at = com.swordfish.lemuroid.app.flint.ui.LastFocus.focused
+        val used = superDispatch(e)
+        val nowhere = Sounds.count == answered && com.swordfish.lemuroid.app.flint.ui.LastFocus.focused === at && !Sounds.typing
+        if (nowhere && !atEdge) Sounds.edge()
+        atEdge = nowhere
+        return used
     }
 }

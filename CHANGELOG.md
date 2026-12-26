@@ -1,5 +1,116 @@
 # Changelog
 
+## 0.3.0-rc11
+**Firelight**, the eleventh test version. It installs over rc10 and earlier and keeps your games, saves and settings.
+
+- **The Bezel is calmer.** Plain black around the game, which sits in a dark lens with a thin rim; the power light with "POWER" now sits a quarter of the way down, left of the lens. No warm glow and no amber line any more.
+
+## 0.3.0-rc10
+**Firelight**, the tenth test version. It installs over rc9 and earlier and keeps your games, saves and settings.
+
+- **A new border: Bezel.** A warm, dark bezel around the game, with the game in a black lens with an amber line along its top and a glowing power light at the left. It fits every game shape and every screen.
+- **Fewer borders.** Platform settings offer only Black and Bezel. Embers, the game's own art, the Cauldron mark and the handheld frame are gone; a system that used one of them shows Black.
+- **Platform settings** show a changed Cover shape, Border or Screen size at once, without leaving and opening the page again.
+
+## 0.3.0-rc9
+**Firelight**, the ninth test version. It installs over rc8 and earlier and keeps your games, saves and settings.
+
+- **The same game from the library while it's open** simply carries on where it was, also when it was started from Hearth, with no "Please close the current game".
+- **Another game from the library while one is open** asks, as from Hearth: "Zelda is still running. Save and close it, and start …?" over the dimmed library. Start saves and closes the open game, then starts the new one; Cancel and B leave it open.
+- **The Start menu in Showcase** no longer shows View, which only changes the other views.
+
+## 0.3.0-rc8
+**Firelight**, the eighth test version. It installs over rc7 and earlier and keeps your games, saves and settings.
+
+- **A game still open, and Hearth starts another.** The same game simply carries on where it was. Another game asks "Zelda is still running. Save and close it, and start …?": Start saves the open game, closes it once the save is written and starts the new one; Cancel goes back to Hearth and leaves it open. If the save fails, the game stays open as it was.
+- **Games from Hearth run in a task of their own**, named after the game in the recent apps, so Cauldron's library never shows through on the way. Swiping the library away doesn't touch the game, and the other way round.
+- **The "game running" notification** opens the game itself, wherever it was started.
+- **The handover from Hearth** shows no clock at the top any more, a second start of the same game is ignored, another game replaces a Starting screen that is still waiting, and a start right after leaving a game waits for it to finish closing.
+- **Settings and the setup** use the kit's own parts, as Hearth: the cards and pages with the back button, a line before Look and sound in the tabs, lists that fade at their ends; the setup at Hearth's sizes. Every card's line fits on one line.
+- **The Artwork step** has one button: Skip until all keys are set, then Next.
+- **Licences** show "Settings" beside the title.
+
+## 0.3.0-rc7
+**Firelight**, the seventh test version. It installs over rc6 and earlier and keeps your games, saves and settings.
+
+- **The handover from Hearth without an empty screen.** Cauldron no longer shows Android's empty blue-grey window between Hearth's Starting screen and its own, the game no longer shows a black one, and nothing slides or fades between them.
+- **Back to Hearth at once.** Leaving a game started from Hearth shows Hearth straight away, without Cauldron's Starting screen on the way.
+- **A game starts only once.** A second press of A in the library, or any other button while the game is on its way, does nothing; a second start from Hearth while the first is on its way starts nothing either.
+
+## 0.3.0-rc6
+**Firelight**, the sixth test version. It installs over rc5 and earlier and keeps your games, saves and settings.
+
+- **The layout editor's bar no longer gets cut off** on narrower phones. When it doesn't fit in one row it takes two: with a controller the hints line up in four columns with the layout's name first; by touch the name and Only this game sit on top, with Snap, Undo, Reset and Done spread out under them.
+- **The layout's name stands out** in the bar, in the title type.
+
+## 0.3.0-rc5
+**Firelight**, the fifth test version, from testing rc4. It installs over rc4 and earlier and keeps your games, saves and settings.
+
+- **Game buttons:** which of your controller's buttons is the game's A, B, X and Y, in every game: Follow the menu layout (the default: the button that confirms in Cauldron's menus also confirms in games), By position (as on the original pad) or By the letters. In Settings and in the pause menu. Note: with the bottom button confirming in the menus, the bottom button is now the game's A; choose By position for the old way.
+- **Own buttons per core:** in the pause menu, "Own buttons for" the core gives it its own buttons; press A on a row, then the new button (any button, B too). A button that had another job swaps with it.
+- **The pause menu's Controls page, reordered:** Game buttons, Controller, On-screen (On-screen first without a controller). New names: Confirm button in menus, On-screen style, On-screen opacity. One Tilt row, Shortcuts for the controller in use, and which on-screen layout the game uses.
+- **The layout editor, simpler:** the buttons as they look in the game; a tap picks a group, a second tap one button; drag to move, the ring's handle to resize, Edit for size, opacity, hiding and the face buttons' arrangement; drop a button on another to swap them. One bar with Only this game, Snap, Undo, Reset and Done; Done saves at once. Hidden buttons stay visible in the editor, faintly; the menu key can't be hidden.
+- **On-screen buttons:** Fade when not touched (off, 3, 5 or 10 seconds), slightly larger touch areas, the D-pad lights the arm that is pressed, and a group stops as a whole at the screen's edge. The styles are now called Dark, Light and Outline.
+- **Sounds** follow Hearth's rules: one press, one sound, and every window is heard as it opens and closes.
+- The pause menu's choice windows get the focus; the Controls tile shows the controller in use; Hearth's real logo on the Hearth card, row and button.
+
+## 0.3.0-rc4
+**Firelight**, the fourth test version, from testing rc3. It installs over rc3, rc2, rc1 and 0.2.1 and keeps your games, saves and settings.
+
+- **The layout editor, redone:**
+  - A grid covers the whole screen, a line every 5 %. With Snap on, buttons snap to the grid lines and the D-pad moves them one cell at a time.
+  - The selected button gets an accent ring with the glow only around it, no more orange inside.
+  - No window covers the game while you move a button. X (or a tap on the button) opens its window. It shows Size and Opacity with their values and − and +, and has Move alone, Hide, Reset, Unlink, Cancel and Apply. B is Cancel and puts everything back as it was.
+  - Held sideways all of the window's buttons sit in one row; held upright Cancel and Apply sit in a row of their own.
+- **Button opacity:** makes all on-screen buttons more see-through at once, in every game. In Settings and in the pause menu's Controls page, under Button style; each button's own opacity from the editor stays.
+- **The pause menu's choices** (Button style, On-screen controls) now get the focus as soon as they open.
+
+## 0.3.0-rc3
+**Firelight**, the third test version, from testing rc2. It installs over rc2, rc1 and 0.2.1 and keeps your games, saves and settings.
+
+- **B always goes back:** on the first screen B no longer asks "Close Cauldron?". It shows "Press B again to close Cauldron" for a moment, and a second B closes Cauldron. With touch it says "Swipe back again to close Cauldron". Switching settings pages with L1 and R1 no longer makes B close Cauldron.
+- **On-screen controls have three styles:** Glass (the default), Hint keys (light keys with dark letters) and Outlined (lines only). Choose one in Settings or in the pause menu's Controls page. Every button, stick and the menu key follow the style, and a pressed key lights up.
+- **The Start menu** plays its sound when it opens and puts the focus on its first row; opening Settings from it plays the select sound.
+- **The setup with Hearth installed:** the first step can use Hearth's button layout; the Games step finds Hearth's folders, says what was chosen and goes on to Next; the Artwork step takes Hearth's scraper keys by itself.
+- **The layout editor** can be moved with the D-pad of every controller, its Save window gets the focus, and the name in its bar stays on one line ("Editing: Super Nintendo").
+- Reset on-screen layouts only shows when there is a layout to reset; long panels scroll back to the top when everything above a row fits; the tabs are easier to tap.
+
+## 0.3.0-rc2
+**Firelight**, the second test version, from testing rc1 on a handheld. It installs over rc1 and 0.2.1 and keeps your games, saves and settings.
+
+- **Panels end with their edge:** the settings, the setup, a platform's page and the game's menu no longer fade out at the bottom, and the lowest row is never cut off when it has the focus.
+- **The focus stays where it belongs:** a closed window gives the focus back to what opened it, a window under another one no longer takes it, and switching settings pages with L1 and R1 goes straight to the new page's first row.
+- **States as embers:** a lit ember or a coal with plain words, as in Hearth: keys ("Set", or "Not set" with nothing), cores, BIOS files and the fastest core. No more green and amber.
+- **The setup** has an Artwork step for the scraper keys, also with Hearth installed.
+- **Details on their own:** Settings, Artwork, Details has Get missing details and Get all details again, and a game's menu has Get details again. The pictures stay.
+- **Accent colour** is a row of round colours on the page, as in Hearth.
+- **Dialogs, the game's menu, the tour, messages, the Starting screen and the splash after the setup** now look exactly as in Hearth.
+- **Platform settings** is the name of a system's page, as in Hearth.
+- The last game you played is no longer shown twice next to itself; Load more sits in the middle in the pictures window; the Last played label is centred.
+- **Clear of the camera:** held sideways the screens keep a little room beside it; held upright the clock and battery sit beside it on every screen, the pause menu included.
+- **Back on the first screen asks** "Close Cauldron?" before Cauldron closes. Home and Return to Hearth don't ask.
+- **Updates** download inside Cauldron, always as one file, with how far they are. A file that doesn't match the release's checksum is deleted and not installed. When Android doesn't let Cauldron install apps yet, Cauldron says so and opens that setting; a download that fails offers the release page. Once an update is installed, the downloaded file is deleted the next time Cauldron starts.
+
+## 0.3.0-rc1
+**Firelight:** Cauldron gets the new look Hearth has, from the library to the pause menu. This is a test version. It installs over Cauldron 0.2.1 and keeps your games, saves and settings. To go back to 0.2.1 you would have to uninstall Cauldron, which deletes the saves kept inside the app, so copy them first if you need them.
+
+- **A new look everywhere:** the library, Showcase, the game page, search, the settings, the setup, the splash, the pause menu and its pages, the layout editor and the crash screen, with Hearth's sounds, corners and icons.
+- **The library:** Favorites, Recent, then the systems, each with its number of games; no All tab. The game you played last is a wide card in Showcase.
+- **Cover shapes:** every system has its own shape (2:3, 3:4, 1:1, the new 4:3 for US and European SNES and N64 boxes, 16:9), Favorites and Recent one of their own. With Match Hearth on, Hearth's shapes are used.
+- **A page for each system:** hold its tab, or choose System settings in the Start menu: its cover shape, its border and screen size, its core and BIOS files.
+- **Borders around the game:** black, the Firelight embers, the game's own art, the Cauldron mark or a handheld frame, and Whole pixels for sharp, even pixels on systems whose lines are known. Set per system.
+- **The game page held sideways** shows the game's picture as a big banner that fades into the room.
+- **Pictures for a game** work as in Hearth: kinds and sources side by side, Load more at the end.
+- **Licences** is a page of its own: the list at the left, the text at the right; L1 and R1 scroll it.
+- **Updates as in Hearth:** Cauldron downloads an update itself, checks it against the release's checksum and only then lets Android install it. Check automatically (off at first), Include pre-releases and the GitHub repository are under Settings, System, Updates.
+- **No more Android TV app:** the TV screens, the TV banner and everything else only a TV used are gone. Games always play on Cauldron's own game screen and pause menu.
+- When a game stops, the crash screen says which core stopped with which game, and that the saves are safe.
+- **Collections:** lists of your own, as tabs after Recent. Add a game from its menu (also on the game's page), take it out, make a new list; rename or delete a list from the Start menu while its tab is open.
+- **Controller shortcuts for everything:** save to and load the current slot, next and previous slot, quick save and load, fast forward, screenshot, mute and the pause menu, each settable as a button combination in Settings, Controls. Only the pause menu has one at first.
+- **The Hearth folder:** Cauldron asks once for the suite's Hearth folder, where Hearth keeps it. After every game it copies the game's saves to Hearth/Saves; Settings, System has Back up saves now and Restore saves (all games or one, and nothing on this device is replaced without asking). Its backups go to Hearth/Backups and its shared favorites to Hearth/Shared, and for a while still to Documents/Hearth as well.
+- **Licences** list every emulator core with the licence from its own source; six of them allow non-commercial use only.
+- The setup's buttons say Next, as in Hearth.
+
 ## 0.2.1
 Kindling: Hearth, Cauldron and Ember now share one look.
 - **Faster cores for handhelds:** QuickNES (NES), Snes9x 2010 (Super Nintendo), Yaba Sanshiro (Sega Saturn, also without a BIOS) and RACE (Neo Geo Pocket). They are lighter and a little less accurate, so the usual cores stay the default.

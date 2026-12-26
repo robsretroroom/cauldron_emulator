@@ -30,9 +30,13 @@ sealed class Screen {
 
     data object Cores : Screen()
 
+    /** One system's own page, as Hearth's Platform settings: its cover shape, its core and its BIOS files. [meta] is its tab. */
+    data class SystemPage(val meta: String) : Screen()
+
     data object Setup : Screen()
 
-    data class GameSettings(val game: Game) : Screen()
+    /** Settings, System, Licences: the list and the text side by side. */
+    data object Licences : Screen()
 
     /** Showcase's page of one game: hero, logo, Continue, details. */
     data class GamePage(val gameId: Int) : Screen()
@@ -59,12 +63,32 @@ sealed class Dlg {
 
     data class Info(val title: String, val body: String) : Dlg()
 
+    /** "Press a button for A" (the pause menu's own buttons): any controller button, B too; Cancel by touch or a 5 s wait. */
+    data class Capture(val title: String, val body: String, val onKey: (Int) -> Unit) : Dlg()
+
+    /** A number on a bar, as Hearth's slider: left and right with the controller, a tap or a drag with a finger. */
+    data class Slider(
+        val title: String,
+        val min: Int,
+        val max: Int,
+        val value: Int,
+        val unit: String,
+        /** How far one press of left or right goes. */
+        val step: Int = 1,
+        /** While it moves, before Save (the sound volume is heard at once). */
+        val onMove: ((Int) -> Unit)? = null,
+        /** Closed without Save: what [onMove] changed goes back. */
+        val onCancel: (() -> Unit)? = null,
+        val onSave: (Int) -> Unit,
+    ) : Dlg()
+
     data object StartMenu : Dlg()
 
-    /** The notices and the full licence text (Settings, System). */
-    data object Licences : Dlg()
 
     data class Resume(val game: Game, val savedAt: Long) : Dlg()
+
+    /** Our own question before Android's about the notification (guide: Permissions). [then] runs after either answer. */
+    data class Notifications(val then: () -> Unit) : Dlg()
 }
 
 /** Everything the Cauldron screens share: where you are, the open dialog, messages and background jobs. */
@@ -83,12 +107,46 @@ class FlintState(
 
     init {
         FlintPrefs.settleHearthButtons(context)
+        // starting a game without the notification allowed asks once, in Cauldron's own dialog
+        games.askNotifications = { start -> dialog = Dlg.Notifications(start) }
+        // pictures are never lost: what is noted is compared with the files at every start (Pictures.kt)
+        scope.launch {
+            val lost = Meta.checkOnStart(context, db)
+            // as Hearth: with automatic artwork on, only the pictures that are really gone are fetched again
+            if (lost.isNotEmpty() && FlintPrefs.autoScrape(context) && FlintPrefs.setupDone(context) && Meta.usableScrapers(context).isNotEmpty()) {
+                scrape(lost, replace = false, quiet = true)
+            }
+        }
     }
 
     private val stack = mutableStateListOf<Screen>(if (FlintPrefs.setupDone(context)) Screen.Library else Screen.Setup)
     val current: Screen get() = stack.last()
 
-    var dialog by mutableStateOf<Dlg?>(null)
+    private var dialogState by mutableStateOf<Dlg?>(null)
+    private var dialogOpener: androidx.compose.ui.focus.FocusRequester? = null
+    private var screenBeforeDialog: Screen? = null
+
+    /**
+     * The open dialog. As Hearth's: when it closes, the focus goes straight back to the item that opened the first of them
+     * (asked for while the dialog is still there, so it never stops on the screen's first item), if the screen is the same.
+     */
+    var dialog: Dlg?
+        get() = dialogState
+        set(v) {
+            if (v != null && dialogState == null) {
+                dialogOpener = com.swordfish.lemuroid.app.flint.ui.LastFocus.focused
+                screenBeforeDialog = current
+                // as Hearth's: every dialog that opens is heard, whatever opened it (a key, a hint, a background job)
+                Sounds.opened()
+            }
+            if (v == null && dialogState != null) {
+                Sounds.closed()
+                val back = dialogOpener
+                dialogOpener = null
+                if (current == screenBeforeDialog) com.swordfish.lemuroid.app.flint.ui.FocusHolders.giveBack(back)
+            }
+            dialogState = v
+        }
     var toast by mutableStateOf<String?>(null)
 
     /** A background job's progress line, shown in the header. Null when nothing runs. */
@@ -127,10 +185,25 @@ class FlintState(
     /** Set by the activity: asks where to save a new file. */
     var createDocument: (name: String, cb: (Uri) -> Unit) -> Unit = { _, _ -> }
 
-    /** Writes every Cauldron setting and key into a file the person picks. */
+    /**
+     * Writes every Cauldron setting and key: as cauldron-backup-<time>.json into Hearth/Backups (and, for a few versions, the
+     * old place Documents/Hearth) when Cauldron has the Hearth folder, else into a file the person picks.
+     */
     fun backUp() {
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date())
-        createDocument("flint-backup-$stamp.json") { uri ->
+        if (FlintPrefs.suiteFolder(context) != null) {
+            scope.launch {
+                val n =
+                    kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        val text = org.json.JSONObject().put("flint", 1).put("settings", FlintPrefs.exportAll(context)).toString(2)
+                        val name = com.swordfish.lemuroid.app.flint.ui.firelight.HearthFolder.backupPrefix("cauldron") + stamp + ".json"
+                        SuiteFolder.backupPlaces(context, create = true).count { SuiteFolder.writeFile(context, it, name, text) }
+                    }
+                say(if (n > 0) "Backed up settings and keys to the Hearth folder" else "Could not write the backup")
+            }
+            return
+        }
+        createDocument("cauldron-backup-$stamp.json") { uri ->
             val ok =
                 runCatching {
                     val o = org.json.JSONObject().put("flint", 1).put("settings", FlintPrefs.exportAll(context))
@@ -140,8 +213,31 @@ class FlintState(
         }
     }
 
+    /** Restores from the newest of Cauldron's backups in the Hearth folder (or the old place), else from a file the person picks. */
     fun restore() {
-        pickDocument { uri ->
+        scope.launch {
+            val newest =
+                kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    SuiteFolder.backupPlaces(context, create = false).flatMap { it.listFiles().toList() }
+                        .filter { f -> (f.name ?: "").let { (it.startsWith("cauldron-backup-") || it.startsWith("flint-backup-")) && it.endsWith(".json") } }
+                        .maxByOrNull { (it.name ?: "").substringAfter("-backup-") }
+                }
+            if (newest == null) {
+                restoreFromFile()
+            } else {
+                dialog =
+                    Dlg.Pick("Restore settings", listOf("Newest backup in the Hearth folder", "Pick a file"), -1, subs = listOf(newest.name, null)) { i ->
+                        dialog = null
+                        if (i == 0) restoreFrom(newest.uri) else restoreFromFile()
+                    }
+            }
+        }
+    }
+
+    private fun restoreFromFile() = pickDocument { restoreFrom(it) }
+
+    private fun restoreFrom(uri: Uri) {
+        run {
             val n =
                 runCatching {
                     val text = context.contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() } ?: ""
@@ -170,6 +266,55 @@ class FlintState(
         stack.add(s)
     }
 
+    /** Swaps only the screen on top (a settings page for another, with L1/R1), so B still goes back past it. */
+    fun replaceTop(s: Screen) {
+        if (stack.isEmpty()) stack.add(s) else stack[stack.size - 1] = s
+    }
+
+    /**
+     * The message "Press B again to close Cauldron" (true: with the key, a controller's B) or "Swipe back again to close
+     * Cauldron" (false: Android's back), or null. Shown for 3 seconds; a second back meanwhile closes Cauldron.
+     */
+    var closeHint by mutableStateOf<Boolean?>(null)
+        private set
+    private var closeJob: Job? = null
+
+    /** How long the close message stays: 3 seconds (the guide); the picture test waits longer than that. */
+    internal var closeHintMs = 3000L
+
+    /**
+     * The guide's closing rule: B (or Android's back) always goes back one step. Only with nowhere left to go (the library,
+     * or the setup's first step at the very first start) the first one shows the message, and a second one within 3
+     * seconds closes. True when Cauldron should close now.
+     */
+    fun backOrClose(byController: Boolean): Boolean {
+        // the window for a game that is still open (a back gesture, too): Cancel
+        if (com.swordfish.lemuroid.app.flint.ui.LibrarySwitch.state.value != null) {
+            com.swordfish.lemuroid.app.flint.ui.LibrarySwitch.cancel()
+            return false
+        }
+        if (back()) {
+            closeHint = null
+            return false
+        }
+        if (closeHint != null) {
+            closeJob?.cancel()
+            closeHint = null
+            return true
+        }
+        // one message at a time
+        toast = null
+        toastJob?.cancel()
+        closeHint = byController
+        closeJob?.cancel()
+        closeJob =
+            scope.launch {
+                delay(closeHintMs)
+                closeHint = null
+            }
+        return false
+    }
+
     fun canGoBack() = stack.size > 1
 
     /** A screen can take the back button first (the setup goes back one step). Returns true when it handled it. */
@@ -177,6 +322,12 @@ class FlintState(
 
     /** True while the library is empty, so the tour runs on demo games. */
     var tourDemo by mutableStateOf(false)
+
+    /** The system whose tab is open in the library (its MetaSystemID name), or null on Favorites and Recent. */
+    var systemTab: String? = null
+
+    /** The collection whose tab is open in the library, for the Start menu's Rename and Delete. */
+    var collectionTab by mutableStateOf<String?>(null)
 
     /** The step of the first-time tour on screen, or null. */
     var tour by mutableStateOf<Int?>(null)
@@ -198,6 +349,11 @@ class FlintState(
             return true
         }
         if (backHandler?.invoke() == true) return true
+        // in the library, B stops what Cauldron is busy with ("Stop (B)" in the header)
+        if (stack.size == 1 && (scraping() || keyJob?.isActive == true)) {
+            stopScrape()
+            return true
+        }
         if (stack.size > 1) {
             stack.removeAt(stack.size - 1)
             return true
@@ -208,11 +364,16 @@ class FlintState(
     private var toastJob: Job? = null
 
     fun say(text: String) {
+        // one message at a time: a new one takes the place of the close message too
+        closeHint = null
+        closeJob?.cancel()
         toast = text
+        // Cauldron's own message, also when something didn't work
+        Sounds.message()
         toastJob?.cancel()
         toastJob =
             scope.launch {
-                delay(2600)
+                delay(3000)
                 toast = null
             }
     }
@@ -251,6 +412,29 @@ class FlintState(
                 activity = null
                 detailsVersion++
                 if (!quiet || n > 0) say(if (n == 0) "Nothing new found" else "Updated $n game" + if (n == 1) "" else "s")
+            }
+    }
+
+    /** Only the details (release date, genre, developer, publisher, description), no pictures, as Hearth's Fetch game details. */
+    fun scrapeDetails(
+        list: List<Game>? = null,
+        replace: Boolean = false,
+    ) {
+        if (scraping()) return
+        if (Meta.detailSources(context).isEmpty()) {
+            say("Details come from TheGamesDB, IGDB or ScreenScraper: add a key under Settings, Artwork")
+            return
+        }
+        scrapeJob =
+            scope.launch {
+                val games = list ?: db.gameDao().flintAll()
+                val n =
+                    Meta.scrapeAll(context, db, games, replace, art = false, covers = false, details = true) { i, total ->
+                        activity = "Details $i of $total"
+                    }
+                activity = null
+                detailsVersion++
+                say(if (n == 0) "No new details found" else "Details for $n game" + if (n == 1) "" else "s")
             }
     }
 
@@ -401,26 +585,104 @@ class FlintState(
         }
     }
 
-    /** Asks for Documents/Hearth once, then reads Hearth's newest backup from there. */
+    /**
+     * Asks once for the Hearth folder of the suite, opening Android's picker where Hearth says it is (without Hearth, at the
+     * top of internal storage, where the person picks or makes a folder called Hearth). Then reads Hearth's newest backup.
+     */
     fun connectHearth(then: () -> Unit = {}) {
-        val initial = android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents/Hearth")
-        pickFolder(initial) { uri ->
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        pickFolder(SuiteFolder.pickerStart(context)) { uri ->
+            scope.launch {
+                val ok = kotlinx.coroutines.withContext(Dispatchers.IO) { SuiteFolder.take(context, uri) }
+                if (!ok) {
+                    dialog = Dlg.Info("Pick the Hearth folder", "Choose the folder called Hearth, the one with Roms in it. Without Hearth, make a folder called Hearth on internal storage or the SD card and choose it.")
+                    return@launch
+                }
+                hearthFolderTaken()
+                then()
             }
-            FlintPrefs.setHearthFolder(context, uri.toString())
-            if (HearthLink.newestBackup(context) == null) {
-                dialog = Dlg.Info("No Hearth backup there", "Pick the Documents/Hearth folder. In Hearth, open Settings, Back up and tap Back up now, so there is a backup to read.")
-            } else {
-                applyHearth(announce = true)
+        }
+    }
+
+    /** After the Hearth folder was chosen (Settings, the Hearth step, or Use Hearth's folders in the setup). */
+    fun hearthFolderTaken() {
+        say("Connected the Hearth folder")
+        scope.launch {
+            if (kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.newestBackup(context) } != null) applyHearth(announce = true)
+            syncShared()
+        }
+    }
+
+    /** True while saves are being copied to or from the Hearth folder. */
+    var savesBusy by mutableStateOf(false)
+
+    /** Settings, Back up saves now: every game's saves into Hearth/Saves; asks for the folder first when there is none. */
+    fun backUpSaves() {
+        if (FlintPrefs.suiteFolder(context) == null) {
+            connectHearth { backUpSaves() }
+            return
+        }
+        if (savesBusy) return
+        savesBusy = true
+        scope.launch {
+            val n = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { SuiteFolder.backUpAll(context, db) }.getOrDefault(-1) }
+            savesBusy = false
+            say(
+                when {
+                    n < 0 -> "Could not reach the Hearth folder"
+                    n == 0 -> "The saves in the Hearth folder are up to date"
+                    else -> "Backed up $n save file" + (if (n == 1) "" else "s")
+                },
+            )
+        }
+    }
+
+    /** Settings, Restore saves: all games or one; a save that is different on this device is only replaced after asking. */
+    fun restoreSaves() {
+        if (FlintPrefs.suiteFolder(context) == null) {
+            connectHearth { restoreSaves() }
+            return
+        }
+        scope.launch {
+            val games = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { SuiteFolder.gamesWithBackups(context, db) }.getOrDefault(emptyList()) }
+            if (games.isEmpty()) {
+                say("No saves in the Hearth folder yet")
+                return@launch
             }
-            then()
+            dialog =
+                Dlg.Pick("Restore saves", listOf("All games") + games.map { it.displayName() }, -1) { i ->
+                    dialog = null
+                    restoreSavesOf(if (i == 0) games else listOf(games[i - 1]))
+                }
+        }
+    }
+
+    private fun restoreSavesOf(games: List<Game>) {
+        scope.launch {
+            val plan = kotlinx.coroutines.withContext(Dispatchers.IO) { games.flatMap { SuiteFolder.plan(context, it) } }
+            val conflicts = plan.count { it.conflict }
+            fun go() =
+                scope.launch {
+                    val n = kotlinx.coroutines.withContext(Dispatchers.IO) { SuiteFolder.restore(context, plan) }
+                    say(if (n == 0) "Nothing to restore: the saves here are the same" else "Restored $n save file" + (if (n == 1) "" else "s"))
+                }
+            when {
+                plan.isEmpty() -> say("Nothing to restore: the saves here are the same")
+                conflicts == 0 -> go()
+                else ->
+                    dialog =
+                        Dlg.Confirm(
+                            "Replace $conflicts save" + (if (conflicts == 1) "" else "s") + " on this device?",
+                            "They differ from the backup in the Hearth folder. The ones here are replaced by the backup and can't be brought back.",
+                            "Replace",
+                            danger = true,
+                        ) { go() }
+            }
         }
     }
 
     /** One round of sharing favorites and hidden games with Hearth through the exchange files in Documents/Hearth. */
     fun syncShared() {
-        if (FlintPrefs.hearthFolder(context) == null || !FlintPrefs.shareWithHearth(context)) return
+        if (!SuiteFolder.connected(context) || !FlintPrefs.shareWithHearth(context)) return
         scope.launch {
             val n = runCatching { SharedFavorites.sync(context, db) }.getOrDefault(0)
             if (n > 0) hiddenVersion++
@@ -455,7 +717,7 @@ class FlintState(
         }
     }
 
-    fun importHearthKeysAvailable() = FlintPrefs.hearthFolder(context) != null
+    fun importHearthKeysAvailable() = SuiteFolder.connected(context)
 
     /** Takes the scraper keys from Hearth's newest backup in the connected Documents/Hearth folder. */
     fun importHearthBackupFromFolder() {
@@ -490,18 +752,86 @@ class FlintState(
 
     fun checkUpdate(manual: Boolean) {
         scope.launch {
-            val r = kotlinx.coroutines.withContext(Dispatchers.IO) { Updates.latest() }
+            if (manual) say("Checking for updates")
+            val r = kotlinx.coroutines.withContext(Dispatchers.IO) { Updates.latest(Updates.repo(context), FlintPrefs.includePrereleases(context)) }
             FlintPrefs.setLastUpdateCheck(context, System.currentTimeMillis())
             when {
                 r == null -> if (manual) say("Could not reach GitHub")
                 Updates.isNewer(r.version, com.swordfish.lemuroid.BuildConfig.VERSION_NAME) -> {
                     update = r
-                    if (manual) dialog = Dlg.Confirm("Cauldron " + r.version + " is out", "Download it from GitHub? Android asks you to confirm the install.", "Download") { Updates.open(context, r) }
-                    else say("Cauldron " + r.version + " is available. See Settings, System")
+                    if (manual) say("Version " + r.version + " is available") else say("Cauldron " + r.version + " is available. See Settings, System")
                 }
-                else -> if (manual) say("Cauldron is up to date")
+                else -> {
+                    update = null
+                    if (manual) say("You are up to date")
+                }
             }
         }
+    }
+
+    /** True while an update is being downloaded and checked: one download at a time. */
+    var updating by mutableStateOf(false)
+
+    /** How far the download is, 0 to 1, or null while that isn't known (the server gave no size). */
+    var updateProgress by mutableStateOf<Float?>(null)
+
+    /**
+     * As Hearth's: downloads the update inside Cauldron into its cache (update.apk, never more than one), checks it against
+     * the release's SHA-256 and only then opens Android's installer, which asks before installing. A file that doesn't match
+     * is deleted and not installed; a download that fails leaves nothing and offers the release page instead.
+     */
+    fun installUpdate() {
+        val u = update ?: return
+        if (updating) return
+        if (!Updates.canInstall(context)) {
+            dialog =
+                Dlg.Confirm(
+                    "Allow Cauldron to install updates?",
+                    "Android hands an update to its installer only once you allow Cauldron to install apps. Turn on \"Allow from this source\", then come back and choose Install again.",
+                    "Open Android settings",
+                ) { runCatching { Updates.installSettings(context) }.onFailure { say("Android's setting could not be opened") } }
+            return
+        }
+        updating = true
+        updateProgress = null
+        scope.launch {
+            var shown = -1
+            val r =
+                kotlinx.coroutines.withContext(Dispatchers.IO) {
+                    runCatching {
+                        Updates.download(u, Updates.apkFile(context), { done, total ->
+                            if (total > 0) {
+                                val pct = (done * 100 / total).toInt()
+                                // the line moves in whole percents, so the screen isn't redrawn for every piece
+                                if (pct != shown) {
+                                    shown = pct
+                                    scope.launch { updateProgress = pct / 100f }
+                                }
+                            }
+                        })
+                    }
+                }
+            updating = false
+            updateProgress = null
+            r.onSuccess { runCatching { Updates.install(context, it) }.onFailure { e -> say("Android's installer could not be opened: " + (e.message ?: "error")) } }
+                .onFailure { e ->
+                    if (e is Updates.DownloadFailed) {
+                        dialog =
+                            Dlg.Confirm(
+                                "The update could not be downloaded",
+                                (e.message ?: "") + ". Nothing was installed. The release page in the browser has the file too.",
+                                "Open the release page",
+                            ) { runCatching { Updates.openPage(context, u.pageUrl) }.onFailure { say("The browser could not be opened") } }
+                    } else {
+                        say(e.message ?: "The update failed. Nothing was installed.")
+                    }
+                }
+        }
+    }
+
+    /** At start, in the background: the downloaded update.apk goes once it is installed or of no use (see [Updates.cleanUp]). */
+    fun cleanUpUpdate() {
+        scope.launch(Dispatchers.IO) { runCatching { Updates.cleanUp(context) } }
     }
 
     fun stopScrape() {

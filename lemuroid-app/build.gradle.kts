@@ -8,17 +8,29 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// The name of this update, shared with Hearth and Ember until 0.3. Shown in Settings and in the release title (the workflow
-// reads this line). Never part of versionName, tags or file names.
-val updateName = "Kindling"
+// The name of this update, shared with Hearth and Ember (0.3: Firelight). Shown in Settings and in the release title (the
+// workflow reads this line). Never part of versionName, tags or file names.
+val updateName = "Firelight"
+
+// The Firelight alpha: built with -Pfirelight=true (the workflow does that on the firelight-kit branch only). It is its own
+// app, "Cauldron Firelight alpha" 0.2.9.9 with the package app.hearth.cauldron.firelight, so it installs beside the normal one, talks to the
+// other Firelight alphas, and never updates itself from the normal releases.
+val firelight = providers.gradleProperty("firelight").orNull == "true"
 
 android {
     defaultConfig {
         // Flint keeps its own version numbers. The cores version lives in CoreUpdaterImpl.
-        versionCode = 7
-        versionName = System.getenv("VERSION_NAME") ?: "0.2.1"
+        versionCode = 18
+        versionName = System.getenv("VERSION_NAME") ?: "0.3.0-rc11"
         buildConfigField("String", "UPDATE_NAME", "\"$updateName\"")
         applicationId = "app.hearth.cauldron"
+        if (firelight) {
+            applicationIdSuffix = ".firelight"
+            versionName = "0.2.9.9"
+        }
+        buildConfigField("boolean", "FIRELIGHT", "$firelight")
+        // whose theme "Match Hearth" reads: the Firelight alpha follows the Hearth Firelight alpha
+        buildConfigField("String", "HEARTH_PACKAGE", if (firelight) "\"app.hearth.home.firelight\"" else "\"app.hearth.home\"")
         // Flint targets arm64 phones and handhelds only.
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -105,7 +117,7 @@ android {
             // Signed with the Cauldron release key when the build has it (KEYSTORE_FILE from the workflow), otherwise with the debug key.
             signingConfig = if (System.getenv("KEYSTORE_FILE") != null) signingConfigs["release"] else signingConfigs["debug"]
             proguardFiles(getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro")
-            resValue("string", "lemuroid_name", "Cauldron")
+            resValue("string", "lemuroid_name", if (firelight) "Cauldron Firelight alpha" else "Cauldron")
         }
         getByName("debug") {
             applicationIdSuffix = ".debug"
@@ -155,7 +167,8 @@ abstract class CopyLicences : DefaultTask() {
     fun copy() {
         val dir = assets.get().asFile.resolve("licences")
         dir.mkdirs()
-        texts.files.forEach { it.copyTo(dir.resolve(it.name), overwrite = true) }
+        // the cores' licences keep their folder: licences/cores/<core>.txt and cores.json
+        texts.files.forEach { it.copyTo(dir.resolve(if (it.parentFile.name == "cores") "cores/" + it.name else it.name), overwrite = true) }
     }
 }
 
@@ -164,6 +177,7 @@ androidComponents {
         val copy =
             tasks.register<CopyLicences>("copy${variant.name.replaceFirstChar { it.uppercase() }}Licences") {
                 texts.from(rootProject.file("COPYING"), rootProject.file("NOTICE.md"), rootProject.file("licences/Apache-2.0.txt"), rootProject.file("licences/MIT.txt"))
+                texts.from(rootProject.fileTree("licences/cores"))
             }
         variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyLicences::assets)
     }
@@ -200,9 +214,6 @@ dependencies {
 
     kapt(deps.libs.androidx.lifecycle.processor)
 
-    implementation(deps.libs.androidx.leanback.leanback)
-    implementation(deps.libs.androidx.leanback.leanbackPreference)
-    implementation(deps.libs.androidx.leanback.leanbackPaging)
 
     implementation(deps.libs.androidx.appcompat.recyclerView)
     implementation(deps.libs.androidx.paging.common)
@@ -220,7 +231,6 @@ dependencies {
     implementation(deps.libs.flowPreferences)
     implementation(deps.libs.guava)
     implementation(deps.libs.androidx.documentfile)
-    implementation(deps.libs.androidx.leanback.tvProvider)
     implementation(deps.libs.harmony)
     implementation(deps.libs.startup)
     implementation(deps.libs.kotlin.serialization)

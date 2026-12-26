@@ -28,7 +28,7 @@ import kotlinx.coroutines.withContext
  * saved and used at once, also in the game's process; a newer one replaces it when it arrives. Nothing ever waits for Hearth.
  */
 object HearthTheme {
-    private val uri: Uri = Uri.parse("content://app.hearth.home.theme/current")
+    private val uri: Uri = Uri.parse("content://${com.swordfish.lemuroid.BuildConfig.HEARTH_PACKAGE}.theme/current")
     private const val SAVED = "cauldron_hearth_theme"
 
     enum class Answer { UNKNOWN, FOUND, MISSING }
@@ -50,6 +50,11 @@ object HearthTheme {
         if (!loaded) {
             loaded = true
             row = FlintPrefs.p(ctx).getString(SAVED, null)?.let { HearthRow.parse(it) }
+            // until Hearth answers again, the volume it sent last
+            row?.let {
+                Sounds.hearthVolume = it.soundVolume ?: -1
+                Sounds.reload(ctx)
+            }
         }
         return if (version >= 0) row else null
     }
@@ -65,6 +70,9 @@ object HearthTheme {
             // a later question (for example after a change to dark mode) has the newer answer
             if (turn != asked) return@launch
             answer = if (new == null) Answer.MISSING else Answer.FOUND
+            // the sound volume follows Hearth's whenever Hearth answers, also without Match Hearth
+            if (new != null) Sounds.hearthVolume = new.soundVolume ?: -1 else Sounds.hearthVolume = null
+            Sounds.reload(app)
             if (new != null && new.text() != row?.text()) {
                 row = new
                 version++

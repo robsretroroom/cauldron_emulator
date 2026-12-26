@@ -82,6 +82,33 @@ object FlintPrefs {
         gameId: Int,
     ) = p(ctx).edit().putBoolean("cauldron_speed_tip_off_$gameId", true).apply()
 
+    /**
+     * How see-through all on-screen buttons are, in percent (20 to 100, 100 the default). One setting for all games, on top of
+     * each button's own opacity from the layout editor.
+     */
+    fun padOpacity(ctx: Context) = p(ctx).getInt("cauldron_pad_opacity", 100).coerceIn(20, 100)
+
+    fun setPadOpacity(
+        ctx: Context,
+        v: Int,
+    ) = p(ctx).edit().putInt("cauldron_pad_opacity", v.coerceIn(20, 100)).apply()
+
+    /** Fade when not touched: seconds without a touch before the on-screen buttons fade out, 0 for never (the default). */
+    fun padFade(ctx: Context) = p(ctx).getInt("cauldron_pad_fade", 0)
+
+    fun setPadFade(
+        ctx: Context,
+        v: Int,
+    ) = p(ctx).edit().putInt("cauldron_pad_fade", v).apply()
+
+    /** The on-screen controls' style: glass (the default), keys or outline (CauldronPadStyle). One setting for all games. */
+    fun padStyle(ctx: Context) = p(ctx).getString("cauldron_pad_style", "glass") ?: "glass"
+
+    fun setPadStyle(
+        ctx: Context,
+        v: String,
+    ) = p(ctx).edit().putString("cauldron_pad_style", v).apply()
+
     fun touchMode(ctx: Context) = p(ctx).getString("flint_touch_mode", "auto") ?: "auto"
 
     fun setTouchMode(
@@ -89,15 +116,72 @@ object FlintPrefs {
         v: String,
     ) = p(ctx).edit().putString("flint_touch_mode", v).apply()
 
-    /** Cover shape, the same choices as Hearth: 2:3, 3:4, 1:1 or 16:9. */
-    val coverRatios = listOf("2:3", "3:4", "1:1", "16:9")
+    /** Cover shapes, the same choices and order as Hearth: 2:3, 3:4, 1:1, 4:3 (landscape boxes, US/EU SNES and N64) or 16:9. */
+    val coverRatios = listOf("2:3", "3:4", "1:1", "4:3", "16:9")
 
+    /**
+     * The one cover shape Cauldron had before each system got its own. It is no longer set anywhere: it is where every system's
+     * shape and the Favorites and Recent shape start, so nothing changes until a shape is picked.
+     */
     fun coverRatio(ctx: Context) = (p(ctx).getString("flint_cover_ratio", "2:3") ?: "2:3").takeIf { it in coverRatios } ?: "2:3"
 
-    fun setCoverRatio(
+    /**
+     * The shape Hearth sets for a system while Cauldron follows Hearth ("Match Hearth") and Hearth sends its shapes
+     * (column coverShapes): matched to Hearth's system ids as the system folders from Hearth's backup are (the folder
+     * names of FlintSystems.folderAliases, or the system's own id). Null: Cauldron's own shape counts (a system Hearth
+     * doesn't have, an older Hearth without the column, no link).
+     */
+    fun hearthCoverRatio(
+        ctx: Context,
+        meta: String,
+    ): String? {
+        if (!followHearth(ctx) || HearthTheme.answer == HearthTheme.Answer.MISSING) return null
+        val shapes = HearthTheme.last(ctx)?.shapes?.takeIf { it.isNotEmpty() } ?: return null
+        if (meta == "favorites") return shapes["favorites"]
+        val m = com.swordfish.lemuroid.lib.library.MetaSystemID.values().firstOrNull { it.name == meta } ?: return null
+        for (id in m.systemIDs) {
+            val names = (com.swordfish.lemuroid.lib.library.FlintSystems.folderAliases[id].orEmpty() + id.dbname).map { it.lowercase() }
+            names.firstNotNullOfOrNull { shapes[it] }?.let { return it }
+        }
+        return null
+    }
+
+    /** A system's cover shape (as Hearth's platform box art shape), by its tab: the MetaSystemID's name. Hearth's first. */
+    fun systemCoverRatio(
+        ctx: Context,
+        meta: String,
+    ) = hearthCoverRatio(ctx, meta) ?: ownSystemCoverRatio(ctx, meta)
+
+    /** Cauldron's own shape for a system: stays saved while Hearth sets it. */
+    fun ownSystemCoverRatio(
+        ctx: Context,
+        meta: String,
+    ) = p(ctx).getString("flint_cover_ratio_$meta", null)?.takeIf { it in coverRatios } ?: coverRatio(ctx)
+
+    fun setSystemCoverRatio(
+        ctx: Context,
+        meta: String,
+        v: String,
+    ) = p(ctx).edit().putString("flint_cover_ratio_$meta", v).apply()
+
+    /** The cover shape of the system a game belongs to (its database system id). */
+    fun gameCoverRatio(
+        ctx: Context,
+        systemId: String,
+    ): String {
+        val meta = com.swordfish.lemuroid.lib.library.MetaSystemID.values().firstOrNull { m -> m.systemIDs.any { it.dbname == systemId } }
+        return if (meta == null) coverRatio(ctx) else systemCoverRatio(ctx, meta.name)
+    }
+
+    /** One shape for the covers of Favorites and Recent, which mix systems (Hearth's favCoverShape). */
+    fun favCoverRatio(ctx: Context) = hearthCoverRatio(ctx, "favorites") ?: ownFavCoverRatio(ctx)
+
+    fun ownFavCoverRatio(ctx: Context) = p(ctx).getString("flint_fav_cover_ratio", null)?.takeIf { it in coverRatios } ?: coverRatio(ctx)
+
+    fun setFavCoverRatio(
         ctx: Context,
         v: String,
-    ) = p(ctx).edit().putString("flint_cover_ratio", v).apply()
+    ) = p(ctx).edit().putString("flint_fav_cover_ratio", v).apply()
 
     fun lastTab(ctx: Context) = p(ctx).getString("flint_last_tab", null)
 
@@ -229,13 +313,13 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("flint_ui_sounds", v).apply()
 
-    /** 0 Ember wood, 1 Hearth glow, 2 Chime: the same three packs as Hearth. */
-    fun soundStyle(ctx: Context) = p(ctx).getInt("flint_sound_style", 0).coerceIn(0, 2)
+    /** How loud the menu sounds are, 0 to 100 in steps of 5, 60 at first. Used while Hearth is not installed. */
+    fun soundVolume(ctx: Context) = p(ctx).getInt("flint_sound_volume", 60).coerceIn(0, 100)
 
-    fun setSoundStyle(
+    fun setSoundVolume(
         ctx: Context,
         v: Int,
-    ) = p(ctx).edit().putInt("flint_sound_style", v).apply()
+    ) = p(ctx).edit().putInt("flint_sound_volume", v.coerceIn(0, 100)).apply()
 
     /** The Documents/Hearth folder Cauldron may read, for favorites, hidden games and artwork keys. */
     fun hearthFolder(ctx: Context) = p(ctx).getString("flint_hearth_folder", null)
@@ -244,6 +328,14 @@ object FlintPrefs {
         ctx: Context,
         v: String?,
     ) = p(ctx).edit().putString("flint_hearth_folder", v).apply()
+
+    /** The one Hearth folder of the suite (Hearth/, with Saves, Backups, Shared and suite.json), as Android's folder access. */
+    fun suiteFolder(ctx: Context) = p(ctx).getString("flint_suite_folder", null)
+
+    fun setSuiteFolder(
+        ctx: Context,
+        v: String?,
+    ) = p(ctx).edit().putString("flint_suite_folder", v).apply()
 
     /** Match Hearth: theme and accent come from Hearth (see [HearthTheme]). Cauldron's own stay saved. */
     fun followHearth(ctx: Context) = p(ctx).getBoolean("flint_follow_hearth", false)
@@ -372,13 +464,42 @@ object FlintPrefs {
         v: String,
     ) = p(ctx).edit().putString("flint_game_shader_$gameId", v).apply()
 
-    /** Cauldron updates: true checks GitHub by itself once a day. */
-    fun autoUpdateCheck(ctx: Context) = p(ctx).getBoolean("flint_update_check", true)
+    /** The notification question was answered once (setup or the first game): games start without asking again. */
+    fun notificationsAsked(ctx: Context) = p(ctx).getBoolean("cauldron_notifications_asked", false)
+
+    fun setNotificationsAsked(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("cauldron_notifications_asked", v).apply()
+
+    /** True while Android lets Cauldron show its notification (always below Android 13). */
+    fun notificationsAllowed(ctx: Context): Boolean =
+        android.os.Build.VERSION.SDK_INT < 33 ||
+            androidx.core.content.ContextCompat.checkSelfPermission(ctx, "android.permission.POST_NOTIFICATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /** Cauldron updates: true offers pre-releases (rc, beta) too, as Hearth's "Include pre-releases". */
+    fun includePrereleases(ctx: Context) = p(ctx).getBoolean("flint_update_prereleases", false)
+
+    fun setIncludePrereleases(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("flint_update_prereleases", v).apply()
+
+    /** Cauldron updates: "Check automatically", as Hearth's: off at first; on, Cauldron looks on GitHub each time it starts. */
+    fun autoUpdateCheck(ctx: Context) = p(ctx).getBoolean("cauldron_update_auto", false)
 
     fun setAutoUpdateCheck(
         ctx: Context,
         v: Boolean,
-    ) = p(ctx).edit().putBoolean("flint_update_check", v).apply()
+    ) = p(ctx).edit().putBoolean("cauldron_update_auto", v).apply()
+
+    /** Cauldron updates: the GitHub repository (owner/name) releases come from; empty is Cauldron's own. */
+    fun updateRepo(ctx: Context) = p(ctx).getString("cauldron_update_repo", "") ?: ""
+
+    fun setUpdateRepo(
+        ctx: Context,
+        v: String,
+    ) = p(ctx).edit().putString("cauldron_update_repo", v.trim()).apply()
 
     fun lastUpdateCheck(ctx: Context) = p(ctx).getLong("flint_update_last", 0L)
 
@@ -395,10 +516,13 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("flint_setup_anim_due", v).apply()
 
+    private val DEVICE_ONLY = setOf("flint_from_hearth", "flint_suite_folder", "flint_hearth_folder")
+
     /** Every Cauldron setting and key, for a backup. */
     fun exportAll(ctx: Context): org.json.JSONObject {
         val o = org.json.JSONObject()
-        p(ctx).all.filterKeys { it.startsWith("flint_") && !it.startsWith("flint_setup_") && it != "flint_from_hearth" }.forEach { (k, v) ->
+        // not the folder accesses: Android gives them to this install only
+        p(ctx).all.filterKeys { it.startsWith("flint_") && !it.startsWith("flint_setup_") && it !in DEVICE_ONLY }.forEach { (k, v) ->
             when (v) {
                 is Set<*> -> o.put(k, org.json.JSONObject().put("set", org.json.JSONArray(v.map { it.toString() })))
                 is Long -> o.put(k, org.json.JSONObject().put("long", v))
@@ -415,7 +539,7 @@ object FlintPrefs {
         val e = p(ctx).edit()
         var n = 0
         o.keys().forEach { k ->
-            if (!k.startsWith("flint_")) return@forEach
+            if (!k.startsWith("flint_") || k in DEVICE_ONLY) return@forEach
             when (val v = o.get(k)) {
                 is org.json.JSONObject ->
                     when {

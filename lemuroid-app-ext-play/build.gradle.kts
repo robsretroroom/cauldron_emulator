@@ -29,7 +29,6 @@ dependencies {
     implementation(deps.libs.androidx.lifecycle.commonJava8)
     kapt(deps.libs.androidx.lifecycle.processor)
 
-    implementation(deps.libs.androidx.leanback.leanback)
     implementation(deps.libs.androidx.appcompat.constraintLayout)
     implementation(deps.libs.material)
 

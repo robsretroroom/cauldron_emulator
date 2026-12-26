@@ -19,35 +19,45 @@ import kotlinx.coroutines.launch
 class GameInteractor(
     private val activity: BusyActivity,
     private val retrogradeDb: RetrogradeDatabase,
-    private val useLeanback: Boolean,
     private val shortcutsGenerator: ShortcutsGenerator,
     private val gameLauncher: GameLauncher,
     private val customCoverManager: CustomCoverManager,
 ) {
+    /**
+     * Cauldron: asks about the notification in its own dialog first (the Firelight guide's Permissions rule) and runs
+     * the given start when the question is answered, either way. Null: the game starts without asking.
+     */
+    var askNotifications: ((start: () -> Unit) -> Unit)? = null
+
     fun onGamePlay(game: Game) {
         if (!ensureNotBusy()) {
             return
         }
-        if (!ensureNotificationsPermissionAvailable()) {
+        if (!ensureNotificationsPermissionAvailable { onGamePlay(game) }) {
             return
         }
-        gameLauncher.launchGameAsync(activity.activity(), game, true, useLeanback)
+        // started from Cauldron's own library: Cauldron plays the launch (never when Hearth started the game)
+        com.swordfish.lemuroid.app.flint.Sounds.launch()
+        gameLauncher.launchGameAsync(activity.activity(), game, true)
     }
 
     fun onGameRestart(game: Game) {
         if (!ensureNotBusy()) {
             return
         }
-        if (!ensureNotificationsPermissionAvailable()) {
+        if (!ensureNotificationsPermissionAvailable { onGameRestart(game) }) {
             return
         }
-        gameLauncher.launchGameAsync(activity.activity(), game, false, useLeanback)
+        com.swordfish.lemuroid.app.flint.Sounds.launch()
+        gameLauncher.launchGameAsync(activity.activity(), game, false)
     }
 
     fun onFavoriteToggle(
         game: Game,
         isFavorite: Boolean,
     ) {
+        // a new favourite has its own sound; taking it away sounds like removing something
+        com.swordfish.lemuroid.app.flint.Sounds.favorite(isFavorite)
         GlobalScope.launch {
             retrogradeDb.gameDao().update(game.copy(isFavorite = isFavorite))
         }
@@ -98,8 +108,12 @@ class GameInteractor(
         }
     }
 
-    private fun ensureNotificationsPermissionAvailable(): Boolean {
-        if (useLeanback || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+    /**
+     * True when the game may start now. Without the permission Cauldron asks once in its own dialog and then starts the
+     * game (again) whatever the answer: the notification is only shown when allowed, the game runs either way.
+     */
+    private fun ensureNotificationsPermissionAvailable(start: () -> Unit): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             return true
         }
 
@@ -113,7 +127,11 @@ class GameInteractor(
             return true
         }
 
-        activity.activity().displayToast(R.string.game_interactor_notification_permission_required)
+        val ctx = activity.activity()
+        val ask = askNotifications
+        if (ask == null || com.swordfish.lemuroid.app.flint.FlintPrefs.notificationsAsked(ctx)) return true
+        com.swordfish.lemuroid.app.flint.FlintPrefs.setNotificationsAsked(ctx, true)
+        ask(start)
         return false
     }
 

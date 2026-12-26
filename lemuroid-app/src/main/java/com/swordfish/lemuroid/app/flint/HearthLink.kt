@@ -57,12 +57,10 @@ object HearthLink {
         val keys: Map<String, String>,
     )
 
-    /** The newest hearth-backup-*.json in the Documents/Hearth folder the person allowed Cauldron to read. */
+    /** The newest hearth-backup-*.json in Hearth/Backups or the old place, Documents/Hearth. */
     fun newestBackup(ctx: Context): Uri? =
         runCatching {
-            val tree = FlintPrefs.hearthFolder(ctx)?.let { Uri.parse(it) } ?: return null
-            val dir = androidx.documentfile.provider.DocumentFile.fromTreeUri(ctx, tree) ?: return null
-            dir.listFiles()
+            SuiteFolder.backupPlaces(ctx, create = false).flatMap { it.listFiles().toList() }
                 .filter { (it.name ?: "").startsWith("hearth-backup-") && (it.name ?: "").endsWith(".json") }
                 .maxByOrNull { it.name ?: "" }?.uri
         }.getOrNull()

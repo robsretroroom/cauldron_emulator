@@ -25,7 +25,6 @@ import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSideEffects
 import com.swordfish.lemuroid.app.shared.input.InputDeviceManager
 import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
-import com.swordfish.lemuroid.app.tv.game.TVGameActivity
 import com.swordfish.lemuroid.common.animationDuration
 import com.swordfish.lemuroid.common.coroutines.launchOnState
 import com.swordfish.lemuroid.common.displayToast
@@ -94,6 +93,13 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         super.onCreate(savedInstanceState)
         setUpExceptionsHandler()
         GameService.startService(applicationContext, intent)
+        // Hearth starts another game while this one is open, and the player chose Start: save, then close
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            switchReceiver,
+            android.content.IntentFilter(com.swordfish.lemuroid.app.flint.SwitchGame.action(this)),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         game = intent.getSerializableExtra(EXTRA_GAME) as Game
         systemCoreConfig = intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as SystemCoreConfig
         system = GameSystem.findById(game.systemId)
@@ -222,6 +228,19 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 // TODO PADS... Make sure to avoid passing this if a physical pad is connected.
                 this.putExtra(GameMenuContract.EXTRA_TILT_ALL_CONFIGS, tiltConfigurations.toTypedArray())
             }
+        // Cauldron: a small still of the game for the pause menu to blur behind it (the live game is never blurred). It is
+        // taken as the menu opens; the menu shows a dark layer until the file is there.
+        val still = java.io.File(cacheDir, "cauldron_pause_still.jpg")
+        still.delete()
+        intent.putExtra("cauldron_still", still.path)
+        GlobalScope.launch {
+            val bmp = runCatching { baseGameScreenViewModel.retroGameView.retroGameView?.takeScreenshot(640, 1) }.getOrNull() ?: return@launch
+            runCatching {
+                val tmp = java.io.File(cacheDir, "cauldron_pause_still.tmp")
+                tmp.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+                tmp.renameTo(still)
+            }
+        }
         startActivityForResult(intent, DIALOG_REQUEST)
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
@@ -254,6 +273,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     is GameViewModelSideEffects.UiEffect.SaveQuickSave -> performSaveQuickSave()
                     is GameViewModelSideEffects.UiEffect.LoadQuickSave -> performLoadQuickSave()
                     is GameViewModelSideEffects.UiEffect.ToggleFastForward -> performToggleFastForward()
+                    is GameViewModelSideEffects.UiEffect.Shortcut -> performShortcut(it.type)
                 }
             }
     }
@@ -266,11 +286,67 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         baseGameScreenViewModel.loadQuickSave()
     }
 
+    /** Cauldron: the actions a button combination starts besides the menu, quick save and fast forward. */
+    private fun performShortcut(type: com.swordfish.lemuroid.app.shared.settings.GameShortcutType) {
+        val slot = com.swordfish.lemuroid.app.flint.FlintPrefs.quickSlot(this)
+        fun say(text: String) = android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_SHORT).show()
+        when (type) {
+            com.swordfish.lemuroid.app.shared.settings.GameShortcutType.SAVE_SLOT ->
+                GlobalScope.launch {
+                    baseGameScreenViewModel.saveSlot(slot)
+                    runOnUiThread { say("Saved in slot ${slot + 1}") }
+                }
+            com.swordfish.lemuroid.app.shared.settings.GameShortcutType.LOAD_SLOT ->
+                GlobalScope.launch {
+                    baseGameScreenViewModel.loadSlot(slot)
+                    com.swordfish.lemuroid.app.flint.UndoLoad.show("Loaded slot ${slot + 1}")
+                }
+            com.swordfish.lemuroid.app.shared.settings.GameShortcutType.NEXT_SLOT,
+            com.swordfish.lemuroid.app.shared.settings.GameShortcutType.PREVIOUS_SLOT -> {
+                val d = if (type == com.swordfish.lemuroid.app.shared.settings.GameShortcutType.NEXT_SLOT) 1 else 3
+                val now = (slot + d) % 4
+                com.swordfish.lemuroid.app.flint.FlintPrefs.setQuickSlot(this, now)
+                say("Save slot ${now + 1}")
+            }
+            com.swordfish.lemuroid.app.shared.settings.GameShortcutType.SCREENSHOT ->
+                GlobalScope.launch {
+                    val bmp = baseGameScreenViewModel.retroGameView.retroGameView?.takeScreenshot(1920, 3)
+                    val ok = bmp != null && com.swordfish.lemuroid.app.flint.Screenshots.save(applicationContext, bmp, game.title)
+                    runOnUiThread { say(if (ok) "Screenshot saved in Pictures/Cauldron" else "Could not take a screenshot") }
+                }
+            com.swordfish.lemuroid.app.shared.settings.GameShortcutType.MUTE ->
+                baseGameScreenViewModel.retroGameView.retroGameView?.apply {
+                    audioEnabled = !audioEnabled
+                    say(if (audioEnabled) "Sound on" else "Muted")
+                }
+            else -> {}
+        }
+    }
+
     private fun performToggleFastForward() {
         baseGameScreenViewModel.toggleFastForward()
     }
 
+    // Cauldron: the D-pad of most handhelds comes as motion (the hat axes), not as key presses. While the layout editor is
+    // open, a press of it becomes the editor's Up, Down, Left or Right, once per press, and doesn't reach the game
+    private var editorHatX = 0
+    private var editorHatY = 0
+
+    private fun editorHat(event: MotionEvent): Boolean {
+        val h = com.swordfish.lemuroid.app.flint.ui.PadEditorKeys.handler ?: return false
+        if (event.source and android.view.InputDevice.SOURCE_JOYSTICK != android.view.InputDevice.SOURCE_JOYSTICK) return false
+        fun dir(v: Float) = if (v > 0.5f) 1 else if (v < -0.5f) -1 else 0
+        val x = dir(event.getAxisValue(MotionEvent.AXIS_HAT_X))
+        val y = dir(event.getAxisValue(MotionEvent.AXIS_HAT_Y))
+        if (x != editorHatX && x != 0) h(if (x > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
+        if (y != editorHatY && y != 0) h(if (y > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP)
+        editorHatX = x
+        editorHatY = y
+        return true
+    }
+
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (editorHat(event)) return true
         val handled = baseGameScreenViewModel.sendMotionEvent(event)
         if (handled) {
             return true
@@ -323,7 +399,6 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             Intent().apply {
                 putExtra(PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
                 putExtra(PLAY_GAME_RESULT_GAME, intent.getSerializableExtra(EXTRA_GAME))
-                putExtra(PLAY_GAME_RESULT_LEANBACK, intent.getBooleanExtra(EXTRA_LEANBACK, false))
             }
 
         setResult(RESULT_OK, resultIntent)
@@ -335,16 +410,24 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         val resultIntent =
             Intent().apply {
                 putExtra(PLAY_GAME_RESULT_ERROR, exception.message)
+                crashNames()
             }
 
         setResult(RESULT_UNEXPECTED_ERROR, resultIntent)
         finishAndExitProcess()
     }
 
+    /** Cauldron's crash screen names the game and its core. */
+    private fun Intent.crashNames() {
+        runCatching { putExtra(PLAY_GAME_RESULT_GAME_TITLE, (intent.getSerializableExtra(EXTRA_GAME) as? Game)?.let { it.customName ?: it.title }) }
+        runCatching { putExtra(PLAY_GAME_RESULT_CORE_NAME, (intent.getSerializableExtra(EXTRA_SYSTEM_CORE_CONFIG) as? SystemCoreConfig)?.coreID?.coreDisplayName) }
+    }
+
     private fun performErrorFinish(message: String) {
         val resultIntent =
             Intent().apply {
                 putExtra(PLAY_GAME_RESULT_ERROR, message)
+                crashNames()
             }
 
         setResult(RESULT_ERROR, resultIntent)
@@ -372,7 +455,25 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         super.onStop()
     }
 
+    private val switchReceiver =
+        object : android.content.BroadcastReceiver() {
+            override fun onReceive(
+                context: android.content.Context,
+                intent: Intent,
+            ) {
+                val id = intent.getStringExtra(com.swordfish.lemuroid.app.flint.SwitchGame.EXTRA_ID) ?: return
+                if (!::baseGameScreenViewModel.isInitialized) {
+                    com.swordfish.lemuroid.app.flint.SwitchGame.report(applicationContext, id, false)
+                    return
+                }
+                baseGameScreenViewModel.requestSaveAndClose { ok ->
+                    com.swordfish.lemuroid.app.flint.SwitchGame.report(applicationContext, id, ok)
+                }
+            }
+        }
+
     override fun onDestroy() {
+        runCatching { unregisterReceiver(switchReceiver) }
         if (!isChangingConfigurations) {
             GameService.requestTermination()
         }
@@ -461,14 +562,14 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
         private const val EXTRA_GAME = "GAME"
         private const val EXTRA_LOAD_SAVE = "LOAD_SAVE"
-        private const val EXTRA_LEANBACK = "LEANBACK"
         private const val EXTRA_SYSTEM_CORE_CONFIG = "EXTRA_SYSTEM_CORE_CONFIG"
 
         const val REQUEST_PLAY_GAME = 1001
         const val PLAY_GAME_RESULT_SESSION_DURATION = "PLAY_GAME_RESULT_SESSION_DURATION"
         const val PLAY_GAME_RESULT_GAME = "PLAY_GAME_RESULT_GAME"
-        const val PLAY_GAME_RESULT_LEANBACK = "PLAY_GAME_RESULT_LEANBACK"
         const val PLAY_GAME_RESULT_ERROR = "PLAY_GAME_RESULT_ERROR"
+        const val PLAY_GAME_RESULT_GAME_TITLE = "PLAY_GAME_RESULT_GAME_TITLE"
+        const val PLAY_GAME_RESULT_CORE_NAME = "PLAY_GAME_RESULT_CORE_NAME"
 
         const val RESULT_ERROR = Activity.RESULT_FIRST_USER + 2
         const val RESULT_UNEXPECTED_ERROR = Activity.RESULT_FIRST_USER + 3
@@ -478,24 +579,26 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             systemCoreConfig: SystemCoreConfig,
             game: Game,
             loadSave: Boolean,
-            useLeanback: Boolean,
         ) {
-            val gameActivity =
-                if (useLeanback) {
-                    TVGameActivity::class.java
+            val gameActivity = GameActivity::class.java
+            // Android takes the animation only on the main thread, straight after the start (this is called from a
+            // coroutine elsewhere, where it was ignored and the device's own slide played)
+            activity.runOnUiThread {
+                activity.startActivityForResult(
+                    Intent(activity, gameActivity).apply {
+                        putExtra(EXTRA_GAME, game)
+                        putExtra(EXTRA_LOAD_SAVE, loadSave)
+                        putExtra(EXTRA_SYSTEM_CORE_CONFIG, systemCoreConfig)
+                    },
+                    REQUEST_PLAY_GAME,
+                )
+                // from Hearth, Cauldron's Starting screen and the game's first picture are the same: no movement between them
+                if (activity is ExternalGameLauncherActivity && com.swordfish.lemuroid.app.flint.FlintPrefs.fromHearth(activity)) {
+                    activity.overridePendingTransition(0, 0)
                 } else {
-                    GameActivity::class.java
+                    activity.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
                 }
-            activity.startActivityForResult(
-                Intent(activity, gameActivity).apply {
-                    putExtra(EXTRA_GAME, game)
-                    putExtra(EXTRA_LOAD_SAVE, loadSave)
-                    putExtra(EXTRA_LEANBACK, useLeanback)
-                    putExtra(EXTRA_SYSTEM_CORE_CONFIG, systemCoreConfig)
-                },
-                REQUEST_PLAY_GAME,
-            )
-            activity.overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+            }
         }
     }
 }

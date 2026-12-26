@@ -73,7 +73,8 @@ object Scrapers {
             val id = found["data"]?.jsonArray?.firstOrNull()?.jsonObject?.get("id")?.jsonPrimitive?.contentOrNull ?: return emptyList()
             val dims = when (ratio) {
                 "1:1" -> "512x512,1024x1024"
-                "16:9" -> "460x215,920x430"
+                // SteamGridDB has no 4:3 size: the wide grids, as for 16:9, shown cropped from the centre (as Hearth)
+                "4:3", "16:9" -> "460x215,920x430"
                 else -> "600x900,342x482,660x930"
             }
             val grids = parse(Net.get("https://www.steamgriddb.com/api/v2/grids/game/$id?dimensions=$dims&types=static", h)).jsonObject

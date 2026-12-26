@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Cauldron's FileProvider may share: only the checked update APK (Updates.download) -->
+<paths>
+    <cache-path name="update" path="update/" />
+</paths>

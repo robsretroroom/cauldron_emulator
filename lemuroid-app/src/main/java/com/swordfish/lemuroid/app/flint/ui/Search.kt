@@ -45,6 +45,16 @@ import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireField
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireKey
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireGlass
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalItemFocused
 
 /** The keys of Hearth's search: a full QWERTY with digits and symbols, each with its shifted partner. */
 private val plainRows = listOf("1234567890", "qwertyuiop", "asdfghjkl;", "zxcvbnm,./", "-=[]\\'`")
@@ -56,10 +66,7 @@ fun SearchField(
     text: String,
     hint: String,
 ) {
-    val p = LocalPal.current
-    Box(Modifier.fillMaxWidth().height(40.dp).lift(2.dp, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).background(p.surface).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
-        Label(if (text.isEmpty()) hint else text, size = 18, color = if (text.isEmpty()) p.sub else p.text)
-    }
+    FireField(text, hint, LocalFire.current, focused = false, modifier = Modifier.fillMaxWidth(), height = 42.dp, textSize = 17f, animate = LocalFireAnimate.current)
 }
 
 /**
@@ -78,21 +85,27 @@ fun HearthKeyboard(
     small: Boolean = false,
 ) {
     val rows = if (shift) shiftedRows else plainRows
-    val gap = if (small) 2.dp else 3.dp
+    // the board "Search": keys 36 wide and 34 high with 5 between them
+    val gap = if (small) 2.dp else 5.dp
+    val keyW = if (small) 30.dp else 36.dp
+    val key = if (small) 30.dp else 34.dp
     Column(verticalArrangement = Arrangement.spacedBy(gap)) {
         rows.forEachIndexed { r, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                 row.forEachIndexed { c, ch ->
-                    KeyButton(ch.toString(), if (r == 0 && c == 0) first else null, if (small) 30.dp else 33.dp) { onType(ch.toString()) }
+                    KeyButton(ch.toString(), if (r == 0 && c == 0) first else null, key, keyW) { onType(ch.toString()) }
                 }
             }
         }
-        Spacer(Modifier.height(1.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            HButton(onShift, label = "Shift", kind = if (shift) BtnKind.Primary else BtnKind.Normal, size = 36.dp)
-            HButton({ onType(" ") }, label = "Space", size = 36.dp)
-            HButton(onDelete, label = "Delete", size = 36.dp)
-            HButton(onClear, label = "Clear", size = 36.dp)
+        // Shift, Space, Delete and Clear as wide keys across the width of the rows; Shift lit while it is on
+        val width = keyW * 10 + gap * 9
+        val wide = listOf(1.4f, 3f, 1.4f, 1.2f)
+        val total = wide.sum()
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            WideKey("Shift", (width - gap * 3) * (wide[0] / total), key, shift, onShift)
+            WideKey("Space", (width - gap * 3) * (wide[1] / total), key, false) { onType(" ") }
+            WideKey("Delete", (width - gap * 3) * (wide[2] / total), key, false, onDelete)
+            WideKey("Clear", (width - gap * 3) * (wide[3] / total), key, false, onClear)
         }
     }
 }
@@ -102,11 +115,25 @@ private fun KeyButton(
     glyph: String,
     fr: FocusRequester?,
     size: Dp,
+    width: Dp = size,
     onClick: () -> Unit,
 ) {
-    val p = LocalPal.current
-    FocusBox(onClick, Modifier.size(size), RoundedCornerShape(50), background = p.btn, focusRequester = fr) {
-        Label(glyph, Modifier.align(Alignment.Center), 15, weight = FontWeight.Medium)
+    // Hearth's keys, drawn by the kit; the focus stays this app's own
+    FocusBox(onClick, Modifier.size(width, size), RoundedCornerShape(10.dp), focusRequester = fr, plain = true) {
+        FireKey(glyph, LocalFire.current, LocalItemFocused.current, size = size, width = width, animate = LocalFireAnimate.current)
+    }
+}
+
+@Composable
+private fun WideKey(
+    label: String,
+    width: Dp,
+    height: Dp,
+    lit: Boolean,
+    onClick: () -> Unit,
+) {
+    FocusBox(onClick, Modifier.size(width, height), RoundedCornerShape(10.dp), plain = true) {
+        FireKey(label, LocalFire.current, LocalItemFocused.current, size = height, width = width, lit = lit, animate = LocalFireAnimate.current)
     }
 }
 
@@ -149,19 +176,25 @@ fun SearchScreen(st: FlintState) {
             visible.groupBy { it.systemId }.toList().sortedBy { (sid, _) -> sid }
         }
 
-    val results2 = @Composable { mod: Modifier ->
+    val fire = LocalFire.current
+    val results2 = @Composable { m: Modifier ->
+      Column(m.clip(RoundedCornerShape(FireSpec.TILE_RADIUS)).fireGlass(fire, RoundedCornerShape(FireSpec.TILE_RADIUS)).padding(horizontal = 10.dp)) {
+        if (visible.isNotEmpty()) {
+            androidx.compose.foundation.text.BasicText((visible.size.toString() + if (visible.size == 1) " game" else " games").uppercase(), Modifier.padding(start = 14.dp, top = 14.dp, bottom = 4.dp), style = fireCaps(fire.sub), maxLines = 1)
+        }
+        val mod = Modifier.weight(1f).fillMaxWidth()
         when {
             query.isBlank() ->
                 Box(mod, contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Label("Search every system", size = 22, weight = FontWeight.SemiBold)
+                        androidx.compose.foundation.text.BasicText("Search every system", style = fireTitle(FireType.CARD_TITLE, fire.text), maxLines = 1)
                         SubLabel(if (compact) "Type a title above." else "Pick letters on the left. Results show up here.", size = 16, maxLines = 3)
                     }
                 }
             visible.isEmpty() ->
                 Box(mod, contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Label("Nothing found", size = 22, weight = FontWeight.SemiBold)
+                        androidx.compose.foundation.text.BasicText("Nothing found", style = fireTitle(FireType.CARD_TITLE, fire.text), maxLines = 1)
                         SubLabel("No game title contains \"$query\".", size = 16)
                     }
                 }
@@ -176,12 +209,11 @@ fun SearchScreen(st: FlintState) {
                                     { st.play(g) },
                                     Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                     RoundedCornerShape(14.dp),
-                                    background = p.surface,
                                     elevate = false,
                                     onFocus = { focused = g },
                                     onLongClick = { st.dialog = Dlg.Options(g) },
                                 ) {
-                                    Label(g.displayName(), Modifier.align(Alignment.CenterStart).padding(horizontal = 12.dp), 16)
+                                    androidx.compose.foundation.text.BasicText(g.displayName(), Modifier.align(Alignment.CenterStart).padding(horizontal = 12.dp), style = fireTitle(16.sp, LocalPal.current.text, FontWeight.Medium), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -191,29 +223,27 @@ fun SearchScreen(st: FlintState) {
                         Label(sys ?: "${visible.size} games", Modifier.padding(top = 6.dp, start = 4.dp), 13, p.sub)
                     }
                 } else {
-                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // as Hearth's results: one list, each with its cover (46 high, corners 8), its name and its system under it
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     groups.forEach { (sid, list) ->
-                        item(key = "h-$sid") {
-                            val ctx = androidx.compose.ui.platform.LocalContext.current
-                            val name = remember(sid) { runCatching { ctx.getString(GameSystem.findById(sid).titleResId) }.getOrDefault(sid) }
-                            SectionTitle("$name  ·  ${list.size}")
-                        }
                         items(list, key = { it.id }) { g ->
+                            val ctx = androidx.compose.ui.platform.LocalContext.current
+                            val system = remember(sid) { runCatching { ctx.getString(GameSystem.findById(sid).titleResId) }.getOrDefault(sid) }
                             FocusBox(
                                 { st.play(g) },
                                 Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                                RoundedCornerShape(14.dp),
-                                background = p.surface,
+                                RoundedCornerShape(FireSpec.ROW_RADIUS),
                                 elevate = false,
                                 onFocus = { focused = g },
                                 onLongClick = { st.dialog = Dlg.Options(g) },
                             ) {
-                                Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    if (compact) {
-                                        Cover(g, Modifier.height(40.dp), letterSize = 14)
-                                        Spacer(Modifier.width(12.dp))
+                                Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Cover(g, Modifier.height(46.dp), letterSize = 12, radius = 8.dp)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Label(g.displayName(), size = 16, weight = FontWeight.SemiBold, maxLines = 1)
+                                        Label(system, size = 13, color = LocalPal.current.sub, maxLines = 1)
                                     }
-                                    Label(g.displayName(), Modifier.weight(1f), 18)
                                 }
                             }
                         }
@@ -222,38 +252,51 @@ fun SearchScreen(st: FlintState) {
                 }
               }
         }
+      }
     }
 
+    // the field takes the header's place, next to the back arrow, as in Hearth: no "Search" title. On a phone used by touch
+    // it is a real text field for the phone's keyboard
+    val field = remember { FocusRequester() }
     Frame(
         "Search",
-        if (compact) listOf("A" to "Play", "B" to "Back") else listOf("A" to "Type or play", "X" to "Delete", "Y" to "Space", "B" to "Back", "L1" to "Shift", "Select" to "Clear"),
+        // while nothing is typed there is nothing to delete or clear, and a space does nothing
+        when {
+            compact -> listOf("A" to "Play", "B" to "Back")
+            query.isEmpty() -> listOf("A" to "Type or play", "B" to "Back", "L1" to "Shift")
+            else -> listOf("A" to "Type or play", "X" to "Delete", "Y" to "Space", "B" to "Back", "L1" to "Shift", "Select" to "Clear")
+        },
+        headerCenter = {
+            if (compact) {
+                Box(Modifier.fillMaxWidth().height(42.dp).clip(RoundedCornerShape(50)).fireGlass(fire, RoundedCornerShape(50)).padding(horizontal = 18.dp), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) Label("Type a title", size = 17, color = p.sub)
+                    BasicTextField(
+                        query,
+                        { query = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = p.text, fontSize = 17.sp),
+                        cursorBrush = SolidColor(fire.accent),
+                        modifier = Modifier.fillMaxWidth().focusRequester(field),
+                    )
+                }
+            } else {
+                SearchField(query, "Type a title")
+            }
+        },
     ) {
         if (compact) {
             // on a phone the system keyboard is the better tool, like in Hearth
-            val field = remember { FocusRequester() }
             LaunchedEffect(Unit) {
                 delay(150)
                 runCatching { field.requestFocus() }
             }
             Column(Modifier.fillMaxSize().padding(horizontal = sidePad())) {
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surface).padding(14.dp)) {
-                    if (query.isEmpty()) Label("Type a title", size = 18, color = p.sub)
-                    BasicTextField(
-                        query,
-                        { query = it },
-                        singleLine = true,
-                        textStyle = TextStyle(color = p.text, fontSize = 18.sp),
-                        cursorBrush = SolidColor(p.accent),
-                        modifier = Modifier.fillMaxWidth().focusRequester(field),
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
                 results2(Modifier.weight(1f).fillMaxWidth())
             }
         } else if (upright()) {
             // held upright with a controller: plenty of height, so the results go under the keys (beside them they'd get ~103 units)
             Column(Modifier.fillMaxSize().padding(horizontal = sidePad())) {
-                SearchField(query, "Type a title")
                 Spacer(Modifier.height(6.dp))
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     HearthKeyboard(onType = ::type, onDelete = { query = query.dropLast(1) }, onClear = { query = "" }, shift = shift, onShift = { shift = !shift }, first = first)
@@ -262,24 +305,14 @@ fun SearchScreen(st: FlintState) {
                 results2(Modifier.weight(1f).fillMaxWidth())
             }
         } else {
-            Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                // from 800 units: 33-unit keys and the cover of the result; below: 30-unit keys, no cover, more room for the results
+            Row(Modifier.fillMaxSize().padding(start = sidePad(), end = sidePad(), bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                // from 800 units the board's keys (405 wide); below, 30-unit keys and more room for the results
                 val wideSearch = LocalScreenSize.current.width >= 800.dp
-                Column(Modifier.width(if (wideSearch) 400.dp else 318.dp)) {
-                    SearchField(query, "Type a title")
-                    Spacer(Modifier.height(6.dp))
+                Column(Modifier.width(if (wideSearch) 405.dp else 318.dp).padding(top = 6.dp)) {
                     HearthKeyboard(onType = ::type, onDelete = { query = query.dropLast(1) }, onClear = { query = "" }, shift = shift, onShift = { shift = !shift }, first = first, small = !wideSearch)
                 }
                 results2(Modifier.weight(1f).fillMaxHeight())
-                // only the cover of the highlighted result
-                val shown = focused?.takeIf { f -> visible.any { it.id == f.id } }
-                if (shown != null && wideSearch) {
-                    Column(Modifier.width(112.dp).fillMaxHeight().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Cover(shown, Modifier.fillMaxWidth())
-                        Spacer(Modifier.height(6.dp))
-                        Label(shown.displayName(), size = 13, maxLines = 2, weight = FontWeight.Medium)
-                    }
-                }
+
             }
         }
     }

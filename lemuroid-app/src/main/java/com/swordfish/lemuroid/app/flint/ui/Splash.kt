@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -15,12 +16,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -76,18 +81,26 @@ fun LaunchSplash(onDone: () -> Unit) {
     val p = LocalPal.current
     val t = rememberSeconds()
     LaunchedEffect(Unit) {
-        delay(600)
-        Sounds.crackle()
-        delay(550)
+        // Cauldron's short splash sound, two bubbles, as the animation starts
+        Sounds.opening()
+        delay(1150)
         onDone()
     }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Sounds.stopSplash() } }
     val flame = lerp(0.32f, 1f, ease(seg(t, 0f, 0.35f)))
     val fade = 1f - seg(t, 0.9f, 1.15f)
-    Box(Modifier.fillMaxSize().background(p.bg).alpha(fade).pointerInput(Unit) { detectTapGestures { onDone() } }, contentAlignment = Alignment.Center) {
-        Box(Modifier.size(420.dp).background(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.12f + 0.18f * flame), Color.Transparent))))
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            CauldronMark(170.dp, flame = flame, bubbles = listOf(Bubble(22f, 2f, (t - 0.3f) / 0.5f), Bubble(27f, 1.5f, (t - 0.45f) / 0.5f)))
-            Box(Modifier.alpha(seg(t, 0f, 0.2f))) { Label("Cauldron", size = 32, weight = FontWeight.SemiBold) }
+    // the board "Splash": the warm room, the pot 150 high and "Cauldron" in the serif (44) under it, 18 apart
+    val f = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current
+    Box(Modifier.fillMaxSize().alpha(fade).pointerInput(Unit) { detectTapGestures { onDone() } }, contentAlignment = Alignment.Center) {
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireBackdrop(f)
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            CauldronMark(150.dp, flame = flame, bubbles = listOf(Bubble(22f, 2f, (t - 0.3f) / 0.5f), Bubble(27f, 1.5f, (t - 0.45f) / 0.5f)))
+            androidx.compose.foundation.text.BasicText(
+                "Cauldron",
+                Modifier.alpha(seg(t, 0f, 0.2f)),
+                style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(44.sp, p.text),
+                maxLines = 1,
+            )
         }
     }
 }
@@ -95,34 +108,21 @@ fun LaunchSplash(onDone: () -> Unit) {
 private const val SETUP_S = 5.2f
 
 /**
- * Plays once after the setup, on Hearth's 5.2 second timeline. It carries on from the Done step: the pot with its full flame
- * glides to the middle, three bubbles rise and pop, the flame flares and the rim glows, "Cauldron" comes in under it, and
- * everything fades into the library. Any button or a tap skips it.
+ * Plays once after the setup, in the kit's splash frame (FireSplashFrame: Hearth's 5.2 seconds, the logo 210 wide, the name
+ * 32 in the serif, "by Rob's Retro Room" 12, the same glow and fade). Cauldron's own animation goes inside: the pot with
+ * its full flame glides from where the Done step left it into the frame's logo place, three bubbles rise and pop, the
+ * flame flares and the rim glows. Any button or a tap skips it.
  */
 @Composable
 fun SetupAnimation(onDone: () -> Unit) {
-    val p = LocalPal.current
     val clock = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         clock.animateTo(SETUP_S, tween((SETUP_S * 1000).toInt(), easing = LinearEasing))
         onDone()
     }
-    LaunchedEffect(Unit) {
-        // Hearth's cues from the chosen sound pack: a crackle for each bubble that pops, the ignite for the flare
-        var at = 0f
-        suspend fun cue(
-            s: Float,
-            action: () -> Unit,
-        ) {
-            delay(((s - at) * 1000).toLong().coerceAtLeast(0))
-            at = s
-            action()
-        }
-        cue(1.25f) { Sounds.crackle() }
-        cue(1.55f) { Sounds.crackle() }
-        cue(1.6f) { Sounds.ignite() }
-        cue(1.85f) { Sounds.crackle() }
-    }
+    // Cauldron's splash sound, its bubbles and flare timed to the picture; skipping the splash stops it
+    LaunchedEffect(Unit) { Sounds.setupSplash() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Sounds.stopSplash() } }
     val t = clock.value
     val glide = ease(seg(t, 0f, 0.6f))
     val starts = listOf(0.75f, 1.05f, 1.35f, 3.0f, 3.8f)
@@ -131,48 +131,60 @@ fun SetupAnimation(onDone: () -> Unit) {
     val bubbles =
         listOf(Bubble(20f, 2.2f, 0f), Bubble(28f, 1.8f, 0f), Bubble(24f, 1.5f, 0f), Bubble(21f, 1.6f, 0f), Bubble(27f, 1.4f, 0f))
             .mapIndexed { i, b -> b.copy(progress = (t - starts[i]) / 0.6f) }
-    val fade = 1f - seg(t, 4.6f, 5.2f)
-    val word = seg(t, 1.8f, 2.4f)
-    BoxWithConstraints(Modifier.fillMaxSize().background(p.bg).pointerInput(Unit) { detectTapGestures { onDone() } }) {
-        val compact = LocalCompact.current
-        // where the Done step leaves the pot: the middle of the setup's side panel
-        val startX: Dp = if (compact) maxWidth / 2 else setupPanelWidth() / 2
-        val startY: Dp = if (compact) 120.dp else maxHeight / 2 - 15.dp
-        val endX: Dp = maxWidth / 2
-        val endY: Dp = maxHeight / 2 - 30.dp
-        val startSize = if (compact) 96f else 150f
-        val size = lerp(startSize, 190f, glide)
-        val cx = startX + (endX - startX) * glide
-        val cy = startY + (endY - startY) * glide
-        val glow = (0.25f + 0.1f * seg(t, 1.5f, 1.9f)) * glide * fade
+    val f = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val compact = LocalCompact.current
+    val screenW = LocalScreenSize.current.width
+    // where the Done step leaves the pot: the logo in the kit's setup panel (FireSetupFrame: 236 wide, the logo and the
+    // steps together in the middle of its height); held upright, where the frame has no panel, in the middle as before
+    val screenH = LocalScreenSize.current.height
+    val stepCount = if (FolderActions.hearthFolderExists() || com.swordfish.lemuroid.app.flint.HearthTheme.answer == com.swordfish.lemuroid.app.flint.HearthTheme.Answer.FOUND) 5 else 4
+    val kitLogo = com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupSpec.LOGO
+    val panelH = screenH - com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.BAR - com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE * 2
+    val startX: Dp = if (compact) screenW / 2 else com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE + com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupSpec.PANEL_WIDTH / 2
+    val startY: Dp = if (compact) 120.dp else com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE + (panelH - (kitLogo + 16.dp + 22.dp * stepCount)) / 2 + kitLogo / 2
+    val startSize = if (compact) 96f else kitLogo.value
+    val logo = com.swordfish.lemuroid.app.flint.ui.firelight.FireSplashSpec.LOGO
+    // the middle of the frame's logo place, measured, so the glide ends exactly there
+    var centre by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    com.swordfish.lemuroid.app.flint.ui.firelight.FireSplashFrame(
+        "Cauldron",
+        f,
+        t / SETUP_S * 100f,
+        Modifier.pointerInput(Unit) { detectTapGestures { onDone() } },
+    ) {
+        val size = lerp(startSize, logo.value, glide)
+        val c = centre
+        val dx = if (c == null) 0.dp else (startX - with(density) { c.x.toDp() }) * (1f - glide)
+        val dy = if (c == null) 0.dp else (startY - with(density) { c.y.toDp() }) * (1f - glide)
         Box(
-            Modifier.offset(cx - 260.dp, cy - 260.dp).size(520.dp).alpha(glow)
-                .background(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.9f), Color.Transparent))),
-        )
-        CauldronMark(
-            size.dp,
-            Modifier.offset(cx - (size / 2).dp, cy - (size / 2).dp).alpha(fade),
-            flame = 1f + pulse + flare,
-            bubbles = if (t < 0.6f) emptyList() else bubbles,
-            rimGlow = flare * 2f,
-        )
-        Column(Modifier.fillMaxWidth().offset(y = endY + 113.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.alpha(word * fade).graphicsLayer { translationY = 8.dp.toPx() * (1f - word) }) {
-                Label("Cauldron", size = 34, weight = FontWeight.SemiBold)
-            }
-            Spacer(Modifier.height(2.dp))
-            Box(Modifier.alpha(seg(t, 2.2f, 2.8f) * 0.85f * fade)) { Label("by Rob\u2019s Retro Room", size = 13, color = p.sub) }
+            Modifier.fillMaxSize().onGloballyPositioned { centre = it.boundsInRoot().center },
+            contentAlignment = Alignment.Center,
+        ) {
+            CauldronMark(
+                size.dp,
+                Modifier.offset(dx, dy).alpha(if (c == null) 0f else 1f),
+                flame = 1f + pulse + flare,
+                bubbles = if (t < 0.6f) emptyList() else bubbles,
+                rimGlow = flare * 2f,
+            )
         }
     }
 }
 
 /** Width of the setup's side panel, where the pot sits during the setup. */
-val SETUP_PANEL = 330.dp
+/** The setup's side card with the logo and the steps (the board "Setup, welcome": 200 wide, 16 from the edges). */
+val SETUP_PANEL = 232.dp
+
+/** Where the logo sits in that card: its size, and its middle from the top of the screen. */
+val SETUP_MARK = 96.dp
+val SETUP_MARK_Y = 16.dp + 44.dp + SETUP_MARK / 2
 
 /**
- * The screen while a game starts: the mark, "Starting" and the game's name, then "Loading the game" with a bar.
- * When Hearth started the game, it opens on Hearth's own Starting picture: the arch fades, Hearth's flame settles low,
- * the pot comes down over it and bubbles. The words never move, only the mark changes.
+ * The screen while a game starts: the kit's FireStarting, laid out exactly as Hearth's, with Cauldron's moving logo as its
+ * mark. When Hearth started the game, it opens on Hearth's own Starting picture: the arch fades, Hearth's flame settles
+ * low, the pot comes down over it and bubbles. The words never move, only the mark changes; then the loading line fills.
+ * What the loading is busy with (a core being fetched) stands low on the screen, out of the kit's frame.
  */
 @Composable
 fun StartingScreen(
@@ -194,8 +206,20 @@ fun StartingScreen(
             loopBubbles(h)
         }
     val ready = h >= 2.0f
-    Box(Modifier.fillMaxSize().background(p.bg), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Cauldron answers Hearth's launch with its bubbles as its pot lands; started from Cauldron, the launch already sounded
+    LaunchedEffect(Unit) { if (fromHearth) Sounds.answer() }
+    val f = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current
+    Box(Modifier.fillMaxSize()) {
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireStarting(
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron,
+            title,
+            f,
+            Modifier.fillMaxSize(),
+            // the core and game give no share of their loading: the kit's line with a moving light and no fill level
+            // (kit 16), a plain line without animations; never a made-up fill
+            loading = showBar && ready,
+            animate = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current,
+            mark = {
             CauldronMark(
                 64.dp,
                 flame = lerp(1f / 0.6f, 1f, k),
@@ -206,18 +230,10 @@ fun StartingScreen(
                 potDy = lerp(-14f, 0f, pot),
                 bubbles = bubbles,
             )
-            Label(if (ready) "Loading the game" else "Starting", size = 14, color = p.sub)
-            Label(title, size = 24, weight = FontWeight.SemiBold, maxLines = 2)
-            Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
-                if (showBar && ready) {
-                    androidx.compose.material3.LinearProgressIndicator(
-                        Modifier.width(180.dp).height(6.dp).clip(RoundedCornerShape(3.dp)),
-                        color = p.accent,
-                        trackColor = p.surface2,
-                    )
-                }
-            }
-            if (message != null && ready) Label(message, size = 13, color = p.sub)
+            },
+        )
+        if (message != null && ready) {
+            Label(message, Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp, start = 24.dp, end = 24.dp), size = 13, color = p.sub, maxLines = 2)
         }
     }
 }

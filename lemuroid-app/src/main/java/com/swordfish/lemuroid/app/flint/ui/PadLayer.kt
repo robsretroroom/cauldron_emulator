@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.shadow
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,6 +51,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.app.flint.PadLayouts
+import com.swordfish.lemuroid.app.flint.Sounds
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSound
 import com.swordfish.lemuroid.app.flint.PadLayouts.El
 import com.swordfish.lemuroid.app.flint.PadLayouts.Kind
 import com.swordfish.touchinput.radial.ui.LemuroidButtonForeground
@@ -53,6 +60,20 @@ import com.swordfish.touchinput.radial.ui.LemuroidControlBackground
 import com.swordfish.touchinput.radial.ui.LemuroidCrossForeground
 import com.swordfish.touchinput.radial.ui.N64CButtonsForeground
 import gg.padkit.PadKitScope
+import androidx.compose.foundation.shape.CircleShape
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.fire
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.FireSurface
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireFocus
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireFocusFill
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireInk
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSolid
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle
 import gg.padkit.controls.ControlAnalog
 import gg.padkit.controls.ControlButton
 import gg.padkit.controls.ControlCross
@@ -63,584 +84,157 @@ object PadEditorKeys {
     var handler: ((Int) -> Boolean)? = null
 }
 
-/** Draws Cauldron's on-screen controller: each button at its own place, size and opacity. */
+/**
+ * Draws Cauldron's on-screen controller: each button at its own place, size and opacity, in Firelight's look (the hint keys'
+ * letters and shapes, outlined and see-through; a pressed button fills with the cream of focus).
+ */
 @Composable
 fun PadKitScope.CauldronPad(
     els: List<El>,
     wDp: Float,
     hDp: Float,
 ) {
-    Box(Modifier.fillMaxSize()) {
+    val ctx = LocalContext.current
+    val f = remember(ThemeVersion.value) { currentPalette(ctx).fire() }
+    // the chosen style (Settings, Controls; the pause menu), read again each time the game comes back
+    val style = remember(ThemeVersion.value, PadStyleVersion.value.intValue) { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.of(com.swordfish.lemuroid.app.flint.FlintPrefs.padStyle(ctx)) }
+    val look = remember(f, style) { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.cauldronPadLook(style, f) }
+    // Button opacity (Settings and the pause menu): all buttons at once, times each button's own opacity
+    val all = remember(PadStyleVersion.value.intValue) { com.swordfish.lemuroid.app.flint.FlintPrefs.padOpacity(ctx) / 100f }
+    // Fade when not touched: after that many seconds without a touch the buttons fade out; any touch brings them back
+    val fadeAfter = remember(PadStyleVersion.value.intValue) { com.swordfish.lemuroid.app.flint.FlintPrefs.padFade(ctx) }
+    var touchedAt by remember { mutableStateOf(android.os.SystemClock.uptimeMillis()) }
+    var faded by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(fadeAfter, touchedAt) {
+        faded = false
+        if (fadeAfter > 0) {
+            kotlinx.coroutines.delay(fadeAfter * 1000L)
+            faded = true
+        }
+    }
+    val shown by androidx.compose.animation.core.animateFloatAsState(if (faded) 0f else 1f, androidx.compose.animation.core.tween(if (faded) 600 else 120), label = "fade")
+    Box(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            // only watches: the touch still goes to the buttons
+            awaitPointerEventScope {
+                while (true) {
+                    awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    touchedAt = android.os.SystemClock.uptimeMillis()
+                }
+            }
+        },
+    ) {
         els.filter { !it.hidden }.forEach { e ->
+            // a button's and the D-pad's touch area is a little larger than what is drawn (as Delta's padding), so a press
+            // just beside it still counts; the drawing stays its size, in the middle
+            val touch = if (e.kind == Kind.BUTTON || e.kind == Kind.CROSS) e.size * TOUCH_AREA else e.size
             Box(
                 Modifier
-                    .offset((e.x * wDp - e.size / 2f).dp, (e.y * hDp - e.size / 2f).dp)
-                    .size(e.size.dp)
-                    .alpha(e.opacity.coerceIn(0.15f, 1f)),
+                    .offset((e.x * wDp - touch / 2f).dp, (e.y * hDp - touch / 2f).dp)
+                    .size(touch.dp)
+                    .alpha(e.opacity.coerceIn(0.15f, 1f) * all * shown),
             ) {
+                // face buttons, extras and the pause button are round, the others pills as wide as their place; a part with a
+                // picture shows it (the PlayStation shapes, Coin, the microphone…), Select and Start their names
+                val round = e.group == "face" || e.group == "extras" || e.key == PadLayouts.MENU
+                val icon = e.icon?.let { androidx.compose.ui.res.painterResource(it) }
+                val label =
+                    when {
+                        e.label != null -> if (e.group == "system") e.label.lowercase().replaceFirstChar { it.uppercase() } else e.label
+                        e.icon == com.swordfish.touchinput.controller.R.drawable.button_coin -> "Coin"
+                        e.key == android.view.KeyEvent.KEYCODE_BUTTON_SELECT -> "Select"
+                        e.key == android.view.KeyEvent.KEYCODE_BUTTON_START -> "Start"
+                        else -> null
+                    }
+                // Select and Start show their names, not the old pictures
+                val shownIcon = if (e.key == android.view.KeyEvent.KEYCODE_BUTTON_SELECT || e.key == android.view.KeyEvent.KEYCODE_BUTTON_START) null else icon
                 when (e.kind) {
                     Kind.BUTTON ->
                         ControlButton(
                             id = Id.Key(e.key),
-                            background = { LemuroidControlBackground() },
-                            foreground = { LemuroidButtonForeground(pressed = it, label = e.label, icon = e.icon) },
+                            background = { },
+                            foreground = { pressed ->
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadKey(
+                                        look,
+                                        round = round,
+                                        pressed = pressed.value,
+                                        width = e.size.dp,
+                                        height = if (round) e.size.dp else (e.size * 0.46f).dp,
+                                        label = label,
+                                        icon = shownIcon,
+                                    )
+                                }
+                            },
                         )
                     Kind.CROSS ->
                         ControlCross(
                             id = Id.DiscreteDirection(e.source),
-                            background = { LemuroidControlBackground() },
-                            foreground = { LemuroidCrossForeground(allowDiagonals = true, directionState = it) },
+                            background = { },
+                            // the pad reports up as a positive y; drawn, up is the top arm
+                            foreground = { dir ->
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadCross(look, androidx.compose.ui.geometry.Offset(dir.value.x, -dir.value.y), e.size.dp)
+                                }
+                            },
                         )
                     Kind.CBUTTONS ->
                         ControlCross(
                             id = Id.DiscreteDirection(e.source),
                             allowDiagonals = false,
-                            background = { LemuroidControlBackground() },
-                            foreground = { N64CButtonsForeground(it) },
+                            background = { },
+                            foreground = { dir -> com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadCButtons(look, f, androidx.compose.ui.geometry.Offset(dir.value.x, -dir.value.y)) },
                         )
                     Kind.ANALOG ->
                         ControlAnalog(
                             id = Id.ContinuousDirection(e.source),
                             analogPressId = e.pressKey?.let { Id.Key(it) },
-                            background = { LemuroidControlBackground() },
-                            foreground = { LemuroidButtonForeground(pressed = it) },
-                        )
-                }
-            }
-        }
-    }
-}
-
-private val groupColors =
-    mapOf(
-        "face" to Color(0xFFFFB454),
-        "dpad" to Color(0xFF7FB2FF),
-        "shoulders" to Color(0xFF8FD19E),
-        "system" to Color(0xFFC89BFF),
-        "sticks" to Color(0xFF4DD6E8),
-        "cbuttons" to Color(0xFFF2D14B),
-        "extras" to Color(0xFFFF7EB6),
-    )
-
-private fun colorOf(group: String): Color = groupColors[group] ?: Color(0xFFFF7EB6)
-
-/**
- * The on-screen layout editor. Every button is outlined over the paused game. Drag a button (or the D-pad and L1/R1 to pick
- * one), change its size and opacity, hide it, move it alone or with its group, and link buttons into groups. Done asks who
- * the layout is for: this game, every game of the system, or every system with this pad shape.
- */
-@Composable
-fun PadEditor(
-    start: List<El>,
-    defaults: List<El>,
-    savedFor: PadLayouts.Scope?,
-    systemName: String,
-    wDp: Float,
-    hDp: Float,
-    onSave: (List<El>, PadLayouts.Scope?) -> Unit,
-    onCancel: () -> Unit,
-) {
-    FlintTheme {
-        val p = LocalPal.current
-        val els = remember { mutableStateListOf<El>().also { it.addAll(start) } }
-        val history = remember { mutableStateListOf<List<El>>() }
-        var selected by remember { mutableStateOf(start.firstOrNull()?.id) }
-        var alone by remember { mutableStateOf(false) }
-        var linkMode by remember { mutableStateOf(false) }
-        val picked = remember { mutableStateListOf<String>() }
-        var snap by remember { mutableStateOf(true) }
-        var saving by remember { mutableStateOf(false) }
-        var saveIndex by remember { mutableStateOf(0) }
-
-        fun push() {
-            history.add(els.toList())
-            if (history.size > 40) history.removeAt(0)
-        }
-
-        fun undo() {
-            val last = history.removeLastOrNull() ?: return
-            els.clear()
-            els.addAll(last)
-        }
-
-        fun sel(): El? = els.firstOrNull { it.id == selected }
-
-        /** The buttons that move with the selected one: its group, or only itself when it moves alone. */
-        fun moving(): List<String> {
-            val s = sel() ?: return emptyList()
-            return if (alone) listOf(s.id) else els.filter { it.group == s.group }.map { it.id }
-        }
-
-        fun update(
-            ids: List<String>,
-            f: (El) -> El,
-        ) {
-            for (i in els.indices) if (els[i].id in ids) els[i] = f(els[i])
-        }
-
-        fun move(
-            dx: Float,
-            dy: Float,
-        ) {
-            update(moving()) { e ->
-                val hx = e.size / 2f / wDp
-                val hy = e.size / 2f / hDp
-                e.copy(x = (e.x + dx).coerceIn(hx, 1f - hx), y = (e.y + dy).coerceIn(hy, 1f - hy))
-            }
-        }
-
-        fun snapNow() {
-            if (!snap) return
-            update(moving()) { e -> e.copy(x = (e.x * 100f).let { kotlin.math.round(it) } / 100f, y = (e.y * 100f).let { kotlin.math.round(it) } / 100f) }
-        }
-
-        fun resize(k: Float) {
-            push()
-            update(moving()) { it.copy(size = (it.size * k).coerceIn(32f, 260f)) }
-        }
-
-        fun nextSelection(d: Int) {
-            val visible = els.map { it.id }
-            val i = visible.indexOf(selected).let { if (it < 0) 0 else it }
-            selected = visible[(i + d + visible.size) % visible.size]
-            alone = false
-        }
-
-        fun saveChoice(i: Int) {
-            when (i) {
-                0 -> onSave(els.toList(), PadLayouts.Scope.GAME)
-                1 -> onSave(els.toList(), PadLayouts.Scope.SYSTEM)
-                2 -> onSave(els.toList(), PadLayouts.Scope.SHAPE)
-                3 -> onSave(defaults, null)
-                4 -> saving = false
-                else -> onCancel()
-            }
-        }
-
-        // the controller drives the editor while it is open
-        val keys by rememberUpdatedState<(Int) -> Boolean>({ code ->
-            when {
-                saving ->
-                    when (code) {
-                        KeyEvent.KEYCODE_DPAD_UP -> {
-                            saveIndex = (saveIndex - 1).coerceAtLeast(0)
-                            true
-                        }
-                        KeyEvent.KEYCODE_DPAD_DOWN -> {
-                            saveIndex = (saveIndex + 1).coerceAtMost(5)
-                            true
-                        }
-                        KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                            saveChoice(saveIndex)
-                            true
-                        }
-                        KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> {
-                            saving = false
-                            true
-                        }
-                        else -> true
-                    }
-                code == KeyEvent.KEYCODE_DPAD_LEFT -> {
-                    push()
-                    move(-0.01f, 0f)
-                    true
-                }
-                code == KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                    push()
-                    move(0.01f, 0f)
-                    true
-                }
-                code == KeyEvent.KEYCODE_DPAD_UP -> {
-                    push()
-                    move(0f, -0.01f)
-                    true
-                }
-                code == KeyEvent.KEYCODE_DPAD_DOWN -> {
-                    push()
-                    move(0f, 0.01f)
-                    true
-                }
-                code == KeyEvent.KEYCODE_BUTTON_L1 -> {
-                    nextSelection(-1)
-                    true
-                }
-                code == KeyEvent.KEYCODE_BUTTON_R1 -> {
-                    nextSelection(1)
-                    true
-                }
-                code == KeyEvent.KEYCODE_BUTTON_L2 -> {
-                    resize(0.92f)
-                    true
-                }
-                code == KeyEvent.KEYCODE_BUTTON_R2 -> {
-                    resize(1.08f)
-                    true
-                }
-                code == KeyEvent.KEYCODE_BUTTON_A -> {
-                    if (linkMode) {
-                        selected?.let { if (it in picked) picked.remove(it) else picked.add(it) }
-                    } else {
-                        alone = !alone
-                    }
-                    true
-                }
-                code == KeyEvent.KEYCODE_BUTTON_X -> {
-                    if (linkMode) {
-                        linkPicked(els, picked)
-                    } else {
-                        push()
-                        update(listOfNotNull(selected)) { it.copy(hidden = !it.hidden) }
-                    }
-                    true
-                }
-                code == KeyEvent.KEYCODE_BUTTON_Y -> {
-                    push()
-                    selected?.let { id -> update(listOf(id)) { it.copy(group = it.id) } }
-                    true
-                }
-                code == KeyEvent.KEYCODE_BUTTON_SELECT -> {
-                    linkMode = !linkMode
-                    picked.clear()
-                    true
-                }
-                code == KeyEvent.KEYCODE_BUTTON_START -> {
-                    saving = true
-                    true
-                }
-                code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK -> {
-                    if (linkMode) linkMode = false else saving = true
-                    true
-                }
-                else -> false
-            }
-        })
-        DisposableEffect(Unit) {
-            PadEditorKeys.handler = { keys(it) }
-            onDispose { PadEditorKeys.handler = null }
-        }
-
-        val density = LocalDensity.current
-        Box(Modifier.fillMaxSize().background(Color(0x8C0A0B0E))) {
-            // a light grid helps line buttons up
-            if (snap) {
-                Column(Modifier.fillMaxSize()) {
-                    repeat(20) {
-                        Box(Modifier.fillMaxWidth().weight(1f).border(0.5.dp, Color(0x10FFFFFF)))
-                    }
-                }
-            }
-            els.forEach { e ->
-                val isSel = e.id == selected
-                val inGroup = sel()?.let { !alone && it.group == e.group && it.id != e.id } == true
-                val color = colorOf(e.group)
-                val shape = if (e.kind == Kind.BUTTON && (e.label?.length ?: 0) > 3) RoundedCornerShape(16.dp) else CircleShape
-                Box(
-                    Modifier
-                        .offset((e.x * wDp - e.size / 2f).dp, (e.y * hDp - e.size / 2f).dp)
-                        .size(e.size.dp)
-                        .alpha(if (e.hidden) 0.35f else 1f)
-                        .clip(shape)
-                        .background(Color.White.copy(alpha = 0.18f * e.opacity))
-                        .border(
-                            if (isSel) 3.dp else 2.dp,
-                            when {
-                                isSel -> p.accent
-                                e.id in picked -> Color.White
-                                linkMode || inGroup -> color
-                                else -> Color(0x99FFFFFF)
-                            },
-                            shape,
-                        )
-                        .pointerInput(e.id) {
-                            detectTapGestures {
-                                if (linkMode) {
-                                    if (e.id in picked) picked.remove(e.id) else picked.add(e.id)
+                            // the stick's room, and the knob, a round key that follows the thumb
+                            background = { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStickBase(look) },
+                            foreground = { pressed ->
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadKey(look, round = true, pressed = pressed.value, width = (e.size * 0.44f).dp, height = (e.size * 0.44f).dp)
                                 }
-                                selected = e.id
-                            }
-                        }
-                        .pointerInput(e.id + "drag") {
-                            detectDragGestures(
-                                onDragStart = {
-                                    push()
-                                    selected = e.id
-                                },
-                                onDragEnd = { snapNow() },
-                            ) { change, amount ->
-                                change.consume()
-                                with(density) { move(amount.x.toDp().value / wDp, amount.y.toDp().value / hDp) }
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    when {
-                        e.label != null -> Label(e.label, size = 15, color = Color.White, weight = FontWeight.Bold)
-                        e.icon != null -> Icon(painterResource(e.icon), null, tint = Color.White, modifier = Modifier.size((e.size * 0.42f).dp))
-                        e.kind == Kind.CROSS -> Label("D-pad", size = 14, color = Color.White, weight = FontWeight.SemiBold)
-                        e.kind == Kind.CBUTTONS -> Label("C", size = 16, color = Color.White, weight = FontWeight.Bold)
-                        e.kind == Kind.ANALOG -> Label("Stick", size = 14, color = Color.White, weight = FontWeight.SemiBold)
-                    }
+                            },
+                        )
                 }
             }
-
-            // top strip: what is being edited, and the switches
-            Row(
-                Modifier.align(Alignment.TopCenter).padding(top = 12.dp).clip(RoundedCornerShape(26.dp)).background(p.surface.copy(alpha = 0.95f))
-                    .padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Label(
-                    if (linkMode) "Link mode" else "Editing: " + when (savedFor) {
-                        PadLayouts.Scope.GAME -> "this game"
-                        PadLayouts.Scope.SYSTEM -> "all $systemName games"
-                        PadLayouts.Scope.SHAPE -> "this pad shape"
-                        null -> "default layout"
-                    },
-                    size = 15,
-                    weight = FontWeight.SemiBold,
-                )
-                Chip("Link", FlintIcons.link, linkMode) {
-                    linkMode = !linkMode
-                    picked.clear()
-                }
-                Chip("Snap", FlintIcons.snap, snap) { snap = !snap }
-                Chip("Undo", FlintIcons.undo, false) { undo() }
-                Chip("Done", null, true) { saving = true }
-            }
-
-            // the selected button's panel, or the link panel
-            val s = sel()
-            Box(Modifier.align(Alignment.Center)) {
-                if (linkMode) {
-                    LinkPanel(
-                        picked.size,
-                        onLink = {
-                            push()
-                            linkPicked(els, picked)
-                        },
-                        onUnlink = {
-                            push()
-                            update(picked.toList() + listOfNotNull(selected)) { it.copy(group = it.id) }
-                            picked.clear()
-                        },
-                        onDefaults = {
-                            push()
-                            val byId = defaults.associateBy { it.id }
-                            for (i in els.indices) byId[els[i].id]?.let { d -> els[i] = els[i].copy(group = d.group) }
-                        },
-                    )
-                } else if (s != null && !saving) {
-                    ButtonPanel(
-                        s,
-                        alone,
-                        els.count { it.group == s.group } > 1,
-                        onSize = { v ->
-                            update(moving()) { it.copy(size = v) }
-                        },
-                        onOpacity = { v -> update(moving()) { it.copy(opacity = v) } },
-                        onAlone = { alone = !alone },
-                        onHide = {
-                            push()
-                            update(listOf(s.id)) { it.copy(hidden = !it.hidden) }
-                        },
-                        onReset = {
-                            push()
-                            val d = defaults.firstOrNull { it.id == s.id }
-                            if (d != null) update(listOf(s.id)) { d }
-                        },
-                        onUnlink = {
-                            push()
-                            update(listOf(s.id)) { it.copy(group = it.id) }
-                            alone = false
-                        },
-                    )
-                }
-            }
-
-            // second strip, under the first: what the buttons do here (the bottom of the screen stays free for Select and Start)
-            Row(
-                Modifier.align(Alignment.TopCenter).padding(top = 70.dp).clip(RoundedCornerShape(26.dp)).background(p.surface.copy(alpha = 0.95f))
-                    .padding(horizontal = 14.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                HintItems(
-                    if (linkMode) {
-                        listOf("A" to "Pick", "X" to "Link", "Select" to "Leave link mode")
-                    } else {
-                        listOf("D-pad" to "Move", "L1 R1" to "Next button", "L2 R2" to "Size", "A" to if (alone) "Move with group" else "Move alone", "X" to "Hide", "Start" to "Done")
-                    },
-                )
-            }
-
-            if (saving) SavePanel(systemName, saveIndex) { saveChoice(it) }
         }
     }
 }
 
-private fun linkPicked(
-    els: MutableList<El>,
-    picked: MutableList<String>,
-) {
-    if (picked.size < 2) return
-    val g = "g" + System.currentTimeMillis()
-    for (i in els.indices) if (els[i].id in picked) els[i] = els[i].copy(group = g)
-    picked.clear()
-}
-
-@Composable
-private fun Chip(
-    label: String,
-    icon: ImageVector?,
-    on: Boolean,
-    onClick: () -> Unit,
-) {
-    val p = LocalPal.current
-    Row(
-        Modifier.heightIn(min = 38.dp).clip(RoundedCornerShape(19.dp)).background(if (on) p.accent else p.surface2)
-            .pointerInput(label) { detectTapGestures { onClick() } }
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+/** Bumped when the on-screen controls' style changes, so a running game draws it at once. */
+/**
+ * Hearth's slider dialog for Button opacity, in steps of 5 %. The buttons follow while it moves (behind the pause menu they
+ * show once the game is back); Cancel puts the old value back.
+ */
+fun buttonOpacityDialog(
+    ctx: android.content.Context,
+    changed: () -> Unit,
+): com.swordfish.lemuroid.app.flint.Dlg.Slider {
+    val before = com.swordfish.lemuroid.app.flint.FlintPrefs.padOpacity(ctx)
+    return com.swordfish.lemuroid.app.flint.Dlg.Slider(
+        "On-screen opacity", 20, 100, before, "%", step = 5,
+        onMove = {
+            com.swordfish.lemuroid.app.flint.FlintPrefs.setPadOpacity(ctx, it)
+            PadStyleVersion.value.intValue++
+        },
+        onCancel = {
+            com.swordfish.lemuroid.app.flint.FlintPrefs.setPadOpacity(ctx, before)
+            PadStyleVersion.value.intValue++
+        },
     ) {
-        if (icon != null) Icon(icon, null, tint = if (on) p.onAccent else p.text, modifier = Modifier.size(16.dp))
-        Label(label, size = 14, color = if (on) p.onAccent else p.text, weight = FontWeight.SemiBold)
+        com.swordfish.lemuroid.app.flint.FlintPrefs.setPadOpacity(ctx, it)
+        PadStyleVersion.value.intValue++
+        changed()
     }
 }
 
-@Composable
-private fun ButtonPanel(
-    e: El,
-    alone: Boolean,
-    hasGroup: Boolean,
-    onSize: (Float) -> Unit,
-    onOpacity: (Float) -> Unit,
-    onAlone: () -> Unit,
-    onHide: () -> Unit,
-    onReset: () -> Unit,
-    onUnlink: () -> Unit,
-) {
-    val p = LocalPal.current
-    Column(
-        Modifier.widthIn(max = 420.dp).clip(RoundedCornerShape(20.dp)).background(p.surface.copy(alpha = 0.96f)).padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Label(
-                when (e.kind) {
-                    Kind.CROSS -> "D-pad"
-                    Kind.ANALOG -> "Stick"
-                    Kind.CBUTTONS -> "C buttons"
-                    Kind.BUTTON -> "Button " + (e.label ?: when (e.key) {
-                        KeyEvent.KEYCODE_BUTTON_SELECT -> "Select"
-                        KeyEvent.KEYCODE_BUTTON_START -> "Start"
-                        KeyEvent.KEYCODE_BUTTON_MODE -> "Menu"
-                        else -> ""
-                    })
-                },
-                Modifier.weight(1f),
-                18,
-                weight = FontWeight.SemiBold,
-            )
-            if (hasGroup) Pill(if (alone) "Moves alone" else "Moves with its group", !alone)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(FlintIcons.size, null, tint = p.accent, modifier = Modifier.size(20.dp))
-            Label("Size", Modifier.width(80.dp).padding(start = 10.dp), 15)
-            Slider(
-                e.size,
-                onSize,
-                Modifier.weight(1f),
-                valueRange = 32f..260f,
-                colors = SliderDefaults.colors(thumbColor = p.text, activeTrackColor = p.accent, inactiveTrackColor = p.surface2),
-            )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(FlintIcons.opacity, null, tint = p.accent, modifier = Modifier.size(20.dp))
-            Label("Opacity", Modifier.width(80.dp).padding(start = 10.dp), 15)
-            Slider(
-                e.opacity,
-                onOpacity,
-                Modifier.weight(1f),
-                valueRange = 0.15f..1f,
-                colors = SliderDefaults.colors(thumbColor = p.text, activeTrackColor = p.accent, inactiveTrackColor = p.surface2),
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (hasGroup) Chip(if (alone) "Move with group" else "Move alone", null, alone, onAlone)
-            Chip(if (e.hidden) "Show" else "Hide", FlintIcons.hide, e.hidden, onHide)
-            Chip("Reset", FlintIcons.undo, false, onReset)
-            if (hasGroup) Chip("Unlink", FlintIcons.unlink, false, onUnlink)
-        }
-    }
-}
+/** How much larger than the drawn button its touch area is. */
+private const val TOUCH_AREA = 1.15f
 
-@Composable
-private fun LinkPanel(
-    picked: Int,
-    onLink: () -> Unit,
-    onUnlink: () -> Unit,
-    onDefaults: () -> Unit,
-) {
-    val p = LocalPal.current
-    Column(
-        Modifier.widthIn(max = 400.dp).clip(RoundedCornerShape(20.dp)).background(p.surface.copy(alpha = 0.96f)).padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Label("Groups", size = 18, weight = FontWeight.SemiBold)
-        SubLabel("Buttons in a group move and resize together; the colour shows which belong together. Pick buttons, then Link. Unlink lets a button move alone.", size = 14, maxLines = 4)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("Link $picked picked", FlintIcons.link, picked >= 2, onLink)
-            Chip("Unlink", FlintIcons.unlink, false, onUnlink)
-            Chip("Default groups", null, false, onDefaults)
-        }
-    }
-}
-
-/** Where to save the layout. The controller moves the highlight (the game keeps the focus), a finger taps a row. */
-@Composable
-private fun SavePanel(
-    systemName: String,
-    index: Int,
-    onChoose: (Int) -> Unit,
-) {
-    val p = LocalPal.current
-    val rows =
-        listOf(
-            Triple("Only this game", "Other $systemName games keep their layout", FlintIcons.play),
-            Triple("All $systemName games", null, FlintIcons.pad),
-            Triple("Every system with this pad shape", null, FlintIcons.layers),
-            Triple("Back to default", "Forget the changes for this game, its system and this pad shape", FlintIcons.undo),
-            Triple("Keep editing", null, FlintIcons.edit),
-            Triple("Leave without saving", null, FlintIcons.close),
-        )
-    Box(Modifier.fillMaxSize().background(Color(0xB30A0B0E)), contentAlignment = Alignment.Center) {
-        Column(
-            Modifier.widthIn(max = 500.dp).clip(RoundedCornerShape(22.dp)).background(p.surface).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Label("Save layout for", size = 20, weight = FontWeight.SemiBold)
-            rows.forEachIndexed { i, (t, sub, icon) ->
-                val on = i == index
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp))
-                        .background(if (on) p.surface2 else Color.Transparent)
-                        .border(if (on) 2.dp else 0.dp, if (on) p.accent else Color.Transparent, RoundedCornerShape(14.dp))
-                        .pointerInput(i) { detectTapGestures { onChoose(i) } }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(icon, null, tint = p.accent, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(14.dp))
-                    Column {
-                        Label(t, size = 16, weight = FontWeight.Medium)
-                        if (sub != null) SubLabel(sub, size = 13)
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { HintItems(listOf("A" to "Choose", "B" to "Keep editing")) }
-        }
-    }
+object PadStyleVersion {
+    val value = androidx.compose.runtime.mutableIntStateOf(0)
 }
 
 /**
@@ -706,14 +300,50 @@ fun UndoNote(
 ) {
     val p = LocalPal.current
     Row(
-        Modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).background(p.surface.copy(alpha = 0.95f))
+        Modifier.heightIn(min = 52.dp).clip(RoundedCornerShape(26.dp)).fireSolid(LocalFire.current, RoundedCornerShape(26.dp))
             .pointerInput(text) { detectTapGestures { onUndo() } }
             .padding(start = 20.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(FlintIcons.load, null, tint = p.accent, modifier = Modifier.size(20.dp))
         Label(text, size = 15)
         if (com.swordfish.lemuroid.app.flint.Controller.inUse) HintItems(listOf("Select" to "Undo")) else Label("Tap to undo", size = 14, color = p.sub)
+    }
+}
+
+/** Fade when not touched (the board "Pause menu Controls page"): Off, or after 3, 5 or 10 seconds; a touch brings them back. */
+@Composable
+fun FadeRow(changed: () -> Unit) {
+    val ctx = LocalContext.current
+    val picker = LocalPicker.current
+    val secs = listOf(0, 3, 5, 10)
+    val names = listOf("Off", "After 3 seconds", "After 5 seconds", "After 10 seconds")
+    val cur = secs.indexOf(com.swordfish.lemuroid.app.flint.FlintPrefs.padFade(ctx)).coerceAtLeast(0)
+    SettingRow("Fade when not touched", "The on-screen buttons fade out when not used; a touch brings them back", names[cur]) {
+        picker?.invoke(
+            com.swordfish.lemuroid.app.flint.Dlg.Pick("Fade when not touched", names, cur) { i ->
+                com.swordfish.lemuroid.app.flint.FlintPrefs.setPadFade(ctx, secs[i])
+                PadStyleVersion.value.intValue++
+                changed()
+            },
+        )
+    }
+}
+
+/** Game buttons in Settings: which of the controller's buttons is the game's A, in every game. */
+@Composable
+fun GameButtonsRow(changed: () -> Unit) {
+    val ctx = LocalContext.current
+    val picker = LocalPicker.current
+    val gb = com.swordfish.lemuroid.app.flint.GameButtons
+    val layouts = com.swordfish.lemuroid.app.flint.GameButtons.Layout.values().toList()
+    val layout = gb.layout(ctx)
+    SettingRow("Game buttons", "Which button is the game's A, in every game. Each core can have its own in the pause menu", layout.title) {
+        picker?.invoke(
+            com.swordfish.lemuroid.app.flint.Dlg.Pick("Game buttons", layouts.map { it.title }, layouts.indexOf(layout), subs = layouts.map { it.sub }) { i ->
+                gb.setLayout(ctx, layouts[i])
+                changed()
+            },
+        )
     }
 }

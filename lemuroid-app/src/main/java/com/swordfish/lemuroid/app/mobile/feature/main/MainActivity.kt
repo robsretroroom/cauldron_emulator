@@ -122,10 +122,11 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     private lateinit var flint: com.swordfish.lemuroid.app.flint.FlintState
     private val keyRouter by lazy {
         com.swordfish.lemuroid.app.flint.KeyRouter(this) {
-            com.swordfish.lemuroid.app.flint.Sounds.back()
-            if (!flint.back()) finish()
+            // B goes down, and a window it closes is heard once (Hearth's back)
+            if (com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { flint.backOrClose(byController = true) }) finish()
         }
     }
+
     private var folderCb: ((android.net.Uri) -> Unit)? = null
     private var imageCb: ((android.net.Uri) -> Unit)? = null
     private val folderLauncher =
@@ -154,6 +155,27 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     private var skippedAt = 0L
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        // a game is on its way and the library stays until it has drawn: no button does anything meanwhile
+        if (com.swordfish.lemuroid.app.flint.GameStarting.active) return true
+        // the window for a game that is still open: B cancels, A and the D-pad answer it, every other button waits
+        com.swordfish.lemuroid.app.flint.ui.LibrarySwitch.state.value?.let { q ->
+            if (q is com.swordfish.lemuroid.app.flint.ui.StillRunning.Saving) return true
+            val nintendo = com.swordfish.lemuroid.app.flint.FlintPrefs.nintendoLayout(this)
+            val backKey = if (nintendo) android.view.KeyEvent.KEYCODE_BUTTON_A else android.view.KeyEvent.KEYCODE_BUTTON_B
+            when (event.keyCode) {
+                backKey, android.view.KeyEvent.KEYCODE_BACK, android.view.KeyEvent.KEYCODE_ESCAPE -> {
+                    if (event.action == android.view.KeyEvent.ACTION_UP) {
+                        com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { com.swordfish.lemuroid.app.flint.ui.LibrarySwitch.cancel() }
+                    }
+                    return true
+                }
+                android.view.KeyEvent.KEYCODE_BUTTON_X, android.view.KeyEvent.KEYCODE_BUTTON_Y, android.view.KeyEvent.KEYCODE_BUTTON_L1,
+                android.view.KeyEvent.KEYCODE_BUTTON_R1, android.view.KeyEvent.KEYCODE_BUTTON_L2, android.view.KeyEvent.KEYCODE_BUTTON_R2,
+                android.view.KeyEvent.KEYCODE_BUTTON_START, android.view.KeyEvent.KEYCODE_BUTTON_SELECT,
+                android.view.KeyEvent.KEYCODE_BUTTON_THUMBL, android.view.KeyEvent.KEYCODE_BUTTON_THUMBR,
+                -> return true
+            }
+        }
         if (!::flint.isInitialized) return super.dispatchKeyEvent(event)
         // any button skips the splash and the setup animation
         if (flint.splash || flint.setupAnimation) {
@@ -167,6 +189,18 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
         // the release of the button that skipped is swallowed too, so B cannot also go back
         if (System.currentTimeMillis() - skippedAt < 500 && event.action == android.view.KeyEvent.ACTION_UP) return true
         return keyRouter.handle(event) { super.dispatchKeyEvent(it) } ?: super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean =
+        if (com.swordfish.lemuroid.app.flint.GameStarting.active) true else super.dispatchTouchEvent(ev)
+
+    override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean =
+        if (com.swordfish.lemuroid.app.flint.GameStarting.active) true else super.dispatchGenericMotionEvent(ev)
+
+    override fun onStop() {
+        super.onStop()
+        // the game has drawn over the library (or Cauldron went to the background): the library answers again when back
+        com.swordfish.lemuroid.app.flint.GameStarting.end()
     }
 
     private val reviewManager = ReviewManager()
@@ -197,10 +231,11 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             createCb = cb
             createLauncher.launch(name)
         }
-        if (com.swordfish.lemuroid.app.flint.FlintPrefs.hearthFolder(this) != null) flint.applyHearth()
-        if (com.swordfish.lemuroid.app.flint.FlintPrefs.autoUpdateCheck(this) &&
-            System.currentTimeMillis() - com.swordfish.lemuroid.app.flint.FlintPrefs.lastUpdateCheck(this) > 24L * 3600 * 1000
-        ) {
+        if (com.swordfish.lemuroid.app.flint.SuiteFolder.connected(this)) flint.applyHearth()
+        // "Check automatically" (off at first), as Hearth: a look on GitHub when Cauldron starts
+        // a downloaded update that is installed, or of no use, goes: in the background, so the start isn't slower
+        if (savedInstanceState == null) flint.cleanUpUpdate()
+        if (savedInstanceState == null && com.swordfish.lemuroid.app.flint.FlintPrefs.autoUpdateCheck(this)) {
             flint.checkUpdate(false)
         }
         flint.pickFolder = { initial, cb ->
@@ -219,7 +254,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             this,
             object : androidx.activity.OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    if (!flint.back()) finish()
+                    if (com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { flint.backOrClose(byController = false) }) finish()
                 }
             },
         )
@@ -498,6 +533,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
 
         when (requestCode) {
             BaseGameActivity.REQUEST_PLAY_GAME -> {
+                com.swordfish.lemuroid.app.flint.GameStarting.gameEnded()
+                com.swordfish.lemuroid.app.flint.RunningGame.clear(applicationContext)
                 GlobalScope.safeLaunch {
                     gameLaunchTaskHandler.handleGameFinish(
                         true,
@@ -531,7 +568,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                 shortcutsGenerator: ShortcutsGenerator,
                 gameLauncher: GameLauncher,
                 customCoverManager: CustomCoverManager,
-            ) = GameInteractor(activity, retrogradeDb, false, shortcutsGenerator, gameLauncher, customCoverManager)
+            ) = GameInteractor(activity, retrogradeDb, shortcutsGenerator, gameLauncher, customCoverManager)
         }
     }
 }

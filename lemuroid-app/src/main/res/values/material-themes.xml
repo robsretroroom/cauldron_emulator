@@ -63,11 +63,33 @@
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="o_mr1">shortEdges</item>
     </style>
 
-    <!-- The activity Hearth starts games through: Hearth's dark background from the first frame, no app icon on Android 12's splash -->
+    <!-- Only the game: Android shows no launch window of its own, so the screen that started it (Cauldron's Starting
+         screen, or the library) stays until the game has drawn. The game itself stays opaque. -->
+    <style name="LemuroidMaterialTheme.Game.Play">
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowAnimationStyle">@style/CauldronNoWindowAnimation</item>
+    </style>
+
+    <!-- No movement between Cauldron's Starting screen and the game (both in Cauldron's task). Between Hearth and
+         Cauldron, Android uses its own style; Hearth opens Cauldron with a full-screen scale-up. Where Cauldron asks
+         for a fade itself (from the library), the fade still plays. -->
+    <style name="CauldronNoWindowAnimation">
+        <item name="android:activityOpenEnterAnimation">@anim/cauldron_none</item>
+        <item name="android:activityOpenExitAnimation">@anim/cauldron_none</item>
+        <item name="android:activityCloseEnterAnimation">@anim/cauldron_none</item>
+        <item name="android:activityCloseExitAnimation">@anim/cauldron_none</item>
+    </style>
+
+    <!-- The activity Hearth starts games through: see-through, so Android shows no launch window and Hearth's Starting
+         screen stays until Cauldron's first frame, which fills the whole screen, opaque (ExternalGameLauncherActivity) -->
     <style name="LemuroidMaterialTheme.Launch" parent="LemuroidMaterialTheme.Game">
-        <item name="android:windowBackground">@color/cauldron_launch_bg</item>
-        <item name="android:navigationBarColor">@color/cauldron_launch_bg</item>
-        <item name="android:statusBarColor">@color/cauldron_launch_bg</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@style/CauldronNoWindowAnimation</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="q">false</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="q">false</item>
     </style>
 
     <style name="LemuroidMaterialStyle.AppBarLayoutStyle" parent="@style/Widget.Material3.Toolbar.Surface">

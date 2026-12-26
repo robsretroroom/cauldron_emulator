@@ -15,7 +15,8 @@ import java.io.File
 /**
  * Favorites and hidden games shared with Hearth, both ways, format v1 as agreed with Hearth.
  *
- * - Each app writes only its own file in Documents/Hearth (Cauldron: cauldron-shared.json) and reads the other's (hearth-shared.json).
+ * - Each app writes only its own file (Cauldron: cauldron-shared.json) and reads the other's (hearth-shared.json), in Hearth/Shared
+ *   and, for a few versions, in the old place Documents/Hearth too. Hearth's file read from both counts per game and field: the newer time wins.
  * - A game's key is its path after the last folder named "Roms" (case ignored), with "/"; without such a folder, the full path.
  * - "fav"/"favAt" and "hidden"/"hiddenAt" are merged separately: the newer time wins. A missing entry counts as never set.
  *   Removing is written as false with a new time; entries are never deleted.
@@ -70,11 +71,8 @@ object SharedFavorites {
         }.getOrNull()
     }
 
-    private fun folder(ctx: Context): DocumentFile? =
-        runCatching {
-            val tree = FlintPrefs.hearthFolder(ctx)?.let { Uri.parse(it) } ?: return null
-            DocumentFile.fromTreeUri(ctx, tree)
-        }.getOrNull()
+    /** Hearth/Shared (made when missing), then the old place, Documents/Hearth. */
+    private fun places(ctx: Context): List<DocumentFile> = SuiteFolder.sharedPlaces(ctx, create = true)
 
     private fun readDoc(
         ctx: Context,
@@ -84,7 +82,7 @@ object SharedFavorites {
     private fun baseline(ctx: Context) = File(ctx.filesDir, OWN)
 
     /** True when Hearth writes its exchange file, so its favorites and hidden games come from there and not from its backup. */
-    fun hearthWrites(ctx: Context): Boolean = folder(ctx)?.findFile(OTHER) != null
+    fun hearthWrites(ctx: Context): Boolean = places(ctx).any { it.findFile(OTHER) != null }
 
     /**
      * One round: Cauldron's changes since the last round are stamped with the current time, merged with Hearth's file
@@ -97,11 +95,12 @@ object SharedFavorites {
         lock.withLock {
             withContext(Dispatchers.IO) {
                 if (!FlintPrefs.shareWithHearth(ctx)) return@withContext 0
-                val dir = folder(ctx) ?: return@withContext 0
+                val dirs = places(ctx)
+                if (dirs.isEmpty()) return@withContext 0
                 val now = System.currentTimeMillis()
 
                 // what Cauldron wrote last time: its own copy first, the shared file if that copy is gone
-                val ownText = runCatching { baseline(ctx).takeIf { it.exists() }?.readText() }.getOrNull() ?: readDoc(ctx, dir.findFile(OWN))
+                val ownText = runCatching { baseline(ctx).takeIf { it.exists() }?.readText() }.getOrNull() ?: dirs.firstNotNullOfOrNull { readDoc(ctx, it.findFile(OWN)) }
                 val (ownRoot, own) = parse(ownText) ?: (JSONObject() to emptyMap())
                 val merged = LinkedHashMap<String, Entry>()
                 own.forEach { (k, e) -> merged[k] = Entry(e.key, JSONObject(e.json.toString())) }
@@ -132,7 +131,7 @@ object SharedFavorites {
                 }
 
                 // 2. Hearth's file: per field, the newer time wins; entries only Hearth knows are taken whole
-                parse(readDoc(ctx, dir.findFile(OTHER)))?.second?.forEach { (lk, h) ->
+                dirs.mapNotNull { parse(readDoc(ctx, it.findFile(OTHER)))?.second }.flatMap { it.entries }.forEach { (lk, h) ->
                     val e = merged[lk]
                     if (e == null) {
                         merged[lk] = Entry(h.key, JSONObject(h.json.toString()))
@@ -172,12 +171,9 @@ object SharedFavorites {
                 val text = root.toString(1)
                 // only when something changed (or the shared file is missing), so a round without changes writes nothing
                 val before = ownRoot.optJSONObject("games")?.toString()
-                if (before != gamesJson.toString() || dir.findFile(OWN) == null || !baseline(ctx).exists()) {
+                if (before != gamesJson.toString() || dirs.any { it.findFile(OWN) == null } || !baseline(ctx).exists()) {
                     runCatching { baseline(ctx).writeText(text) }
-                    runCatching {
-                        val f = dir.findFile(OWN) ?: dir.createFile("application/json", OWN)
-                        f?.uri?.let { u -> ctx.contentResolver.openOutputStream(u, "wt")?.use { it.write(text.toByteArray()) } }
-                    }
+                    dirs.forEach { d -> SuiteFolder.writeFile(ctx, d, OWN, text) }
                 }
                 changed
             }

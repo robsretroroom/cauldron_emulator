@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.mobile.feature.game
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSolid
+import androidx.compose.ui.draw.clip
 import android.graphics.RectF
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +65,7 @@ import com.swordfish.touchinput.radial.settings.TouchControllerSettingsManager
 import com.swordfish.touchinput.radial.ui.GlassSurface
 import com.swordfish.touchinput.radial.ui.LemuroidButtonPressFeedback
 import gg.padkit.PadKit
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
 import com.swordfish.lemuroid.app.flint.ui.CauldronPad
 import gg.padkit.config.HapticFeedbackType
@@ -153,17 +156,76 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             val fullPos = fullScreenPosition.value
             val viewPos = viewportPosition.value
 
-            LaunchedEffect(fullPos, viewPos) {
+            // Cauldron: the game's own rectangle (Fill or Whole pixels, per system), always set as the viewport, so the game
+            // and the border's hole match exactly. It is worked out inside the area the on-screen controls leave, with the
+            // screen position setting; systems Cauldron can't frame keep today's viewport (the whole area)
+            val screenCtx = LocalContext.current
+            val spec = remember { com.swordfish.lemuroid.app.flint.GameScreen.spec(viewModel.cauldronSystemId) }
+            val border = remember { com.swordfish.lemuroid.app.flint.GameScreen.border(screenCtx, viewModel.cauldronSystemId) }
+            val whole = remember { com.swordfish.lemuroid.app.flint.GameScreen.wholePixels(screenCtx, viewModel.cauldronSystemId) }
+            val align =
+                remember {
+                    com.swordfish.lemuroid.app.flint.FlintPrefs.string(screenCtx, screenCtx.getString(com.swordfish.lemuroid.R.string.pref_key_viewport_alignment), "center")
+                }
+            // the region: from the file name, else from the frames of the first second (about 50 = PAL, 60 = NTSC); until
+            // it is clear the game stands at Fill
+            val pal =
+                remember {
+                    mutableStateOf(
+                        if (spec?.ntsc == spec?.pal) false else com.swordfish.lemuroid.app.flint.GameScreen.palFromName(viewModel.cauldronGame.fileName),
+                    )
+                }
+            if (whole && spec != null && pal.value == null) {
+                LaunchedEffect(Unit) {
+                    val view = viewModel.retroGameView.retroGameViewFlow()
+                    val frames = java.util.concurrent.atomic.AtomicInteger(0)
+                    kotlinx.coroutines.coroutineScope {
+                        val count =
+                            launch {
+                                view.getGLRetroEvents()
+                                    .filterIsInstance<com.swordfish.libretrodroid.GLRetroView.GLRetroEvents.FrameRendered>()
+                                    .collect { frames.incrementAndGet() }
+                            }
+                        // wait for the first frames, then count one second
+                        while (frames.get() == 0) kotlinx.coroutines.delay(50)
+                        frames.set(0)
+                        kotlinx.coroutines.delay(1000)
+                        val n = frames.get()
+                        count.cancel()
+                        if (n in 40..70) pal.value = n < 55
+                    }
+                }
+            }
+            val hole = remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+            // the bezel's lens around the game: a little smaller in Fill, room kept free all round in Whole pixels
+            val bezelPx = with(LocalDensity.current) { border.marginDp.dp.toPx() }
+
+            LaunchedEffect(fullPos, viewPos, pal.value) {
                 val gameView = viewModel.retroGameView.retroGameViewFlow()
                 if (fullPos == null || viewPos == null) return@LaunchedEffect
+                val target =
+                    if (spec == null) {
+                        viewPos
+                    } else {
+                        val lines = if (!whole || pal.value == null) null else if (pal.value == true) spec.pal else spec.ntsc
+                        com.swordfish.lemuroid.app.flint.GameScreen.gameRect(viewPos, spec.aspect, lines, align, border.inset, bezelPx)
+                    }
+                hole.value = if (spec == null) null else target.translate(-fullPos.left, -fullPos.top)
                 val viewport =
                     RectF(
-                        (viewPos.left - fullPos.left) / fullPos.width,
-                        (viewPos.top - fullPos.top) / fullPos.height,
-                        (viewPos.right - fullPos.left) / fullPos.width,
-                        (viewPos.bottom - fullPos.top) / fullPos.height,
+                        (target.left - fullPos.left) / fullPos.width,
+                        (target.top - fullPos.top) / fullPos.height,
+                        (target.right - fullPos.left) / fullPos.width,
+                        (target.bottom - fullPos.top) / fullPos.height,
                     )
                 gameView.viewport = viewport
+            }
+
+            // Cauldron: the border, in front of the game and behind the on-screen controls
+            val holeRect = hole.value
+            if (holeRect != null && border != com.swordfish.lemuroid.app.flint.GameScreen.Border.BLACK) {
+                val fire = remember(com.swordfish.lemuroid.app.flint.ui.ThemeVersion.value) { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.fireOf(screenCtx) }
+                com.swordfish.lemuroid.app.flint.ui.GameBorder(border, holeRect, fire)
             }
 
             ConstraintLayout(
@@ -232,14 +294,17 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             com.swordfish.lemuroid.app.flint.SpeedWatch.watch(ctxSpeed, view) { view.frameSpeed == 1 }
         }
         if (com.swordfish.lemuroid.app.flint.SpeedWatch.showFps) {
-            // over the game, so a dark tag with white text whatever the theme
+            // over the game: a small solid pill in the theme's colours
+            val fpsCtx = androidx.compose.ui.platform.LocalContext.current
+            val fire = remember(com.swordfish.lemuroid.app.flint.ui.ThemeVersion.value) { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.fireOf(fpsCtx) }
             Box(Modifier.fillMaxSize().padding(12.dp), contentAlignment = Alignment.TopStart) {
                 Text(
                     "${com.swordfish.lemuroid.app.flint.SpeedWatch.fps} fps",
                     Modifier
-                        .background(androidx.compose.ui.graphics.Color(0xB3000000), androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                    color = androidx.compose.ui.graphics.Color.White,
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .fireSolid(fire, androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                    color = fire.text,
                     fontSize = 13.sp,
                 )
             }
@@ -252,14 +317,14 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 kotlinx.coroutines.delay(5000)
                 com.swordfish.lemuroid.app.flint.UndoLoad.clear()
             }
-            com.swordfish.lemuroid.app.flint.ui.FlintTheme {
+            com.swordfish.lemuroid.app.flint.ui.FlintTheme { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire(surface = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.FireSurface.Solid) {
                 Box(Modifier.fillMaxSize().padding(bottom = 28.dp), contentAlignment = Alignment.BottomCenter) {
                     com.swordfish.lemuroid.app.flint.ui.UndoNote(undo) {
                         com.swordfish.lemuroid.app.flint.UndoLoad.clear()
                         kotlinx.coroutines.GlobalScope.launch { viewModel.undoLoad() }
                     }
                 }
-            }
+            } }
         }
 
         if (editing && padId != null) {

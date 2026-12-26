@@ -3,6 +3,7 @@ package com.swordfish.lemuroid.app.flint.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -15,11 +16,12 @@ import com.swordfish.lemuroid.app.flint.FlintPrefs
 import com.swordfish.lemuroid.app.flint.FlintState
 import com.swordfish.lemuroid.app.flint.Meta
 import com.swordfish.lemuroid.app.flint.Screen
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire
 import com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor
 
 @Composable
 fun FlintApp(st: FlintState) {
-    FlintTheme {
+    FlintTheme { ProvideFire {
         val p = LocalPal.current
         val scanning by remember { PendingOperationsMonitor(st.context).isDirectoryScanInProgress() }.collectAsState(initial = false)
         // after a scan, new games get their artwork by themselves
@@ -44,21 +46,26 @@ fun FlintApp(st: FlintState) {
             owner.lifecycle.addObserver(obs)
             onDispose { owner.lifecycle.removeObserver(obs) }
         }
-        Box(Modifier.fillMaxSize().background(p.bg).displayCutoutPadding()) {
+        // the background reaches every edge; only what is on it keeps clear of the camera
+        // Firelight's room: the background with the warm light from below, to every edge of the screen
+        Box(Modifier.fillMaxSize()) {
+         com.swordfish.lemuroid.app.flint.ui.firelight.FireBackdrop(com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current)
+         Box(Modifier.fillMaxSize().clearOfCamera()) {
           HearthScale {
             // a turned phone lays the screen out again: forget where the tour's parts were before (they are set again while drawing)
             val compactNow = LocalCompact.current
             remember(compactNow) { TourTargets.map.clear() }
             val back: (() -> Unit)? = if (st.canGoBack()) ({ st.back(); Unit }) else null
-            CompositionLocalProvider(LocalBack provides back) {
+            CompositionLocalProvider(LocalBack provides back, LocalPicker provides { st.dialog = it }) {
                 Box(Modifier.fillMaxSize()) {
                     when (val s = st.current) {
                         Screen.Library -> LibraryScreen(st)
                         Screen.Search -> SearchScreen(st)
                         is Screen.Settings -> SettingsScreen(st, s.tab)
                         Screen.Cores -> CoresScreen(st)
+                        is Screen.SystemPage -> SystemPageScreen(st, s.meta)
                         Screen.Setup -> SetupScreen(st)
-                        is Screen.GameSettings -> GameSettingsScreen(st, s.game)
+                        Screen.Licences -> LicencesScreen(st)
                         is Screen.GamePage -> GamePageScreen(st, s.gameId)
                     }
                 }
@@ -74,11 +81,16 @@ fun FlintApp(st: FlintState) {
                 val step = st.tour
                 if (step != null && st.current == Screen.Library) TourOverlay(st, step, st.tourDemo)
                 DialogHost(st)
+                // another game started in the library while one is open: the window over the dimmed library
+                LibrarySwitchHost()
                 ToastHost(st)
+                CloseHintHost(st)
+                FocusParkSpot()
                 if (st.setupAnimation) SetupAnimation { st.setupAnimation = false }
                 if (st.splash && !st.setupAnimation) LaunchSplash { st.splash = false }
             }
           }
+         }
         }
-    }
+    } }
 }

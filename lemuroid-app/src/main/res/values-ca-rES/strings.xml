@@ -78,11 +78,6 @@
     <string name="library_index_notification_title">Escaneig de ROMs en curs</string>
     <string name="library_index_notification_message">Això pot trigar uns minuts</string>
     <string name="save_sync_notification_message">Això pot trigar uns minuts</string>
-    <string name="tv_home_section_favorites">Preferits</string>
-    <string name="tv_home_section_recents">Recents</string>
-    <string name="tv_home_section_systems">Sistemes</string>
-    <string name="tv_home_section_settings">Configuració</string>
-    <string name="tv_search_results">Jocs</string>
     <string name="mobile_settings_help">Ajuda</string>
     <string name="mobile_settings_support">Assistència</string>
 </resources>

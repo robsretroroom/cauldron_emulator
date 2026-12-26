@@ -3,7 +3,7 @@
 [![Latest release](https://img.shields.io/github/v/release/robsretroroom/cauldron_emulator?include_prereleases&label=release)](../../releases)
 [![Build](https://img.shields.io/github/actions/workflow/status/robsretroroom/cauldron_emulator/build.yml?branch=master&label=build)](../../actions)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](COPYING)
-![Android 6.0+](https://img.shields.io/badge/Android-6.0%2B-3DDC84)
+![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84)
 
 An emulator for classic game systems, made as the companion of the [Hearth](https://github.com/robsretroroom/hearth_frontend) launcher and just as usable on its own.
 Cauldron is based on [Lemuroid](https://github.com/Swordfish90/Lemuroid) and the libretro cores. It contains no games or BIOS files.
@@ -86,6 +86,13 @@ When a game's file name has no region in brackets, like `(USA)`, Cauldron asks f
 ## Credits
 
 Cauldron is a fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) by Filippo Scognamiglio and its contributors, built on [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) and the [libretro](https://www.libretro.com/) cores. Thank you to everyone who made them.
+
+## Firelight
+
+This app uses Firelight, the design shared by Hearth, Cauldron, Ember and Wildfire. How every screen should look and
+behave is written down in [docs/FIRELIGHT.md](docs/FIRELIGHT.md); the shared building blocks (sizes, colours, focus,
+surfaces, hints and logos) are the Firelight kit in `lemuroid-app/src/main/java/com/swordfish/lemuroid/app/flint/ui/firelight`. Both are the same in all four apps. Change them in
+Hearth first, then copy them unchanged to the others: the build checks this and fails when a copy differs.
 
 ## Contributing
 

@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
-import androidx.leanback.preference.LeanbackPreferenceFragment
 import com.swordfish.lemuroid.common.kotlin.extractEntryToFile
 import com.swordfish.lemuroid.common.kotlin.isZipped
 import com.swordfish.lemuroid.common.kotlin.writeToFile
@@ -31,11 +30,28 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
 
     override val uriSchemes = listOf("content")
 
-    override val prefsFragmentClass: Class<LeanbackPreferenceFragment>? = null
 
     override val enabledByDefault = true
 
+    @Volatile private var failed = false
+
+    override val listingFailed: Boolean get() = failed
+
+    /** The chosen folder answers: it is there and its entries can be listed. No folder chosen: nothing to read, nothing lost. */
+    override fun canReadRoot(): Boolean {
+        val folder = getExternalFolder() ?: return true
+        return runCatching {
+            val tree = Uri.parse(folder)
+            val id = DocumentsContract.getTreeDocumentId(tree) ?: return@runCatching false
+            val there = androidx.documentfile.provider.DocumentFile.fromTreeUri(context, tree)?.let { it.exists() && it.canRead() } ?: false
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
+            val lists = context.contentResolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)?.use { true } ?: false
+            there && lists
+        }.getOrDefault(false)
+    }
+
     override fun listBaseStorageFiles(): Flow<List<BaseStorageFile>> {
+        failed = false
         return getExternalFolder()?.let { folder ->
             traverseDirectoryEntries(Uri.parse(folder))
         } ?: emptyFlow()
@@ -65,6 +81,8 @@ class StorageAccessFrameworkProvider(private val context: Context) : StorageProv
                     }
                 if (result.isFailure) {
                     Timber.e(result.exceptionOrNull(), "Error while listing files")
+                    // Cauldron: a folder that could not be read means the list is not complete
+                    failed = true
                 }
 
                 val (files, directories) =
