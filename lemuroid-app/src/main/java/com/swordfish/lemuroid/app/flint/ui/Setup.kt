@@ -208,7 +208,7 @@ private fun Welcome(
         // the notification question in Cauldron's own dialog first, then Android's (guide: Permissions); either answer goes on
         HButton({
             if (!FlintPrefs.notificationsAllowed(ctx)) st.dialog = com.swordfish.lemuroid.app.flint.Dlg.Notifications(next) else next()
-        }, label = "Next")
+        }, label = "Next", kind = BtnKind.Page)
     }
 }
 
@@ -300,7 +300,7 @@ private fun Games(
         }
     }
     if (current != null) {
-        Buttons { HButton(next, label = "Next", focusRequester = nextFr) }
+        Buttons { HButton(next, label = "Next", kind = BtnKind.Page, focusRequester = nextFr) }
     }
 }
 
@@ -333,10 +333,10 @@ private fun Artwork(
         KeyRows(st, version, changed, fr, fromHearth.value)
     }
     // a step that can be skipped: one button, "Skip" until all its keys are set, then "Next" (the guide; fireSetupNext).
-    // Skip goes forward, so it sounds like Select. `version` changes with every key set, so the word follows.
+    // "Next" is the step's main button, in the accent; "Skip" stays plain. Skip goes forward, so it sounds like Select. `version` changes with every key set, so the word follows.
     val allSet = remember(version) { Scrapers.all.filter { it.needsKey() }.all { FlintPrefs.key(ctx, it.name).isNotBlank() } }
     Buttons {
-        HButton(next, label = com.swordfish.lemuroid.app.flint.ui.firelight.fireSetupNext(skippable = true, allDone = allSet))
+        HButton(next, label = com.swordfish.lemuroid.app.flint.ui.firelight.fireSetupNext(skippable = true, allDone = allSet), kind = if (allSet) BtnKind.Page else BtnKind.Normal)
     }
 }
 
@@ -408,7 +408,7 @@ private fun HearthStep(
             }
         }
     }
-    Buttons { HButton(next, label = "Next") }
+    Buttons { HButton(next, label = "Next", kind = BtnKind.Page) }
 }
 
 @Composable
@@ -419,5 +419,5 @@ private fun Done(
     val fr = rememberAutoFocus()
     StepText("All set", "Covers keep loading in the background. You can start playing now.")
     // the board "Setup, done": one button, with the focus
-    Buttons { HButton(finish, label = "Start playing", focusRequester = fr) }
+    Buttons { HButton(finish, label = "Start playing", kind = BtnKind.Page, focusRequester = fr) }
 }
