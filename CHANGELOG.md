@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0-rc8
+**Firelight**, the eighth test version. It installs over rc7 and earlier and keeps your games, saves and settings.
+
+- **A game still open, and Hearth starts another.** The same game simply carries on where it was. Another game asks "Zelda is still running. Save and close it, and start …?": Start saves the open game, closes it once the save is written and starts the new one; Cancel goes back to Hearth and leaves it open. If the save fails, the game stays open as it was.
+- **Games from Hearth run in a task of their own**, named after the game in the recent apps, so Cauldron's library never shows through on the way. Swiping the library away doesn't touch the game, and the other way round.
+- **The "game running" notification** opens the game itself, wherever it was started.
+- **The handover from Hearth** shows no clock at the top any more, a second start of the same game is ignored, another game replaces a Starting screen that is still waiting, and a start right after leaving a game waits for it to finish closing.
+- **Settings and the setup** use the kit's own parts, as Hearth: the cards and pages with the back button, a line before Look and sound in the tabs, lists that fade at their ends; the setup at Hearth's sizes. Every card's line fits on one line.
+- **The Artwork step** has one button: Skip until all keys are set, then Next.
+- **Licences** show "Settings" beside the title.
+
 ## 0.3.0-rc7
 **Firelight**, the seventh test version. It installs over rc6 and earlier and keeps your games, saves and settings.
 
