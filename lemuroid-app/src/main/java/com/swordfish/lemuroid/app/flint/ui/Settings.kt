@@ -1361,7 +1361,8 @@ private fun SettingsSearch(st: FlintState) {
             }
         } else {
             Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                if (!compact) keys(Modifier.width(if (wideKeys) 400.dp else 318.dp))
+                // the keys are 405 wide, as in Search: ten of 36 with 5 between them
+                if (!compact) keys(Modifier.width(if (wideKeys) 405.dp else 318.dp))
                 list(Modifier.weight(1f))
             }
         }
