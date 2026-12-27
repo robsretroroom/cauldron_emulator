@@ -1,5 +1,7 @@
 package app.hearth.cauldron
 
+import androidx.compose.ui.semantics.getAllSemanticsNodes
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
@@ -1368,9 +1370,9 @@ class FirelightShotsTest {
         }, then = {
             hearthFound()
             it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.LOOK))
-        }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN))
+        })
 
-    /** The setup's first step with Hearth's button layout in use, the focus on the locked Confirm button in menus (no About panel): down to Next, then up over both locked rows. */
+    /** The setup's first step with Hearth's button layout in use, the focus on the locked Button layout (no About panel): down to Next, then up over both locked rows. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realLockedRowSetup() =
         real("real_locked_row_setup", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
@@ -1499,7 +1501,7 @@ class FirelightShotsTest {
     private fun flareLook(
         name: String,
         theme: Int,
-    ) = flareScreen(name, theme, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.LOOK)) }, keys = List(3) { android.view.KeyEvent.KEYCODE_DPAD_DOWN })
+    ) = flareScreen(name, theme, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.LOOK)) }, keys = List(5) { android.view.KeyEvent.KEYCODE_DPAD_DOWN })
 
     private fun flarePause(
         name: String,
@@ -1559,4 +1561,123 @@ class FirelightShotsTest {
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realFlarePadStylesAmoled() = padStyles("real_flare_pad_styles_amoled") { flare(com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_AMOLED) }
+
+    // ---- kit 31 ----
+
+    /** Presses a button of the kit by its name, as a screen reader does: no pixels to find. */
+    private fun press(
+        a: android.app.Activity,
+        name: String,
+    ) {
+        fun roots(v: android.view.View): List<androidx.compose.ui.node.RootForTest> =
+            (if (v is androidx.compose.ui.node.RootForTest) listOf(v) else emptyList()) +
+                (if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { roots(v.getChildAt(it)) } else emptyList())
+        val click =
+            roots(a.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
+                .mapNotNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
+                .first { it.label == name }
+        click.action!!.invoke()
+    }
+
+    /** Two used save slots of Super Metroid, saved at a fixed time. */
+    private fun seedSlots() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val core = com.swordfish.lemuroid.lib.library.GameSystem.findById("snes").systemCoreConfigs.first().coreID.coreName
+        val dir = java.io.File(com.swordfish.lemuroid.lib.storage.DirectoriesManager(app).getStatesDirectory(), core).apply { mkdirs() }
+        listOf(1, 2).forEach { i ->
+            java.io.File(dir, "Super Metroid.rom.slot$i").apply {
+                writeBytes(byteArrayOf(1))
+                setLastModified(1_766_000_000_000L + i * 3_600_000L)
+            }
+        }
+    }
+
+    /** Look and sound: the four themes as rows, the accent, Animations as a switch. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSettingsLook() =
+        real("real_settings_look", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.LOOK)) })
+
+    /** The Hearth page with what Cauldron takes over from Hearth. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSettingsHearth() =
+        real("real_settings_hearth", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.HEARTH)) })
+
+    /** Controls: Controller first, Button layout with its two choices. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSettingsControls() =
+        real("real_settings_controls", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.CONTROLS)) })
+
+    /** System with a new version: the row with its ember. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realUpdateRow() =
+        real("real_update_row", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SYSTEM))
+            it.update = com.swordfish.lemuroid.app.flint.Updates.Release(
+                "9.0.0", "", null, "", false,
+                "It installs over earlier versions. Make a backup first.\n\n- **Covers load faster** in every view\n- Hearth\u2019s sounds in Cauldron\n- A long point that does not fit on one line of the dialog and is cut at its end, whatever else it still has to say\n- A fourth point\n",
+            )
+        })
+
+    /** System after a look on GitHub without news: "Up to date" at the right of the one row. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realUpdateNone() =
+        real("real_update_none", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SYSTEM))
+            it.updateAnswer = com.swordfish.lemuroid.app.flint.ui.firelight.FireUpdateAnswer.UpToDate
+        })
+
+    /** The dialog of a new version: a warning, three points of the release, the focus on Update. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realUpdateDialog() =
+        real("real_update_dialog", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            val r = com.swordfish.lemuroid.app.flint.Updates.Release(
+                "9.0.0", "", null, "", false,
+                "It installs over earlier versions. Make a backup first.\n\n- **Covers load faster** in every view\n- Hearth\u2019s sounds in Cauldron\n- A long point that does not fit on one line of the dialog and is cut at its end, whatever else it still has to say\n- A fourth point\n",
+            )
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SYSTEM))
+            it.update = r
+            it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Update(r)
+        })
+
+    /** "Follow system" while Android is light. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "+notnight")
+    @Test fun realFollowSystem() =
+        real("real_follow_system", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(theme = com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_SYSTEM) }, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.LOOK)) })
+
+    /** A phone held upright without a controller: Settings with a round search button, no hints. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realSettingsFinger() =
+        real("real_settings_finger", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings()) })
+
+    /** The same for a page of the pause menu: a round back button, no hints and no L1 or R1. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realIngamePictureFinger() = ingame("real_ingame_picture_finger", 0)
+
+    /** Used save slots by touch have a round button. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realPauseSlotsFinger() =
+        real("real_pause_slots_finger", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() })
+
+    /** Its small menu. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realPauseSlotMenu() =
+        real("real_pause_slot_menu", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() }, onActivity = { press(it, "More for Slot 1") })
+
+    /** The tour by touch: Skip tour between Back and Next. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realTour2Finger() =
+        real("real_tour_2_finger", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.tour = 1 })
+
+    /** The tour's last card by touch, with games: Start playing ends it, so there is no Skip tour. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realTour5Finger() =
+        real("real_tour_5_finger", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.tour = 4 })
+
+    /** The last card by touch without any game: both buttons start something, so Skip tour has a row of its own. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realTour5DemoFinger() =
+        real("real_tour_5_demo_finger", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
+            com.swordfish.lemuroid.app.flint.FlintPrefs.p(org.robolectric.RuntimeEnvironment.getApplication()).edit()
+                .putBoolean("flint_setup_done", true).putBoolean("cauldron_tour_done", true).putBoolean("flint_animations", false).commit()
+        }, then = { it.tour = 4 })
 }
