@@ -645,16 +645,24 @@ private fun LookPage(st: FlintState) {
     val hearthRow = com.swordfish.lemuroid.app.flint.HearthTheme.last(ctx)
     TabPage(st, SettingsPage.LOOK) {
         Group("Theme")
-        val themes = listOf("Dark", "Light", "AMOLED")
         if (follow) {
             val mode = mapOf("light" to "Light", "dark" to "Dark", "amoled" to "AMOLED", "system" to "Follow system")[hearthRow?.mode.orEmpty()]
             SetInHearthRow("Theme", mode, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's theme. Turn Match Hearth off in Settings, Hearth, to choose here.", onTap = locked, focusRequester = first)
             SetInHearthRow("Accent colour", hearthRow?.accentName?.ifBlank { null }, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's accent colour. Turn Match Hearth off in Settings, Hearth, to choose here.", onTap = locked)
         } else {
-            SegRow("Theme", "Dark, Light or AMOLED. While Match Hearth is on, Cauldron follows Hearth's theme and accent", themes, FlintPrefs.theme(ctx), focusRequester = first) {
-                FlintPrefs.setTheme(ctx, it)
-                choseOwnTheme(ctx)
-                changed()
+            // four rows as Hearth's, a lit ember on the one in use; saved by number, so the order here is only for the eye
+            val now = FlintPrefs.theme(ctx)
+            listOf(
+                Triple(FlintPrefs.THEME_LIGHT, "Light", "Light background"),
+                Triple(FlintPrefs.THEME_DARK, "Dark", "The default"),
+                Triple(FlintPrefs.THEME_AMOLED, "AMOLED", "True black"),
+                Triple(FlintPrefs.THEME_SYSTEM, "Follow system", "Switches with Android"),
+            ).forEachIndexed { i, (theme, name, sub) ->
+                SettingRow(name, sub, focusRequester = if (i == 0) first else null, ember = now == theme) {
+                    FlintPrefs.setTheme(ctx, theme)
+                    choseOwnTheme(ctx)
+                    changed()
+                }
             }
             // as Hearth's Look page: the colours as round swatches on the page itself, six to a row, a check on the one in use
             val accent = FlintPrefs.accent(ctx).coerceIn(0, accentNames.size - 1)
@@ -1255,6 +1263,7 @@ private val entries =
         Entry("Match Hearth", "Hearth", SettingsPage.HEARTH),
         Entry("Use Hearth's look", "Hearth", SettingsPage.HEARTH),
         Entry("Theme", "Look and sound", SettingsPage.LOOK),
+        Entry("Follow system", "Look and sound, Theme", SettingsPage.LOOK),
         Entry("Accent colour", "Look and sound", SettingsPage.LOOK),
         Entry("Library style", "Look and sound, Library", SettingsPage.LOOK),
         Entry("Showcase", "Look and sound, Library style", SettingsPage.LOOK),

@@ -245,7 +245,7 @@ fun hearthPalette(v: List<String>): Pal? {
 /** Hearth's theme while Match Hearth is on (the last one received), else Cauldron's own. Every color is used as Hearth sends it. */
 fun currentPalette(ctx: Context): Pal {
     val h = if (FlintPrefs.followHearth(ctx)) HearthTheme.last(ctx) else null
-    if (h == null) return palette(FlintPrefs.theme(ctx), FlintPrefs.accent(ctx))
+    if (h == null) return palette(FlintPrefs.themeNow(ctx), FlintPrefs.accent(ctx))
     fun c(name: String) = Color(h.color(name))
     return Pal(c("bg"), c("surface"), c("surface2"), c("text"), c("sub"), c("line"), c("accent"), c("onAccent"), h.dark, c("btn"))
 }
@@ -263,8 +263,10 @@ fun FlintTheme(
     val version = ThemeVersion.value
     // always asked, also without Match Hearth: whether Hearth is there, its folder, and its volume for a game it starts
     HearthTheme.Follow(true)
+    // "Follow system": read again when Android turns dark or light
+    val night = androidx.compose.ui.platform.LocalConfiguration.current.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
     val pal =
-        remember(version, hearth, HearthTheme.last(ctx)) {
+        remember(version, hearth, HearthTheme.last(ctx), night) {
             (if (hearth && FlintPrefs.fromHearth(ctx)) hearthPalette(FlintPrefs.hearthColors(ctx)) else null) ?: currentPalette(ctx)
         }
     val scheme =

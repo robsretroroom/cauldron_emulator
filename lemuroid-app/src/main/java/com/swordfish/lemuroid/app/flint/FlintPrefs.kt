@@ -15,7 +15,18 @@ object FlintPrefs {
     const val THEME_LIGHT = 1
     const val THEME_AMOLED = 2
 
+    /** Dark or Light, as Android is. Saved by its number like the others, so a new one only ever goes at the end. */
+    const val THEME_SYSTEM = 3
+
     fun theme(ctx: Context) = p(ctx).getInt("flint_theme", THEME_DARK)
+
+    /** The theme to draw: with "Follow system" what Android has right now. */
+    fun themeNow(ctx: Context): Int {
+        val t = theme(ctx)
+        if (t != THEME_SYSTEM) return t
+        val night = ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK
+        return if (night == android.content.res.Configuration.UI_MODE_NIGHT_YES) THEME_DARK else THEME_LIGHT
+    }
 
     fun setTheme(
         ctx: Context,
