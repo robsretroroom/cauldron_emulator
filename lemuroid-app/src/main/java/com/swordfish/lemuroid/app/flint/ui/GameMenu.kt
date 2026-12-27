@@ -46,6 +46,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -82,6 +87,9 @@ import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalItemFocused
 
+/** The small menu of a used save slot, opened by its round button; [button] is that button in the window, in pixels. */
+class SlotMenu(val title: String, val time: String, val button: androidx.compose.ui.geometry.Rect, val onSave: () -> Unit, val onDelete: () -> Unit)
+
 /** Where the pause menu is: the main page, or the game settings beside the game (Picture, Controls, Core). */
 class GameMenuNav {
     var page by mutableStateOf("home")
@@ -98,6 +106,21 @@ class GameMenuNav {
             pickState = v
         }
 
+    private var slotState by mutableStateOf<SlotMenu?>(null)
+
+    /** The small menu of a save slot, or null. Heard as it opens and closes, unless what was chosen in it is heard itself ([closeSlot]). */
+    var slot: SlotMenu?
+        get() = slotState
+        set(v) {
+            if (v != null && slotState == null) com.swordfish.lemuroid.app.flint.Sounds.opened()
+            if (v == null && slotState != null) com.swordfish.lemuroid.app.flint.Sounds.closed()
+            slotState = v
+        }
+
+    fun closeSlot() {
+        slotState = null
+    }
+
     /** L1 and R1: the page before or after, around. */
     fun turn(d: Int) {
         com.swordfish.lemuroid.app.flint.Sounds.tab()
@@ -105,6 +128,10 @@ class GameMenuNav {
     }
 
     fun back(): Boolean {
+        if (slot != null) {
+            slot = null
+            return true
+        }
         if (pick != null) {
             pick = null
             return true
@@ -134,7 +161,7 @@ fun FlintGameMenu(
     // over a running game items sit on solid panels, never on glass
     FlintTheme { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire(surface = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.FireSurface.Solid) {
         val ctx = LocalContext.current
-        PadEffect(enabled = nav.pick == null) {
+        PadEffect(enabled = nav.pick == null && nav.slot == null) {
             when (it) {
                 Pad.L1 -> if (nav.page == "settings") nav.turn(-1)
                 Pad.R1 -> if (nav.page == "settings") nav.turn(1)
@@ -160,6 +187,7 @@ fun FlintGameMenu(
                         }
                     }
                 }
+                nav.slot?.let { m -> SlotMenuHost(m, { nav.slot = null }, { nav.closeSlot() }) }
                 // Hearth's pick list over the menu; closing it gives the focus back to the row that opened it
                 nav.pick?.let { d ->
                     val opener = remember(d) { LastFocus.focused }
@@ -343,6 +371,30 @@ private fun HomePage(
             used,
             m,
             row,
+            onMore =
+                if (!used || showHints()) {
+                    null
+                } else {
+                    { button ->
+                        nav.slot =
+                            SlotMenu(
+                                "Slot ${i + 1}",
+                                e.description,
+                                button,
+                                onSave = {
+                                    FlintPrefs.setQuickSlot(ctx, i)
+                                    onResult { putExtra(GameMenuContract.RESULT_SAVE, i) }
+                                },
+                                onDelete = {
+                                    nav.pick =
+                                        com.swordfish.lemuroid.app.flint.Dlg.Confirm("Delete the save in slot ${i + 1}?", "From ${e.description}. It can\u2019t be brought back.", "Delete", danger = true) {
+                                            onDeleteSlot(i)
+                                            deleted.add(i)
+                                        }
+                                },
+                            )
+                    }
+                },
             onFocus = { focusedSlot = i },
             onBlur = { if (focusedSlot == i) focusedSlot = -1 },
         ) {
@@ -466,6 +518,8 @@ private fun SlotCard(
     used: Boolean,
     modifier: Modifier,
     row: Boolean,
+    /** The round button of a used slot for a finger, with where it is; null where the hints say what X and Y do. */
+    onMore: ((androidx.compose.ui.geometry.Rect) -> Unit)?,
     onFocus: () -> Unit,
     onBlur: () -> Unit,
     onClick: () -> Unit,
@@ -523,10 +577,85 @@ private fun SlotCard(
         } else {
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 picture(Modifier.fillMaxWidth())
-                Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Label(title, Modifier.weight(1f), 14, weight = FontWeight.SemiBold)
-                    Label(sub, size = 12, color = inside.sub, maxLines = 1)
+                if (onMore != null) {
+                    Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Label(title, size = 14, weight = FontWeight.SemiBold)
+                            Label(sub, size = 12, color = inside.sub, maxLines = 1)
+                        }
+                        val at = remember { arrayOf(androidx.compose.ui.geometry.Rect.Zero) }
+                        com.swordfish.lemuroid.app.flint.ui.firelight.FireIconButton(
+                            com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.more,
+                            "More for $title",
+                            f,
+                            focused = false,
+                            modifier = Modifier.onGloballyPositioned { at[0] = it.boundsInWindow() },
+                            style = com.swordfish.lemuroid.app.flint.ui.firelight.FireButtonStyle.Solid,
+                            animate = LocalFireAnimate.current,
+                        ) { onMore(at[0]) }
+                    }
+                } else {
+                    Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Label(title, Modifier.weight(1f), 14, weight = FontWeight.SemiBold)
+                        Label(sub, size = 12, color = inside.sub, maxLines = 1)
+                    }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * A save slot's small menu for a finger (the kit's [com.swordfish.lemuroid.app.flint.ui.firelight.FirePopupMenu]): under its button, or above it where there is no room, always
+ * inside the screen and never over the button, which stays lit. A tap beside it closes it, so it needs no Cancel.
+ */
+@Composable
+private fun SlotMenuHost(
+    m: SlotMenu,
+    close: () -> Unit,
+    /** Closes without a sound: what was chosen makes its own. */
+    chosen: () -> Unit,
+) {
+    val f = LocalFire.current
+    val first = rememberAutoFocus(m)
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        var at by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+        var high by remember { mutableIntStateOf(0) }
+        val button = m.button.translate(-at)
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireMenuScrim(
+            f,
+            button,
+            null,
+            Modifier.fillMaxSize()
+                .onGloballyPositioned { at = it.positionInWindow() }
+                .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { close() },
+        )
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val edge = with(density) { FireSpec.EDGE.toPx() }
+        val gap = with(density) { 8.dp.toPx() }
+        val wide = with(density) { com.swordfish.lemuroid.app.flint.ui.firelight.FireMenuSpec.POPUP_WIDTH.toPx() }
+        val x = (button.right - wide).coerceIn(edge, maxOf(edge, constraints.maxWidth - wide - edge))
+        val under = button.bottom + gap
+        val y = if (under + high + edge <= constraints.maxHeight) under else maxOf(edge, button.top - gap - high)
+        com.swordfish.lemuroid.app.flint.ui.firelight.FirePopupMenu(
+            f,
+            Modifier
+                .offset { androidx.compose.ui.unit.IntOffset(x.toInt(), y.toInt()) }
+                .onSizeChanged { high = it.height }
+                // measured first, so it never jumps
+                .graphicsLayer { alpha = if (high > 0) 1f else 0f }
+                .holdFocus(m, first, over = true)
+                .focusGroup(),
+        ) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Label(m.title, size = 16, weight = FontWeight.SemiBold)
+                SubLabel(m.time, size = 13, maxLines = 1)
+            }
+            FocusBox({ chosen(); m.onSave() }, Modifier.fillMaxWidth(), plain = true, focusRequester = first) {
+                com.swordfish.lemuroid.app.flint.ui.firelight.FireRow("Save here", f, LocalItemFocused.current, sub = "Replaces this save", animate = LocalFireAnimate.current)
+            }
+            FocusBox({ chosen(); m.onDelete() }, Modifier.fillMaxWidth(), plain = true) {
+                com.swordfish.lemuroid.app.flint.ui.firelight.FireRow("Delete\u2026", f, LocalItemFocused.current, animate = LocalFireAnimate.current)
             }
         }
     }
