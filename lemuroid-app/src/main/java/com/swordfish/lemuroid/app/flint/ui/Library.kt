@@ -277,7 +277,8 @@ fun LibraryScreen(st: FlintState) {
 
     val compact = LocalCompact.current
     val fire = LocalFire.current
-    if (showcase && showGames.isNotEmpty()) ShowcaseBackground(focused)
+    // also for an empty list: the last picture then fades into the plain room instead of being cut off
+    if (showcase) ShowcaseBackground(focused)
     // what Cauldron is busy with: the loading line under the header and a solid pill with Stop (B), on every screen size
     val busy = st.activity ?: if (scanning && tabs.isNotEmpty()) "Scanning your games" else null
     // as Hearth: a system's tab shows its own cover shape; Favorites and Recent, which mix systems, one shape of their own
