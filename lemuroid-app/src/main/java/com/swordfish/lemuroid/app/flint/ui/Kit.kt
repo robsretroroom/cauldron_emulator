@@ -851,7 +851,7 @@ fun SetInHearthRow(
     )
 }
 
-/** Match Hearth: the colors. Shown in Look and sound, on the Hearth page and in the setup. */
+/** Match Hearth: the colors. Shown on the Hearth page and in the setup. */
 @Composable
 fun MatchHearthRow(
     focusRequester: FocusRequester? = null,
@@ -870,7 +870,7 @@ fun MatchHearthRow(
     }
 }
 
-/** The confirm button from Hearth. Shown in Controls, on the Hearth page and in the setup. */
+/** The confirm button from Hearth. Shown on the Hearth page and in the setup. */
 @Composable
 fun HearthButtonsRow(
     focusRequester: FocusRequester? = null,

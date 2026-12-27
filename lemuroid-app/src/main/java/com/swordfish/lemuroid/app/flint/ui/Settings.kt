@@ -604,6 +604,9 @@ private fun HearthPage(st: FlintState) {
         ) {
             st.connectHearth { changed() }
         }
+        // what Cauldron takes over from Hearth: its look, its volume and the button that confirms
+        MatchHearthRow { changed() }
+        HearthButtonsRow { changed() }
         ToggleRow("Share favorites and hidden games", "A star or a hidden game in Hearth shows here too, and the other way round", FlintPrefs.shareWithHearth(ctx)) {
             FlintPrefs.setShareWithHearth(ctx, it)
             if (it && !connected) st.connectHearth { changed() } else if (it) st.applyHearth(announce = true)
@@ -638,18 +641,17 @@ private fun LookPage(st: FlintState) {
     SettingsVersion.value
     val first = rememberAutoFocus()
     val follow = hearthSetsTheme(ctx)
-    val locked: () -> Unit = { st.say("Set in Hearth. Turn off Match Hearth to choose it here") }
+    val locked: () -> Unit = { st.say("Set in Hearth. Turn Match Hearth off in Settings, Hearth") }
     val hearthRow = com.swordfish.lemuroid.app.flint.HearthTheme.last(ctx)
     TabPage(st, SettingsPage.LOOK) {
         Group("Theme")
-        MatchHearthRow(first) { changed() }
         val themes = listOf("Dark", "Light", "AMOLED")
         if (follow) {
             val mode = mapOf("light" to "Light", "dark" to "Dark", "amoled" to "AMOLED", "system" to "Follow system")[hearthRow?.mode.orEmpty()]
-            SetInHearthRow("Theme", mode, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's theme. Turn Match Hearth off above to choose here.", onTap = locked)
-            SetInHearthRow("Accent colour", hearthRow?.accentName?.ifBlank { null }, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's accent colour. Turn Match Hearth off above to choose here.", onTap = locked)
+            SetInHearthRow("Theme", mode, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's theme. Turn Match Hearth off in Settings, Hearth, to choose here.", onTap = locked, focusRequester = first)
+            SetInHearthRow("Accent colour", hearthRow?.accentName?.ifBlank { null }, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's accent colour. Turn Match Hearth off in Settings, Hearth, to choose here.", onTap = locked)
         } else {
-            SegRow("Theme", "Dark, Light or AMOLED. While Match Hearth is on, Cauldron follows Hearth's theme and accent", themes, FlintPrefs.theme(ctx)) {
+            SegRow("Theme", "Dark, Light or AMOLED. While Match Hearth is on, Cauldron follows Hearth's theme and accent", themes, FlintPrefs.theme(ctx), focusRequester = first) {
                 FlintPrefs.setTheme(ctx, it)
                 choseOwnTheme(ctx)
                 changed()
@@ -719,7 +721,7 @@ private fun LookPage(st: FlintState) {
         // as Hearth: each system has its own shape (on its page: hold its tab); Favorites and Recent mix systems and have one
         val favHearth = FlintPrefs.hearthCoverRatio(ctx, "favorites")
         if (favHearth != null) {
-            SetInHearthRow("Favorites and Recent cover shape", favHearth, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's cover shapes. Turn Match Hearth off above to choose here.", onTap = locked)
+            SetInHearthRow("Favorites and Recent cover shape", favHearth, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's cover shapes. Turn Match Hearth off in Settings, Hearth, to choose here.", onTap = locked)
         } else {
             val fav = shapes.indexOf(FlintPrefs.ownFavCoverRatio(ctx)).coerceAtLeast(0)
             SettingRow("Favorites and Recent cover shape", "One shape for the covers of these lists, which mix systems. Each system's own shape is on its page: hold its tab", shapes[fav]) {
@@ -744,7 +746,7 @@ private fun LookPage(st: FlintState) {
         val snd = com.swordfish.lemuroid.app.flint.Sounds
         if (snd.hearthSetsVolume(ctx)) {
             // Hearth's "Sound volume" counts while Match Hearth is on and Hearth is installed, as its look does
-            SetInHearthRow("Sound volume", snd.volumeNow(ctx).toString() + "%", "Set in Hearth: Match Hearth is on, so Cauldron's menu sounds are as loud as Hearth's. Turn Match Hearth off above to choose here.", onTap = locked)
+            SetInHearthRow("Sound volume", snd.volumeNow(ctx).toString() + "%", "Set in Hearth: Match Hearth is on, so Cauldron's menu sounds are as loud as Hearth's. Turn Match Hearth off in Settings, Hearth, to choose here.", onTap = locked)
         } else {
             val now = FlintPrefs.soundVolume(ctx)
             SettingRow("Sound volume", "How loud the menu sounds are next to your games and videos", "$now%") {
@@ -894,15 +896,15 @@ private fun ControlsPage(st: FlintState) {
             if (LocalAbout.current != null) "Shows button hints or touch buttons on a narrow screen. On a wide screen the hints always stay." else "Shows button hints or touch buttons",
             listOf("Auto", "On", "Off"),
             FlintPrefs.controllerMode(ctx),
+            focusRequester = first,
         ) {
             FlintPrefs.setControllerMode(ctx, it)
             SettingsVersion.value++
         }
-        HearthButtonsRow(first) { changed() }
         // two rows, like Hearth: the layout, and learning it from a button press
         if (hearthSetsButtons(ctx)) {
-            val locked: () -> Unit = { st.say("Set in Hearth. Turn off Use Hearth's button layout to choose it here") }
-            val why = "Set in Hearth: Use Hearth's button layout is on. Turn it off above to choose here."
+            val locked: () -> Unit = { st.say("Set in Hearth. Turn Use Hearth's button layout off in Settings, Hearth") }
+            val why = "Set in Hearth: Use Hearth's button layout is on. Turn it off in Settings, Hearth, to choose here."
             SetInHearthRow("Button layout", buttonLayout(ctx), why, onTap = locked)
             SetInHearthRow("Learn the confirm button", null, why, onTap = locked)
         } else {
@@ -1250,8 +1252,8 @@ private val entries =
         Entry("Take over Hearth's keys", "Hearth", SettingsPage.HEARTH),
         Entry("Systems in Hearth", "Hearth", SettingsPage.IMPORT),
         Entry("Make Hearth's folder layout", "Hearth", SettingsPage.HEARTH),
-        Entry("Match Hearth", "Look and sound, Theme", SettingsPage.LOOK),
-        Entry("Use Hearth's look", "Look and sound, Theme", SettingsPage.LOOK),
+        Entry("Match Hearth", "Hearth", SettingsPage.HEARTH),
+        Entry("Use Hearth's look", "Hearth", SettingsPage.HEARTH),
         Entry("Theme", "Look and sound", SettingsPage.LOOK),
         Entry("Accent colour", "Look and sound", SettingsPage.LOOK),
         Entry("Library style", "Look and sound, Library", SettingsPage.LOOK),
@@ -1266,7 +1268,7 @@ private val entries =
         Entry("Sound volume", "Look and sound", SettingsPage.LOOK),
         Entry("Animations", "Look and sound", SettingsPage.LOOK),
         Entry("Controller", "Controls, Buttons", SettingsPage.CONTROLS),
-        Entry("Use Hearth's button layout", "Controls, Buttons", SettingsPage.CONTROLS),
+        Entry("Use Hearth's button layout", "Hearth", SettingsPage.HEARTH),
         Entry("Button layout", "Controls, Buttons", SettingsPage.CONTROLS),
         Entry("Game buttons", "Controls, Buttons", SettingsPage.CONTROLS),
         Entry("Learn the confirm button", "Controls, Buttons", SettingsPage.CONTROLS),
