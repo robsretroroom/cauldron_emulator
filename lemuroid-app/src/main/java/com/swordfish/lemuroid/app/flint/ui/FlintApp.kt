@@ -79,6 +79,16 @@ fun FlintApp(st: FlintState) {
                         if (st.current == Screen.Library && st.dialog == null) st.tour = 0
                     }
                 }
+                // a new version is told once, when nothing is in the way
+                val free = !st.splash && !st.setupAnimation && st.tour == null && st.dialog == null && st.current != Screen.Setup
+                LaunchedEffect(st.updateNews, free) {
+                    val new = st.updateNews
+                    if (new == null || !free || !FlintPrefs.setupDone(st.context) || !FlintPrefs.tourDone(st.context)) return@LaunchedEffect
+                    kotlinx.coroutines.delay(600)
+                    st.updateNews = null
+                    FlintPrefs.setUpdateTold(st.context, new)
+                    st.say("Cauldron $new is available", 5000)
+                }
                 val step = st.tour
                 if (step != null && st.current == Screen.Library) TourOverlay(st, step, st.tourDemo)
                 DialogHost(st)

@@ -181,6 +181,8 @@ androidComponents {
         val copy =
             tasks.register<CopyLicences>("copy${variant.name.replaceFirstChar { it.uppercase() }}Licences") {
                 texts.from(rootProject.file("COPYING"), rootProject.file("NOTICE.md"), rootProject.file("licences/Apache-2.0.txt"), rootProject.file("licences/MIT.txt"))
+                // for "What changed" in Settings, System: it works without internet
+                texts.from(rootProject.file("CHANGELOG.md"))
                 texts.from(rootProject.fileTree("licences/cores"))
             }
         variant.sources.assets?.addGeneratedSourceDirectory(copy, CopyLicences::assets)

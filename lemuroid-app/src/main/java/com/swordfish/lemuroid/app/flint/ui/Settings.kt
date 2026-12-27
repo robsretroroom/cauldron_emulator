@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,6 +40,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -1110,33 +1112,29 @@ private fun SystemPage(st: FlintState) {
     SettingsVersion.value
     val first = rememberAutoFocus()
     TabPage(st, SettingsPage.SYSTEM) {
-        // as Hearth's Updates: this version with its name, an update with Install, then how updates are found
+        // the kit's one row: it checks, says what came of it, shows a new version and its download; then how updates are found
         Group("Updates")
-        SettingRow("Cauldron " + com.swordfish.lemuroid.app.flint.Updates.NAMED_VERSION, "Updates come only from GitHub releases. Select to check now", focusRequester = first) { st.checkUpdate(true) }
-        val u = st.update
-        if (u != null && com.swordfish.lemuroid.app.flint.Updates.isNewer(u.version, com.swordfish.lemuroid.BuildConfig.VERSION_NAME)) {
-            val name = "Version " + u.version + " is available"
-            SettingRow(
-                name,
-                "Downloaded inside Cauldron and checked against its SHA-256 first, then Android asks before installing",
-                "Install",
-                download = if (st.updating) RowDownload(st.updateProgress, name, "Downloading from GitHub") else null,
-            ) { st.installUpdate() }
-        }
-        ToggleRow("Check automatically", "Looks on GitHub each time Cauldron starts", FlintPrefs.autoUpdateCheck(ctx)) {
+        UpdateRow(st, first)
+        ToggleRow("Check automatically", "Looks on GitHub when Cauldron starts or comes back, at most once a day", FlintPrefs.autoUpdateCheck(ctx)) {
             FlintPrefs.setAutoUpdateCheck(ctx, it)
             changed()
         }
         ToggleRow("Include pre-releases", "Release candidates and betas, before the release", FlintPrefs.includePrereleases(ctx)) {
             FlintPrefs.setIncludePrereleases(ctx, it)
-            st.update = null
+            st.forgetUpdate()
             changed()
+        }
+        val notes = remember { com.swordfish.lemuroid.app.flint.Updates.installedNotes(ctx) }
+        if (notes.isNotEmpty()) {
+            SettingRow("What changed", "The news of the version you have") {
+                st.dialog = Dlg.Info("What changed in " + com.swordfish.lemuroid.BuildConfig.VERSION_NAME, notes.joinToString("\n") { "\u2022 $it" })
+            }
         }
         SettingRow("GitHub repository", "owner/name that publishes releases", com.swordfish.lemuroid.app.flint.Updates.repo(ctx)) {
             st.dialog =
                 Dlg.Text("GitHub repository", com.swordfish.lemuroid.app.flint.Updates.repo(ctx), "owner/name") { v ->
                     FlintPrefs.setUpdateRepo(ctx, if (v.trim() == com.swordfish.lemuroid.app.flint.Updates.REPO) "" else v)
-                    st.update = null
+                    st.forgetUpdate()
                     changed()
                 }
         }
@@ -1194,6 +1192,38 @@ private fun SystemPage(st: FlintState) {
                     SettingsVersion.value++
                 }
         }
+    }
+}
+
+/** Cauldron's own update, the kit's one row ([com.swordfish.lemuroid.app.flint.ui.firelight.FireUpdateRow]): a press looks for a new version, or opens its dialog. */
+@Composable
+private fun UpdateRow(
+    st: FlintState,
+    first: FocusRequester,
+) {
+    val state = st.updateState()
+    val about = LocalAbout.current
+    var on by remember { mutableStateOf(false) }
+    // beside the panel its words follow what the row does right now
+    LaunchedEffect(on, state.title, state.about) { if (on) about?.onAbout(state.title, state.about) }
+    DisposableEffect(Unit) {
+        st.updateSeen = true
+        onDispose { st.updateSeen = false }
+    }
+    FocusBox(
+        {
+            val new = st.update
+            when {
+                st.updating -> {}
+                new != null -> st.dialog = Dlg.Update(new)
+                else -> st.checkUpdate(true)
+            }
+        },
+        Modifier.fillMaxWidth().onFocusChanged { on = it.hasFocus },
+        plain = true,
+        focusRequester = first,
+    ) {
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireUpdateRow(state, LocalFire.current, LocalItemFocused.current, animate = LocalFireAnimate.current)
     }
 }
 
@@ -1291,6 +1321,7 @@ private val entries =
         Entry("Reset on-screen layouts", "Controls, On-screen", SettingsPage.CONTROLS),
         Entry("On-screen vibration", "Controls, On-screen", SettingsPage.CONTROLS),
         Entry("Check for updates", "System, Updates", SettingsPage.SYSTEM),
+        Entry("What changed", "System, Updates", SettingsPage.SYSTEM),
         Entry("Check automatically", "System, Updates", SettingsPage.SYSTEM),
         Entry("Include pre-releases", "System, Updates", SettingsPage.SYSTEM),
         Entry("GitHub repository", "System, Updates", SettingsPage.SYSTEM),

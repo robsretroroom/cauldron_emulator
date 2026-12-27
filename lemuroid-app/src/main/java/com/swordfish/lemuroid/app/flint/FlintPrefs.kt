@@ -511,13 +511,28 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("flint_update_prereleases", v).apply()
 
-    /** Cauldron updates: "Check automatically", as Hearth's: off at first; on, Cauldron looks on GitHub each time it starts. */
-    fun autoUpdateCheck(ctx: Context) = p(ctx).getBoolean("cauldron_update_auto", false)
+    /** Cauldron updates: "Check automatically", on for everyone who never set it: a look on GitHub at most once a day. */
+    fun autoUpdateCheck(ctx: Context) = p(ctx).getBoolean("cauldron_update_auto", true)
 
     fun setAutoUpdateCheck(
         ctx: Context,
         v: Boolean,
     ) = p(ctx).edit().putBoolean("cauldron_update_auto", v).apply()
+
+    /** The new version found last ([Updates.found]), and the one a message has told about. Neither goes into a backup. */
+    fun updateFound(ctx: Context) = p(ctx).getString("cauldron_update_found", "") ?: ""
+
+    fun setUpdateFound(
+        ctx: Context,
+        v: String,
+    ) = p(ctx).edit().putString("cauldron_update_found", v).apply()
+
+    fun updateTold(ctx: Context) = p(ctx).getString("cauldron_update_told", "") ?: ""
+
+    fun setUpdateTold(
+        ctx: Context,
+        v: String,
+    ) = p(ctx).edit().putString("cauldron_update_told", v).apply()
 
     /** Cauldron updates: the GitHub repository (owner/name) releases come from; empty is Cauldron's own. */
     fun updateRepo(ctx: Context) = p(ctx).getString("cauldron_update_repo", "") ?: ""

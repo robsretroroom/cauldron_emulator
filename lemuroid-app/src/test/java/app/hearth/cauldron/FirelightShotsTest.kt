@@ -351,6 +351,10 @@ class FirelightShotsTest {
             // per game settings (a game's own shader) don't outlive their test
             .also { e -> com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).all.keys.filter { it.startsWith("flint_game_shader_") || it.startsWith("flint_game_core_") }.forEach { e.remove(it) } }
             .remove("cauldron_hearth_theme")
+            // looked today: no test asks GitHub by itself
+            .putLong("flint_update_last", System.currentTimeMillis())
+            .remove("cauldron_update_found")
+            .remove("cauldron_update_told")
             .also { e -> listOf("SNES", "GBA", "PSX").forEach { e.remove("flint_cover_ratio_$it"); e.remove("cauldron_border_$it"); e.remove("cauldron_whole_pixels_$it") } }
             .commit()
         // nor does a shot's auto save (a game with one shows Continue)

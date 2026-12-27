@@ -102,6 +102,10 @@ fun DialogHost(st: FlintState) {
         GameSheetHost(st, d.game)
         return
     }
+    if (d is Dlg.Update) {
+        UpdateHost(st, d)
+        return
+    }
     if (d == Dlg.StartMenu) {
         StartMenuHost(st)
         return
@@ -127,7 +131,7 @@ fun DialogHost(st: FlintState) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (d) {
-                is Dlg.Options -> {}
+                is Dlg.Options, is Dlg.Update -> {}
                 is Dlg.Covers -> CoversDialog(st, d.game)
                 is Dlg.Text -> TextDialog(st, d)
                 is Dlg.Pick -> PickDialog(st, d)
@@ -140,6 +144,39 @@ fun DialogHost(st: FlintState) {
                 is Dlg.Capture -> CaptureBody(d, { st.dialog = null })
             }
         }
+        }
+    }
+}
+
+/** A new version of Cauldron: the kit's dialog, the focus on Update. Later only closes it; the row and the badge stay. */
+@Composable
+private fun UpdateHost(
+    st: FlintState,
+    d: Dlg.Update,
+) {
+    val f = LocalFire.current
+    val update = rememberAutoFocus()
+    var onLater by remember { mutableStateOf(false) }
+    var onUpdate by remember { mutableStateOf(false) }
+    val close = { st.dialog = null }
+    Box(Modifier.fillMaxSize()) {
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
+        Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireUpdateDialog(
+                st.updateState(),
+                remember(d) { com.swordfish.lemuroid.app.flint.ui.firelight.fireUpdateNotes(d.release.notes) },
+                f,
+                Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}.holdFocus(d, update).focusGroup(),
+                laterFocused = onLater,
+                updateFocused = onUpdate,
+                laterModifier = focusStop(close, { onLater = it }, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back),
+                updateModifier =
+                    focusStop({
+                        close()
+                        st.installUpdate()
+                    }, { onUpdate = it }, update),
+                animate = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current,
+            )
         }
     }
 }

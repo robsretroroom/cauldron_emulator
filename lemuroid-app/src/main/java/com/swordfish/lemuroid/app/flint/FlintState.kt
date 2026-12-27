@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireUpdateAnswer
 import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.getValue
@@ -90,6 +91,9 @@ sealed class Dlg {
 
     /** Our own question before Android's about the notification (guide: Permissions). [then] runs after either answer. */
     data class Notifications(val then: () -> Unit) : Dlg()
+
+    /** A new version of Cauldron: what changed, Later and Update (the kit's dialog). */
+    data class Update(val release: Updates.Release) : Dlg()
 }
 
 /** Everything the Cauldron screens share: where you are, the open dialog, messages and background jobs. */
@@ -364,7 +368,10 @@ class FlintState(
 
     private var toastJob: Job? = null
 
-    fun say(text: String) {
+    fun say(
+        text: String,
+        ms: Long = 3000,
+    ) {
         // one message at a time: a new one takes the place of the close message too
         closeHint = null
         closeJob?.cancel()
@@ -374,7 +381,7 @@ class FlintState(
         toastJob?.cancel()
         toastJob =
             scope.launch {
-                delay(3000)
+                delay(ms)
                 toast = null
             }
     }
@@ -748,26 +755,77 @@ class FlintState(
         }
     }
 
-    /** The newest Cauldron on GitHub, when it is newer than this one. */
-    var update by mutableStateOf<Updates.Release?>(null)
+    /** The newest Cauldron on GitHub, when it is newer than this one; kept from the last look ([Updates.found]). */
+    var update by mutableStateOf(Updates.found(context))
 
+    /** What the last look on GitHub said, for the right end of the row. */
+    var updateAnswer by mutableStateOf<FireUpdateAnswer?>(null)
+
+    /** A new version nobody has been told about yet: FlintApp says so once nothing is in the way (the splash, the setup, the tour). */
+    var updateNews by mutableStateOf<String?>(null)
+
+    private var looking = false
+
+    /** The kit's words for the row and the dialog. */
+    fun updateState() =
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireUpdate(
+            "Cauldron",
+            com.swordfish.lemuroid.BuildConfig.VERSION_NAME,
+            com.swordfish.lemuroid.BuildConfig.UPDATE_NAME,
+            updateAnswer,
+            update?.version,
+            if (updating) com.swordfish.lemuroid.app.flint.ui.firelight.FireDownload(updateProgress) else null,
+        )
+
+    /** Looks on GitHub. Pressed ([manual]) the row says what came of it; by itself only a new version is told, once. */
     fun checkUpdate(manual: Boolean) {
+        if (manual) updateAnswer = FireUpdateAnswer.Looking
+        if (looking) return
+        looking = true
         scope.launch {
-            if (manual) say("Checking for updates")
             val r = kotlinx.coroutines.withContext(Dispatchers.IO) { Updates.latest(Updates.repo(context), FlintPrefs.includePrereleases(context)) }
+            looking = false
+            if (r == null) {
+                // without internet the day's look is still to come, and what was found before stays
+                updateAnswer = FireUpdateAnswer.Unreachable.takeIf { updateAnswer != null }
+                return@launch
+            }
             FlintPrefs.setLastUpdateCheck(context, System.currentTimeMillis())
-            when {
-                r == null -> if (manual) say("Could not reach GitHub")
-                Updates.isNewer(r.version, com.swordfish.lemuroid.BuildConfig.VERSION_NAME) -> {
-                    update = r
-                    if (manual) say("Version " + r.version + " is available") else say("Cauldron " + r.version + " is available. See Settings, System")
-                }
-                else -> {
-                    update = null
-                    if (manual) say("You are up to date")
-                }
+            val new = r.takeIf { Updates.isNewer(it.version, com.swordfish.lemuroid.BuildConfig.VERSION_NAME) }
+            // a download that runs keeps its version
+            if (!updating) {
+                update = new
+                Updates.keep(context, new)
+            }
+            updateAnswer = FireUpdateAnswer.UpToDate
+            if (new != null) {
+                if (updateSeen || manual) FlintPrefs.setUpdateTold(context, new.version) else tellUpdate(new.version)
             }
         }
+    }
+
+    /** True while the row is on the screen: it says it itself. */
+    var updateSeen = false
+
+    private fun tellUpdate(version: String) {
+        if (FlintPrefs.updateTold(context) != version) updateNews = version
+    }
+
+    /** "Check automatically": at the start and when Cauldron comes back to the front, at most once a day. */
+    fun autoCheckUpdate() {
+        if (!FlintPrefs.autoUpdateCheck(context)) return
+        // found earlier, but Cauldron was closed before it could say so
+        update?.let { tellUpdate(it.version) }
+        if (kotlin.math.abs(System.currentTimeMillis() - FlintPrefs.lastUpdateCheck(context)) >= 24 * 3_600_000L) checkUpdate(false)
+    }
+
+    /** After a change of what is looked for (the repository, pre-releases): what was found no longer counts. */
+    fun forgetUpdate() {
+        update = null
+        updateAnswer = null
+        updateNews = null
+        Updates.keep(context, null)
+        FlintPrefs.setLastUpdateCheck(context, 0L)
     }
 
     /** True while an update is being downloaded and checked: one download at a time. */
@@ -788,7 +846,7 @@ class FlintState(
             dialog =
                 Dlg.Confirm(
                     "Allow Cauldron to install updates?",
-                    "Android hands an update to its installer only once you allow Cauldron to install apps. Turn on \"Allow from this source\", then come back and choose Install again.",
+                    "Android hands an update to its installer only once you allow Cauldron to install apps. Turn on \"Allow from this source\", then come back and choose Update again.",
                     "Open Android settings",
                 ) { runCatching { Updates.installSettings(context) }.onFailure { say("Android's setting could not be opened") } }
             return

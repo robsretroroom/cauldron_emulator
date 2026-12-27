@@ -207,6 +207,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
         // the library is in front again: its own volume, not that of a game Hearth started
         com.swordfish.lemuroid.app.flint.Sounds.forLibrary()
         com.swordfish.lemuroid.app.flint.Sounds.reload(applicationContext)
+        // "Check automatically": at the start and back in front, at most once a day
+        flint.autoCheckUpdate()
     }
 
     override fun onStop() {
@@ -244,12 +246,8 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             createLauncher.launch(name)
         }
         if (com.swordfish.lemuroid.app.flint.SuiteFolder.connected(this)) flint.applyHearth()
-        // "Check automatically" (off at first), as Hearth: a look on GitHub when Cauldron starts
         // a downloaded update that is installed, or of no use, goes: in the background, so the start isn't slower
         if (savedInstanceState == null) flint.cleanUpUpdate()
-        if (savedInstanceState == null && com.swordfish.lemuroid.app.flint.FlintPrefs.autoUpdateCheck(this)) {
-            flint.checkUpdate(false)
-        }
         flint.pickFolder = { initial, cb ->
             folderCb = cb
             folderLauncher.launch(initial)

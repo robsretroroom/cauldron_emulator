@@ -12,7 +12,15 @@ import java.io.IOException
  * count (the repo also holds the old Cauldron builds).
  */
 object Updates {
-    class Release(val version: String, val apkUrl: String, val shaUrl: String?, val pageUrl: String, val prerelease: Boolean)
+    class Release(
+        val version: String,
+        val apkUrl: String,
+        val shaUrl: String?,
+        val pageUrl: String,
+        val prerelease: Boolean,
+        /** The text of the release on GitHub: the dialog shows its first three points. */
+        val notes: String = "",
+    )
 
     /** Cauldron's GitHub repository. Hearth's installer reads the same one. */
     const val REPO = "robsretroroom/cauldron_emulator"
@@ -51,10 +59,43 @@ object Updates {
                     if (n.startsWith("Cauldron") && n.endsWith(".apk.sha256")) sha = a.optString("browser_download_url")
                 }
                 if (apk == null) continue
-                if (best == null || isNewer(version, best.version)) best = Release(version, apk, sha, r.optString("html_url"), r.optBoolean("prerelease"))
+                if (best == null || isNewer(version, best.version)) best = Release(version, apk, sha, r.optString("html_url"), r.optBoolean("prerelease"), r.optString("body"))
             }
             best
         }.getOrNull()
+
+    /**
+     * The new version found last, kept between two looks: with one look a day the row and the badge would otherwise be gone
+     * after the next start. Null once it is installed, or no longer wanted (another repository, no pre-releases).
+     */
+    fun found(ctx: Context): Release? =
+        runCatching {
+            val o = org.json.JSONObject(FlintPrefs.updateFound(ctx).ifBlank { return null })
+            val r = Release(o.getString("version"), o.getString("apk"), o.optString("sha").ifBlank { null }, o.optString("page"), o.optBoolean("pre"), o.optString("notes"))
+            val wanted = o.optString("repo") == repo(ctx) && (!r.prerelease || FlintPrefs.includePrereleases(ctx) || isPre(com.swordfish.lemuroid.BuildConfig.VERSION_NAME))
+            r.takeIf { wanted && isNewer(it.version, com.swordfish.lemuroid.BuildConfig.VERSION_NAME) }
+        }.getOrNull()
+
+    fun keep(
+        ctx: Context,
+        r: Release?,
+    ) = FlintPrefs.setUpdateFound(
+        ctx,
+        if (r == null) {
+            ""
+        } else {
+            org.json.JSONObject().put("version", r.version).put("apk", r.apkUrl).put("sha", r.shaUrl ?: "").put("page", r.pageUrl)
+                .put("pre", r.prerelease).put("notes", r.notes).put("repo", repo(ctx)).toString()
+        },
+    )
+
+    /** What is new in the version that runs: the first three points of its part of the changelog, which is in the app. */
+    fun installedNotes(ctx: Context): List<String> =
+        runCatching {
+            val all = ctx.assets.open("licences/CHANGELOG.md").bufferedReader().use { it.readText() }
+            val v = com.swordfish.lemuroid.BuildConfig.VERSION_NAME.removeSuffix("-debug")
+            com.swordfish.lemuroid.app.flint.ui.firelight.fireUpdateNotes(all.substringAfter("## $v\n", "").substringBefore("\n## ")).lines
+        }.getOrDefault(emptyList())
 
     private fun isPre(v: String) = Regex("(?i)rc|beta|alpha").containsMatchIn(v)
 
