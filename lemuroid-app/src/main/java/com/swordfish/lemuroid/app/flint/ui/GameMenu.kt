@@ -767,6 +767,7 @@ private fun SettingsPanel(
         aboutWidth = 248.dp,
         status = { if (!upright()) StatusBar() },
         empty = emptyState,
+        onBack = if (showHints()) null else ({ com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { nav.back() } }),
     ) {
         val first = rememberAutoFocus(nav.tab)
         CompositionLocalProvider(LocalAbout provides sink) {

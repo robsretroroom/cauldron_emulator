@@ -566,12 +566,22 @@ fun FireCauldronMenuPage(
     empty: (@Composable ColumnScope.() -> Unit)? = null,
     /** The clock and the battery at the right of the header. */
     status: @Composable RowScope.() -> Unit = {},
+    /** A finger's way back, as on the settings pages: a round button in place of the mark. For a narrow screen without a controller. */
+    onBack: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxSize()) {
         // as Hearth's settings and the board: the mark and the page's name in the serif with the game beside it, the clock
         // at the right; the pages as tabs on their own row under it
-        FireHeader(side = side, right = { status() }) { FireBrand(FireApp.Cauldron, title, pal, sub = sub) }
+        FireHeader(side = side, right = { status() }) {
+            if (onBack == null) {
+                FireBrand(FireApp.Cauldron, title, pal, sub = sub)
+            } else {
+                FireScreenTitle(title, pal, onBack = onBack, animate = animate)
+                // on the title's baseline, and cut where the screen ends
+                BasicText(sub, Modifier.weight(1f).padding(start = 2.dp, top = 8.dp), style = fireText(FireType.BODY, pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
         if (tabs.isNotEmpty()) {
             FireTabs(tabs, active, pal, Modifier.padding(start = side, end = side, bottom = 6.dp), focused = false, keys = keys, animate = animate, tabModifier = tabModifier, onL1 = onKey?.let { { it(-1) } }, onR1 = onKey?.let { { it(1) } })
         }
