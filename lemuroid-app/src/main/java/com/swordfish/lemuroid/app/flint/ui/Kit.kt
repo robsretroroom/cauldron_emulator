@@ -709,7 +709,7 @@ fun SettingRow(
     lit: Boolean = false,
     /** What a press sounds like when the action has none of its own (Back for Close or Hide). */
     sound: com.swordfish.lemuroid.app.flint.ui.firelight.FireSound? = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select,
-    /** Can't be changed here ([SetInHearthRow]): what is on the row is greyed as the kit's locked rows, the focus stays whole. */
+    /** Can't be changed here ([SetInHearthRow]): as the kit's locked rows at 60 % with a small lock, and at full strength with the focus. */
     locked: Boolean = false,
     /** While it downloads: takes the place of the row's words, its value and what stands behind them. */
     download: RowDownload? = null,
@@ -729,7 +729,7 @@ fun SettingRow(
         val p = LocalPal.current
         val f = LocalFire.current
         val on = LocalItemFocused.current
-        Row(Modifier.fillMaxWidth().alpha(if (locked) FireSpec.LOCKED_ALPHA else 1f).padding(horizontal = 14.dp, vertical = if (LocalDenseRows.current) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth().alpha(if (locked && !on) FireSpec.LOCKED_ALPHA else 1f).padding(horizontal = 14.dp, vertical = if (LocalDenseRows.current) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (ember != null) {
                 if (ember) FireEmberDot(true, f) else Spacer(Modifier.size(8.dp))
             }
@@ -755,6 +755,8 @@ fun SettingRow(
                 if (lit) com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(true, f)
                 if (value != null) Label(value, Modifier.widthIn(max = 220.dp), 15, p.sub, FontWeight.Medium)
                 if (trailing != null) trailing()
+                // the kit's small lock: Hearth sets this row, the line or the value says so in words
+                if (locked) com.swordfish.lemuroid.app.flint.ui.firelight.FireIcon(com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.lock, p.sub, size = 18.dp)
             }
         }
     }
@@ -818,8 +820,8 @@ fun Modifier.onlyRead(): Modifier {
 }
 
 /**
- * A setting that Hearth decides right now (the guide, "Every row of a list is a focus stop"): greyed, "Set in Hearth", still a
- * focus stop, and A does nothing. [why] is for "About this setting": why it can't be changed here, and where it can. A finger's
+ * A setting that Hearth decides right now (the guide, "Every row of a list is a focus stop"): greyed until it has the focus, with
+ * a small lock, "Set in Hearth", still a focus stop, and A does nothing. [why] is for "About this setting": why it can't be changed here, and where it can. A finger's
  * tap may say it in a message ([onTap]). Drawn as Cauldron's other rows, with the kit's strength for a locked one.
  */
 @Composable
@@ -830,6 +832,7 @@ fun SetInHearthRow(
     /** A shorter [value] for beside an About panel, where "Set in Hearth" stands behind it. */
     short: String? = value,
     onTap: (() -> Unit)? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     val about = LocalAbout.current != null
     val me = remember { Any() }
@@ -840,6 +843,7 @@ fun SetInHearthRow(
         if (about) why else "Set in Hearth",
         if (about) listOfNotNull(short, "Set in Hearth").joinToString(" \u00B7 ") else value,
         Modifier.onFocusChanged { LockedFocus.set(me, it.hasFocus) }.onPreviewKeyEvent { it.key in pressKeys },
+        focusRequester = focusRequester,
         // a tap that says nothing makes no sound either
         sound = if (onTap == null) null else com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select,
         locked = true,
