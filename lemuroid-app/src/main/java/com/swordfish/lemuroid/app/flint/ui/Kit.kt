@@ -833,8 +833,8 @@ fun SetInHearthRow(
     why: String,
     /** A shorter [value] for beside an About panel, where "Set in Hearth" stands behind it. */
     short: String? = value,
-    onTap: (() -> Unit)? = null,
     focusRequester: FocusRequester? = null,
+    onTap: (() -> Unit)? = null,
 ) {
     val about = LocalAbout.current != null
     val me = remember { Any() }
