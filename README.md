@@ -90,9 +90,9 @@ Cauldron is a fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) by Fil
 ## Firelight
 
 This app uses Firelight, the design shared by Hearth, Cauldron, Ember and Wildfire. How every screen should look and
-behave is written down in [docs/FIRELIGHT.md](docs/FIRELIGHT.md); the shared building blocks (sizes, colours, focus,
-surfaces, hints and logos) are the Firelight kit in `lemuroid-app/src/main/java/com/swordfish/lemuroid/app/flint/ui/firelight`. Both are the same in all four apps. Change them in
-Hearth first, then copy them unchanged to the others: the build checks this and fails when a copy differs.
+behave, and the shared building blocks (sizes, colours, focus, surfaces, hints and logos), live in a repository of their
+own, [firelight_kit](https://github.com/robsretroroom/firelight_kit), and are changed only there. Cauldron links to one
+version of it, the submodule `firelight_kit`.
 
 ## Contributing
 
@@ -100,7 +100,7 @@ Bug reports, compatibility reports and feature requests are welcome; please use 
 
 ## Build
 
-`./gradlew assembleFreeDynamicDebug` with JDK 17 and Android SDK 35.
+Fetch the Firelight kit once with `git submodule update --init firelight_kit`, then run `./gradlew assembleFreeDynamicDebug` with JDK 17 and Android SDK 35.
 
 ## License
 

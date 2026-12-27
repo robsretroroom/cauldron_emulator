@@ -8,6 +8,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// The Firelight kit, shared by all apps: the submodule firelight_kit, written into the build with Cauldron's package.
+extra["firelightPackage"] = "com.swordfish.lemuroid.app.flint.ui.firelight"
+apply(from = rootProject.file("firelight_kit/firelight.gradle"))
+
 // The name of this update, shared with Hearth and Ember (0.3: Firelight). Shown in Settings and in the release title (the
 // workflow reads this line). Never part of versionName, tags or file names.
 val updateName = "Firelight"
