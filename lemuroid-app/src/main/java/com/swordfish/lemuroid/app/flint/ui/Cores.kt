@@ -21,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -70,7 +69,7 @@ fun CoresList(
     first: androidx.compose.ui.focus.FocusRequester?,
     /** Only these systems (database ids) and their BIOS files: a system's own page. Null: every system. */
     only: Set<String>? = null,
-    /** Told whether a core row whose system has a choice of cores has the focus. */
+    /** Told whether the focus (or the last tap) is on a system with a choice of cores: only there X Change core is in the bar. */
     onCoreRow: (Boolean) -> Unit = {},
 ) {
     val ctx = LocalContext.current
@@ -78,7 +77,6 @@ fun CoresList(
     var busy by remember { mutableStateOf<CoreID?>(null) }
     // how far the core that downloads is, 0 to 1; null until its size is known
     var progress by remember { mutableStateOf<Float?>(null) }
-    var focusedSystem by remember { mutableStateOf<GameSystem?>(null) }
     val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = emptyList())
     val withGames = counts.filter { it.count > 0 }.map { it.systemId }.toSet()
     val systems = remember(withGames, only) { GameSystem.all().filter { only == null || it.id.dbname in only }.sortedBy { if (it.id.dbname in withGames) 0 else 1 } }
@@ -118,10 +116,8 @@ fun CoresList(
 
     fun changeCore(system: GameSystem) {
         val cores = system.systemCoreConfigs.map { it.coreID }
-        if (cores.size < 2) {
-            st.say("This system has one core")
-            return
-        }
+        // nothing to choose: X has no hint there either
+        if (cores.size < 2) return
         val cur = cores.indexOf(selected[system.id.dbname]).coerceAtLeast(0)
         val fastest = CoreSpeed.fastest(system)
         st.dialog =
@@ -140,22 +136,30 @@ fun CoresList(
             }
     }
 
+    // the row that has the focus, or that a finger tapped last; none on a BIOS file or any other row
+    val rows = remember { mutableMapOf<String, androidx.compose.ui.focus.FocusRequester>() }
+    fun rowOf(s: GameSystem) = if (first != null && s == systems.first()) first else rows.getOrPut(s.id.dbname) { androidx.compose.ui.focus.FocusRequester() }
+    val at = LastFocus.focused
+    val onSystem = systems.firstOrNull { rowOf(it) === at }
+    androidx.compose.runtime.SideEffect { onCoreRow((onSystem?.systemCoreConfigs?.size ?: 0) > 1) }
+
     PadEffect(enabled = st.dialog == null) {
-        // once it is known which core each system uses, so the pick list marks the right one
-        if (it == Pad.X) (focusedSystem ?: systems.singleOrNull()?.takeIf { only != null && selected.isNotEmpty() })
-            // on a system's own page X has no hint when there is nothing to choose, and does nothing
-            ?.takeIf { s -> only == null || s.systemCoreConfigs.size > 1 }
-            ?.let { s -> changeCore(s) }
+        // X only where its hint is: on a system with a choice of cores, or anywhere on the page of just that system. Not
+        // before it is known which core each system uses, so the pick list marks the right one
+        if (it == Pad.X && selected.isNotEmpty()) (onSystem ?: systems.singleOrNull()?.takeIf { only != null })?.let { s -> changeCore(s) }
     }
 
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val controller = LocalController.current
+        // by touch there is no X: holding a system does the same
+        val how = if (controller) "X picks another" else "hold a system to pick another"
         if (only == null) {
-            SubLabel("One core per system, used by all of its games unless a game has its own under Game settings. Cores download by themselves the first time you start a game. Each system names its fastest core; X picks another.", size = 13, maxLines = 3)
+            SubLabel("One core per system, used by all of its games unless a game has its own under Game settings. Cores download by themselves the first time you start a game. Each system names its fastest core; $how.", size = 13, maxLines = 3)
         } else {
             SectionTitle("Core")
             SubLabel(
                 if (systems.any { it.systemCoreConfigs.size > 1 }) {
-                    "Used by all of this system's games unless a game has its own under Game settings. X picks another."
+                    "Used by all of this system's games unless a game has its own under Game settings. " + how.replaceFirstChar { it.uppercase() } + "."
                 } else {
                     "Used by all of this system's games. There is no other core to choose."
                 },
@@ -164,7 +168,6 @@ fun CoresList(
             )
         }
         val p = LocalPal.current
-        val controller = LocalController.current
         val found = remember(bios) { bios?.detected?.map { it.libretroFileName }?.toSet() }
         systems.forEach { system ->
             val core = selected[system.id.dbname] ?: system.systemCoreConfigs.first().coreID
@@ -180,17 +183,10 @@ fun CoresList(
             SettingRow(
                 stringResource(system.titleResId),
                 sub,
-                modifier =
-                    Modifier.onFocusChanged {
-                        // on a system's own page X only counts while a core row has the focus (or there is just the one)
-                        if (only != null && !it.hasFocus && focusedSystem == system) focusedSystem = null
-                        if (only != null && it.hasFocus) focusedSystem = system
-                        onCoreRow((focusedSystem?.systemCoreConfigs?.size ?: 0) > 1)
-                    },
-                focusRequester = if (system == systems.first()) first else null,
+                focusRequester = rowOf(system),
+                onLongClick = if (others > 0) ({ if (selected.isNotEmpty()) changeCore(system) }) else null,
                 // without a size from the server the bar's light moves, and there is no number
                 download = if (busy == core) RowDownload(progress, core.coreDisplayName, "Downloading") else null,
-                onFocus = { focusedSystem = system },
                 below = {
                     // the fastest core: a lit ember when it is the one in use, a coal with the way to switch when not (the guide's Embers)
                     val inUse = core == fastest
@@ -240,7 +236,7 @@ fun CoresList(
             if (only != null && files.isEmpty()) SubLabel("This system needs none.", size = 13)
             files.forEach { f ->
                 val ok = f in b.detected
-                SettingRow(f.displayName(), f.description + " · " + f.systemID.dbname.uppercase(), icon = null, trailing = { Pill(if (ok) "Found" else "Missing", ok) }) {}
+                SettingRow(f.displayName(), f.description + " · " + f.systemID.dbname.uppercase(), modifier = Modifier.onlyRead(), icon = null, sound = null, trailing = { Pill(if (ok) "Found" else "Missing", ok) }) {}
             }
         }
     }

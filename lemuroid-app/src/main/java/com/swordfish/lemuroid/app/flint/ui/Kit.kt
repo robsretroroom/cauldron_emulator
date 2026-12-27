@@ -457,7 +457,8 @@ fun Modifier.lift(
 
 /** The item that has the controller's focus right now, so a dialog can give the focus back to what opened it. */
 object LastFocus {
-    var focused: FocusRequester? = null
+    // a state, so a hint can follow it (X Change core); a finger that taps an item sets it too
+    var focused: FocusRequester? by mutableStateOf(null)
 }
 
 /**
@@ -693,6 +694,8 @@ fun SettingRow(
     icon: ImageVector? = null,
     focusRequester: FocusRequester? = null,
     onFocus: (() -> Unit)? = null,
+    /** Holding the row, or A on it. */
+    onLongClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     /** An app's own logo in place of [icon] (Hearth's for "Connect Hearth"), in the icon's colour. */
     mark: com.swordfish.lemuroid.app.flint.ui.firelight.FireApp? = null,
@@ -722,7 +725,7 @@ fun SettingRow(
         about?.let { a -> a.onAbout(title, sub ?: a.fallback(title) ?: "") }
     }
     // Hearth's plain list row: nothing at rest, the cream of focus; the value on the right, in the quiet colour
-    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = if (shownSub == null && download == null) 44.dp else if (LocalDenseRows.current) 48.dp else 52.dp), background = null, elevate = false, focusRequester = focusRequester, onFocus = focusAll, sound = sound) {
+    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = if (shownSub == null && download == null) 44.dp else if (LocalDenseRows.current) 48.dp else 52.dp), background = null, elevate = false, focusRequester = focusRequester, onFocus = focusAll, onLongClick = onLongClick, sound = sound) {
         val p = LocalPal.current
         val f = LocalFire.current
         val on = LocalItemFocused.current
@@ -805,6 +808,14 @@ private val pressKeys =
         androidx.compose.ui.input.key.Key.NumPadEnter,
         androidx.compose.ui.input.key.Key.Spacebar,
     )
+
+/** For a row that is only read (a BIOS file): still a focus stop, but A does nothing on it and leaves the bar ([whileItWorks]). */
+@Composable
+fun Modifier.onlyRead(): Modifier {
+    val me = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { LockedFocus.set(me, false) } }
+    return this.onFocusChanged { LockedFocus.set(me, it.hasFocus) }.onPreviewKeyEvent { it.key in pressKeys }
+}
 
 /**
  * A setting that Hearth decides right now (the guide, "Every row of a list is a focus stop"): greyed, "Set in Hearth", still a

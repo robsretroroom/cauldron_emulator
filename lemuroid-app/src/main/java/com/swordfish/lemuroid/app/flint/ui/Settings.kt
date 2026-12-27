@@ -226,6 +226,8 @@ private fun SettingsHome(st: FlintState) {
 private fun TabPage(
     st: FlintState,
     page: Int,
+    /** What else the bar shows after A, while it does something. */
+    more: List<Pair<String, String>> = emptyList(),
     content: @Composable () -> Unit,
 ) {
     val f = LocalFire.current
@@ -277,7 +279,7 @@ private fun TabPage(
             side = sidePad(),
             animate = anim,
             headerRight = { if (!upright()) StatusBar() },
-            hints = kitHints(whileItWorks(listOf("A" to "Select", "B" to "Back", "L1/R1" to "Page"))),
+            hints = kitHints(whileItWorks(listOf("A" to "Select") + more + listOf("B" to "Back", "L1/R1" to "Page"))),
             tabModifier = { t ->
                 // the line between the groups is an entry of its own: it takes no taps
                 val i = if (t < own) t else t - 1
@@ -867,10 +869,11 @@ private fun PlayingPage(st: FlintState) {
 @Composable
 private fun CoresPage(st: FlintState) {
     val first = rememberAutoFocus()
-    TabPage(st, SettingsPage.CORES) {
+    var onCore by remember { mutableStateOf(false) }
+    TabPage(st, SettingsPage.CORES, more = if (onCore) listOf("X" to "Change core") else emptyList()) {
         Group("Cores")
         SettingRow("Update cores", "Gets the newest build of every core that is downloaded", focusRequester = first) { updateCores(st) }
-        CoresList(st, null)
+        CoresList(st, null, onCoreRow = { onCore = it })
     }
 }
 

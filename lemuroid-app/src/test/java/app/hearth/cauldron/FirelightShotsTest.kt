@@ -1397,6 +1397,31 @@ class FirelightShotsTest {
             it.open(com.swordfish.lemuroid.app.flint.Screen.SystemPage("N64"))
         })
 
+    /** Settings, Cores and BIOS with a controller, [down] presses of the D-pad below Update cores. */
+    private fun coresPage(
+        name: String,
+        down: Int,
+    ) = real(name, com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+        controllerInUse(true)
+        it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.CORES))
+    }, keys = List(down) { android.view.KeyEvent.KEYCODE_DPAD_DOWN })
+
+    /** On Update cores: no X in the bar. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realCoresUpdateRow() = coresPage("real_cores_update_row", 0)
+
+    /** On a system with several cores: X Change core. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realCoresSystemRow() = coresPage("real_cores_system_row", 1)
+
+    /** SNES's own page, on a BIOS file or its last row: what is only read has no A Select. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSystemPageBios() =
+        real("real_system_page_bios", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            controllerInUse(true)
+            it.open(com.swordfish.lemuroid.app.flint.Screen.SystemPage("PSX"))
+        }, keys = List(4) { android.view.KeyEvent.KEYCODE_DPAD_DOWN })
+
     // ---- Flare, the accent with grey surfaces, on Dark, Light and AMOLED
 
     /** Flare chosen in the theme [theme] (FlintPrefs.THEME_…): the last of the accents. */
