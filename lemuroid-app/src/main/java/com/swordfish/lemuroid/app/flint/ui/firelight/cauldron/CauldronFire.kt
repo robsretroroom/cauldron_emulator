@@ -556,8 +556,11 @@ fun FireCauldronMenuPage(
     tabs: List<FireTab> = emptyList(),
     active: Int = 0,
     tabModifier: (Int) -> Modifier = { Modifier },
-    /** Kept for older calls: the kit's tab row draws its own L1 and R1. */
+    /** The L1 and R1 keys beside the tabs, by the rule of the button hints; a tap on one turns the page ([onKey]). */
+    keys: Boolean = true,
     onKey: ((Int) -> Unit)? = null,
+    /** The highlight slides to the new tab. */
+    animate: Boolean = true,
     aboutWidth: Dp = 248.dp,
     /** Shown in the middle of the list's panel instead of the list (a core without options). */
     empty: (@Composable ColumnScope.() -> Unit)? = null,
@@ -570,7 +573,7 @@ fun FireCauldronMenuPage(
         // at the right; the pages as tabs on their own row under it
         FireHeader(side = side, right = { status() }) { FireBrand(FireApp.Cauldron, title, pal, sub = sub) }
         if (tabs.isNotEmpty()) {
-            FireTabs(tabs, active, pal, Modifier.padding(start = side, end = side, bottom = 6.dp), focused = false, tabModifier = tabModifier)
+            FireTabs(tabs, active, pal, Modifier.padding(start = side, end = side, bottom = 6.dp), focused = false, keys = keys, animate = animate, tabModifier = tabModifier, onL1 = onKey?.let { { it(-1) } }, onR1 = onKey?.let { { it(1) } })
         }
         Row(Modifier.weight(1f).padding(start = side, end = side, top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val shape = RoundedCornerShape(FireSpec.CARD_RADIUS)
@@ -588,6 +591,7 @@ fun FireCauldronMenuPage(
             }
             if (about) FireAboutPanel(aboutTitle, aboutText, pal, Modifier.width(aboutWidth), solid = true, extra = aboutExtra)
         }
-        FireBottomBar(pal, hints, side = side, band = true) // over the game: the hints have to stay readable
+        // over the game: the hints have to stay readable. Without any (a phone without a controller) the page reaches down
+        if (hints.isNotEmpty()) FireBottomBar(pal, hints, side = side, band = true)
     }
 }

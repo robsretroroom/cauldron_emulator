@@ -746,12 +746,14 @@ private fun SettingsPanel(
         if (noOptions) "Settings the emulator core offers for this system. $core offers none." else aboutText,
         Modifier.holdFocus(nav.tab to noOptions).focusGroup(),
         // a page without settings has nothing for A to change
-        hints = fireHints(whileItWorks(listOf("L1" to "", "R1" to "Page") + (if (noOptions) emptyList() else listOf("A" to "Change")) + listOf("B" to "Back to the menu"))),
+        hints = kitHints(whileItWorks(listOf("L1" to "", "R1" to "Page") + (if (noOptions) emptyList() else listOf("A" to "Change")) + listOf("B" to "Back to the menu"))),
         side = sidePad(),
         about = wide,
         aboutExtra = picture,
         tabs = titles.map { com.swordfish.lemuroid.app.flint.ui.firelight.FireTab(it) },
         active = nav.tab,
+        keys = showHints(),
+        animate = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current,
         tabModifier = { i ->
             Modifier.clickable(interactionSource = androidx.compose.foundation.interaction.MutableInteractionSource(), indication = null) {
                 if (i != nav.tab) {

@@ -351,7 +351,7 @@ fun HearthScale(content: @Composable () -> Unit) {
             runCatching { im.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
         }
     }
-    remember { com.swordfish.lemuroid.app.flint.Controller.start(ctx) }
+    remember { com.swordfish.lemuroid.app.flint.ui.firelight.FireController.start(ctx) }
     SettingsVersion.value
     val sim = ScaleOverride.sim ?: FlintPrefs.simScreen(ctx)
     val mode = ScaleOverride.controller ?: FlintPrefs.controllerMode(ctx)
@@ -379,7 +379,7 @@ fun HearthScale(content: @Composable () -> Unit) {
             when (mode) {
                 1 -> true
                 2 -> false
-                else -> com.swordfish.lemuroid.app.flint.Controller.inUse
+                else -> com.swordfish.lemuroid.app.flint.ui.firelight.FireController.inUse
             }
         val inner =
             @Composable {
@@ -1072,7 +1072,7 @@ fun HintItems(hints: List<Pair<String, String>>) {
 
 @Composable
 fun HintBar(hints: List<Pair<String, String>>) {
-    if (LocalCompact.current && !LocalController.current) return
+    if (!showHints()) return
     Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
         HintItems(hints)
     }
@@ -1082,9 +1082,9 @@ fun HintBar(hints: List<Pair<String, String>>) {
 @Composable
 fun sidePad(): Dp = if (LocalCompact.current) 16.dp else 28.dp
 
-/** Controller hints are shown on a wide screen, and on a narrow one while a controller is in use (as in Hearth). */
+/** The kit's rule for the button hints and the L1 and R1 keys: always on a wide screen, on a narrow one while a controller is in use. */
 @Composable
-fun showHints(): Boolean = !LocalCompact.current || LocalController.current
+fun showHints(): Boolean = com.swordfish.lemuroid.app.flint.ui.firelight.fireShowsHints(LocalScreenSize.current.width, LocalController.current)
 
 /** Standard screen: title row (with a back button for touch), content, hint bar. */
 @Composable

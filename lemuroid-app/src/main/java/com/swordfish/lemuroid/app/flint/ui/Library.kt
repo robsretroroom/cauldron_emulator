@@ -301,7 +301,7 @@ fun LibraryScreen(st: FlintState) {
                         Tabs(tabs, tab, onPick = {
                             tabKey = it.key
                             FlintPrefs.setLastTab(ctx, it.key)
-                        }, onMove = ::moveTab, keys = LocalController.current, onHold = ::openSystem)
+                        }, onMove = ::moveTab, onHold = ::openSystem)
                     }
                 } else if (compact || tabs.isEmpty()) {
                     // the board "Empty library": with no tabs the header shows the name in the serif
@@ -368,7 +368,7 @@ fun LibraryScreen(st: FlintState) {
                     Tabs(tabs, tab, onPick = {
                         tabKey = it.key
                         FlintPrefs.setLastTab(ctx, it.key)
-                    }, onMove = ::moveTab, keys = LocalController.current, onHold = ::openSystem)
+                    }, onMove = ::moveTab, onHold = ::openSystem)
                 }
             }
             when {
@@ -584,7 +584,6 @@ private fun Tabs(
     current: LibTab?,
     onPick: (LibTab) -> Unit,
     onMove: (Int) -> Unit,
-    keys: Boolean = true,
     /** Held on a system's tab: its own page, as Hearth's Platform settings. */
     onHold: ((LibTab) -> Unit)? = null,
 ) {
@@ -622,7 +621,8 @@ private fun Tabs(
         Modifier.tourTarget("tabs"),
         state = state,
         maxWidth = if (LocalCompact.current) null else FireScrollTabsSpec.MAX_WIDTH,
-        keys = keys,
+        // the L1 and R1 keys follow the rule of the button hints
+        keys = showHints(),
         animate = anim,
         // L1 and R1 are hints: a finger can press them, the controller has the buttons themselves
         onL1 = { onMove(-1) },

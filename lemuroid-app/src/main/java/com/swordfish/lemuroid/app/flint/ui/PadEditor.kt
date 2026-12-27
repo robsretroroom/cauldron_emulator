@@ -253,7 +253,7 @@ fun PadEditor(
             when (ScaleOverride.controller ?: com.swordfish.lemuroid.app.flint.FlintPrefs.controllerMode(ctx)) {
                 1 -> true
                 2 -> false
-                else -> com.swordfish.lemuroid.app.flint.Controller.inUse
+                else -> com.swordfish.lemuroid.app.flint.ui.firelight.FireController.inUse
             }
         val look =
             remember(ThemeVersion.value, PadStyleVersion.value.intValue) {

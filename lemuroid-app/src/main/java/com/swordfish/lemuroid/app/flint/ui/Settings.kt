@@ -279,6 +279,7 @@ private fun TabPage(
             side = sidePad(),
             animate = anim,
             headerRight = { if (!upright()) StatusBar() },
+            keys = showHints(),
             hints = kitHints(whileItWorks(listOf("A" to "Select") + more + listOf("B" to "Back", "L1/R1" to "Page"))),
             tabModifier = { t ->
                 // the line between the groups is an entry of its own: it takes no taps
@@ -1164,7 +1165,7 @@ private fun SystemPage(st: FlintState) {
         // the same diagnostic line as Hearth's: how this screen is laid out (no icon: it is information, not a setting)
         val scr = LocalScreenSize.current
         val mode = FlintPrefs.controllerMode(ctx)
-        val pad = com.swordfish.lemuroid.app.flint.Controller
+        val pad = com.swordfish.lemuroid.app.flint.ui.firelight.FireController
         SettingRow(
             "Screen",
             "${scr.width.value.roundToInt()} x ${scr.height.value.roundToInt()} units, " +
@@ -1172,7 +1173,7 @@ private fun SystemPage(st: FlintState) {
                 when {
                     mode == 1 -> "controller set to On"
                     mode == 2 -> "controller set to Off"
-                    pad.inUse -> "controller in use (" + (pad.source ?: "unknown device") + ")"
+                    pad.inUse -> "controller in use (" + (pad.device ?: "unknown device") + ")"
                     else -> "controller not detected"
                 } + " · spec " + ScaleSpec.VERSION,
         ) {}

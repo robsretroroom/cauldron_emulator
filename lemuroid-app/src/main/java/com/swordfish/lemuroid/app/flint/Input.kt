@@ -5,89 +5,15 @@ import android.os.Handler
 import android.os.Looper
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireController
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireControllerInUse
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /** Controller buttons that Compose does not handle by itself. */
 enum class Pad { L1, R1, L2, R2, X, Y, START, SELECT }
 
-/**
- * Whether a controller is in use, as in Hearth: a real (not virtual) gamepad device is there, or a button press came
- * from one. Handhelds with built-in buttons report a gamepad, so they count. A phone stays touch-style until one connects.
- * One per process (the game menu runs in its own); started by [com.swordfish.lemuroid.app.flint.ui.HearthScale].
- */
-object Controller {
-    var inUse by androidx.compose.runtime.mutableStateOf(false)
-        private set
-
-    /** The device that switched controller mode on, for the diagnostic row. */
-    var source by androidx.compose.runtime.mutableStateOf<String?>(null)
-        private set
-    private var started = false
-
-    /** A real (not virtual) gamepad, or a device with an A button: built-in buttons are not always reported as a gamepad. */
-    private fun gamepad(): android.view.InputDevice? =
-        (android.view.InputDevice.getDeviceIds() ?: IntArray(0)).asSequence().mapNotNull { id: Int -> android.view.InputDevice.getDevice(id) }.firstOrNull { d ->
-            !d.isVirtual &&
-                ((d.sources and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD ||
-                    d.hasKeys(KeyEvent.KEYCODE_BUTTON_A)?.firstOrNull() == true)
-        }
-
-    fun hasGamepad(): Boolean = gamepad() != null
-
-    private fun refresh(keep: Boolean) {
-        val d = gamepad()
-        if (d != null) {
-            inUse = true
-            source = d.name
-        } else if (!keep) {
-            inUse = false
-            source = null
-        }
-    }
-
-    fun start(ctx: android.content.Context) {
-        if (started) return
-        started = true
-        refresh(keep = false)
-        val im = ctx.applicationContext.getSystemService(android.content.Context.INPUT_SERVICE) as? android.hardware.input.InputManager ?: return
-        im.registerInputDeviceListener(
-            object : android.hardware.input.InputManager.InputDeviceListener {
-                override fun onInputDeviceAdded(deviceId: Int) = refresh(keep = true)
-
-                override fun onInputDeviceChanged(deviceId: Int) = refresh(keep = true)
-
-                override fun onInputDeviceRemoved(deviceId: Int) = refresh(keep = false)
-            },
-            Handler(Looper.getMainLooper()),
-        )
-    }
-
-    private val buttons =
-        setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_START)
-    private val dpad =
-        setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER)
-
-    /**
-     * A key that only a controller sends means one is in use, even if it wasn't seen connecting: anything from a gamepad,
-     * A/B/X/Y/Start from any real device, and the d-pad from any real device that is not a typing keyboard (so a
-     * Bluetooth keyboard's arrow keys don't switch a phone to controller mode).
-     */
-    fun onKey(e: KeyEvent) {
-        if (inUse) return
-        val d: android.view.InputDevice = e.device ?: return
-        if (d.isVirtual) return
-        val fromPad = (e.source and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD
-        val ok =
-            fromPad || e.keyCode in buttons ||
-                (e.keyCode in dpad && d.keyboardType != android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC)
-        if (ok) {
-            inUse = true
-            source = d.name
-        }
-    }
-}
+/** Whether a controller counts as in use here: the kit notices it ([FireController]), the setting "Controller" can overrule it. */
+fun controllerInUse(ctx: android.content.Context): Boolean = fireControllerInUse(FlintPrefs.controller(ctx))
 
 /** What was used last: a finger on the screen, or a button. It decides which keyboard a text field gets (the guide). */
 object LastInput {
@@ -145,7 +71,7 @@ class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) 
         e: KeyEvent,
         superDispatch: (KeyEvent) -> Boolean,
     ): Boolean? {
-        Controller.onKey(e)
+        FireController.onKey(e)
         val nintendo = FlintPrefs.nintendoLayout(activity)
         val confirmKey = if (nintendo) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
         val backKey = if (nintendo) KeyEvent.KEYCODE_BUTTON_A else KeyEvent.KEYCODE_BUTTON_B

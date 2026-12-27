@@ -643,7 +643,7 @@ class FirelightShotsTest {
 
     /** A controller built in or connected, as on a handheld held upright (the tests' machine has none). */
     private fun controllerInUse(on: Boolean) {
-        val c = com.swordfish.lemuroid.app.flint.Controller
+        val c = com.swordfish.lemuroid.app.flint.ui.firelight.FireController
         @Suppress("UNCHECKED_CAST")
         (c.javaClass.getDeclaredField("inUse\$delegate").apply { isAccessible = true }.get(c) as androidx.compose.runtime.MutableState<Boolean>).value = on
     }

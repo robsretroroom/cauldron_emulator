@@ -250,6 +250,10 @@ object FlintPrefs {
     /** Controller: 0 Auto (detected), 1 On, 2 Off. Decides the button hints and the wording. */
     fun controllerMode(ctx: Context) = p(ctx).getInt("cauldron_controller_mode", 0)
 
+    /** The same as the kit's setting: Auto, On, Off. */
+    fun controller(ctx: Context): com.swordfish.lemuroid.app.flint.ui.firelight.FireControllerMode =
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireControllerMode.values().getOrElse(controllerMode(ctx)) { com.swordfish.lemuroid.app.flint.ui.firelight.FireControllerMode.Auto }
+
     fun setControllerMode(
         ctx: Context,
         v: Int,
