@@ -1136,7 +1136,7 @@ private fun SystemPage(st: FlintState) {
         SettingRow("Restore saves", "All games or one, from Hearth/Saves. A save that differs here is only replaced after asking") { st.restoreSaves() }
         Group("Backup")
         SettingRow(
-            "Back up",
+            "Back up now",
             if (FlintPrefs.suiteFolder(ctx) != null) "Settings, keys, playtime and on-screen layouts into Hearth/Backups" else "Settings, keys, playtime and on-screen layouts to a file you pick",
         ) { st.backUp() }
         SettingRow("Restore", "From Cauldron's newest backup in the Hearth folder, or a file you pick") { st.restore() }
@@ -1285,7 +1285,7 @@ private val entries =
         Entry("Back up saves now", "System, Saves", SettingsPage.SYSTEM),
         Entry("Restore saves", "System, Saves", SettingsPage.SYSTEM),
         Entry("Hearth folder", "Hearth", SettingsPage.HEARTH),
-        Entry("Back up", "System, Backup", SettingsPage.SYSTEM),
+        Entry("Back up now", "System, Backup", SettingsPage.SYSTEM),
         Entry("Restore", "System, Backup", SettingsPage.SYSTEM),
         Entry("About Cauldron", "System, About", SettingsPage.SYSTEM),
         Entry("Licences", "System, About", SettingsPage.SYSTEM),
