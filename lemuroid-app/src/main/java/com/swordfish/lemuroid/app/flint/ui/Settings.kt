@@ -890,11 +890,8 @@ private fun ControlsPage(st: FlintState) {
         // Auto: hints and wording follow whether a controller is found (built in, connected, or a button pressed)
         SegRow(
             "Controller",
-            when (FlintPrefs.controllerMode(ctx)) {
-                1 -> "Always show button hints and button names"
-                2 -> "Touch only: no button hints"
-                else -> "Auto: button hints when a controller is found"
-            },
+            // beside an About panel there is room for the whole sentence
+            if (LocalAbout.current != null) "Shows button hints or touch buttons on a narrow screen. On a wide screen the hints always stay." else "Shows button hints or touch buttons",
             listOf("Auto", "On", "Off"),
             FlintPrefs.controllerMode(ctx),
         ) {
