@@ -760,8 +760,8 @@ private fun LookPage(st: FlintState) {
                     }
             }
         }
-        SegRow("Animations", "Off: instant changes, no splash and no setup animation", listOf("On", "Off"), if (FlintPrefs.animations(ctx)) 0 else 1) {
-            FlintPrefs.setAnimations(ctx, it == 0)
+        ToggleRow("Animations", "Off: instant changes, no splash and no setup animation", FlintPrefs.animations(ctx)) {
+            FlintPrefs.setAnimations(ctx, it)
             changed()
         }
     }
