@@ -1140,6 +1140,12 @@ private fun SystemPage(st: FlintState) {
             if (FlintPrefs.suiteFolder(ctx) != null) "Settings, keys, playtime and on-screen layouts into Hearth/Backups" else "Settings, keys, playtime and on-screen layouts to a file you pick",
         ) { st.backUp() }
         SettingRow("Restore", "From Cauldron's newest backup in the Hearth folder, or a file you pick") { st.restore() }
+        Group("Help")
+        SettingRow("Show the tour", "The short tour from after the setup: systems, games, playing") {
+            st.replace(Screen.Library)
+            st.tour = 0
+        }
+        SettingRow("Run the setup again", "Folders, buttons and Hearth, step by step") { st.open(Screen.Setup) }
         Group("About")
         SettingRow("About Cauldron", "Based on Lemuroid · GPLv3 · licenses") {
             st.dialog =
@@ -1154,11 +1160,6 @@ private fun SystemPage(st: FlintState) {
         }
         // the board "Licences": a screen of its own, the list and the text side by side
         SettingRow("Licences", "The full licence text and notices") { st.open(Screen.Licences) }
-        SettingRow("Show the tour", "The short tour from after the setup: systems, games, playing") {
-            st.replace(Screen.Library)
-            st.tour = 0
-        }
-        SettingRow("Run the setup again", "Folders, buttons and Hearth, step by step") { st.open(Screen.Setup) }
         // the same diagnostic line as Hearth's: how this screen is laid out (no icon: it is information, not a setting)
         val scr = LocalScreenSize.current
         val mode = FlintPrefs.controllerMode(ctx)
@@ -1289,8 +1290,8 @@ private val entries =
         Entry("Restore", "System, Backup", SettingsPage.SYSTEM),
         Entry("About Cauldron", "System, About", SettingsPage.SYSTEM),
         Entry("Licences", "System, About", SettingsPage.SYSTEM),
-        Entry("Show the tour", "System, About", SettingsPage.SYSTEM),
-        Entry("Run the setup again", "System, About", SettingsPage.SYSTEM),
+        Entry("Show the tour", "System, Help", SettingsPage.SYSTEM),
+        Entry("Run the setup again", "System, Help", SettingsPage.SYSTEM),
         Entry("Screen", "System, About", SettingsPage.SYSTEM),
         Entry("Simulate screen", "System, About", SettingsPage.SYSTEM),
     )
