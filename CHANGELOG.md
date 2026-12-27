@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0-rc15
+**Firelight**, the fifteenth test version. It installs over rc14 and earlier and keeps your games, saves and settings.
+
+- **A new accent: Flare.** A glowing red-orange with grey surfaces instead of warm ones: dark grey on Dark, off-white on Light, black on AMOLED. It is the last of the twelve colours; your own choice stays as it is.
+- **Showcase:** going to an empty collection, the background fades instead of being cut off.
+- **Search held upright** says "Pick letters above", where the keys are, and the line in Search settings stands in the middle.
+- **Match Hearth** says that the sound volume comes from Hearth too.
+- **Platform settings** only offer X, Change core, when the system has more than one core.
+- **Downloads without a known size** keep an empty bar while animations are off, so they never look finished.
+
+The Firelight kit, the look all the apps share, now has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/58b6d5c
+
 ## 0.3.0-rc14
 **Firelight**, the fourteenth test version. It installs over rc13 and earlier and keeps your games, saves and settings.
 
