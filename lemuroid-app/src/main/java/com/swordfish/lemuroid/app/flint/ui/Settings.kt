@@ -215,6 +215,16 @@ private fun SettingsHome(st: FlintState) {
             backFocused = backFocused,
             backModifier = backMod,
             shared = specs.drop(own),
+            // without hints there is no "Y Search" to tap: a round button at the right of the bar
+            barLeft = {
+                if (!showHints()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        com.swordfish.lemuroid.app.flint.ui.firelight.FireIconButton(com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.search, "Search", f, focused = false, animate = anim) {
+                            com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select) { st.open(Screen.Settings(SettingsPage.SEARCH)) }
+                        }
+                    }
+                }
+            },
         )
     }
 }
