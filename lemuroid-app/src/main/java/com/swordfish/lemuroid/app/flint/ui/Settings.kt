@@ -1341,6 +1341,12 @@ private fun SettingsSearch(st: FlintState) {
             }
         }
         val list = @Composable { mod: Modifier ->
+          if (!compact && q.isBlank()) {
+            // in the middle of the room for the results, as in Search
+            Box(mod.fillMaxSize(), contentAlignment = Alignment.Center) {
+                SubLabel("Pick letters with the keys. Matching settings show up here.", Modifier.padding(8.dp), 15, 3, align = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+          } else {
             // ends softly where more of it lies (the guide, "The same everywhere", 5)
             val at = rememberScrollState()
             Column(mod.fireListFade(at).verticalScroll(at), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1352,13 +1358,14 @@ private fun SettingsSearch(st: FlintState) {
                     }
                 }
                 if (q.isBlank()) {
-                    SubLabel(if (compact) "Type a setting above." else "Pick letters with the keys. Matching settings show up here.", Modifier.padding(8.dp), 15, 3)
+                    SubLabel("Type a setting above.", Modifier.padding(8.dp), 15, 3)
                 } else if (results.isEmpty()) {
                     SubLabel("No setting matches \"$q\".", Modifier.padding(8.dp), 15)
                 } else {
                     results.forEach { e -> SettingRow(e.title, e.where) { st.open(Screen.Settings(e.page)) } }
                 }
             }
+          }
         }
         if (!compact && upright()) {
             // held upright with a controller: the matching settings under the keys, as in Search

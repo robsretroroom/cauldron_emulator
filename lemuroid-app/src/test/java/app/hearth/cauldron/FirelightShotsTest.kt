@@ -1375,6 +1375,21 @@ class FirelightShotsTest {
             hearthShapes(app, "snes=2:3")
         }, then = { hearthFound() }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_UP))
 
+    /** Search settings before anything is typed: its line in the middle of the room for the results. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSettingsSearchEmpty() =
+        real("real_settings_search_empty", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SEARCH))
+        })
+
+    /** The same held upright with a controller: the keys above. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realSettingsSearchEmptyUpright() =
+        real("real_settings_search_empty_upright", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            controllerInUse(true)
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SEARCH))
+        })
+
     // ---- Flare, the accent with grey surfaces, on Dark, Light and AMOLED
 
     /** Flare chosen in the theme [theme] (FlintPrefs.THEME_…): the last of the accents. */
