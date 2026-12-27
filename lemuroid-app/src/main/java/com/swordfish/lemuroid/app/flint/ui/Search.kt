@@ -235,7 +235,7 @@ fun SearchScreen(st: FlintState) {
                 Box(mod, contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         androidx.compose.foundation.text.BasicText("Search every system", style = fireTitle(FireType.CARD_TITLE, fire.text), maxLines = 1)
-                        SubLabel(if (compact) "Type a title above." else "Pick letters on the left. Results show up here.", size = 16, maxLines = 3, align = androidx.compose.ui.text.style.TextAlign.Center)
+                        SubLabel(if (compact) "Type a title above." else if (upright()) "Pick letters above. Results show up here." else "Pick letters on the left. Results show up here.", size = 16, maxLines = 3, align = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
             visible.isEmpty() ->
