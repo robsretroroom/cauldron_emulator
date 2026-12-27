@@ -70,7 +70,7 @@ fun CoresList(
     first: androidx.compose.ui.focus.FocusRequester?,
     /** Only these systems (database ids) and their BIOS files: a system's own page. Null: every system. */
     only: Set<String>? = null,
-    /** Told whether one of the core rows has the focus. */
+    /** Told whether a core row whose system has a choice of cores has the focus. */
     onCoreRow: (Boolean) -> Unit = {},
 ) {
     val ctx = LocalContext.current
@@ -142,7 +142,10 @@ fun CoresList(
 
     PadEffect(enabled = st.dialog == null) {
         // once it is known which core each system uses, so the pick list marks the right one
-        if (it == Pad.X) (focusedSystem ?: systems.singleOrNull()?.takeIf { only != null && selected.isNotEmpty() })?.let { s -> changeCore(s) }
+        if (it == Pad.X) (focusedSystem ?: systems.singleOrNull()?.takeIf { only != null && selected.isNotEmpty() })
+            // on a system's own page X has no hint when there is nothing to choose, and does nothing
+            ?.takeIf { s -> only == null || s.systemCoreConfigs.size > 1 }
+            ?.let { s -> changeCore(s) }
     }
 
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -150,7 +153,15 @@ fun CoresList(
             SubLabel("One core per system, used by all of its games unless a game has its own under Game settings. Cores download by themselves the first time you start a game. Each system names its fastest core; X picks another.", size = 13, maxLines = 3)
         } else {
             SectionTitle("Core")
-            SubLabel("Used by all of this system's games unless a game has its own under Game settings. X picks another.", size = 13, maxLines = 2)
+            SubLabel(
+                if (systems.any { it.systemCoreConfigs.size > 1 }) {
+                    "Used by all of this system's games unless a game has its own under Game settings. X picks another."
+                } else {
+                    "Used by all of this system's games. There is no other core to choose."
+                },
+                size = 13,
+                maxLines = 2,
+            )
         }
         val p = LocalPal.current
         val controller = LocalController.current
@@ -174,7 +185,7 @@ fun CoresList(
                         // on a system's own page X only counts while a core row has the focus (or there is just the one)
                         if (only != null && !it.hasFocus && focusedSystem == system) focusedSystem = null
                         if (only != null && it.hasFocus) focusedSystem = system
-                        onCoreRow(focusedSystem != null)
+                        onCoreRow((focusedSystem?.systemCoreConfigs?.size ?: 0) > 1)
                     },
                 focusRequester = if (system == systems.first()) first else null,
                 // without a size from the server the bar's light moves, and there is no number

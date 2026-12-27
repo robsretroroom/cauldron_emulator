@@ -60,9 +60,10 @@ fun SystemPageScreen(
     var aboutText by remember(metaName) { mutableStateOf(intro) }
     val sink = remember(metaName) { AboutSink({ null }) { t, d -> aboutTitle = t; aboutText = d.ifBlank { intro } } }
     val wide = LocalScreenSize.current.width >= 700.dp
-    // X changes the core of a page's one system from anywhere; with several it needs one of their rows, and so does its hint
+    // X changes the core of a page's one system from anywhere; with several it needs one of their rows, and so does its hint.
+    // A system with a single core has nothing to choose: no hint
     var onCore by remember(metaName) { mutableStateOf(false) }
-    val coreHint = if (meta != null && (meta.systemIDs.size == 1 || onCore)) listOf("X" to "Change core") else emptyList()
+    val coreHint = if (meta != null && (onCore || meta.systemIDs.singleOrNull()?.let { com.swordfish.lemuroid.lib.library.GameSystem.findById(it.dbname).systemCoreConfigs.size > 1 } == true)) listOf("X" to "Change core") else emptyList()
     Frame(title, whileItWorks(listOf("A" to "Select") + coreHint + listOf("B" to "Back")), titleSub = "Platform settings") {
         Row(Modifier.fillMaxSize().padding(start = sidePad(), end = sidePad(), top = 6.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
             val shape = RoundedCornerShape(FireSpec.TILE_RADIUS)

@@ -1390,6 +1390,13 @@ class FirelightShotsTest {
             it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SEARCH))
         })
 
+    /** The page of a system with a single core: no "X Change core", X has nothing to choose. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSystemPageOneCore() =
+        real("real_system_page_one_core", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.SystemPage("N64"))
+        })
+
     // ---- Flare, the accent with grey surfaces, on Dark, Light and AMOLED
 
     /** Flare chosen in the theme [theme] (FlintPrefs.THEME_…): the last of the accents. */
