@@ -9,7 +9,7 @@
 - **Match Hearth** says that the sound volume comes from Hearth too.
 - **Restart now:** after choosing another controller for a game in the pause menu, Cauldron offers to restart it. It saves where you are, starts the game again and carries on there.
 - **Cores and BIOS:** "X Change core" is in the bar on every system with more than one core, and X works only there. By touch, hold a system to change its core. BIOS files no longer show "A Select". Platform settings follow the same rules.
-- **Fastest and New** beside a core are easy to read when it is selected.
+- **Fastest and New** beside a core are strong yellow and green, easy to read in every theme and accent.
 - **Downloads without a known size** keep an empty bar while animations are off, so they never look finished.
 
 The Firelight kit, the look all the apps share, now has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/58b6d5c

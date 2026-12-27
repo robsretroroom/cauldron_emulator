@@ -894,7 +894,7 @@ private fun PickList(
                 } else {
                     {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            tags.forEach { t -> Pill(t, color = if (t == "Fastest") LocalPal.current.accent else null) }
+                            tags.forEach { t -> Pill(t, color = if (t == "Fastest") LabelFastest else if (t == "New") LabelNew else null) }
                         }
                     }
                 }

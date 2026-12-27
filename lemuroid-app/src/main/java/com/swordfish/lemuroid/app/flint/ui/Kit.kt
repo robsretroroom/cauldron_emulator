@@ -955,23 +955,27 @@ fun Segmented(
     }
 }
 
+/**
+ * The labels beside a core: the same strong yellow and green in every theme and accent, on the focus too (Paul's decision), as
+ * the favourite's gold star keeps its own colour. They are labels, not signs for on and off: those are embers.
+ */
+val LabelFastest = Color(0xFFFFC800)
+val LabelNew = Color(0xFF2FB85A)
+private val LabelInk = Color(0xFF1C1A08)
+
 @Composable
 fun Pill(
     text: String,
     ok: Boolean? = null,
+    /** A label's own colour, solid, with dark words. */
     color: Color? = null,
 ) {
     // as Hearth's: a lit ember when [ok], a coal when not, the words in the quiet colour; a quiet pill when it is neither
     // (the guide's Embers: one sign for on and off, no green or amber)
     val p = LocalPal.current
     if (ok == null) {
-        val on = LocalItemFocused.current
-        val f = LocalFire.current
-        // on the focus the words are as dark as the row's own (light on Light), whatever the accent; the accent stays in the
-        // ground of the pill that has one
-        val c = if (on) f.onFocus else color ?: p.sub
-        val ground = if (on) (if (color != null) f.accent.copy(alpha = 0.45f) else f.onFocus.copy(alpha = 0.14f)) else if (color != null) c.copy(alpha = 0.16f) else p.text.copy(alpha = 0.10f)
-        Box(Modifier.clip(RoundedCornerShape(50)).background(ground).padding(horizontal = 10.dp, vertical = 3.dp)) {
+        val c = if (color != null) LabelInk else p.sub
+        Box(Modifier.clip(RoundedCornerShape(50)).background(color ?: p.text.copy(alpha = 0.10f)).padding(horizontal = 10.dp, vertical = 3.dp)) {
             Label(text, size = 13, color = c)
         }
     } else {
