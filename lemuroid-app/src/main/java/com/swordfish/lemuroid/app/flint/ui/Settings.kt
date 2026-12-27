@@ -906,10 +906,10 @@ private fun ControlsPage(st: FlintState) {
         if (hearthSetsButtons(ctx)) {
             val locked: () -> Unit = { st.say("Set in Hearth. Turn off Use Hearth's button layout to choose it here") }
             val why = "Set in Hearth: Use Hearth's button layout is on. Turn it off above to choose here."
-            SetInHearthRow("Confirm button in menus", confirmText(ctx), why, confirmShort(ctx), locked)
+            SetInHearthRow("Button layout", buttonLayout(ctx), why, onTap = locked)
             SetInHearthRow("Learn the confirm button", null, why, onTap = locked)
         } else {
-            SegRow("Confirm button in menus", "Which button confirms in Cauldron's menus; the other one goes back", listOf("The bottom button", "The right button"), if (FlintPrefs.nintendoLayout(ctx)) 1 else 0) {
+            SegRow("Button layout", BUTTON_LAYOUT_ABOUT, BUTTON_LAYOUTS, if (FlintPrefs.nintendoLayout(ctx)) 1 else 0) {
                 chooseConfirm(ctx, it == 1)
                 changed()
             }
@@ -1269,7 +1269,7 @@ private val entries =
         Entry("Animations", "Look and sound", SettingsPage.LOOK),
         Entry("Controller", "Controls, Buttons", SettingsPage.CONTROLS),
         Entry("Use Hearth's button layout", "Controls, Buttons", SettingsPage.CONTROLS),
-        Entry("Confirm button in menus", "Controls, Buttons", SettingsPage.CONTROLS),
+        Entry("Button layout", "Controls, Buttons", SettingsPage.CONTROLS),
         Entry("Game buttons", "Controls, Buttons", SettingsPage.CONTROLS),
         Entry("Learn the confirm button", "Controls, Buttons", SettingsPage.CONTROLS),
         Entry("Controllers and shortcuts", "Controls, Controllers", SettingsPage.CONTROLLERS),

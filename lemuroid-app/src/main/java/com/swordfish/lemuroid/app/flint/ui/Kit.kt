@@ -916,8 +916,14 @@ fun chooseConfirm(
 /** "The bottom button confirms": by place, since the letters differ between controllers. */
 fun confirmText(ctx: Context) = if (FlintPrefs.nintendoLayout(ctx)) "The right button confirms" else "The bottom button confirms"
 
-/** The same, short enough to stand before "Set in Hearth". */
-fun confirmShort(ctx: Context) = if (FlintPrefs.nintendoLayout(ctx)) "Right button" else "Bottom button"
+/** The choices of "Button layout", named as in every Firelight app: the bottom button (A on most controllers), the right one (B). */
+val BUTTON_LAYOUTS = listOf("A confirms", "B confirms")
+
+/** What "Button layout" says about its choices: the place of each button. */
+const val BUTTON_LAYOUT_ABOUT = "Which button confirms in Cauldron's menus; the other one goes back. A confirms: the bottom button. B confirms: the right button"
+
+/** The layout in use. */
+fun buttonLayout(ctx: Context) = BUTTON_LAYOUTS[if (FlintPrefs.nintendoLayout(ctx)) 1 else 0]
 
 @Composable
 fun SectionTitle(text: String) {
