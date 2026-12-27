@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0-rc16
+**Firelight**, the sixteenth test version. It installs over rc15 and earlier and keeps your games, saves and settings.
+
+- **A new theme:** Follow system switches with Android
+- **Updates** are one row and show what changed first
+- **On a phone** every action now has a touch button
+- **Updates:** Cauldron now looks for a new version once a day, also if you never switched this on, and tells you once. You can switch it off in Settings, System. "What changed" shows the news of the version you have.
+- **Without a controller on a phone:** the pause menu's pages have a back button, Settings has a search button, a used save slot has a "⋯" button with "Save here" and "Delete…", and the tour has "Skip tour".
+- **Settings that Hearth sets** have a small lock and are easy to read when selected. "Match Hearth" and "Use Hearth's button layout" are now on the Hearth page.
+- **The same names as in the other apps:** "Button layout" with "A confirms" and "B confirms", "Accent colour", "Back up now", and a "Help" group with the tour and the setup. Animations is a switch. Your choices stay.
+- **L1 and R1 beside the tabs** show together with the other button hints.
+- **A new app icon** with a larger logo.
+
+The Firelight kit, the look all the apps share, now has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/1d50e37
+
 ## 0.3.0-rc15
 **Firelight**, the fifteenth test version. It installs over rc14 and earlier and keeps your games, saves and settings.
 
