@@ -845,7 +845,7 @@ fun MatchHearthRow(
     val ctx = LocalContext.current
     ThemeVersion.value // read here: the parameters stay the same when the switch changes
     val on = FlintPrefs.followHearth(ctx)
-    ToggleRow("Match Hearth", if (on && HearthTheme.answer == HearthTheme.Answer.MISSING) HEARTH_MISSING else "Theme and accent colour come from Hearth", on, focusRequester) {
+    ToggleRow("Match Hearth", if (on && HearthTheme.answer == HearthTheme.Answer.MISSING) HEARTH_MISSING else "Theme, accent and sound volume come from Hearth", on, focusRequester) {
         FlintPrefs.setFollowHearth(ctx, it)
         // the sound volume follows Hearth's only while this is on
         com.swordfish.lemuroid.app.flint.Sounds.reload(ctx)
