@@ -647,7 +647,7 @@ private fun LookPage(st: FlintState) {
         if (follow) {
             val mode = mapOf("light" to "Light", "dark" to "Dark", "amoled" to "AMOLED", "system" to "Follow system")[hearthRow?.mode.orEmpty()]
             SetInHearthRow("Theme", mode, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's theme. Turn Match Hearth off above to choose here.", onTap = locked)
-            SetInHearthRow("Accent", hearthRow?.accentName?.ifBlank { null }, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's accent colour. Turn Match Hearth off above to choose here.", onTap = locked)
+            SetInHearthRow("Accent colour", hearthRow?.accentName?.ifBlank { null }, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's accent colour. Turn Match Hearth off above to choose here.", onTap = locked)
         } else {
             SegRow("Theme", "Dark, Light or AMOLED. While Match Hearth is on, Cauldron follows Hearth's theme and accent", themes, FlintPrefs.theme(ctx)) {
                 FlintPrefs.setTheme(ctx, it)
@@ -670,7 +670,7 @@ private fun LookPage(st: FlintState) {
                             },
                             Modifier,
                             androidx.compose.foundation.shape.CircleShape,
-                            onFocus = { about?.onAbout("Accent colour", "Tints the glow of focus, the embers and the main buttons. The warm room stays the same in every colour.") },
+                            onFocus = { about?.onAbout("Accent colour", "Tints the glow of the focused item, the embers and the main buttons. The whole look follows it.") },
                         ) {
                             Box(Modifier.padding(7.dp).size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color), contentAlignment = Alignment.Center) {
                                 if (accent == i) {
@@ -1255,7 +1255,7 @@ private val entries =
         Entry("Match Hearth", "Look and sound, Theme", SettingsPage.LOOK),
         Entry("Use Hearth's look", "Look and sound, Theme", SettingsPage.LOOK),
         Entry("Theme", "Look and sound", SettingsPage.LOOK),
-        Entry("Accent", "Look and sound", SettingsPage.LOOK),
+        Entry("Accent colour", "Look and sound", SettingsPage.LOOK),
         Entry("Library style", "Look and sound, Library", SettingsPage.LOOK),
         Entry("Showcase", "Look and sound, Library style", SettingsPage.LOOK),
         Entry("Open the game page first", "Look and sound, Library", SettingsPage.LOOK),
