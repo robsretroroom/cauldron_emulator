@@ -224,6 +224,8 @@ private fun TourCard(
     val ctx = LocalContext.current
     val f = LocalFire.current
     val next = rememberAutoFocus(step)
+    // without the hints there is no "Start Skip tour" to tap
+    val byTouch = !showHints()
     // the wording follows whether a controller is in use, not the screen width (as in Hearth)
     val pad = LocalController.current
     val (title, body, badge) =
@@ -306,7 +308,7 @@ private fun TourCard(
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             when {
                 step == 0 -> {
-                    HButton({ onClose() }, label = "Skip", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+                    HButton({ onClose() }, label = "Skip tour", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                     Spacer(Modifier.weight(1f))
                     HButton({ st.tour = 1 }, focusRequester = next, label = "Start the tour", kind = BtnKind.Primary)
                 }
@@ -323,6 +325,8 @@ private fun TourCard(
                 }
                 else -> {
                     HButton({ st.tour = step - 1 }, label = "Back", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+                    // the last card's "Start playing" only ends the tour, as this would
+                    if (byTouch && step < TOUR_STEPS - 1) HButton({ onClose() }, label = "Skip tour", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                     Spacer(Modifier.weight(1f))
                     HButton({
                         if (step == TOUR_STEPS - 1) {
@@ -334,6 +338,8 @@ private fun TourCard(
                 }
             }
         }
+        // both buttons of this card start something, so leaving gets a button of its own
+        if (byTouch && step == TOUR_STEPS - 1 && demo) HButton({ onClose() }, label = "Skip tour", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
     }
 }
 
