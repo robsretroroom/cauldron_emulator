@@ -168,6 +168,21 @@ private fun pickWidth(d: Dlg.Pick): Dp =
 fun PickOverlay(
     d: Dlg.Pick,
     close: () -> Unit,
+) = CardOverlay(d, pickWidth(d), close) { first -> PickList(d, close, first) }
+
+/** A question over the pause menu, in the same card. */
+@Composable
+fun ConfirmOverlay(
+    d: Dlg.Confirm,
+    close: () -> Unit,
+) = CardOverlay(d, com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.MAX_WIDTH, close) { first -> ConfirmBody(d, close, first) }
+
+@Composable
+private fun CardOverlay(
+    d: Dlg,
+    width: Dp,
+    close: () -> Unit,
+    content: @Composable (FocusRequester) -> Unit,
 ) {
     val f = LocalFire.current
     // the picked row is asked for by name: the pause menu's page under the list doesn't let its focus go, so holdFocus
@@ -179,7 +194,7 @@ fun PickOverlay(
             Column(
                 Modifier
                     .padding(FireSpec.EDGE)
-                    .widthIn(max = pickWidth(d))
+                    .widthIn(max = width)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(FireSpec.CARD_RADIUS))
                     .fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS))
@@ -188,7 +203,7 @@ fun PickOverlay(
                     .focusGroup()
                     .padding(com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.PADDING),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) { PickList(d, close, first) }
+            ) { content(first) }
         }
     }
 }
@@ -1077,14 +1092,21 @@ private fun SliderBody(
 private fun ConfirmDialog(
     st: FlintState,
     d: Dlg.Confirm,
+) = ConfirmBody(d, { st.dialog = null })
+
+@Composable
+private fun ConfirmBody(
+    d: Dlg.Confirm,
+    close: () -> Unit,
+    focus: FocusRequester? = null,
 ) {
-    val fr = rememberAutoFocus()
+    val fr = focus ?: rememberAutoFocus()
     DialogTitle(d.title, d.body)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Spacer(Modifier.weight(1f))
-        HButton({ st.dialog = null }, label = "Cancel", focusRequester = if (d.danger) fr else null, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+        HButton(close, label = d.no, focusRequester = if (d.danger) fr else null, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
         HButton({
-            st.dialog = null
+            close()
             d.onYes()
         }, label = d.action, kind = BtnKind.Primary, focusRequester = if (d.danger) null else fr, sound = if (d.danger) com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back else com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select)
     }

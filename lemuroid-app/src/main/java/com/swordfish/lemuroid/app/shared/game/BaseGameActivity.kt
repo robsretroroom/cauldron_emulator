@@ -89,6 +89,9 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     private val startGameTime = System.currentTimeMillis()
     private var finishTriggered = false
 
+    /** The pause menu's Restart now: once this game has saved and closed, the screen that started it starts it again. */
+    private var startAgain = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setUpExceptionsHandler()
@@ -399,6 +402,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             Intent().apply {
                 putExtra(PLAY_GAME_RESULT_SESSION_DURATION, System.currentTimeMillis() - startGameTime)
                 putExtra(PLAY_GAME_RESULT_GAME, intent.getSerializableExtra(EXTRA_GAME))
+                putExtra(PLAY_GAME_RESULT_START_AGAIN, startAgain)
             }
 
         setResult(RESULT_OK, resultIntent)
@@ -508,6 +512,11 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             if (data?.getBooleanExtra(GameMenuContract.RESULT_QUIT, false) == true) {
                 baseGameScreenViewModel.requestFinish()
             }
+            if (data?.getBooleanExtra(GameMenuContract.RESULT_START_AGAIN, false) == true && !baseGameScreenViewModel.loadingState.value) {
+                // the same way out as Back to library: the save is written first
+                startAgain = true
+                baseGameScreenViewModel.requestFinish()
+            }
             if (data?.hasExtra(GameMenuContract.RESULT_CHANGE_DISK) == true) {
                 val index = data.getIntExtra(GameMenuContract.RESULT_CHANGE_DISK, 0)
                 baseGameScreenViewModel.retroGameView.retroGameView?.changeDisk(index)
@@ -567,6 +576,18 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         const val REQUEST_PLAY_GAME = 1001
         const val PLAY_GAME_RESULT_SESSION_DURATION = "PLAY_GAME_RESULT_SESSION_DURATION"
         const val PLAY_GAME_RESULT_GAME = "PLAY_GAME_RESULT_GAME"
+        const val PLAY_GAME_RESULT_START_AGAIN = "PLAY_GAME_RESULT_START_AGAIN"
+
+        /** The game to start again, when the one that just ended asks for it ("Restart now"); null after every other end. */
+        fun gameToStartAgain(
+            resultCode: Int,
+            data: Intent?,
+        ): Game? {
+            if (resultCode != Activity.RESULT_OK || data?.getBooleanExtra(PLAY_GAME_RESULT_START_AGAIN, false) != true) return null
+            @Suppress("DEPRECATION")
+            return data.getSerializableExtra(PLAY_GAME_RESULT_GAME) as? Game
+        }
+
         const val PLAY_GAME_RESULT_ERROR = "PLAY_GAME_RESULT_ERROR"
         const val PLAY_GAME_RESULT_GAME_TITLE = "PLAY_GAME_RESULT_GAME_TITLE"
         const val PLAY_GAME_RESULT_CORE_NAME = "PLAY_GAME_RESULT_CORE_NAME"

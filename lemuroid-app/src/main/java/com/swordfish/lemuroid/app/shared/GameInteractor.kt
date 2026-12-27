@@ -41,6 +41,9 @@ class GameInteractor(
         gameLauncher.launchGameAsync(activity.activity(), game, true)
     }
 
+    /** "Restart now" in the pause menu: the game has saved and closed; it starts again where it was. False if it can't start. */
+    fun startAgain(game: Game): Boolean = gameLauncher.launchGameAsync(activity.activity(), game, true)
+
     fun onGameRestart(game: Game) {
         if (!ensureNotBusy()) {
             return

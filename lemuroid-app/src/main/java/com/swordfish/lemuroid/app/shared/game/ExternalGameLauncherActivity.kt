@@ -255,6 +255,24 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         if (startTitle.value.isNotBlank()) setTaskDescription(android.app.ActivityManager.TaskDescription(startTitle.value))
     }
 
+    /** "Restart now" in the pause menu: the game has saved and closed. Starting again, not Hearth, until it is back. */
+    private fun startAgain(
+        game: com.swordfish.lemuroid.lib.library.db.entity.Game,
+        resultCode: Int,
+        data: Intent?,
+    ) {
+        if (startTitle.value.isBlank()) startTitle.value = game.customName ?: game.title
+        launched = false
+        gone.value = false
+        com.swordfish.lemuroid.app.flint.GameStarting.gameEnded()
+        com.swordfish.lemuroid.app.flint.RunningGame.clear(applicationContext)
+        lifecycleScope.launch {
+            runCatching { gameLaunchTaskHandler.handleGameFinish(false, this@ExternalGameLauncherActivity, resultCode, data) }
+            val closed = com.swordfish.lemuroid.app.flint.GameStarting.waitUntilClosed(applicationContext)
+            if (!isFinishing) started(closed && gameLauncher.launchGameAsync(this@ExternalGameLauncherActivity, game, true))
+        }
+    }
+
     /** The game takes the screen from here: see [gone]. */
     private fun started(ok: Boolean) {
         if (ok) launched = true else finish()
@@ -356,6 +374,11 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
 
         when (requestCode) {
             BaseGameActivity.REQUEST_PLAY_GAME -> {
+                val again = BaseGameActivity.gameToStartAgain(resultCode, data)
+                if (again != null) {
+                    startAgain(again, resultCode, data)
+                    return
+                }
                 // the game has ended: Hearth shows at once (the crash screen still comes, as its own screen)
                 gone.value = true
                 com.swordfish.lemuroid.app.flint.GameStarting.gameEnded()

@@ -54,5 +54,16 @@ object GameStarting {
         }
     }
 
+    /** Before the same game starts again: true once its part of Cauldron has really closed, false if it doesn't within [CLOSING]. */
+    suspend fun waitUntilClosed(context: android.content.Context): Boolean {
+        val until = SystemClock.elapsedRealtime() + CLOSING
+        while (com.swordfish.lemuroid.app.shared.game.GameProcessLock.isHeldByAnotherProcess(context)) {
+            if (SystemClock.elapsedRealtime() >= until) return false
+            kotlinx.coroutines.delay(100)
+        }
+        return true
+    }
+
     private const val ENDING = 3_000L
+    private const val CLOSING = 10_000L
 }

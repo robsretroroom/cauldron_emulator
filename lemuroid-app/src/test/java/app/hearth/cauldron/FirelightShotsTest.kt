@@ -1440,6 +1440,40 @@ class FirelightShotsTest {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realCorePickLight() = corePick("real_core_pick_light", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT)
 
+    /** Another controller chosen in the pause menu: Restart now has the focus. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realIngameRestartNow() =
+        real("real_ingame_restart_now", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() }, onActivity = { a ->
+            val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.ui.GameMenuNav
+            nav.tab = 1
+            nav.page = "settings"
+            nav.pick = com.swordfish.lemuroid.app.flint.ui.restartQuestion(a, "Spyro 2", 0, "DualShock", true) {}
+        })
+
+    /** The same without save states: what it costs, and the focus on Later. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realIngameRestartNowNoStates() =
+        real("real_ingame_restart_now_no_states", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() }, onActivity = { a ->
+            val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.ui.GameMenuNav
+            nav.tab = 1
+            nav.page = "settings"
+            nav.pick = com.swordfish.lemuroid.app.flint.ui.restartQuestion(a, "Spyro 2", 0, "DualShock", false) {}
+        })
+
+    /** Only a game that asks for it starts again, never one that simply ended or crashed. */
+    @Test fun startsAgainOnlyWhenAsked() {
+        val B = com.swordfish.lemuroid.app.shared.game.BaseGameActivity
+        val g = com.swordfish.lemuroid.lib.library.db.entity.Game(
+            id = 7, fileName = "a.rom", fileUri = "file:///a.rom", title = "A", systemId = "psx", developer = null, coverFrontUrl = null, lastIndexedAt = 0L,
+        )
+        fun data(again: Boolean) = android.content.Intent().putExtra(B.PLAY_GAME_RESULT_GAME, g).putExtra(B.PLAY_GAME_RESULT_START_AGAIN, again)
+        val ok = android.app.Activity.RESULT_OK
+        org.junit.Assert.assertEquals(7, B.gameToStartAgain(ok, data(true))?.id)
+        org.junit.Assert.assertNull(B.gameToStartAgain(ok, data(false)))
+        org.junit.Assert.assertNull(B.gameToStartAgain(B.RESULT_ERROR, data(true)))
+        org.junit.Assert.assertNull(B.gameToStartAgain(ok, null))
+    }
+
     // ---- Flare, the accent with grey surfaces, on Dark, Light and AMOLED
 
     /** Flare chosen in the theme [theme] (FlintPrefs.THEME_…): the last of the accents. */

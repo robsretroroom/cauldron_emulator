@@ -59,7 +59,8 @@ sealed class Dlg {
         val onPick: (Int) -> Unit,
     ) : Dlg()
 
-    data class Confirm(val title: String, val body: String, val action: String, val danger: Boolean = false, val onYes: () -> Unit) : Dlg()
+    /** [no] is the button beside [action]: Cancel, or Later for something that can wait. */
+    data class Confirm(val title: String, val body: String, val action: String, val danger: Boolean = false, val no: String = "Cancel", val onYes: () -> Unit) : Dlg()
 
     data class Info(val title: String, val body: String) : Dlg()
 

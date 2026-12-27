@@ -19,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -546,6 +547,18 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             BaseGameActivity.REQUEST_PLAY_GAME -> {
                 com.swordfish.lemuroid.app.flint.GameStarting.gameEnded()
                 com.swordfish.lemuroid.app.flint.RunningGame.clear(applicationContext)
+                val again = BaseGameActivity.gameToStartAgain(resultCode, data)
+                if (again != null) {
+                    lifecycleScope.safeLaunch {
+                        gameLaunchTaskHandler.handleGameFinish(false, this@MainActivity, resultCode, data)
+                        if (com.swordfish.lemuroid.app.flint.GameStarting.waitUntilClosed(applicationContext)) {
+                            gameInteractor.startAgain(again)
+                        } else {
+                            flint.say("The game could not start again. Start it from the library")
+                        }
+                    }
+                    return
+                }
                 GlobalScope.safeLaunch {
                     gameLaunchTaskHandler.handleGameFinish(
                         true,

@@ -167,6 +167,7 @@ fun FlintGameMenu(
                     val close = { FocusHolders.giveBack(opener); nav.pick = null }
                     when (d) {
                         is com.swordfish.lemuroid.app.flint.Dlg.Pick -> PickOverlay(d, close)
+                        is com.swordfish.lemuroid.app.flint.Dlg.Confirm -> ConfirmOverlay(d, close)
                         is com.swordfish.lemuroid.app.flint.Dlg.Slider -> SliderOverlay(d, close)
                         is com.swordfish.lemuroid.app.flint.Dlg.Capture -> CaptureOverlay(d, close)
                         else -> {}
@@ -978,6 +979,29 @@ private fun keyName(code: Int): String =
         else -> com.swordfish.lemuroid.app.shared.input.InputKey(code).displayName()
     }
 
+/** The controller each port had when the game started: this process lives as long as the game, and the first menu reads it before anything changes. */
+private val startedWith = mutableMapOf<String, String>()
+
+/** "Restart now" after another controller was chosen (the mockup "Restart now"): what a restart does with the player's place. */
+internal fun restartQuestion(
+    ctx: android.content.Context,
+    game: String,
+    port: Int,
+    pad: String,
+    statesSupported: Boolean,
+    onYes: () -> Unit,
+): com.swordfish.lemuroid.app.flint.Dlg.Confirm {
+    // without the auto save (switched off, or a core without save states) the game starts from its beginning
+    val keeps = statesSupported && FlintPrefs.bool(ctx, ctx.getString(R.string.pref_key_autosave), true)
+    val after =
+        if (keeps) {
+            "Cauldron saves where you are, starts the game again and carries on there."
+        } else {
+            "The game starts from its beginning, as there is no auto save. Save inside the game first."
+        }
+    return com.swordfish.lemuroid.app.flint.Dlg.Confirm("Restart $game now?", "Controller ${port + 1} changes to $pad with the next start. $after", "Restart now", danger = !keeps, no = "Later", onYes = onYes)
+}
+
 /** Rumble, the pad the game sees per port, Tilt, the menus' confirm button and the controller's shortcuts. */
 @Composable
 private fun ControllerSection(
@@ -998,11 +1022,26 @@ private fun ControllerSection(
         val names = configs.map { it.name }
         val cur = names.indexOf(FlintPrefs.string(ctx, key, names.first())).coerceAtLeast(0)
         val titles = configs.map { ctx.getString(it.displayName) }
+        val inUse = startedWith.getOrPut(key) { names[cur] }
+        // asked once the list is closed and its row has the focus back, so Later leads back to that row
+        var ask by remember(key) { mutableStateOf<Int?>(null) }
+        androidx.compose.runtime.LaunchedEffect(ask) {
+            val i = ask ?: return@LaunchedEffect
+            kotlinx.coroutines.delay(250)
+            ask = null
+            picker?.invoke(
+                restartQuestion(ctx, req.game.displayName(), port, titles[i], req.coreConfig.statesSupported) {
+                    onResult { putExtra(GameMenuContract.RESULT_START_AGAIN, true) }
+                },
+            )
+        }
         SettingRow("Controller ${port + 1}", "The pad the game sees. A change applies the next time the game starts", titles[cur]) {
             picker?.invoke(
                 com.swordfish.lemuroid.app.flint.Dlg.Pick("Controller ${port + 1}", titles, cur, subs = titles.map { "Applies the next time the game starts" }) { i ->
                     FlintPrefs.setString(ctx, key, names[i])
                     MenuVersion.value++
+                    // nothing to restart for when it is the one the game has already
+                    if (i != cur && names[i] != inUse) ask = i
                 },
             )
         }
