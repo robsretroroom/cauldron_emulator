@@ -1422,6 +1422,24 @@ class FirelightShotsTest {
             it.open(com.swordfish.lemuroid.app.flint.Screen.SystemPage("PSX"))
         }, keys = List(4) { android.view.KeyEvent.KEYCODE_DPAD_DOWN })
 
+    /** The cores to choose from, the focus on the one with New and Fastest beside it. */
+    private fun corePick(
+        name: String,
+        theme: Int,
+    ) = real(name, com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(theme = theme) }, then = {
+        it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Pick(
+            "Core for Super Nintendo", listOf("Snes9x", "bsnes", "Snes9x 2010"), 2,
+            subs = listOf("The usual core.", "The most accurate SNES core.", "The lightest SNES core. Some games look or sound a little less accurate."),
+            tags = listOf(emptyList(), listOf("New"), listOf("Fastest", "New")),
+        ) {}
+    })
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realCorePick() = corePick("real_core_pick", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_DARK)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realCorePickLight() = corePick("real_core_pick_light", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT)
+
     // ---- Flare, the accent with grey surfaces, on Dark, Light and AMOLED
 
     /** Flare chosen in the theme [theme] (FlintPrefs.THEME_…): the last of the accents. */
