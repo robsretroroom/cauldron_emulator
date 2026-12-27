@@ -341,6 +341,7 @@ class FirelightShotsTest {
             .putBoolean("cauldron_tip_bios", false)
             .putInt("flint_theme", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_DARK)
             .putInt("cauldron_library_style", 0)
+            .remove("flint_accent")
             .remove("flint_last_tab")
             .remove("flint_grid_view")
             .remove("flint_fav_cover_ratio")
@@ -1128,9 +1129,12 @@ class FirelightShotsTest {
     private fun cauldronShot(
         name: String,
         settleMs: Long = 0,
+        /** After the fresh settings: a theme, an accent. */
+        prepare: () -> Unit = {},
         content: @Composable () -> Unit,
     ) {
         freshInstall()
+        prepare()
         com.swordfish.lemuroid.app.flint.FlintPrefs.p(org.robolectric.RuntimeEnvironment.getApplication()).edit().putBoolean("flint_setup_done", true).commit()
         if (settleMs > 0) rule.mainClock.autoAdvance = false
         rule.setContent {
@@ -1274,8 +1278,13 @@ class FirelightShotsTest {
 
     /** The on-screen controls' parts in the three styles over sky and ground, as the board "every part in each style". */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
-    @Test fun realPadStyles() =
-        cauldronShot("real_pad_styles") {
+    @Test fun realPadStyles() = padStyles("real_pad_styles")
+
+    private fun padStyles(
+        name: String,
+        prepare: () -> Unit = {},
+    ) =
+        cauldronShot(name, prepare = prepare) {
             val f = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxWidth().weight(0.45f).background(Color(0xFF4D86BF)))
@@ -1365,4 +1374,86 @@ class FirelightShotsTest {
             com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putInt("flint_setup_step", 0).putBoolean("flint_hearth_buttons", true).commit()
             hearthShapes(app, "snes=2:3")
         }, then = { hearthFound() }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_UP))
+
+    // ---- Flare, the accent with grey surfaces, on Dark, Light and AMOLED
+
+    /** Flare chosen in the theme [theme] (FlintPrefs.THEME_…): the last of the accents. */
+    private fun flare(theme: Int) {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putInt("flint_theme", theme).commit()
+        com.swordfish.lemuroid.app.flint.FlintPrefs.setAccent(app, com.swordfish.lemuroid.app.flint.ui.accentNames.indexOf("Flare"))
+    }
+
+    private fun flareScreen(
+        name: String,
+        theme: Int,
+        showcase: Boolean = false,
+        then: ((com.swordfish.lemuroid.app.flint.FlintState) -> Unit)? = null,
+        keys: List<Int> = emptyList(),
+    ) = real(name, com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(showcase = showcase); flare(theme) }, then = then, keys = keys)
+
+    /** The page with the accents, scrolled to them: two full rows of six. */
+    private fun flareLook(
+        name: String,
+        theme: Int,
+    ) = flareScreen(name, theme, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.LOOK)) }, keys = List(3) { android.view.KeyEvent.KEYCODE_DPAD_DOWN })
+
+    private fun flarePause(
+        name: String,
+        theme: Int,
+    ) = real(name, com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); flare(theme) }, intent = { pauseIntent() })
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlareLibraryDark() = flareScreen("real_flare_library_dark", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_DARK)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlareShowcaseDark() = flareScreen("real_flare_showcase_dark", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_DARK, showcase = true)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlareLookDark() = flareLook("real_flare_look_dark", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_DARK)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlareStartMenuDark() = flareScreen("real_flare_start_menu_dark", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_DARK, then = { it.dialog = com.swordfish.lemuroid.app.flint.Dlg.StartMenu })
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlarePauseDark() = flarePause("real_flare_pause_dark", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_DARK)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlarePadStylesDark() = padStyles("real_flare_pad_styles_dark") { flare(com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_DARK) }
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlareLibraryLight() = flareScreen("real_flare_library_light", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlareShowcaseLight() = flareScreen("real_flare_showcase_light", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT, showcase = true)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlareLookLight() = flareLook("real_flare_look_light", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlareStartMenuLight() = flareScreen("real_flare_start_menu_light", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT, then = { it.dialog = com.swordfish.lemuroid.app.flint.Dlg.StartMenu })
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlarePauseLight() = flarePause("real_flare_pause_light", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlarePadStylesLight() = padStyles("real_flare_pad_styles_light") { flare(com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT) }
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlareLibraryAmoled() = flareScreen("real_flare_library_amoled", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_AMOLED)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlareShowcaseAmoled() = flareScreen("real_flare_showcase_amoled", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_AMOLED, showcase = true)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlareLookAmoled() = flareLook("real_flare_look_amoled", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_AMOLED)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlareStartMenuAmoled() = flareScreen("real_flare_start_menu_amoled", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_AMOLED, then = { it.dialog = com.swordfish.lemuroid.app.flint.Dlg.StartMenu })
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlarePauseAmoled() = flarePause("real_flare_pause_amoled", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_AMOLED)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlarePadStylesAmoled() = padStyles("real_flare_pad_styles_amoled") { flare(com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_AMOLED) }
 }

@@ -95,6 +95,9 @@ import com.swordfish.lemuroid.app.flint.Pad
 import kotlinx.coroutines.delay
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireMode
+import com.swordfish.lemuroid.app.flint.ui.firelight.firePal
+import com.swordfish.lemuroid.app.flint.ui.firelight.isFlare
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireEdgeFade
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -136,13 +139,19 @@ class Pal(
     val btn: Color,
 )
 
-val accentNames = listOf("Amber", "Mint", "Blue", "Violet", "Pink", "Red", "Orange", "Yellow", "Lime", "Cyan", "Grey")
+// the accent is saved by its position: a new one only ever goes at the end
+val accentNames = listOf("Amber", "Mint", "Blue", "Violet", "Pink", "Red", "Orange", "Yellow", "Lime", "Cyan", "Grey", "Flare")
 val accentColors =
     listOf(
         Color(0xFFFFB454), Color(0xFF7CE0C3), Color(0xFF6AA9FF), Color(0xFFA58BFF), Color(0xFFFF7EB6), Color(0xFFFF6B6B),
         Color(0xFFFFA24D), Color(0xFFF2D14B), Color(0xFFA6E05A), Color(0xFF4DD6E8), Color(0xFFC8CDD6),
+        // Flare, the kit's FireFlare: the surfaces around it are grey
+        Color(0xFFFF4D1C),
     )
 val Danger = Color(0xFFD93B3B)
+
+/** The text on the accent: the kit's with Flare (near-black, white on Light), else [own]. */
+private fun onAccentOf(accent: Color, dark: Boolean, own: Color): Color = if (isFlare(accent)) firePal(if (dark) FireMode.Dark else FireMode.Light, accent).onAccent else own
 
 /**
  * A see-through layer for text in the theme's colours to sit on, over a game or a picture: near-black in the dark themes,
@@ -159,17 +168,17 @@ fun palette(
         FlintPrefs.THEME_LIGHT ->
             Pal(
                 Color(0xFFF4F1EA), Color(0xFFFFFFFF), Color(0xFFDDD8CB), Color(0xFF1B1C1F), Color(0xFF6A6D74),
-                Color(0x22000000), lerp(base, Color.Black, 0.22f), Color(0xFF1B1409), false, Color(0xFFDDD8CB),
+                Color(0x22000000), lerp(base, Color.Black, 0.22f), onAccentOf(base, false, Color(0xFF1B1409)), false, Color(0xFFDDD8CB),
             )
         FlintPrefs.THEME_AMOLED ->
             Pal(
                 Color(0xFF000000), Color(0xFF0B0C0E), Color(0xFF16181C), Color(0xFFF2F3F5), Color(0xFF8D919A),
-                Color(0x22FFFFFF), base, Color(0xFF101114), true, Color(0xFF16181C),
+                Color(0x22FFFFFF), base, onAccentOf(base, true, Color(0xFF101114)), true, Color(0xFF16181C),
             )
         else ->
             Pal(
                 Color(0xFF14161B), Color(0xFF1D2026), Color(0xFF2A2E36), Color(0xFFF2F3F5), Color(0xFF9AA0AA),
-                Color(0x22FFFFFF), base, Color(0xFF101114), true, Color(0xFF2A2E36),
+                Color(0x22FFFFFF), base, onAccentOf(base, true, Color(0xFF101114)), true, Color(0xFF2A2E36),
             )
     }
 }
@@ -230,7 +239,7 @@ fun hearthPalette(v: List<String>): Pal? {
     val brown = Color(0xFF2A1208)
     val cream = Color(0xFFFFF3E6)
     val onAccent = if ((accent.luminance() + 0.05f) / (brown.luminance() + 0.05f) >= (cream.luminance() + 0.05f) / (accent.luminance() + 0.05f)) brown else cream
-    return Pal(bg, s1, s2, text, sub, text.copy(alpha = 0.13f), accent, onAccent, dark, s2)
+    return Pal(bg, s1, s2, text, sub, text.copy(alpha = 0.13f), accent, onAccentOf(accent, dark, onAccent), dark, s2)
 }
 
 /** Hearth's theme while Match Hearth is on (the last one received), else Cauldron's own. Every color is used as Hearth sends it. */
