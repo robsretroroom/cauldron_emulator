@@ -511,14 +511,6 @@ private fun ArtworkPage(st: FlintState) {
                     }
             }
         }
-        Group("Help")
-        // what happened to the pictures, without web addresses, to paste where help is asked for
-        SettingRow("Copy the pictures log", "When pictures were saved, replaced, linked again, lost or removed. For a bug report") {
-            val text = com.swordfish.lemuroid.app.flint.PictureLog.text().ifBlank { "Nothing has happened to the pictures yet." }
-            val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
-            cm?.setPrimaryClip(android.content.ClipData.newPlainText("Cauldron pictures log", text))
-            st.say("Pictures log copied")
-        }
     }
 }
 
@@ -1161,6 +1153,13 @@ private fun SystemPage(st: FlintState) {
             st.tour = 0
         }
         SettingRow("Run the setup again", "Folders, buttons and Hearth, step by step") { st.open(Screen.Setup) }
+        // what happened to the pictures, without web addresses, to paste where help is asked for
+        SettingRow("Copy the pictures log", "When pictures were saved, replaced, linked again, lost or removed. For a bug report") {
+            val text = com.swordfish.lemuroid.app.flint.PictureLog.text().ifBlank { "Nothing has happened to the pictures yet." }
+            val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+            cm?.setPrimaryClip(android.content.ClipData.newPlainText("Cauldron pictures log", text))
+            st.say("Pictures log copied")
+        }
         Group("About")
         SettingRow("About Cauldron", "Based on Lemuroid · GPLv3 · licenses") {
             st.dialog =
@@ -1276,7 +1275,7 @@ private val entries =
         Entry("Get missing details", "Artwork, Details", SettingsPage.ARTWORK),
         Entry("Get all details again", "Artwork, Details", SettingsPage.ARTWORK),
         Entry("Scraper keys", "Artwork, Keys", SettingsPage.ARTWORK),
-        Entry("Copy the pictures log", "Artwork, Help", SettingsPage.ARTWORK),
+        Entry("Copy the pictures log", "System, Help", SettingsPage.SYSTEM),
         Entry("Notifications", "Playing", SettingsPage.PLAYING),
         Entry("Auto save", "Playing, Saves", SettingsPage.PLAYING),
         Entry("Starting a saved game", "Playing, Saves", SettingsPage.PLAYING),
