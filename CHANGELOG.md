@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.0-rc17
+**Firelight**, the seventeenth test version. It installs over rc16 and earlier and keeps your games, saves and settings.
+
+- **Restart asks first** and can save before
+- **A shorter setup** with four steps
+- **Artwork and details** are two things with clear names
+- **Saving over a slot** can be undone for a few seconds, also after "Save and restart". Deleting a slot with a button now asks too.
+- **New games** get cover, wide capsule, background and logo by themselves. Games you already have get missing ones only when you choose "Get missing artwork". Artwork and details each have their own switch; both start as your one switch was.
+- **"Get again"** in a game's menu and on a platform's page asks for artwork, details or both. For a platform, pictures you chose yourself stay.
+- **The artwork window** shows first what a game has. The picture in use always stands first with its check mark.
+- **The letters on your controller:** press the button you use to confirm, say which letter is on it, and every hint shows the right letters. Until you do, nothing changes.
+- **Clearer names in the pause menu:** "Touch controls", "Controller", "Sound" and "Show frame rate". The dates on the slots are shorter.
+- **The setup** offers a backup it finds, can go on without a folder and says at the end what is missing.
+- **With animations off** everything stands still: lists jump instead of gliding.
+- **"What changed"** shows every point of the version you have.
+- **The message sound** never plays over a running game or another app.
+- **Flare** is now a fire orange, and the app icon is one plain colour.
+
+The Firelight kit, the look all the apps share, now has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/2ec6caa
+
 ## 0.3.0-rc16
 **Firelight**, the sixteenth test version. It installs over rc15 and earlier and keeps your games, saves and settings.
 
