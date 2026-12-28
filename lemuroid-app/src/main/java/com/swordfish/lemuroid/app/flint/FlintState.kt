@@ -371,6 +371,9 @@ class FlintState(
 
     private var toastJob: Job? = null
 
+    /** Cauldron's own screens are on the display (set by the activity). */
+    var inFront = true
+
     fun say(
         text: String,
         ms: Long = 3000,
@@ -379,8 +382,9 @@ class FlintState(
         closeHint = null
         closeJob?.cancel()
         toast = text
-        // Cauldron's own message, also when something didn't work
-        Sounds.message()
+        // Cauldron's own message, also when something didn't work. Only while its screens are in front: never over a running
+        // game or another app
+        if (inFront) Sounds.message()
         toastJob?.cancel()
         toastJob =
             scope.launch {
