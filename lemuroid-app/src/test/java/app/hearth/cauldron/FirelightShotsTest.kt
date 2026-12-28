@@ -362,12 +362,15 @@ class FirelightShotsTest {
             .remove("cauldron_update_found")
             .remove("cauldron_update_told")
             .remove("cauldron_letters_swapped")
+            .remove("flint_from_hearth")
+            .remove("cauldron_game_buttons")
             .remove("flint_nintendo_layout")
             .also { e -> listOf("SNES", "GBA", "PSX").forEach { e.remove("flint_cover_ratio_$it"); e.remove("cauldron_border_$it"); e.remove("cauldron_whole_pixels_$it") } }
             .commit()
         // every sample game counts as known, so nothing is searched for
         java.io.File(app.filesDir, "cauldron_known_games.txt").delete()
         com.swordfish.lemuroid.app.flint.Updates.notesForPictures = null
+        com.swordfish.lemuroid.app.flint.Meta.coversForPictures = null
         // nor does a shot's auto save (a game with one shows Continue)
         runCatching { com.swordfish.lemuroid.lib.storage.DirectoriesManager(app).getStatesDirectory().listFiles()?.forEach { it.deleteRecursively() } }
     }
@@ -1852,5 +1855,67 @@ class FirelightShotsTest {
         assertFalse("the details stay as they were", p.autoDetails(app))
         p.p(app).edit().remove("flint_auto_details").remove("flint_auto_scrape").commit()
         assertTrue(p.autoDetails(app) && p.autoScrape(app))
+    }
+
+    // ---- kit 33 ----
+
+    /** Twelve covers to choose from, without the internet. */
+    private fun coverList() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        com.swordfish.lemuroid.app.flint.Meta.coversForPictures =
+            (1..12).map { n -> android.net.Uri.fromFile(sampleCover(app, "Cover $n", n)).toString().let { com.swordfish.lemuroid.app.flint.CoverCandidate(it, it, "SteamGridDB") } }
+    }
+
+    /** R1 in the artwork window: the covers, the focus on the one in use, the keys at both ends of the tabs. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realArtworkCovers() =
+        real("real_artwork_covers", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(); coverList() }, then = { it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Covers(sampleGame("Super Metroid")) }, keys = listOf(android.view.KeyEvent.KEYCODE_BUTTON_R1))
+
+    /** The same on a phone: the tabs and the list end softly where more follows. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun realArtworkCoversFinger() =
+        real("real_artwork_covers_finger", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(); coverList() }, then = { it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Covers(sampleGame("Super Metroid")) }, keys = listOf(android.view.KeyEvent.KEYCODE_BUTTON_R1))
+
+    /** L1 from the first tab goes round to the last one. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realArtworkRound() =
+        real("real_artwork_round", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Covers(sampleGame("Super Metroid")) }, keys = listOf(android.view.KeyEvent.KEYCODE_BUTTON_L1))
+
+    /** Started by Hearth: the way back shows Hearth's logo. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realPauseFromHearth() =
+        real("real_pause_from_hearth", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); com.swordfish.lemuroid.app.flint.FlintPrefs.setFromHearth(org.robolectric.RuntimeEnvironment.getApplication(), true) }, intent = { pauseIntent() })
+
+    /** "By the letters": as before until somebody has said which letter is printed, then by the print. The other two never ask. */
+    @Test fun gameButtonsByTheLetters() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        freshInstall()
+        val b = com.swordfish.lemuroid.app.flint.GameButtons
+        val l = com.swordfish.lemuroid.app.flint.ButtonLetters
+        val a = android.view.KeyEvent.KEYCODE_BUTTON_A
+        val bb = android.view.KeyEvent.KEYCODE_BUTTON_B
+        val x = android.view.KeyEvent.KEYCODE_BUTTON_X
+        val y = android.view.KeyEvent.KEYCODE_BUTTON_Y
+        fun all() = listOf(a, bb, x, y).map { b.physicalFor(app, it) }
+        b.setLayout(app, com.swordfish.lemuroid.app.flint.GameButtons.Layout.LETTERS)
+        assertEquals("nobody has answered", listOf(a, bb, x, y), all())
+        l.answer(app, "A")
+        assertEquals("printed as Android reports it", listOf(a, bb, x, y), all())
+        l.answer(app, "B")
+        assertEquals("the button that says A is the one Android calls B", listOf(bb, a, y, x), all())
+        val letters = all()
+        b.setLayout(app, com.swordfish.lemuroid.app.flint.GameButtons.Layout.POSITION)
+        assertEquals(listOf(bb, a, y, x), all())
+        b.setLayout(app, com.swordfish.lemuroid.app.flint.GameButtons.Layout.MENU)
+        assertEquals("the menu layout as it was", listOf(a, bb, x, y), all())
+        // Hearth's letter counts over the own answer
+        val colors = com.swordfish.lemuroid.app.flint.HearthRow.COLORS.associateWith { "#FF101010" }
+        val row = com.swordfish.lemuroid.app.flint.HearthRow.of(colors + mapOf("format" to "1", "isDark" to "1", "confirm" to "bottom", "confirmLetter" to "A"))!!
+        com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putBoolean("flint_hearth_buttons", true).putString("cauldron_hearth_theme", row.text()).commit()
+        com.swordfish.lemuroid.app.flint.HearthTheme::class.java.getDeclaredField("loaded").apply { isAccessible = true }.setBoolean(null, false)
+        b.setLayout(app, com.swordfish.lemuroid.app.flint.GameButtons.Layout.LETTERS)
+        assertEquals(listOf(a, bb, x, y), all())
+        assertFalse(letters == all())
+        freshInstall()
     }
 }
