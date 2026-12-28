@@ -94,6 +94,9 @@ sealed class Dlg {
 
     /** A new version of Cauldron: what changed, Later and Update (the kit's dialog). */
     data class Update(val release: Updates.Release) : Dlg()
+
+    /** "What changed": every point of the installed version, in the kit's dialog, without the internet. */
+    data object Changes : Dlg()
 }
 
 /** Everything the Cauldron screens share: where you are, the open dialog, messages and background jobs. */

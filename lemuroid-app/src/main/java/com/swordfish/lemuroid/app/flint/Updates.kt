@@ -89,13 +89,13 @@ object Updates {
         },
     )
 
-    /** What is new in the version that runs: the first three points of its part of the changelog, which is in the app. */
-    fun installedNotes(ctx: Context): List<String> =
+    /** What is new in the version that runs: every point of its part of the changelog, which is in the app. Null without one. */
+    fun installedNotes(ctx: Context): com.swordfish.lemuroid.app.flint.ui.firelight.FireUpdateNotes? =
         runCatching {
             val all = ctx.assets.open("licences/CHANGELOG.md").bufferedReader().use { it.readText() }
             val v = com.swordfish.lemuroid.BuildConfig.VERSION_NAME.removeSuffix("-debug")
-            com.swordfish.lemuroid.app.flint.ui.firelight.fireUpdateNotes(all.substringAfter("## $v\n", "").substringBefore("\n## ")).lines
-        }.getOrDefault(emptyList())
+            all.substringAfter("## $v\n", "").substringBefore("\n## ").ifBlank { null }?.let { com.swordfish.lemuroid.app.flint.ui.firelight.fireUpdateNotes(it, most = 20) }
+        }.getOrNull()
 
     private fun isPre(v: String) = Regex("(?i)rc|beta|alpha").containsMatchIn(v)
 

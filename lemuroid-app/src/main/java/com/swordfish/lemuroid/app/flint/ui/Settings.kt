@@ -1127,21 +1127,16 @@ private fun SystemPage(st: FlintState) {
         // the kit's one row: it checks, says what came of it, shows a new version and its download; then how updates are found
         Group("Updates")
         UpdateRow(st, first)
-        ToggleRow("Check automatically", "Looks on GitHub when Cauldron starts or comes back, at most once a day", FlintPrefs.autoUpdateCheck(ctx)) {
+        ToggleRow(com.swordfish.lemuroid.app.flint.ui.firelight.FireUpdateWords.AUTOMATIC, com.swordfish.lemuroid.app.flint.ui.firelight.FireUpdateWords.AUTOMATIC_SUB, FlintPrefs.autoUpdateCheck(ctx)) {
             FlintPrefs.setAutoUpdateCheck(ctx, it)
             changed()
         }
-        ToggleRow("Include pre-releases", "Release candidates and betas, before the release", FlintPrefs.includePrereleases(ctx)) {
+        ToggleRow(com.swordfish.lemuroid.app.flint.ui.firelight.FireUpdateWords.TEST_VERSIONS, com.swordfish.lemuroid.app.flint.ui.firelight.FireUpdateWords.TEST_VERSIONS_SUB, FlintPrefs.includePrereleases(ctx)) {
             FlintPrefs.setIncludePrereleases(ctx, it)
             st.forgetUpdate()
             changed()
         }
-        val notes = remember { com.swordfish.lemuroid.app.flint.Updates.installedNotes(ctx) }
-        if (notes.isNotEmpty()) {
-            SettingRow("What changed", "The news of the version you have") {
-                st.dialog = Dlg.Info("What changed in " + com.swordfish.lemuroid.BuildConfig.VERSION_NAME, notes.joinToString("\n") { "\u2022 $it" })
-            }
-        }
+        SettingRow("What changed", "The news of the version you have") { st.dialog = Dlg.Changes }
         SettingRow("GitHub repository", "owner/name that publishes releases", com.swordfish.lemuroid.app.flint.Updates.repo(ctx)) {
             st.dialog =
                 Dlg.Text("GitHub repository", com.swordfish.lemuroid.app.flint.Updates.repo(ctx), "owner/name") { v ->

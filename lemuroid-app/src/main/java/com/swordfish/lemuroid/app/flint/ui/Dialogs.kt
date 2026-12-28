@@ -106,6 +106,10 @@ fun DialogHost(st: FlintState) {
         UpdateHost(st, d)
         return
     }
+    if (d == Dlg.Changes) {
+        ChangesHost(st)
+        return
+    }
     if (d == Dlg.StartMenu) {
         StartMenuHost(st)
         return
@@ -131,7 +135,7 @@ fun DialogHost(st: FlintState) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (d) {
-                is Dlg.Options, is Dlg.Update -> {}
+                is Dlg.Options, is Dlg.Update, Dlg.Changes -> {}
                 is Dlg.Covers -> CoversDialog(st, d.game)
                 is Dlg.Text -> TextDialog(st, d)
                 is Dlg.Pick -> PickDialog(st, d)
@@ -176,6 +180,48 @@ private fun UpdateHost(
                         st.installUpdate()
                     }, { onUpdate = it }, update),
                 animate = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current,
+            )
+        }
+    }
+}
+
+/** What changed in the installed version: the kit's dialog. Up and down scroll its points, Close has the focus. */
+@Composable
+private fun ChangesHost(st: FlintState) {
+    val ctx = LocalContext.current
+    val f = LocalFire.current
+    val fr = rememberAutoFocus()
+    var onClose by remember { mutableStateOf(true) }
+    val close = { st.dialog = null }
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val stepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
+    Box(Modifier.fillMaxSize()) {
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
+        Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireChangesDialog(
+                "Cauldron",
+                com.swordfish.lemuroid.BuildConfig.VERSION_NAME,
+                remember { com.swordfish.lemuroid.app.flint.Updates.installedNotes(ctx) },
+                f,
+                Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .onPreviewKeyEvent { e ->
+                        val by =
+                            when (e.nativeKeyEvent.keyCode) {
+                                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> stepPx
+                                android.view.KeyEvent.KEYCODE_DPAD_UP -> -stepPx
+                                else -> return@onPreviewKeyEvent false
+                            }
+                        if (e.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN) scope.launch { scroll.animateScrollTo((scroll.value + by).toInt().coerceIn(0, scroll.maxValue)) }
+                        true
+                    }
+                    .holdFocus(Dlg.Changes, fr)
+                    .focusGroup(),
+                name = com.swordfish.lemuroid.BuildConfig.UPDATE_NAME,
+                closeFocused = onClose,
+                closeModifier = focusStop(close, { onClose = it }, fr, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back),
+                animate = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current,
+                scroll = scroll,
             )
         }
     }
