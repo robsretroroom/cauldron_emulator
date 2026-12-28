@@ -279,6 +279,46 @@ private fun HomePage(
     val deleted = remember { mutableStateListOf<Int>() }
     val state by loadStates.uiStates.collectAsState(initial = GameMenuStatesViewModel.State())
     var version by remember { mutableIntStateOf(0) }
+
+    // Y on a slot and "Delete…" in its small menu ask the same
+    fun askDelete(i: Int) {
+        val e = state.entries.getOrNull(i) ?: return
+        nav.pick =
+            com.swordfish.lemuroid.app.flint.Dlg.Confirm("Delete the save in slot ${i + 1}?", "From ${e.description}. It can\u2019t be brought back.", "Delete", danger = true) {
+                onDeleteSlot(i)
+                deleted.add(i)
+            }
+    }
+
+    // the first empty slot, else the oldest save; the question names it, and what goes. A game without save states can only restart
+    fun askRestart() {
+        val slots = state.entries.take(com.swordfish.lemuroid.lib.saves.StatesManager.MAX_STATES)
+        fun used(i: Int) = slots[i].enabled && i !in deleted
+        val slot = if (!req.coreConfig.statesSupported) null else slots.indices.firstOrNull { !used(it) } ?: slots.indices.minByOrNull { slots[it].savedAt }
+        val where =
+            when {
+                slot == null -> ""
+                used(slot) -> "\n\u201CSave and restart\u201D saves in slot ${slot + 1} first and replaces the save from ${SlotTimes.day(ctx, slots[slot].savedAt)}."
+                else -> "\n\u201CSave and restart\u201D saves in slot ${slot + 1} first."
+            }
+        nav.pick =
+            com.swordfish.lemuroid.app.flint.Dlg.Confirm(
+                "Restart ${req.game.displayName()}?",
+                "It starts from the beginning. What you did since your last save is lost.$where",
+                "Restart",
+                danger = true,
+                second =
+                    slot?.let { i ->
+                        "Save and restart" to {
+                            FlintPrefs.setQuickSlot(ctx, i)
+                            onResult {
+                                putExtra(GameMenuContract.RESULT_SAVE, i)
+                                putExtra(GameMenuContract.RESULT_RESET, true)
+                            }
+                        }
+                    },
+            ) { onResult { putExtra(GameMenuContract.RESULT_RESET, true) } }
+    }
     PadEffect {
         when (it) {
             Pad.X ->
@@ -287,10 +327,7 @@ private fun HomePage(
                     onResult { putExtra(GameMenuContract.RESULT_SAVE, focusedSlot) }
                 }
             Pad.Y ->
-                if (focusedSlot >= 0 && state.entries.getOrNull(focusedSlot)?.enabled == true && focusedSlot !in deleted) {
-                    onDeleteSlot(focusedSlot)
-                    deleted.add(focusedSlot)
-                }
+                if (focusedSlot >= 0 && state.entries.getOrNull(focusedSlot)?.enabled == true && focusedSlot !in deleted) askDelete(focusedSlot)
             else -> {}
         }
     }
@@ -366,7 +403,7 @@ private fun HomePage(
         val used = e.enabled && i !in deleted
         SlotCard(
             "Slot ${i + 1}",
-            if (used) e.description else "Empty",
+            if (used) e.savedAt else null,
             if (used) e.preview else null,
             used,
             m,
@@ -385,13 +422,7 @@ private fun HomePage(
                                     FlintPrefs.setQuickSlot(ctx, i)
                                     onResult { putExtra(GameMenuContract.RESULT_SAVE, i) }
                                 },
-                                onDelete = {
-                                    nav.pick =
-                                        com.swordfish.lemuroid.app.flint.Dlg.Confirm("Delete the save in slot ${i + 1}?", "From ${e.description}. It can\u2019t be brought back.", "Delete", danger = true) {
-                                            onDeleteSlot(i)
-                                            deleted.add(i)
-                                        }
-                                },
+                                onDelete = { askDelete(i) },
                             )
                     }
                 },
@@ -430,7 +461,6 @@ private fun HomePage(
             // the buttons wrap to a second row where they don't fit (a phone held upright, the Retroid Classic, multi-disc games)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 HButton(onClose, icon = KitIcons.play, label = "Resume", size = 40.dp, focusRequester = first)
-                HButton({ onResult { putExtra(GameMenuContract.RESULT_RESET, true) } }, icon = KitIcons.restart, label = "Restart", size = 40.dp)
                 HButton({ onResult { putExtra(GameMenuContract.RESULT_SCREENSHOT, true) } }, icon = KitIcons.camera, label = "Screenshot", size = 40.dp)
                 if (req.numDisks > 1) HButton({ nav.page = "disk" }, icon = null, label = "Disc ${req.currentDisk + 1}/${req.numDisks}", size = 40.dp)
                 HButton(
@@ -440,6 +470,8 @@ private fun HomePage(
                     size = 40.dp,
                     sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back,
                 )
+                // last, never beside Resume, and it asks first
+                HButton({ askRestart() }, icon = KitIcons.restart, label = "Restart", size = 40.dp)
             }
             SpeedTip(req)
             if (sideBySide) {
@@ -513,7 +545,8 @@ private fun BlockTitle(text: String) =
 @Composable
 private fun SlotCard(
     title: String,
-    sub: String,
+    /** When it was saved, null for an empty slot. */
+    savedAt: Long?,
     preview: android.graphics.Bitmap?,
     used: Boolean,
     modifier: Modifier,
@@ -571,7 +604,7 @@ private fun SlotCard(
                 picture(Modifier.fillMaxWidth().height(52.dp))
                 Column(Modifier.padding(horizontal = 4.dp).padding(bottom = 2.dp)) {
                     Label(title, size = 14, weight = FontWeight.SemiBold)
-                    Label(sub, size = 12, color = inside.sub, maxLines = 1)
+                    SlotDate(savedAt, inside.sub)
                 }
             }
         } else {
@@ -581,7 +614,7 @@ private fun SlotCard(
                     Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Label(title, size = 14, weight = FontWeight.SemiBold)
-                            Label(sub, size = 12, color = inside.sub, maxLines = 1)
+                            SlotDate(savedAt, inside.sub)
                         }
                         val at = remember { arrayOf(androidx.compose.ui.geometry.Rect.Zero) }
                         com.swordfish.lemuroid.app.flint.ui.firelight.FireIconButton(
@@ -597,11 +630,65 @@ private fun SlotCard(
                 } else {
                     Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Label(title, Modifier.weight(1f), 14, weight = FontWeight.SemiBold)
-                        Label(sub, size = 12, color = inside.sub, maxLines = 1)
+                        SlotDate(savedAt, inside.sub)
                     }
                 }
             }
         }
+    }
+}
+
+/** When a slot was saved, short: "Dec 17, 8:33 PM", by the device's language and its 12 or 24 hour clock. */
+private object SlotTimes {
+    private fun text(
+        at: Long,
+        parts: String,
+    ): String {
+        val l = java.util.Locale.getDefault()
+        return java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(l, parts), l).format(java.util.Date(at))
+    }
+
+    fun day(
+        ctx: android.content.Context,
+        at: Long,
+    ): String = text(at, "MMMd")
+
+    fun time(
+        ctx: android.content.Context,
+        at: Long,
+    ): String = text(at, if (android.text.format.DateFormat.is24HourFormat(ctx)) "Hm" else "hma")
+}
+
+/** The date on a slot's card. Where it doesn't fit on one line, the time stands on a second one. */
+@Composable
+private fun SlotDate(
+    savedAt: Long?,
+    color: Color,
+) {
+    if (savedAt == null) {
+        Label("Empty", size = 12, color = color, maxLines = 1)
+        return
+    }
+    val ctx = LocalContext.current
+    val day = remember(savedAt) { SlotTimes.day(ctx, savedAt) }
+    val time = remember(savedAt) { SlotTimes.time(ctx, savedAt) }
+    // the first of the two that fits: nothing of the other is drawn
+    androidx.compose.ui.layout.SubcomposeLayout { room ->
+        val one = subcompose(0) { Label("$day, $time", size = 12, color = color, maxLines = 1) }.first()
+        val fits = !room.hasBoundedWidth || one.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity) <= room.maxWidth
+        val what =
+            if (fits) {
+                one
+            } else {
+                subcompose(1) {
+                    Column {
+                        Label(day, size = 12, color = color, maxLines = 1)
+                        Label(time, size = 12, color = color, maxLines = 1)
+                    }
+                }.first()
+            }
+        val p = what.measure(room.copy(minWidth = 0, minHeight = 0))
+        layout(p.width, p.height) { p.place(0, 0) }
     }
 }
 

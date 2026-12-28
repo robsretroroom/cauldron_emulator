@@ -41,6 +41,8 @@ class GameMenuStatesViewModel(
         val description: String,
         val enabled: Boolean,
         val preview: Bitmap?,
+        /** When it was saved, 0 for an empty slot. */
+        val savedAt: Long = 0L,
     )
 
     data class State(val entries: List<StateEntry> = emptyList())
@@ -68,7 +70,7 @@ class GameMenuStatesViewModel(
                             index,
                         )
 
-                    StateEntry(title, description, isEnabled, preview)
+                    StateEntry(title, description, isEnabled, preview, if (slotInfo.exists) slotInfo.date else 0L)
                 }
 
             emit(State(entries))

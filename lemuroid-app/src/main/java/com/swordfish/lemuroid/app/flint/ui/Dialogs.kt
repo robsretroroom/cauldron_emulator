@@ -1177,6 +1177,7 @@ private fun ConfirmDialog(
     d: Dlg.Confirm,
 ) = ConfirmBody(d, { st.dialog = null })
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun ConfirmBody(
     d: Dlg.Confirm,
@@ -1185,13 +1186,24 @@ private fun ConfirmBody(
 ) {
     val fr = focus ?: rememberAutoFocus()
     DialogTitle(d.title, d.body)
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Spacer(Modifier.weight(1f))
-        HButton(close, label = d.no, focusRequester = if (d.danger) fr else null, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+    val back = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back
+    // three buttons may need two lines on a phone
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        HButton(close, label = d.no, focusRequester = if (d.danger) fr else null, sound = back)
+        d.second?.let { (words, act) ->
+            HButton({
+                close()
+                act()
+            }, label = words)
+        }
         HButton({
             close()
             d.onYes()
-        }, label = d.action, kind = BtnKind.Primary, focusRequester = if (d.danger) null else fr, sound = if (d.danger) com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back else com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select)
+        }, label = d.action, kind = BtnKind.Primary, focusRequester = if (d.danger) null else fr, sound = if (d.danger) back else com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select)
     }
 }
 
