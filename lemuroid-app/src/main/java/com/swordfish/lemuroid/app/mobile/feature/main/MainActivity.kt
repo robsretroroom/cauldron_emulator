@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import com.swordfish.lemuroid.app.flint.ui.standStillWithoutAnimations
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
@@ -271,6 +272,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             },
         )
 
+        standStillWithoutAnimations()
         setContent {
             com.swordfish.lemuroid.app.flint.ui.FlintApp(flint)
         }

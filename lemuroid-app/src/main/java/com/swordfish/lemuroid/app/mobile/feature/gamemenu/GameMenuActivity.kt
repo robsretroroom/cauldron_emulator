@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import com.swordfish.lemuroid.app.flint.ui.standStillWithoutAnimations
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -146,6 +147,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
         // a game that Hearth started sounds as loud as Hearth
         com.swordfish.lemuroid.app.flint.Sounds.forRunningGame(applicationContext)
         com.swordfish.lemuroid.app.flint.Sounds.init(applicationContext)
+        standStillWithoutAnimations()
         setContent {
             val saveVm: GameMenuStatesViewModel =
                 viewModel(
