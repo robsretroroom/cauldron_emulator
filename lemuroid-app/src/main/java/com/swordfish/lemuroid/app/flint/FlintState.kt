@@ -124,9 +124,12 @@ class FlintState(
         games.askNotifications = { start -> dialog = Dlg.Notifications(start) }
         // pictures are never lost: what is noted is compared with the files at every start (Pictures.kt)
         scope.launch {
-            // what a restore still keeps for games that have been found since comes before any search
-            runCatching { Backup.applyGames(context, db) }
             val lost = Meta.checkOnStart(context, db)
+            kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { Meta.markOnce(context, db.gameDao().flintAll()) } }
+            // the player's own pictures before any search: what a restore still keeps for games found since, and one that is
+            // gone here but still in the backup folder
+            runCatching { Backup.applyGames(context, db) }
+            runCatching { Backup.bringBack(context, db) }
             kotlinx.coroutines.withContext(Dispatchers.IO) { NewGames.start(context, db.gameDao().flintAll(), FlintPrefs.setupDone(context)) }
             // as Hearth: with automatic artwork on, only the pictures that are really gone are fetched again
             if (lost.isNotEmpty() && FlintPrefs.autoScrape(context) && FlintPrefs.setupDone(context) && Meta.usableScrapers(context).isNotEmpty()) {

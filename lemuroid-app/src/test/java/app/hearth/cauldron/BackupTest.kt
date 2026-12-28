@@ -41,7 +41,7 @@ class BackupTest {
             name: String,
             bytes: ByteArray,
         ): Boolean {
-            writes++
+            if (name != ".nomedia") writes++
             all[name] = bytes
             return true
         }
@@ -212,7 +212,8 @@ class BackupTest {
             // found by a search: not the player's
             Meta.book(app).replace(a.fileUri, Pictures.WIDE, byPlayer = false, keepOld = false, why = "found") { it.writeBytes(png(9)) }
             val first = backup(folder)
-            assertEquals(2, folder.all.size)
+            assertEquals("and .nomedia, empty", 3, folder.all.size)
+            assertEquals(0, folder.all[".nomedia"]!!.size)
             assertEquals(2, folder.writes)
             assertFalse(first.contains("\"wide\""))
             backup(folder)
@@ -235,7 +236,7 @@ class BackupTest {
             assertEquals("one that can't be read may name it", 0, Backup.dropPictures(app, listOf(null, second), folder))
             assertEquals(0, Backup.dropPictures(app, listOf("{broken", second), folder))
             assertEquals(1, Backup.dropPictures(app, listOf(second), folder))
-            assertEquals("another file is never touched", 2, folder.all.size)
+            assertEquals("another file is never touched", 3, folder.all.size)
             assertTrue("my own.png" in folder.all)
         }
 
@@ -272,5 +273,97 @@ class BackupTest {
             val r = Backup.applyGames(app, db, { folder })
             assertEquals(0 to 1, r.pictures to r.missing)
             assertArrayEquals("what is there stays", png(2), bytes(a, Pictures.COVER))
+        }
+
+    /** Restored first, the folder of the games chosen afterwards: favorites, collections and pictures find their games. */
+    @Test fun favoritesAndCollectionsFindTheirGames() =
+        runBlocking {
+            val folder = Folder()
+            val a = add("snes", "A.sfc")
+            val b = add("snes", "B.sfc")
+            db.gameDao().update(a.copy(isFavorite = true))
+            val c = com.swordfish.lemuroid.app.flint.Collections
+            val id = c.create(app, "Mine")
+            c.toggle(app, id, a.fileUri)
+            c.toggle(app, id, b.fileUri)
+            choose(b, Pictures.COVER, 4)
+            val text = backup(folder)
+            anotherDevice()
+            Backup.readSettings(app, JSONObject(text))
+            Backup.keepGames(app, JSONObject(text))
+            Backup.applyGames(app, db, { folder })
+            val b2 = add("snes", "B.sfc", "Hearth/Roms/snes")
+            val a2 = add("snes", "A.sfc", "Hearth/Roms/snes")
+            Backup.applyGames(app, db, { folder })
+            assertTrue(now(a2).isFavorite)
+            assertFalse(now(b2).isFavorite)
+            assertEquals(listOf(a2.fileUri, b2.fileUri), c.get(app, id)!!.files)
+            assertArrayEquals(png(4), bytes(b2, Pictures.COVER))
+        }
+
+    /** Chosen before Cauldron noted which: all that are really there are marked, once. */
+    @Test fun oldChoicesAreMarkedOnce() =
+        runBlocking {
+            val folder = Folder()
+            val a = add("snes", "A.sfc")
+            val b = add("snes", "B.sfc")
+            val book = Meta.book(app)
+            book.replace(a.fileUri, Pictures.HERO, byPlayer = true, keepOld = false, why = "chosen") { it.writeBytes(png(1)) }
+            book.replace(a.fileUri, Pictures.LOGO, byPlayer = false, keepOld = false, why = "found") { it.writeBytes(png(2)) }
+            book.replace(b.fileUri, Pictures.HERO, byPlayer = false, keepOld = false, why = "found") { it.writeBytes(png(3)) }
+            Meta.markOnce(app, db.gameDao().flintAll())
+            assertEquals("before", Meta.pickedCode(app, a, Pictures.HERO))
+            assertEquals("before", Meta.pickedCode(app, a, Pictures.LOGO))
+            assertEquals("not there", null, Meta.pickedCode(app, a, Pictures.WIDE))
+            assertEquals("only found by a search", null, Meta.pickedCode(app, b, Pictures.HERO))
+            backup(folder)
+            assertEquals(2, folder.writes)
+            Meta.setPickedCode(app, a, Pictures.HERO, null)
+            Meta.setPickedCode(app, a, Pictures.LOGO, null)
+            Meta.markOnce(app, db.gameDao().flintAll())
+            assertEquals("only once", null, Meta.pickedCode(app, a, Pictures.HERO))
+        }
+
+    @Test fun aPictureThatIsGoneComesBack() =
+        runBlocking {
+            val folder = Folder()
+            val a = add("snes", "A.sfc")
+            choose(a, Pictures.COVER, 1)
+            choose(a, Pictures.WIDE, 2)
+            val text = backup(folder)
+            assertEquals("nothing is gone", 0, Backup.bringBack(app, db, { folder }, { listOf(text) }))
+            Meta.pictureFile(app, now(a), Pictures.COVER)!!.delete()
+            Meta.pictureFile(app, now(a), Pictures.WIDE)!!.delete()
+            Meta.checkOnStart(app, db)
+            assertEquals("without the folder it waits", 0, Backup.bringBack(app, db, { null }, { listOf(text) }))
+            assertEquals(2, Backup.bringBack(app, db, { folder }, { listOf("{broken", text) }))
+            assertArrayEquals(png(1), bytes(a, Pictures.COVER))
+            assertArrayEquals(png(2), bytes(a, Pictures.WIDE))
+            // removed by the player: it stays away
+            Meta.clearArt(app, now(a), Pictures.WIDE)
+            assertEquals(0, Backup.bringBack(app, db, { folder }, { listOf(text) }))
+        }
+
+    /** A picture that can't be copied is counted and not named; the rest of the backup is there. */
+    @Test fun aPictureThatCannotBeCopied() =
+        runBlocking {
+            val full = object : Backup.Place {
+                override fun files() = emptyMap<String, Long>()
+
+                override fun read(name: String): ByteArray? = null
+
+                override fun write(
+                    name: String,
+                    bytes: ByteArray,
+                ) = false
+
+                override fun delete(name: String) = false
+            }
+            val a = add("snes", "A.sfc")
+            choose(a, Pictures.COVER, 1)
+            FlintPrefs.setTheme(app, 2)
+            val c = Backup.copyPictures(app, db.gameDao().flintAll(), full)
+            assertEquals(0 to 1, c.count to c.failed)
+            assertEquals(2, Backup.write(app, db.gameDao().flintAll(), c.games).getJSONObject("settings").getInt("flint_theme"))
         }
 }

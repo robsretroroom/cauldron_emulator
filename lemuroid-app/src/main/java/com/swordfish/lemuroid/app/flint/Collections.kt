@@ -76,6 +76,32 @@ object Collections {
         file: String,
     ) = get(ctx, id)?.files?.contains(file) == true
 
+    /** The lists [file] is in. */
+    fun of(
+        ctx: Context,
+        file: String,
+    ): List<String> = all(ctx).filter { file in it.files }.map { it.id }
+
+    /** After a restore: the game is at [file] now. It takes the place of the one with its name that is in no library any more. */
+    fun found(
+        ctx: Context,
+        ids: List<String>,
+        file: String,
+        library: Set<String>,
+    ) {
+        val name = HearthLink.nameOf(file)
+        val old = all(ctx)
+        if (old.none { it.id in ids && file !in it.files }) return
+        save(
+            ctx,
+            old.map { c ->
+                if (c.id !in ids || file in c.files) return@map c
+                val gone = c.files.firstOrNull { it !in library && HearthLink.nameOf(it) == name }
+                Collection(c.id, c.name, if (gone == null) c.files + file else c.files.map { if (it == gone) file else it })
+            },
+        )
+    }
+
     /** Adds the game to the list, or takes it out when it is in. */
     fun toggle(
         ctx: Context,

@@ -659,6 +659,35 @@ object Meta {
         return book(ctx).get(keyOf(game)).picked && Pictures.ART_KINDS.none { pickedCode(ctx, game, it) != null }
     }
 
+    /** A picture chosen before Cauldron noted which ones: the code its mark gets. */
+    private const val BEFORE = "before"
+
+    /**
+     * Once, at the first start with this version: a game of which only is known that it has pictures of the player's own, not
+     * which, gets every picture that is really there marked as one, so all of them go into the backup.
+     */
+    fun markOnce(
+        ctx: Context,
+        games: List<Game>,
+    ) {
+        val p = FlintPrefs.p(ctx)
+        if (p.getBoolean("cauldron_picks_marked", false)) return
+        games.filter { g -> book(ctx).get(keyOf(g)).picked && Pictures.ART_KINDS.none { pickedCode(ctx, g, it) != null } }.forEach { g ->
+            (Pictures.ART_KINDS + Pictures.COVER).forEach { k ->
+                if (pickedCode(ctx, g, k) == null && pictureFile(ctx, g, k)?.let { Pictures.isPicture(it) } == true) setPickedCode(ctx, g, k, BEFORE)
+            }
+        }
+        p.edit().putBoolean("cauldron_picks_marked", true).apply()
+    }
+
+    /** The player chose the game's [kind] picture, and its file is gone. One the player removed isn't. */
+    fun goneCode(
+        ctx: Context,
+        game: Game,
+        kind: String,
+    ): String? =
+        pickedCode(ctx, game, kind)?.takeIf { kind !in book(ctx).get(keyOf(game)).removed && pictureFile(ctx, game, kind)?.let { Pictures.isPicture(it) } != true }
+
     /** The game has a picture the player chose, which "Get again" would replace. */
     fun mine(
         ctx: Context,
