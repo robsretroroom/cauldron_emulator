@@ -122,7 +122,8 @@ fun DialogHost(st: FlintState) {
         // the dimmed layer that closes the dialog is a box of its own, behind the card (never around it)
         FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null })
         // overlays stop above the hint bar; what doesn't fit scrolls inside (by finger, and with the controller as the focus moves)
-        Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
+        // the artwork window needs the whole height of a low screen, over the hint bar, so its buttons stay in view
+        Box(Modifier.fillMaxSize().padding(bottom = if (d is Dlg.Covers && artworkLow()) 0.dp else FireSpec.BAR), contentAlignment = Alignment.Center) {
         Column(
             Modifier
                 .padding(FireSpec.EDGE)
@@ -136,7 +137,7 @@ fun DialogHost(st: FlintState) {
                 .focusGroup()
                 .verticalScroll(androidx.compose.foundation.rememberScrollState())
                 .padding(com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.PADDING),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (d is Dlg.Covers && artworkLow()) 8.dp else 12.dp),
         ) {
             when (d) {
                 is Dlg.Options, is Dlg.Update, Dlg.Changes -> {}
@@ -301,10 +302,11 @@ private fun CardOverlay(
 internal fun DialogTitle(
     title: String,
     sub: String? = null,
+    lines: Int = 2,
 ) {
     // the kit's dialog title (the serif 26) and body (15), as FireDialogCard draws them
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        androidx.compose.foundation.text.BasicText(title, style = fireTitle(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.DIALOG_TITLE, LocalFire.current.text), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        androidx.compose.foundation.text.BasicText(title, style = fireTitle(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.DIALOG_TITLE, LocalFire.current.text), maxLines = lines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         if (sub != null) androidx.compose.foundation.text.BasicText(sub, style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.BODY, LocalFire.current.sub).copy(lineHeight = 22.sp), maxLines = 14)
     }
 }
@@ -732,7 +734,8 @@ private fun CoversDialog(
         Meta.setPickedCode(ctx, game, codeKind(k), code)
     }
 
-    DialogTitle("Artwork for " + game.displayName())
+    val low = artworkLow()
+    DialogTitle("Artwork for " + game.displayName(), lines = if (low) 1 else 2)
     // as Hearth's picture window: the kinds, each with an ember behind its word (lit when it has a picture), then the sources
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         TabKey("L1")
@@ -751,9 +754,9 @@ private fun CoversDialog(
         }
         return
     }
-    Spacer(Modifier.height(6.dp))
+    if (!low) Spacer(Modifier.height(6.dp))
     PictureSegments(sources.map { it.name }, tab, { if (it != tab) com.swordfish.lemuroid.app.flint.Sounds.tab(); tab = it })
-    Spacer(Modifier.height(4.dp))
+    if (!low) Spacer(Modifier.height(4.dp))
     val r = results[key]
     val s = sources[tab]
     // the picture in use stands first, whatever the source and wherever it came from. It is settled when this list opens, so
@@ -792,7 +795,7 @@ private fun CoversDialog(
             },
         ),
         // as high as there is room; the buttons below always stay in view
-        Modifier.heightIn(max = if (LocalCompact.current) 560.dp else dlgMax(260.dp)).fireListFade(gridState),
+        Modifier.heightIn(max = if (LocalCompact.current) 560.dp else if (low) artworkRoom(rows = 2) else dlgMax(260.dp)).fireListFade(gridState),
         state = gridState,
         contentPadding = PaddingValues(FireSpec.EDGE),
         horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP),
@@ -879,7 +882,7 @@ private fun CoversDialog(
             }
         }
     }
-    Spacer(Modifier.height(4.dp))
+    if (!low) Spacer(Modifier.height(4.dp))
     // the buttons below the pictures; Upload and Remove keep the window open, Done closes it
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         HButton({
@@ -908,6 +911,15 @@ private fun CoversDialog(
         HButton({ st.dialog = null }, label = "Done", kind = BtnKind.Primary)
     }
 }
+
+/** A handheld held sideways: too low for the artwork window's own measures with the hint bar under it. */
+@Composable
+private fun artworkLow(): Boolean = !LocalCompact.current && LocalScreenSize.current.height < 600.dp
+
+/** What such a screen leaves for the pictures beside the title (32), [rows] rows of tabs (46 each), the buttons (44) and 8 between them. */
+@Composable
+private fun artworkRoom(rows: Int): Dp =
+    (LocalScreenSize.current.height - FireSpec.EDGE * 2 - com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.PADDING * 2 - 32.dp - 44.dp - 54.dp * rows - 16.dp).coerceIn(120.dp, 300.dp)
 
 /** Where the focus goes after L1 and R1 in the artwork window: [turn] counts the switches, [done] is the last one it has followed. */
 private class PictureLanding {
@@ -993,7 +1005,7 @@ private fun PicturesInUse(
     }
     val flat = 16f / 9f
     val gap = Arrangement.spacedBy(FireSpec.GAP)
-    Column(Modifier.heightIn(max = if (LocalCompact.current) 560.dp else dlgMax(300.dp)).panelScroll().padding(FireSpec.EDGE), verticalArrangement = gap) {
+    Column(Modifier.heightIn(max = if (LocalCompact.current) 560.dp else if (artworkLow()) artworkRoom(rows = 1) else dlgMax(300.dp)).panelScroll().padding(FireSpec.EDGE), verticalArrangement = gap) {
         if (LocalCompact.current) {
             Row(horizontalArrangement = gap, verticalAlignment = Alignment.Bottom) {
                 one(0, Modifier.weight(1f), coverRatio)
