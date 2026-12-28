@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0-rc18
+**Firelight**, the eighteenth test version. It installs over rc17 and earlier and keeps your games, saves and settings.
+
+- **Backups hold everything**, your own pictures too
+- **L1 and R1** switch the artwork tabs
+- **"By the letters"** follows the printed letters
+- **"Back up now"** saves every setting, also your touch layouts, your own buttons, borders and favorites. An old backup still restores.
+- **Pictures you chose or uploaded** are copied into the Hearth folder with every backup. Restoring puts them back first, and no search replaces them. One that is lost on the device comes back at the next start. Without the Hearth folder a backup is a single file without pictures.
+- **Playtime, core, shader and touch layout of a single game** find their game again after a restore, also on another device or in another folder.
+- **The artwork window** keeps its buttons in view on a low screen. On a phone the tabs and the pictures fade out softly where more follows.
+- **The pause menu** shows Hearth's logo beside "Back to Hearth" and books beside "Back to library".
+- **"Game buttons, By the letters"** uses the letters printed on your controller once you have said which one is on the confirm button, or once Hearth has. Until then nothing changes.
+- **A touch layout you changed** always shows the right symbols on its buttons after an update.
+
+The Firelight kit, the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/d288ad8
+
 ## 0.3.0-rc17
 **Firelight**, the seventeenth test version. It installs over rc16 and earlier and keeps your games, saves and settings.
 
