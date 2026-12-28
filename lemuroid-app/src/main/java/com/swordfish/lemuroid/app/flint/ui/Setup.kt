@@ -88,14 +88,9 @@ fun SetupScreen(st: FlintState) {
         st.setupFinished()
     }
 
-    // the kit's setup frame (kit 25), at Hearth's sizes: the glass panel at the left with the logo, whose flame grows with
-    // each step, and the steps as embers; "STEP n OF m", the step's title and sentence, the step, then its buttons. On a
+    // the kit's setup frame (kit 25), at Hearth's sizes: the glass panel at the left with the logo, which grows with each
+    // step, and the steps as embers; "STEP n OF m", the step's title and sentence, the step, then its buttons. On a
     // narrow screen no panel, the logo small above the first step's title
-    val flame by androidx.compose.animation.core.animateFloatAsState(
-        com.swordfish.lemuroid.app.flint.ui.firelight.fireSetupFlame(step, steps.size),
-        androidx.compose.animation.core.tween(if (FlintPrefs.moves(ctx)) 500 else 0),
-        label = "setupFlame",
-    )
     val buttons = remember { androidx.compose.runtime.mutableStateOf<Pair<Any, @Composable () -> Unit>?>(null) }
     val words = remember { androidx.compose.runtime.mutableStateOf<Pair<String, String>?>(null) }
     androidx.compose.runtime.CompositionLocalProvider(LocalBack provides back, LocalSetupButtons provides buttons, LocalSetupText provides words) {
@@ -111,7 +106,9 @@ fun SetupScreen(st: FlintState) {
                 Modifier.weight(1f),
                 text = words.value?.second,
                 compact = compact,
-                flame = flame,
+                // the kit grows the logo from step to step: the fire, and a bubble with each step
+                animate = FlintPrefs.moves(ctx),
+                bar = showHints(),
                 // as Hearth's setup: B goes back from the second step on, so the first step shows only A
                 hints = kitHints(whileItWorks(if (step == 0) listOf("A" to "Select") else listOf("A" to "Select", "B" to "Back"))),
                 content = {

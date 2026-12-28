@@ -292,6 +292,8 @@ private fun TabPage(
             animate = anim,
             headerRight = { if (!upright()) StatusBar() },
             keys = showHints(),
+            // without hints the bar would be empty: the page gets its room
+            bar = showHints(),
             hints = kitHints(whileItWorks(listOf("A" to "Select") + more + listOf("B" to "Back", "L1/R1" to "Page"))),
             tabModifier = { t ->
                 // the line between the groups is an entry of its own: it takes no taps

@@ -146,7 +146,7 @@ val accentColors =
         Color(0xFFFFB454), Color(0xFF7CE0C3), Color(0xFF6AA9FF), Color(0xFFA58BFF), Color(0xFFFF7EB6), Color(0xFFFF6B6B),
         Color(0xFFFFA24D), Color(0xFFF2D14B), Color(0xFFA6E05A), Color(0xFF4DD6E8), Color(0xFFC8CDD6),
         // Flare, the kit's FireFlare: the surfaces around it are grey
-        Color(0xFFFF4D1C),
+        Color(0xFFFF7A1F),
     )
 val Danger = Color(0xFFD93B3B)
 
