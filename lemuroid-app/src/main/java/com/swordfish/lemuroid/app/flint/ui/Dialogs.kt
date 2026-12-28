@@ -55,8 +55,11 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInWindow
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireBarFade
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSideFade
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -647,7 +650,7 @@ private fun ResumeDialog(
  * one tab per source, ten pictures at a time with "Load more", your own picture from a file, and Remove. It stays open
  * after a choice, so all four can be set in one go; only Done or B closes it. The picture in use has a check mark, and a
  * picture that is not in the list (uploaded, from before) stands first. What was replaced is deleted only when the window
- * closes, so a choice can be taken back.
+ * closes, so a choice can be taken back. L1 and R1 switch the kinds from everywhere in the window, round and round.
  */
 @Composable
 private fun CoversDialog(
@@ -668,6 +671,26 @@ private fun CoversDialog(
     var shown by remember(tab, kind) { mutableStateOf(10) }
     var focusIdx by remember(tab, kind) { mutableStateOf(-1) }
     val first = rememberAutoFocus()
+    // after a switch with L1 and R1 the focus goes to the first picture, the one in use; while the list is still loading it
+    // waits on the tab, and stays wherever the player takes it meanwhile
+    val tile = remember { FocusRequester() }
+    val landing = remember { PictureLanding() }
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    fun turnTo(p: Int) {
+        com.swordfish.lemuroid.app.flint.Sounds.tab()
+        com.swordfish.lemuroid.app.flint.Sounds.quiet()
+        // the tab holds the focus until the new picture is there, so it is never lost with the old list
+        runCatching { first.requestFocus() }
+        page = p
+        landing.turn++
+    }
+    PadEffect {
+        when (it) {
+            com.swordfish.lemuroid.app.flint.Pad.L1 -> turnTo((page + kinds.size) % (kinds.size + 1))
+            com.swordfish.lemuroid.app.flint.Pad.R1 -> turnTo((page + 1) % (kinds.size + 1))
+            else -> {}
+        }
+    }
     fun codeKind(k: Int) = when (k) { 0 -> "cover"; 1 -> "wide"; 3 -> "logo"; else -> "hero" }
     val artKind = when (kind) { 1 -> "wide"; 3 -> "logo"; else -> "hero" }
     val key = tab * 4 + kind
@@ -711,18 +734,17 @@ private fun CoversDialog(
 
     DialogTitle("Artwork for " + game.displayName())
     // as Hearth's picture window: the kinds, each with an ember behind its word (lit when it has a picture), then the sources
-    PictureSegments(listOf("In use") + kinds, page, { if (it != page) com.swordfish.lemuroid.app.flint.Sounds.tab(); page = it }, first, listOf(null) + inUse.map { it != null })
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        TabKey("L1")
+        PictureSegments(
+            listOf("In use") + kinds, page, { if (it != page) com.swordfish.lemuroid.app.flint.Sounds.tab(); page = it }, first, listOf(null) + inUse.map { it != null },
+            Modifier.weight(1f, fill = false), onTab = { landing.onTab = it },
+        )
+        TabKey("R1")
+    }
     if (page == 0) {
-        PicturesInUse(kinds, inUse.map { it?.takeIf { f -> java.io.File(f).exists() } }, coverRatio) { i ->
-            com.swordfish.lemuroid.app.flint.Sounds.tab()
-            page = i + 1
-            // the picture goes with its tab: the focus goes to that kind's word
-            st.scope.launch {
-                delay(60)
-                com.swordfish.lemuroid.app.flint.Sounds.quiet()
-                runCatching { first.requestFocus() }
-            }
-        }
+        PicturesInUse(kinds, inUse.map { it?.takeIf { f -> java.io.File(f).exists() } }, coverRatio, tile) { i -> turnTo(i + 1) }
+        LandOnPicture(landing, true, tile, first) {}
         Row {
             Spacer(Modifier.weight(1f))
             HButton({ st.dialog = null }, label = "Done", kind = BtnKind.Primary)
@@ -757,7 +779,7 @@ private fun CoversDialog(
             else -> null
         }
     val visible = all.take(shown)
-    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    LandOnPicture(landing, own.isNotEmpty() || visible.isNotEmpty(), tile, first) { gridState.scrollToItem(0) }
     // new pictures start below the old ones, out of view: scroll there so the first new one is built and takes the focus
     LaunchedEffect(focusIdx) { if (focusIdx >= 0) runCatching { gridState.animateScrollToItem(focusIdx + own.size) } }
     LazyVerticalGrid(
@@ -770,7 +792,7 @@ private fun CoversDialog(
             },
         ),
         // as high as there is room; the buttons below always stay in view
-        Modifier.heightIn(max = if (LocalCompact.current) 560.dp else dlgMax(260.dp)),
+        Modifier.heightIn(max = if (LocalCompact.current) 560.dp else dlgMax(260.dp)).fireListFade(gridState),
         state = gridState,
         contentPadding = PaddingValues(FireSpec.EDGE),
         horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP),
@@ -791,6 +813,7 @@ private fun CoversDialog(
                 Modifier.fillMaxWidth(),
                 RoundedCornerShape(12.dp),
                 elevate = false,
+                focusRequester = if (n == 0) tile else null,
                 kind = FireFocusKind.Grow,
                 plain = true,
             ) {
@@ -800,7 +823,8 @@ private fun CoversDialog(
             }
         }
         itemsIndexed(visible, key = { i, c -> i.toString() + c.url }) { i, c ->
-            val itemFr = remember { FocusRequester() }
+            val ownFr = remember { FocusRequester() }
+            val itemFr = if (i == 0 && own.isEmpty()) tile else ownFr
             if (i == focusIdx) {
                 LaunchedEffect(focusIdx, shown) {
                     delay(60)
@@ -885,12 +909,54 @@ private fun CoversDialog(
     }
 }
 
+/** Where the focus goes after L1 and R1 in the artwork window: [turn] counts the switches, [done] is the last one it has followed. */
+private class PictureLanding {
+    var turn by mutableStateOf(0)
+    var done = 0
+    var waits = false
+
+    /** The focus is on the tab of the kind on screen. */
+    var onTab = false
+}
+
+/** Takes the focus to the first picture after a switch; without one ([there]) to the tab, and on to the picture once it comes. */
+@Composable
+private fun LandOnPicture(
+    l: PictureLanding,
+    there: Boolean,
+    tile: FocusRequester,
+    tab: FocusRequester,
+    toTop: suspend () -> Unit,
+) {
+    LaunchedEffect(l.turn, there) {
+        val turn = l.turn
+        if (turn == l.done) return@LaunchedEffect
+        // the new page is laid out first
+        delay(60)
+        if (!there) {
+            com.swordfish.lemuroid.app.flint.Sounds.quiet()
+            runCatching { tab.requestFocus() }
+            l.waits = true
+            return@LaunchedEffect
+        }
+        val left = l.waits && !l.onTab
+        l.waits = false
+        l.done = turn
+        // the player went somewhere else while the list was loading
+        if (left) return@LaunchedEffect
+        runCatching { toTop() }
+        com.swordfish.lemuroid.app.flint.Sounds.quiet()
+        runCatching { tile.requestFocus() }
+    }
+}
+
 /** What the game has now: cover, wide capsule, background and logo side by side, two by two held upright. A opens the tab of that kind. */
 @Composable
 private fun PicturesInUse(
     names: List<String>,
     files: List<String?>,
     coverRatio: Float,
+    first: FocusRequester,
     open: (Int) -> Unit,
 ) {
     val f = LocalFire.current
@@ -904,7 +970,7 @@ private fun PicturesInUse(
     ) = Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val file = files[i]
         // the tab plays the sound
-        FocusBox({ open(i) }, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp), elevate = false, kind = FireFocusKind.Grow, plain = true, sound = null) {
+        FocusBox({ open(i) }, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp), elevate = false, focusRequester = if (i == 0) first else null, kind = FireFocusKind.Grow, plain = true, sound = null) {
             FirePictureTile(f, LocalItemFocused.current, false, Modifier.fillMaxWidth().aspectRatio(ratio), animate = anim) {
                 if (file != null) {
                     AsyncImage(model = java.io.File(file), contentDescription = names[i], contentScale = if (i == 3) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -1459,12 +1525,42 @@ private fun PictureSegments(
     focus: FocusRequester? = null,
     /** An ember behind the word: lit or a coal, null for none. */
     lit: List<Boolean?>? = null,
+    modifier: Modifier = Modifier,
+    /** Whether the chosen word has the focus. */
+    onTab: ((Boolean) -> Unit)? = null,
 ) {
     val f = LocalFire.current
     val shape = RoundedCornerShape(50)
-    Row(Modifier.clip(shape).fireGlass(f, shape).horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(3.dp)) {
+    // where more words follow the end fades softly, and the chosen one is always in view
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    val soft = with(androidx.compose.ui.platform.LocalDensity.current) { 34.dp.toPx() }
+    val chosen = remember { intArrayOf(0, 0) }
+    LaunchedEffect(index, scroll.maxValue) {
+        delay(30)
+        val room = scroll.viewportSize
+        if (scroll.maxValue in 1 until Int.MAX_VALUE && room > 0) {
+            val (from, to) = chosen
+            val edge = soft.toInt()
+            if (from - edge < scroll.value) scroll.animateScrollTo((from - edge).coerceAtLeast(0))
+            if (to + edge > scroll.value + room) scroll.animateScrollTo((to + edge - room).coerceAtMost(scroll.maxValue))
+        }
+    }
+    Row(
+        modifier.clip(shape).fireGlass(f, shape)
+            .fireSideFade({ (scroll.value / soft).coerceIn(0f, 1f) }, { ((scroll.maxValue - scroll.value) / soft).coerceIn(0f, 1f) })
+            .horizontalScroll(scroll).padding(3.dp),
+    ) {
         options.forEachIndexed { i, o ->
-            val m = if (i == index && focus != null) Modifier.focusRequester(focus) else Modifier
+            val m =
+                (if (i == index && focus != null) Modifier.focusRequester(focus) else Modifier)
+                    .then(if (i == index && onTab != null) Modifier.onFocusChanged { onTab(it.hasFocus) } else Modifier)
+                    .then(
+                        if (i != index) Modifier else Modifier.onGloballyPositioned {
+                            val x = it.positionInParent().x.toInt()
+                            chosen[0] = x
+                            chosen[1] = x + it.size.width
+                        },
+                    )
             FocusBox({ onChange(i) }, m.heightIn(min = 40.dp), shape, background = if (i == index) f.text.copy(alpha = 0.14f) else null, elevate = false) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp).align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Label(o, size = 15, weight = if (i == index) FontWeight.SemiBold else FontWeight.Medium)

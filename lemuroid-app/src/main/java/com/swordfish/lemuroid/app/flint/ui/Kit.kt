@@ -1101,6 +1101,18 @@ fun HintKey(key: String) {
     FireHintKey(keyShown(key), LocalFire.current, onTap = hintAction(key))
 }
 
+/** The quiet L1 or R1 at the end of a row of tabs, as the kit's tab rows have it: by the rule of the hints, and a finger can press it. */
+@Composable
+fun TabKey(key: String) {
+    if (!showHints()) return
+    val act = hintAction(key)
+    Box(
+        Modifier.heightIn(min = FireSpec.HINT_KEY).widthIn(min = FireSpec.HINT_KEY).focusProperties { canFocus = false }
+            .clickable(remember { MutableInteractionSource() }, null, onClick = { act?.invoke() }),
+        contentAlignment = Alignment.Center,
+    ) { FireHintKey(key, LocalFire.current, dim = true, size = FireSpec.HINT_KEY_COMPACT) }
+}
+
 /** The letter to draw for a button of the hints: the printed one, once somebody has said which it is ([com.swordfish.lemuroid.app.flint.ButtonLetters]). */
 @Composable
 fun keyShown(role: String): String = com.swordfish.lemuroid.app.flint.ButtonLetters.shown(LocalContext.current, role)
@@ -1319,6 +1331,21 @@ fun Modifier.panelScroll(
         .then(if (fade) Modifier.softEnds(state) else Modifier)
         .verticalScroll(state)
 }
+
+/** The kit's soft ends for a grid that scrolls (the pictures of the artwork window). */
+fun Modifier.fireListFade(state: androidx.compose.foundation.lazy.grid.LazyGridState): Modifier =
+    this.fireEdgeFade(
+        above = { if (state.firstVisibleItemIndex > 0) Int.MAX_VALUE else state.firstVisibleItemScrollOffset },
+        below = {
+            val info = state.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()
+            when {
+                last == null -> 0
+                last.index < info.totalItemsCount - 1 -> Int.MAX_VALUE
+                else -> last.offset.y + last.size.height + info.afterContentPadding - info.viewportEndOffset
+            }
+        },
+    )
 
 /** The kit's soft ends (fireListFade) for a lazy list: an edge fades while more of the list lies beyond it, as far as it does. */
 fun Modifier.fireListFade(state: androidx.compose.foundation.lazy.LazyListState): Modifier =
