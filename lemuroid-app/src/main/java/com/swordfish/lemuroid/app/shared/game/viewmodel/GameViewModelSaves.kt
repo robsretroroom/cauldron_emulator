@@ -39,27 +39,36 @@ class GameViewModelSaves(
         val autoSave: SaveState?,
     )
 
-    suspend fun saveSlot(index: Int) {
-        getCurrentSaveState()?.let {
-            statesManager.setSlotSave(game, it, systemCoreConfig.coreID, index)
-            runCatching {
-                takeScreenshotPreview(index)
-            }
+    /** Cauldron: how a save went. [REPLACED]: over another one, which [undo] brings back. */
+    enum class Saved { FAILED, NEW, REPLACED }
+
+    suspend fun saveSlot(index: Int): Saved {
+        val state = runCatching { getCurrentSaveState() }.getOrNull() ?: return Saved.FAILED
+        val before = runCatching { statesManager.keepSlot(game, systemCoreConfig.coreID, index) }.getOrNull()
+        if (!statesManager.setSlotSave(game, state, systemCoreConfig.coreID, index)) return Saved.FAILED
+        runCatching {
+            takeScreenshotPreview(index)
         }
+        takeBack = before?.let { b -> { statesManager.putBack(b) } }
+        return if (before != null) Saved.REPLACED else Saved.NEW
     }
 
-    /** Cauldron: the moment before the last slot was loaded, so Select can go back to it. */
-    private var beforeLoad: SaveState? = null
+    /** Cauldron: takes the last load or the last save over a used slot back, once (Select, or a tap on the note). */
+    private var takeBack: (suspend () -> Boolean)? = null
 
-    suspend fun undoLoad(): Boolean {
-        val s = beforeLoad ?: return false
-        beforeLoad = null
-        return withContext(Dispatchers.IO) { runCatching { loadSaveState(s) }.getOrDefault(false) }
+    suspend fun undo(): Boolean {
+        val back = takeBack ?: return false
+        takeBack = null
+        return back()
     }
 
     suspend fun loadSlot(index: Int) {
         try {
-            beforeLoad = runCatching { getCurrentSaveState() }.getOrNull()
+            // the moment before the load, so Select can go back to it
+            takeBack =
+                runCatching { getCurrentSaveState() }.getOrNull()?.let { s ->
+                    { withContext(Dispatchers.IO) { runCatching { loadSaveState(s) }.getOrDefault(false) } }
+                }
             statesManager.getSlotSave(game, systemCoreConfig.coreID, index)?.let {
                 val loaded =
                     withContext(Dispatchers.IO) {

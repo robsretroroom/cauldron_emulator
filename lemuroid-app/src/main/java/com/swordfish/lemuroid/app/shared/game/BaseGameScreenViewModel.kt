@@ -246,11 +246,13 @@ class BaseGameScreenViewModel(
         return touchControls.isMenuPressed()
     }
 
-    suspend fun saveSlot(index: Int) {
-        if (loadingState.value) return
+    suspend fun saveSlot(index: Int): GameViewModelSaves.Saved {
+        var how = GameViewModelSaves.Saved.FAILED
+        if (loadingState.value) return how
         withLoading {
-            saves.saveSlot(index)
+            how = saves.saveSlot(index)
         }
+        return how
     }
 
     suspend fun loadSlot(index: Int) {
@@ -260,8 +262,8 @@ class BaseGameScreenViewModel(
         }
     }
 
-    /** Cauldron: back to where the game was before the last slot was loaded. */
-    suspend fun undoLoad(): Boolean = saves.undoLoad()
+    /** Cauldron: takes the last load, or the last save over a used slot, back. */
+    suspend fun undo(): Boolean = saves.undo()
 
     fun saveQuickSave() {
         Timber.d("Saving quick save")

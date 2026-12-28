@@ -310,7 +310,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             }
         }
 
-        // Cauldron: after loading a save slot, one press of Select goes back
+        // Cauldron: after loading a save slot, or saving over one, one press of Select takes it back
         val undo = com.swordfish.lemuroid.app.flint.UndoLoad.message
         if (undo != null) {
             LaunchedEffect(undo) {
@@ -321,7 +321,7 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 Box(Modifier.fillMaxSize().padding(bottom = 28.dp), contentAlignment = Alignment.BottomCenter) {
                     com.swordfish.lemuroid.app.flint.ui.UndoNote(undo) {
                         com.swordfish.lemuroid.app.flint.UndoLoad.clear()
-                        kotlinx.coroutines.GlobalScope.launch { viewModel.undoLoad() }
+                        kotlinx.coroutines.GlobalScope.launch { viewModel.undo() }
                     }
                 }
             } }

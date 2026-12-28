@@ -289,6 +289,16 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         baseGameScreenViewModel.loadQuickSave()
     }
 
+    /** Cauldron: after a save over a used slot the note offers to take it back, as after a load. False when there is nothing to take back. */
+    private fun offerUndo(
+        how: com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSaves.Saved,
+        slot: Int,
+    ): Boolean {
+        if (how != com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSaves.Saved.REPLACED) return false
+        com.swordfish.lemuroid.app.flint.UndoLoad.show("Saved in slot ${slot + 1}")
+        return true
+    }
+
     /** Cauldron: the actions a button combination starts besides the menu, quick save and fast forward. */
     private fun performShortcut(type: com.swordfish.lemuroid.app.shared.settings.GameShortcutType) {
         val slot = com.swordfish.lemuroid.app.flint.FlintPrefs.quickSlot(this)
@@ -296,8 +306,8 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         when (type) {
             com.swordfish.lemuroid.app.shared.settings.GameShortcutType.SAVE_SLOT ->
                 GlobalScope.launch {
-                    baseGameScreenViewModel.saveSlot(slot)
-                    runOnUiThread { say("Saved in slot ${slot + 1}") }
+                    val how = baseGameScreenViewModel.saveSlot(slot)
+                    if (!offerUndo(how, slot)) runOnUiThread { say(if (how == com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSaves.Saved.FAILED) "Could not save" else "Saved in slot ${slot + 1}") }
                 }
             com.swordfish.lemuroid.app.shared.settings.GameShortcutType.LOAD_SLOT ->
                 GlobalScope.launch {
@@ -375,7 +385,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         com.swordfish.lemuroid.app.flint.ui.PadEditorKeys.handler?.let { h -> if (h(keyCode)) return true }
         if (keyCode == KeyEvent.KEYCODE_BUTTON_SELECT && com.swordfish.lemuroid.app.flint.UndoLoad.active()) {
             com.swordfish.lemuroid.app.flint.UndoLoad.clear()
-            GlobalScope.launch { baseGameScreenViewModel.undoLoad() }
+            GlobalScope.launch { baseGameScreenViewModel.undo() }
             return true
         }
         val handled = baseGameScreenViewModel.sendKeyEvent(keyCode, event)
@@ -492,14 +502,23 @@ abstract class BaseGameActivity : ImmersiveActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == DIALOG_REQUEST) {
             Timber.i("Game menu dialog response: ${data?.extras.dump()}")
-            if (data?.getBooleanExtra(GameMenuContract.RESULT_RESET, false) == true) {
+            val restart = data?.getBooleanExtra(GameMenuContract.RESULT_RESET, false) == true
+            if (data?.hasExtra(GameMenuContract.RESULT_SAVE) == true) {
+                val slot = data.getIntExtra(GameMenuContract.RESULT_SAVE, 0)
+                GlobalScope.launch {
+                    val how = baseGameScreenViewModel.saveSlot(slot)
+                    if (how == com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSaves.Saved.FAILED) {
+                        // "Save and restart" without a save would lose what was to be kept: then the game goes on
+                        runOnUiThread { android.widget.Toast.makeText(this@BaseGameActivity, if (restart) "Could not save, so the game goes on" else "Could not save", android.widget.Toast.LENGTH_SHORT).show() }
+                    } else {
+                        if (restart) baseGameScreenViewModel.reset()
+                        // after the restart, so the note has its whole time on the screen
+                        offerUndo(how, slot)
+                    }
+                }
+            } else if (restart) {
                 GlobalScope.launch {
                     baseGameScreenViewModel.reset()
-                }
-            }
-            if (data?.hasExtra(GameMenuContract.RESULT_SAVE) == true) {
-                GlobalScope.launch {
-                    baseGameScreenViewModel.saveSlot(data.getIntExtra(GameMenuContract.RESULT_SAVE, 0))
                 }
             }
             if (data?.hasExtra(GameMenuContract.RESULT_LOAD) == true) {
