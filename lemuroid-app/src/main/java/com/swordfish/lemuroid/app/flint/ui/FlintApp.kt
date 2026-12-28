@@ -25,12 +25,10 @@ fun FlintApp(st: FlintState) {
         StartScreenFollowsTheme()
         val p = LocalPal.current
         val scanning by remember { PendingOperationsMonitor(st.context).isDirectoryScanInProgress() }.collectAsState(initial = false)
-        // after a scan, new games get their artwork by themselves
+        // after a scan, the new games get their artwork and details by themselves, as the switches say
         val wasScanning = remember { booleanArrayOf(false) }
         LaunchedEffect(scanning) {
-            if (wasScanning[0] && !scanning && FlintPrefs.autoScrape(st.context) && Meta.usableScrapers(st.context).isNotEmpty()) {
-                st.scrape(replace = false, quiet = true)
-            }
+            if (wasScanning[0] && !scanning) st.getForNewGames()
             wasScanning[0] = scanning
         }
         // favorites or hidden games changed here: share them with Hearth a moment later

@@ -273,14 +273,20 @@ object Meta {
         game: Game,
         manual: Boolean = false,
     ): Boolean {
-        if (!manual && Pictures.COVER in book(ctx).get(keyOf(game)).removed) return false
+        if (!online(ctx)) return false
+        if (manual) book(ctx).allowAgain(keyOf(game))
+        if (Pictures.COVER in book(ctx).get(keyOf(game)).removed) return false
         val since = book(ctx).stamp(keyOf(game), Pictures.COVER)
         for (s in chain(ctx)) {
             val r = coversFrom(ctx, game, s)
             for (c in r.getOrNull().orEmpty().take(3)) {
                 // the player chose a cover while this was looking: the player's choice counts
                 if (book(ctx).stamp(keyOf(game), Pictures.COVER) != since) return false
-                if (runCatching { setCover(ctx, db, game, c.url, byPlayer = manual) }.isSuccess) return true
+                if (runCatching { setCover(ctx, db, game, c.url, byPlayer = false) }.isSuccess) {
+                    // found by a search: no longer one the player chose
+                    setPickedCode(ctx, game, "cover", null)
+                    return true
+                }
             }
         }
         return false
@@ -454,15 +460,21 @@ object Meta {
         ctx: Context,
         game: Game,
         manual: Boolean = false,
+        /** The kinds to replace with what is found now ("Get again"); null fills only what is missing. */
+        replace: List<String>? = null,
+        /** Asked for by the player ("Get missing artwork"): looks again for what no source had. */
+        byHand: Boolean = false,
     ): Boolean {
         val key = keyOf(game)
-        return book(ctx).oneSearch(key, wait = manual) search@{
+        return book(ctx).oneSearch(key, wait = manual || byHand || replace != null) search@{
             if (!online(ctx)) return@search false
             val book = book(ctx)
             if (manual) book.allowAgain(key)
-            val kinds = if (manual) Pictures.ART_KINDS.filter { it !in book.get(key).removed } else book.wanted(key)
+            if (byHand) book.askAgain(key)
+            val kinds = replace?.filter { it !in book.get(key).removed } ?: book.wanted(key)
             if (kinds.isEmpty()) return@search false
             val since = kinds.associateWith { book.stamp(key, it) }
+            val before = kinds.associateWith { book.get(key).of(it) }
             var got = GameArt(null, null, null)
             var any = false
             var all = true
@@ -483,8 +495,11 @@ object Meta {
             // player changed while this ran keeps the player's choice
             val n =
                 withContext(Dispatchers.IO) {
-                    book.found(key, kinds, since, kinds.associateWith { got.of(it) }, any, all, replaceExisting = manual) { url, f -> Net.download(url, f) }
+                    book.found(key, kinds, since, kinds.associateWith { got.of(it) }, any, all, replaceExisting = replace != null) { url, f -> Net.download(url, f) }
                 }
+            // a new picture from the search is not the player's choice; when no chosen one is left, the game has none
+            kinds.filter { book.get(key).of(it) != before[it] }.forEach { setPickedCode(ctx, game, it, null) }
+            if (replace != null && kinds.size == Pictures.ART_KINDS.size && kinds.all { k -> book.get(key).of(k).let { it == null || it != before[k] } }) book.nothingPicked(key)
             changed()
             n > 0
         } ?: false
@@ -505,7 +520,7 @@ object Meta {
         game: Game,
     ) {
         val key = keyOf(game)
-        // by itself only while artwork comes automatically (Settings, Library: "Get artwork after a scan")
+        // by itself only while artwork comes automatically (Settings, Artwork: "Get artwork for new games")
         if (key in artLooked || !canFetchArt(ctx) || !FlintPrefs.autoScrape(ctx)) return
         if (book(ctx).wanted(key).isEmpty()) return
         artLooked.add(key)
@@ -596,40 +611,92 @@ object Meta {
         }
 
     /**
-     * Fills in covers, details and (with [art]) hero, logo and wide capsule. With [replace] off, games that already have
-     * them keep them; pictures the player picked stay either way. Returns how many games got something new.
+     * Whether the player chose or uploaded the game's [kind] picture (cover, wide, hero, logo). Kept as a code since the window
+     * marks the picture in use; a choice from before that is only known for a game's pictures together, so then all count.
      */
-    suspend fun scrapeAll(
+    fun chosen(
+        ctx: Context,
+        game: Game,
+        kind: String,
+    ): Boolean {
+        if (pickedCode(ctx, game, kind) != null) return true
+        if (kind == Pictures.COVER) return false
+        return book(ctx).get(keyOf(game)).picked && Pictures.ART_KINDS.none { pickedCode(ctx, game, it) != null }
+    }
+
+    /** The game has a picture the player chose, which "Get again" would replace. */
+    fun mine(
+        ctx: Context,
+        game: Game,
+    ): Boolean =
+        (game.customCoverUri != null && chosen(ctx, game, Pictures.COVER)) ||
+            art(ctx, game).let { a -> Pictures.ART_KINDS.any { a.of(it) != null && chosen(ctx, game, it) } }
+
+    enum class Get {
+        /** For new games, by itself: what is missing. */
+        NEW,
+
+        /** Asked for: what is missing, also what no source had before. */
+        MISSING,
+
+        /** Again for many games: replaces, but never what the player chose, uploaded or removed. */
+        AGAIN,
+
+        /** Again for one game, or when the player says so: replaces everything. */
+        AGAIN_ALL,
+    }
+
+    /** How many games got new artwork, and how many new details. */
+    class Got(val artwork: Int, val details: Int)
+
+    /**
+     * Gets the artwork (cover, wide capsule, background and logo) and the details (text) of [games], each only when asked for:
+     * neither brings the other along. What is there is only replaced once something new is found.
+     */
+    suspend fun getAll(
         ctx: Context,
         db: RetrogradeDatabase,
         games: List<Game>,
-        replace: Boolean,
-        art: Boolean = false,
-        covers: Boolean = true,
-        details: Boolean = true,
+        how: Get,
+        artwork: Boolean,
+        details: Boolean,
+        /** After each game: whether its search could reach the internet. */
+        done: (Game, Boolean) -> Unit = { _, _ -> },
         progress: (Int, Int) -> Unit,
-    ): Int {
-        var changed = 0
-        val chainOk = chain(ctx).isNotEmpty()
-        games.forEachIndexed { i, game ->
+    ): Got {
+        var art = 0
+        var text = 0
+        val again = how == Get.AGAIN || how == Get.AGAIN_ALL
+        val all = how == Get.AGAIN_ALL
+        games.forEachIndexed { i, g ->
             progress(i + 1, games.size)
+            val reached = online(ctx)
             var got = false
-            if (covers && chainOk && (replace || game.customCoverUri == null)) {
-                // asked for by the player ("Get missing", "Get again"): a removed cover may come back only when replacing
-                if (findAndSaveCover(ctx, db, game, manual = replace)) got = true
-            }
-            if (details && (replace || details(ctx, game) == null)) {
-                fetchDetails(ctx, game)?.let {
-                    setDetails(ctx, game, it)
-                    got = true
+            if (artwork) {
+                // read again: the cover may have changed since the list was made
+                val game = db.gameDao().selectById(g.id) ?: g
+                if (chain(ctx).isNotEmpty() && (game.customCoverUri == null || all || (again && !chosen(ctx, game, Pictures.COVER)))) {
+                    if (findAndSaveCover(ctx, db, game, manual = all)) got = true
+                }
+                if (canFetchArt(ctx)) {
+                    val replace =
+                        when {
+                            all -> Pictures.ART_KINDS
+                            again -> Pictures.ART_KINDS.filter { !chosen(ctx, game, it) }
+                            else -> null
+                        }
+                    if (fetchArt(ctx, game, manual = all, replace = replace, byHand = how == Get.MISSING)) got = true
                 }
             }
-            val a = art(ctx, game)
-            if (art && canFetchArt(ctx) && !a.picked && (replace || book(ctx).wanted(keyOf(game)).isNotEmpty())) {
-                if (fetchArt(ctx, game, manual = replace)) got = true
+            if (got) art++
+            if (details && (again || details(ctx, g) == null)) {
+                fetchDetails(ctx, g)?.let {
+                    setDetails(ctx, g, it)
+                    text++
+                }
             }
-            if (got) changed++
+            done(g, reached && online(ctx))
         }
-        return changed
+        return Got(art, text)
     }
 }

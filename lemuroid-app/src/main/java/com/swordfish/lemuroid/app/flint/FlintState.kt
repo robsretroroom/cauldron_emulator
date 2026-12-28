@@ -97,6 +97,11 @@ sealed class Dlg {
 
     /** "What changed": every point of the installed version, in the kit's dialog, without the internet. */
     data object Changes : Dlg()
+
+    /** "Replace artwork and details": what, and whether the player's own pictures too; then for which platforms. */
+    data class Replace(val what: Int = 2, val mine: Boolean = false) : Dlg()
+
+    data class ReplacePlatforms(val what: Int, val mine: Boolean) : Dlg()
 }
 
 /** Everything the Cauldron screens share: where you are, the open dialog, messages and background jobs. */
@@ -120,10 +125,13 @@ class FlintState(
         // pictures are never lost: what is noted is compared with the files at every start (Pictures.kt)
         scope.launch {
             val lost = Meta.checkOnStart(context, db)
+            kotlinx.coroutines.withContext(Dispatchers.IO) { NewGames.start(context, db.gameDao().flintAll(), FlintPrefs.setupDone(context)) }
             // as Hearth: with automatic artwork on, only the pictures that are really gone are fetched again
             if (lost.isNotEmpty() && FlintPrefs.autoScrape(context) && FlintPrefs.setupDone(context) && Meta.usableScrapers(context).isNotEmpty()) {
-                scrape(lost, replace = false, quiet = true)
+                getMissingArtwork(lost, quiet = true)
             }
+            // what a search for new games had to leave (no internet, or Cauldron was closed) goes on at the next start
+            if (FlintPrefs.setupDone(context)) getForNewGames()
         }
     }
 
@@ -299,7 +307,7 @@ class FlintState(
         /** Runs once the backup's settings are in, before anything reads them. */
         then: () -> Unit = {},
     ): Boolean {
-            val n =
+        val n =
             runCatching {
                 val text = context.contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() } ?: ""
                 FlintPrefs.importAll(context, org.json.JSONObject(text).getJSONObject("settings")).also { then() }
@@ -450,60 +458,115 @@ class FlintState(
 
     fun scraping() = scrapeJob?.isActive == true
 
-    /**
-     * Scrapes covers, details and the Showcase pictures (background, logo, wide capsule) for [list] (all games when null)
-     * in the background. As in Hearth, the pictures come in Classic style too, so Showcase is ready when it is switched on.
-     */
-    fun scrape(
-        list: List<Game>? = null,
-        replace: Boolean = FlintPrefs.replaceExisting(context),
-        quiet: Boolean = false,
-        onlyShowcase: Boolean = false,
-        details: Boolean = true,
+    /** What is searched for right now, for the row that stops it. */
+    var gettingDetails by mutableStateOf(false)
+        private set
+
+    private val needsKey = "Details need a key. Enter one in Settings, Artwork"
+
+    private fun gamesOf(n: Int) = "$n game" + if (n == 1) "" else "s"
+
+    /** One search at a time, with its line in the header. [say] gets what came of it: null details means there is no source with a key. */
+    private fun get(
+        list: List<Game>?,
+        how: Meta.Get,
+        artwork: Boolean,
+        details: Boolean,
+        done: (Game, Boolean) -> Unit = { _, _ -> },
+        after: (Int, Int?) -> Unit,
     ) {
         if (scraping()) return
-        if (Meta.usableScrapers(context).isEmpty()) {
-            if (!quiet) say("Add a scraper key under Settings, Library first")
+        val text = details && Meta.detailSources(context).isNotEmpty()
+        if (!artwork && !text) {
+            after(0, null)
             return
         }
-        if (onlyShowcase && !Meta.canFetchArt(context)) {
-            if (!quiet) say("Pictures for Showcase come from SteamGridDB first. Add its key under Settings, Library")
-            return
-        }
+        val word = if (artwork && text) "Artwork and details" else if (artwork) "Artwork" else "Details"
+        gettingDetails = !artwork
         scrapeJob =
             scope.launch {
-                val games = list ?: db.gameDao().flintAll()
-                val n =
-                    Meta.scrapeAll(context, db, games, replace, art = true, covers = !onlyShowcase, details = details && !onlyShowcase) { i, total ->
-                        activity = (if (onlyShowcase) "Showcase pictures " else "Artwork ") + "$i of $total"
+                val got =
+                    Meta.getAll(context, db, list ?: db.gameDao().flintAll(), how, artwork, text, done) { i, total ->
+                        activity = "$word $i of $total"
                     }
                 activity = null
                 detailsVersion++
-                if (!quiet || n > 0) say(if (n == 0) "Nothing new found" else "Updated $n game" + if (n == 1) "" else "s")
+                after(got.artwork, if (details && !text) null else got.details)
             }
     }
 
-    /** Only the details (release date, genre, developer, publisher, description), no pictures, as Hearth's Fetch game details. */
-    fun scrapeDetails(
+    /** "Get missing artwork", for every game or for [list]: never replaces a picture. */
+    fun getMissingArtwork(
         list: List<Game>? = null,
-        replace: Boolean = false,
-    ) {
-        if (scraping()) return
-        if (Meta.detailSources(context).isEmpty()) {
-            say("Details come from TheGamesDB, IGDB or ScreenScraper: add a key under Settings, Artwork")
-            return
+        quiet: Boolean = false,
+    ) = get(list, if (quiet) Meta.Get.NEW else Meta.Get.MISSING, artwork = true, details = false) { n, _ ->
+        if (n > 0) say("Artwork for " + gamesOf(n)) else if (!quiet) say("No new artwork found")
+    }
+
+    /** "Get missing details": only the text, no pictures. */
+    fun getMissingDetails(list: List<Game>? = null) =
+        get(list, Meta.Get.MISSING, artwork = false, details = true) { _, n ->
+            say(if (n == null) needsKey else if (n > 0) "Details for " + gamesOf(n) else "No new details found")
         }
-        scrapeJob =
-            scope.launch {
-                val games = list ?: db.gameDao().flintAll()
-                val n =
-                    Meta.scrapeAll(context, db, games, replace, art = false, covers = false, details = true) { i, total ->
-                        activity = "Details $i of $total"
-                    }
-                activity = null
-                detailsVersion++
-                say(if (n == 0) "No new details found" else "Details for $n game" + if (n == 1) "" else "s")
+
+    /**
+     * The games that are new since the last search, by themselves: all four pictures and the details, as the two switches
+     * say. Games that were there before never start a search; for them there is "Get missing artwork".
+     */
+    fun getForNewGames() {
+        scope.launch {
+            while (scraping()) scrapeJob?.join()
+            val fresh = kotlinx.coroutines.withContext(Dispatchers.IO) { NewGames.of(context, db.gameDao().flintAll()) }
+            if (fresh.isEmpty()) return@launch
+            val artwork = FlintPrefs.autoScrape(context) && Meta.usableScrapers(context).isNotEmpty()
+            val details = FlintPrefs.autoDetails(context) && Meta.detailSources(context).isNotEmpty()
+            if (!artwork && !details) {
+                kotlinx.coroutines.withContext(Dispatchers.IO) { NewGames.add(context, fresh) }
+                return@launch
             }
+            // without the internet a game stays new, so it gets its pictures the next time
+            get(fresh, Meta.Get.NEW, artwork, details, { g, reached -> if (reached) NewGames.add(context, listOf(g)) }) { a, d ->
+                val t = d ?: 0
+                if (a > 0 && t > 0) say("Artwork and details for " + gamesOf(maxOf(a, t))) else if (a > 0) say("Artwork for " + gamesOf(a)) else if (t > 0) say("Details for " + gamesOf(t))
+            }
+        }
+    }
+
+    /** "Get again" for one game ([mine]: it has artwork the player chose, and that goes too) or a whole platform: asks what. 0 artwork, 1 details, 2 both. */
+    fun askAgain(
+        name: String,
+        mine: Boolean = false,
+        act: (Int) -> Unit,
+    ) {
+        val warn = "Replaces the pictures you chose yourself too"
+        dialog =
+            Dlg.Pick(
+                "Get again for $name", listOf("Artwork", "Details", "Both"), -1,
+                subs = listOf(if (mine) warn else "Cover, wide capsule, background and logo", "Release date, genre, developer, publisher and description", if (mine) warn else null),
+                onPick = act,
+            )
+    }
+
+    /** [what] as [askAgain] gives it. [keepMine]: pictures the player chose or uploaded stay. */
+    fun getAgain(
+        list: List<Game>,
+        what: Int,
+        keepMine: Boolean,
+    ) = get(list, if (keepMine) Meta.Get.AGAIN else Meta.Get.AGAIN_ALL, artwork = what != 1, details = what != 0) { a, d ->
+        val art = a > 0
+        val text = (d ?: 0) > 0
+        say(
+            when {
+                what == 0 -> if (art) "Artwork updated" else "No new artwork found"
+                what == 1 -> if (d == null) needsKey else if (text) "Details updated" else "No new details found"
+                d == null -> (if (art) "Artwork updated. " else "No new artwork found. ") + needsKey
+                art && text -> "Artwork and details updated"
+                art -> "Artwork updated. No new details found"
+                text -> "Details updated. No new artwork found"
+                else -> "No new artwork or details found"
+            },
+            if (what == 2 && d == null) 5000 else 3000,
+        )
     }
 
     /** Saves a source's key. A new SteamGridDB key gets the missing covers and Showcase pictures of every system right away. */
@@ -531,7 +594,9 @@ class FlintState(
 
     /** Called when the setup closes. */
     fun setupFinished() {
-        if (FlintPrefs.autoScrape(context)) scrape(quiet = true)
+        // the games of a first setup are all new, also when their search has to wait for the internet
+        NewGames.begin(context)
+        getForNewGames()
         // waits for the line above, then adds what it left out
         if (coversAfterSetup) getMissingCovers()
         coversAfterSetup = false
@@ -540,7 +605,7 @@ class FlintState(
     /**
      * Gets the covers and the Showcase pictures (background, logo, wide capsule) that games of any system have none of,
      * after checking the new SteamGridDB key.
-     * What is there stays, also with Replace existing on. Waits for a running scan or artwork job first.
+     * What is there stays. Waits for a running scan or artwork job first.
      */
     private fun getMissingCovers() {
         keyJob?.cancel()
@@ -561,20 +626,20 @@ class FlintState(
                     return@launch
                 }
                 com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor(context).isDirectoryScanInProgress().first { !it }
-                // "Get artwork after a scan" starts at the same moment and goes first, since it also gets the details
+                // the search for new games starts at the same moment and goes first, since it also gets the details
                 delay(500)
                 while (scraping()) scrapeJob?.join()
                 val games = db.gameDao().flintAll()
                 val missing =
                     kotlinx.coroutines.withContext(Dispatchers.IO) {
-                        games.filter { g -> g.customCoverUri == null || Meta.art(context, g).let { it.hero == null && !it.picked } }
+                        games.filter { g -> g.customCoverUri == null || Meta.art(context, g).let { it.hero == null || it.logo == null || it.wide == null } }
                     }
                 if (missing.isEmpty()) {
                     say("Key saved. No artwork is missing")
                     return@launch
                 }
                 say("Key saved. Getting missing artwork")
-                scrape(missing, replace = false, details = false)
+                getMissingArtwork(missing)
             }
     }
 

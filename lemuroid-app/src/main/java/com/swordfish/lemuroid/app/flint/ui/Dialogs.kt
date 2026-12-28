@@ -2,6 +2,7 @@
 
 package com.swordfish.lemuroid.app.flint.ui
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -136,6 +137,8 @@ fun DialogHost(st: FlintState) {
         ) {
             when (d) {
                 is Dlg.Options, is Dlg.Update, Dlg.Changes -> {}
+                is Dlg.Replace -> ReplaceDialog(st, d)
+                is Dlg.ReplacePlatforms -> ReplacePlatformsDialog(st, d)
                 is Dlg.Covers -> CoversDialog(st, d.game)
                 is Dlg.Text -> TextDialog(st, d)
                 is Dlg.Pick -> PickDialog(st, d)
@@ -370,13 +373,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
         }
         val about = remember(game.fileUri, st.detailsVersion) { com.swordfish.lemuroid.app.flint.Meta.details(ctx, game)?.summary }
         if (!about.isNullOrBlank()) SettingRow("Read the description", "The full text of the summary") { st.dialog = Dlg.Info(game.displayName(), about) }
-        SettingRow("Resync artwork", "Fetch cover, background art or details again") {
-            st.dialog = null
-            st.scrape(listOf(game), replace = true)
-        }
-        SettingRow("Get details again", "Only release date, genre, developer, publisher and description; the pictures stay") {
-            st.dialog = null
-            st.scrapeDetails(listOf(game), replace = true)
+        SettingRow("Choose artwork", "Cover, wide capsule, background and logo", "\u203A") { st.dialog = Dlg.Covers(game) }
+        SettingRow("Get again", null, "Artwork & details \u203A") {
+            st.askAgain(game.displayName(), com.swordfish.lemuroid.app.flint.Meta.mine(ctx, game)) { what -> st.getAgain(listOf(game), what, keepMine = false) }
         }
         SettingRow(if (fav) "Remove from favorites" else "Add to favorites") {
             fav = !fav
@@ -394,7 +393,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
                     if (name.isBlank()) st.games.onClearCustomName(game) else st.games.onSetCustomName(game, name)
                 }
         }
-        SettingRow("Cover art") { st.dialog = Dlg.Covers(game) }
         // which core is the fastest for the system, as before (Cauldron's note); a system with one core says so
         val fastest = com.swordfish.lemuroid.app.flint.CoreSpeed.fastest(system).coreDisplayName
         if (cores.size <= 1) {
@@ -662,8 +660,9 @@ private fun CoversDialog(
     val sources = remember { com.swordfish.lemuroid.app.flint.Scrapers.all }
     val order = remember { FlintPrefs.scraperOrder(ctx) }
     val kinds = listOf("Cover", "Wide capsule", "Background", "Logo")
-    // 0 cover, 1 wide capsule, 2 background, 3 logo
-    var kind by remember { mutableStateOf(0) }
+    // the tabs: what the game has now, then 0 cover, 1 wide capsule, 2 background, 3 logo
+    var page by remember { mutableStateOf(0) }
+    val kind = (page - 1).coerceAtLeast(0)
     var tab by remember { mutableStateOf(sources.indexOfFirst { it.name == order.firstOrNull() }.coerceAtLeast(0)) }
     var results by remember { mutableStateOf<Map<Int, Result<List<CoverCandidate>>>>(emptyMap()) }
     var shown by remember(tab, kind) { mutableStateOf(10) }
@@ -676,8 +675,9 @@ private fun CoversDialog(
     val coverRatio = coverRatioOf(game)
     // as Hearth: a cover in its system's shape; the wide capsule, the background and the logo all as 16:9 tiles
     val ratio = if (kind == 0) coverRatio else 16f / 9f
-    LaunchedEffect(key) {
-        if (!results.containsKey(key)) {
+    LaunchedEffect(key, page > 0) {
+        // "In use" shows what is there: nothing is searched for yet
+        if (page > 0 && !results.containsKey(key)) {
             val s = sources[tab]
             val r = if (kind == 0) Meta.coversFrom(ctx, game, s) else Meta.artFrom(ctx, game, s, artKind)
             results = results + (key to r)
@@ -695,26 +695,57 @@ private fun CoversDialog(
         }
     val inUse = remember { androidx.compose.runtime.mutableStateListOf(*opened.toTypedArray()) }
     val codes = remember { androidx.compose.runtime.mutableStateListOf(*(0..3).map { Meta.pickedCode(ctx, game, codeKind(it)) }.toTypedArray()) }
+    val openedCodes = remember { codes.toList() }
+    // which code belongs to a file, so a picture taken back is known again
+    val codeOfFile = remember { mutableMapOf<String, String?>().apply { opened.forEachIndexed { i, f -> if (f != null) put(f, openedCodes[i]) } } }
     var saving by remember { mutableStateOf<String?>(null) }
     // the files that were replaced go once the window closes
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { st.scope.launch { Meta.dropUnused(ctx, st.db, game) } } }
 
     fun chose(k: Int, path: String?, code: String?) {
         inUse[k] = path
+        if (path != null) codeOfFile[path] = code
         codes[k] = code
         Meta.setPickedCode(ctx, game, codeKind(k), code)
     }
 
-    DialogTitle("Pictures for " + game.displayName())
+    DialogTitle("Artwork for " + game.displayName())
     // as Hearth's picture window: the kinds, each with an ember behind its word (lit when it has a picture), then the sources
-    PictureSegments(kinds, kind, { if (it != kind) com.swordfish.lemuroid.app.flint.Sounds.tab(); kind = it }, first, inUse.map { it != null })
+    PictureSegments(listOf("In use") + kinds, page, { if (it != page) com.swordfish.lemuroid.app.flint.Sounds.tab(); page = it }, first, listOf(null) + inUse.map { it != null })
+    if (page == 0) {
+        PicturesInUse(kinds, inUse.map { it?.takeIf { f -> java.io.File(f).exists() } }, coverRatio) { i ->
+            com.swordfish.lemuroid.app.flint.Sounds.tab()
+            page = i + 1
+            // the picture goes with its tab: the focus goes to that kind's word
+            st.scope.launch {
+                delay(60)
+                com.swordfish.lemuroid.app.flint.Sounds.quiet()
+                runCatching { first.requestFocus() }
+            }
+        }
+        Row {
+            Spacer(Modifier.weight(1f))
+            HButton({ st.dialog = null }, label = "Done", kind = BtnKind.Primary)
+        }
+        return
+    }
     Spacer(Modifier.height(6.dp))
     PictureSegments(sources.map { it.name }, tab, { if (it != tab) com.swordfish.lemuroid.app.flint.Sounds.tab(); tab = it })
     Spacer(Modifier.height(4.dp))
     val r = results[key]
     val s = sources[tab]
-    val own = opened[kind]?.takeIf { java.io.File(it).exists() }
-    val all = r?.getOrNull().orEmpty()
+    // the picture in use stands first, whatever the source and wherever it came from. It is settled when this list opens, so
+    // nothing jumps after a choice; and it is not in the list a second time
+    val lead = remember(key) { inUse[kind]?.takeIf { java.io.File(it).exists() } }
+    val leadCode = remember(key) { codes[kind] }
+    val found = r?.getOrNull().orEmpty()
+    val all = remember(found, leadCode, lead) { if (lead == null || leadCode == null) found else found.filter { Meta.artCode(it.url) != leadCode } }
+    val listed = remember(all) { all.map { Meta.artCode(it.url) }.toSet() }
+    // then the one from when the window opened, and one uploaded meanwhile, unless this source has them
+    val own =
+        listOfNotNull(lead) +
+            listOfNotNull(opened[kind] to openedCodes[kind], (inUse[kind] to codes[kind]).takeIf { it.second == "upload" })
+                .mapNotNull { (f, c) -> f?.takeIf { it != lead && c !in listed && java.io.File(it).exists() }?.let { it to c } }.map { it.first }.distinct()
     val message =
         when {
             r == null -> "Searching " + s.name + "…"
@@ -722,13 +753,13 @@ private fun CoversDialog(
                 (r.exceptionOrNull()?.message ?: "Something went wrong").let { msg ->
                     if (msg == "No API key" || (s.needsKey() && FlintPrefs.key(ctx, s.name).isBlank())) "Add your " + s.name + " API key in Settings, Artwork." else msg
                 }
-            all.isEmpty() -> if (kind == 0) "No covers found for this title." else "Nothing found here. SteamGridDB has the most wide pictures and logos."
+            found.isEmpty() -> if (kind == 0) "No covers found for this title." else "Nothing found here. SteamGridDB has the most wide pictures and logos."
             else -> null
         }
     val visible = all.take(shown)
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     // new pictures start below the old ones, out of view: scroll there so the first new one is built and takes the focus
-    LaunchedEffect(focusIdx) { if (focusIdx >= 0) runCatching { gridState.animateScrollToItem(focusIdx + (if (own != null) 1 else 0)) } }
+    LaunchedEffect(focusIdx) { if (focusIdx >= 0) runCatching { gridState.animateScrollToItem(focusIdx + own.size) } }
     LazyVerticalGrid(
         // Hearth's tiles: 100 wide for the tall and square covers, 140 for 4:3, 190 for 16:9 (and every other kind)
         GridCells.Adaptive(
@@ -745,27 +776,26 @@ private fun CoversDialog(
         horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP),
         verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
     ) {
-        // the picture in use (or the one from before) that is not in this list stands first
-        if (own != null) {
-            item(key = "own") {
-                FocusBox(
-                    {
-                        if (inUse[kind] != own) {
-                            st.scope.launch {
-                                if (kind == 0) Meta.useCoverFile(ctx, st.db, game, java.io.File(own)) else Meta.useArtFile(ctx, game, artKind, own)
-                                chose(kind, own, null)
-                            }
+        items(own.size, key = { "own" + own[it] }) { n ->
+            val file = own[n]
+            FocusBox(
+                {
+                    if (inUse[kind] != file) {
+                        val k = kind
+                        st.scope.launch {
+                            if (k == 0) Meta.useCoverFile(ctx, st.db, game, java.io.File(file)) else Meta.useArtFile(ctx, game, artKind, file)
+                            chose(k, file, codeOfFile[file])
                         }
-                    },
-                    Modifier.fillMaxWidth(),
-                    RoundedCornerShape(12.dp),
-                    elevate = false,
-                    kind = FireFocusKind.Grow,
-                    plain = true,
-                ) {
-                    FirePictureTile(f, LocalItemFocused.current, inUse[kind] == own && codes[kind] == null, Modifier.fillMaxWidth().aspectRatio(ratio), animate = anim) {
-                        AsyncImage(model = java.io.File(own), contentDescription = "Picture set before", contentScale = if (kind == 3) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     }
+                },
+                Modifier.fillMaxWidth(),
+                RoundedCornerShape(12.dp),
+                elevate = false,
+                kind = FireFocusKind.Grow,
+                plain = true,
+            ) {
+                FirePictureTile(f, LocalItemFocused.current, inUse[kind] == file, Modifier.fillMaxWidth().aspectRatio(ratio), animate = anim) {
+                    AsyncImage(model = java.io.File(file), contentDescription = if (inUse[kind] == file) "In use" else "Picture set before", contentScale = if (kind == 3) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 }
             }
         }
@@ -780,7 +810,7 @@ private fun CoversDialog(
             val code = remember(c.url) { Meta.artCode(c.url) }
             FocusBox(
                 {
-                    if (codes[kind] == code || saving != null) return@FocusBox
+                    if ((codes[kind] == code && inUse[kind] != null) || saving != null) return@FocusBox
                     saving = code
                     val k = kind
                     st.scope.launch {
@@ -804,7 +834,7 @@ private fun CoversDialog(
                 plain = true,
             ) {
                 FirePictureTile(
-                    f, LocalItemFocused.current, codes[kind] == code, Modifier.fillMaxWidth().aspectRatio(ratio),
+                    f, LocalItemFocused.current, codes[kind] == code && inUse[kind] != null, Modifier.fillMaxWidth().aspectRatio(ratio),
                     note = if (saving == code) "Saving…" else null, animate = anim,
                 ) {
                     AsyncImage(model = c.thumb, contentDescription = "Picture " + (i + 1), contentScale = if (kind == 3) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -852,6 +882,68 @@ private fun CoversDialog(
         }, label = "Remove", size = 44.dp, enabled = inUse[kind] != null, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
         Spacer(Modifier.weight(1f))
         HButton({ st.dialog = null }, label = "Done", kind = BtnKind.Primary)
+    }
+}
+
+/** What the game has now: cover, wide capsule, background and logo side by side, two by two held upright. A opens the tab of that kind. */
+@Composable
+private fun PicturesInUse(
+    names: List<String>,
+    files: List<String?>,
+    coverRatio: Float,
+    open: (Int) -> Unit,
+) {
+    val f = LocalFire.current
+    val anim = LocalFireAnimate.current
+
+    @Composable
+    fun one(
+        i: Int,
+        modifier: Modifier,
+        ratio: Float,
+    ) = Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val file = files[i]
+        // the tab plays the sound
+        FocusBox({ open(i) }, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp), elevate = false, kind = FireFocusKind.Grow, plain = true, sound = null) {
+            FirePictureTile(f, LocalItemFocused.current, false, Modifier.fillMaxWidth().aspectRatio(ratio), animate = anim) {
+                if (file != null) {
+                    AsyncImage(model = java.io.File(file), contentDescription = names[i], contentScale = if (i == 3) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                } else {
+                    Box(
+                        Modifier.fillMaxSize().background(f.solid).drawBehind {
+                            val w = 1.5.dp.toPx()
+                            drawRoundRect(
+                                f.sub.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset(w / 2, w / 2), androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                                androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
+                                androidx.compose.ui.graphics.drawscope.Stroke(w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
+                            )
+                        },
+                        contentAlignment = Alignment.Center,
+                    ) { SubLabel("None yet", size = 14, maxLines = 1) }
+                }
+            }
+        }
+        Label(names[i], size = 14, weight = FontWeight.Medium)
+    }
+    val flat = 16f / 9f
+    val gap = Arrangement.spacedBy(FireSpec.GAP)
+    Column(Modifier.heightIn(max = if (LocalCompact.current) 560.dp else dlgMax(300.dp)).panelScroll().padding(FireSpec.EDGE), verticalArrangement = gap) {
+        if (LocalCompact.current) {
+            Row(horizontalArrangement = gap, verticalAlignment = Alignment.Bottom) {
+                one(0, Modifier.weight(1f), coverRatio)
+                one(3, Modifier.weight(1f), flat)
+            }
+            Row(horizontalArrangement = gap, verticalAlignment = Alignment.Bottom) {
+                one(1, Modifier.weight(1f), flat)
+                one(2, Modifier.weight(1f), flat)
+            }
+        } else {
+            // the cover is higher than the flat ones
+            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = gap, verticalAlignment = Alignment.Bottom) {
+                one(0, Modifier.weight((coverRatio * 1.8f).coerceIn(0.9f, 1.8f)), coverRatio)
+                for (i in 1..3) one(i, Modifier.weight(flat), flat)
+            }
+        }
     }
 }
 
@@ -1171,6 +1263,69 @@ private fun SliderBody(
  * Cancel first, then the main action in the accent. The focus starts on the main action, and on Cancel when the action
  * deletes something.
  */
+/** Step 1 of "Replace artwork and details", as in Hearth: what to replace, and whether the player's own pictures go too. */
+@Composable
+private fun ReplaceDialog(
+    st: FlintState,
+    d: Dlg.Replace,
+) {
+    val fr = rememberAutoFocus()
+    var what by remember { mutableStateOf(d.what) }
+    var mine by remember { mutableStateOf(d.mine) }
+    DialogTitle("Replace artwork and details", "Gets them again and swaps them for the ones Cauldron has now.")
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        listOf(
+            "Artwork" to "Cover, wide capsule, background and logo",
+            "Details" to "Release date, genre, developer, publisher and description",
+            "Both" to null,
+        ).forEachIndexed { i, (name, sub) -> SettingRow(name, sub, focusRequester = if (i == d.what) fr else null, ember = what == i, coal = true) { what = i } }
+        if (what != 1) ToggleRow("Also replace artwork I chose myself", "Off: pictures you picked or uploaded stay as they are", mine) { mine = it }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Spacer(Modifier.weight(1f))
+        HButton({ st.dialog = null }, label = "Cancel", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+        HButton({ st.dialog = Dlg.ReplacePlatforms(what, mine) }, label = "Choose platforms", kind = BtnKind.Primary)
+    }
+}
+
+/** Step 2: the platforms that have games. None is chosen at first. */
+@Composable
+private fun ReplacePlatformsDialog(
+    st: FlintState,
+    d: Dlg.ReplacePlatforms,
+) {
+    val ctx = LocalContext.current
+    val fr = rememberAutoFocus()
+    var games by remember { mutableStateOf<List<Game>>(emptyList()) }
+    LaunchedEffect(Unit) { games = st.db.gameDao().flintAll() }
+    val platforms =
+        com.swordfish.lemuroid.lib.library.MetaSystemID.values()
+            .map { m -> m to m.systemIDs.map { it.dbname }.let { ids -> games.filter { it.systemId in ids } } }
+            .filter { it.second.isNotEmpty() }
+    var picked by remember { mutableStateOf(emptySet<String>()) }
+    DialogTitle("Choose platforms")
+    LazyColumn(Modifier.heightIn(max = dlgMax(300.dp)), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        item {
+            val every = platforms.isNotEmpty() && picked.size == platforms.size
+            SettingRow("All platforms", null, focusRequester = fr, ember = every, coal = true) { picked = if (every) emptySet() else platforms.map { it.first.name }.toSet() }
+        }
+        items(platforms.size) { i ->
+            val (m, list) = platforms[i]
+            SettingRow(ctx.getString(m.titleResId), list.size.toString() + if (list.size == 1) " game" else " games", ember = m.name in picked, coal = true) {
+                picked = if (m.name in picked) picked - m.name else picked + m.name
+            }
+        }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Spacer(Modifier.weight(1f))
+        HButton({ st.dialog = Dlg.Replace(d.what, d.mine) }, label = "Back", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+        HButton({
+            st.dialog = null
+            st.getAgain(platforms.filter { it.first.name in picked }.flatMap { it.second }, d.what, keepMine = !d.mine)
+        }, label = "Replace (" + picked.size + ")", kind = BtnKind.Primary, enabled = picked.isNotEmpty())
+    }
+}
+
 @Composable
 private fun ConfirmDialog(
     st: FlintState,
@@ -1302,7 +1457,8 @@ private fun PictureSegments(
     index: Int,
     onChange: (Int) -> Unit,
     focus: FocusRequester? = null,
-    lit: List<Boolean>? = null,
+    /** An ember behind the word: lit or a coal, null for none. */
+    lit: List<Boolean?>? = null,
 ) {
     val f = LocalFire.current
     val shape = RoundedCornerShape(50)
@@ -1312,7 +1468,7 @@ private fun PictureSegments(
             FocusBox({ onChange(i) }, m.heightIn(min = 40.dp), shape, background = if (i == index) f.text.copy(alpha = 0.14f) else null, elevate = false) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp).align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Label(o, size = 15, weight = if (i == index) FontWeight.SemiBold else FontWeight.Medium)
-                    if (lit != null) FireEmberDot(lit.getOrElse(i) { false }, f, size = 7.dp)
+                    lit?.getOrNull(i)?.let { FireEmberDot(it, f, size = 7.dp) }
                 }
             }
         }

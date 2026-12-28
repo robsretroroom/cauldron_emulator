@@ -460,22 +460,23 @@ private fun ArtworkPage(st: FlintState) {
     SettingsVersion.value
     val first = rememberAutoFocus()
     TabPage(st, SettingsPage.ARTWORK) {
-        Group("Getting artwork")
-        ToggleRow("Get artwork after a scan", "New games, and pictures that got lost, get covers, backgrounds, logos and details by themselves", FlintPrefs.autoScrape(ctx), first) {
+        Group("Artwork")
+        ToggleRow(
+            "Get artwork for new games",
+            if (LocalAbout.current != null) "Pictures only: covers, wide capsules, backgrounds and logos. Details have a switch of their own." else "Covers, wide capsules, backgrounds and logos",
+            FlintPrefs.autoScrape(ctx),
+            first,
+        ) {
             FlintPrefs.setAutoScrape(ctx, it)
             changed()
         }
-        ToggleRow("Replace existing", "Also replace artwork and details that are already there. Pictures you picked stay", FlintPrefs.replaceExisting(ctx)) {
-            FlintPrefs.setReplaceExisting(ctx, it)
-            changed()
-        }
-        if (st.scraping()) {
+        if (st.scraping() && !st.gettingDetails) {
             SettingRow("Stop getting artwork", st.activity) { st.stopScrape() }
         } else {
-            SettingRow("Get missing artwork", "Covers, backgrounds, logos and details for every game that has none, now") { st.scrape() }
+            SettingRow("Get missing artwork", "For every game, now", "Start") { st.getMissingArtwork() }
         }
         val order = FlintPrefs.scraperOrder(ctx)
-        SettingRow("Preferred source", "Covers come from here first", order.first()) {
+        SettingRow("Preferred source", "Asked first for covers", order.first()) {
             st.dialog =
                 Dlg.Pick("Preferred source", order, 0) { i ->
                     val picked = order[i]
@@ -483,29 +484,36 @@ private fun ArtworkPage(st: FlintState) {
                     changed()
                 }
         }
-        ToggleRow("Try the other sources", "When the preferred source has nothing, the others are tried one by one", FlintPrefs.scraperFallback(ctx)) {
+        ToggleRow("Try the other sources too", "When the first one finds nothing", FlintPrefs.scraperFallback(ctx)) {
             FlintPrefs.setScraperFallback(ctx, it)
             changed()
         }
         Group("Details")
-        val detailSrc = Meta.detailSources(ctx).map { it.name }
-        SettingRow(
-            "Where details come from",
-            "TheGamesDB, then IGDB, then ScreenScraper. Later ones fill in what the first left empty",
-            if (detailSrc.isEmpty()) "No key yet" else detailSrc.joinToString(", "),
-        ) {}
-        // as Hearth's Fetch game details: only the details, no pictures
-        SettingRow("Get missing details", "Release date, genre, developer, publisher and description for every game that has none, without pictures", "Start") { st.scrapeDetails() }
-        SettingRow("Get all details again", "Replaces the details of every game, the pictures stay") {
-            st.dialog = Dlg.Confirm("Get all details again?", "The details of every game are fetched again and replace the ones there. Pictures are not touched.", "Get again") { st.scrapeDetails(replace = true) }
+        ToggleRow("Get details for new games", "Release date, genre, developer, publisher and description", FlintPrefs.autoDetails(ctx)) {
+            FlintPrefs.setAutoDetails(ctx, it)
+            changed()
         }
-        Group("Keys")
+        if (st.scraping() && st.gettingDetails) {
+            SettingRow("Stop getting details", st.activity) { st.stopScrape() }
+        } else {
+            SettingRow("Get missing details", "For every game, now", "Start") { st.getMissingDetails() }
+        }
+        SettingRow(
+            "Sources for details",
+            if (LocalAbout.current != null) "TheGamesDB, then IGDB, then ScreenScraper. Only the ones with a key below are asked." else "TheGamesDB, then IGDB, then ScreenScraper",
+            Meta.detailSources(ctx).size.toString() + " of 3 ready",
+            modifier = Modifier.onlyRead(),
+            sound = null,
+        ) {}
+        Group("Again")
+        SettingRow("Replace artwork and details", "You choose what, and for which platforms", "\u203A") { st.dialog = Dlg.Replace() }
+        Group("Accounts and keys")
         Scrapers.all.filter { it.needsKey() }.forEach { s ->
             val set = FlintPrefs.key(ctx, s.name).isNotBlank()
             // the guide's Embers: "Set" with a lit ember, "Not set" with nothing, not even a coal
             SettingRow(s.name + " key", keyHelp(s.name), if (set) "Set" else "Not set", lit = set) {
                 st.dialog =
-                    Dlg.Text(s.name + " key", FlintPrefs.key(ctx, s.name), keyHelp(s.name) + (if (s === Scrapers.SteamGridDb) ". Once it is saved, Cauldron gets the missing covers, backgrounds and logos of all systems" else "")) {
+                    Dlg.Text(s.name + " key", FlintPrefs.key(ctx, s.name), listOfNotNull(keyHelp(s.name), keyEntry(s.name)?.let { "Enter $it" }, if (s === Scrapers.SteamGridDb) "Saving it gets missing artwork" else null).joinToString(". ")) {
                         st.saveKey(s.name, it)
                         changed()
                     }
@@ -568,7 +576,7 @@ private fun ImportHearthPage(st: FlintState) {
                 }
             }
             if (st.importHearthKeysAvailable()) {
-                SettingRow("Take over Hearth's scraper keys", "ScreenScraper, SteamGridDB, TheGamesDB and IGDB, as far as the backup has them", icon = null) {
+                SettingRow("Take over Hearth's keys", "ScreenScraper, SteamGridDB, TheGamesDB and IGDB, as far as the backup has them", icon = null) {
                     st.importHearthBackupFromFolder()
                     changed()
                 }
@@ -731,13 +739,6 @@ private fun LookPage(st: FlintState) {
                         FlintPrefs.setShowcaseBlur(ctx, it)
                         changed()
                     }
-            }
-            if (st.scraping()) {
-                SettingRow("Stop getting pictures", st.activity) { st.stopScrape() }
-            } else {
-                SettingRow("Pictures for Showcase", "Background, logo and wide capsule from SteamGridDB, then the other sources", "Get missing") {
-                    st.scrape(replace = false, onlyShowcase = true)
-                }
             }
         }
         val shapes = FlintPrefs.coverRatios
@@ -1266,15 +1267,19 @@ private val entries =
         Entry("Games folder", "Library", SettingsPage.LIBRARY),
         Entry("Look for new games", "Library", SettingsPage.LIBRARY),
         Entry("Hidden games", "Library", SettingsPage.LIBRARY),
-        Entry("Get artwork after a scan", "Artwork", SettingsPage.ARTWORK),
-        Entry("Replace existing", "Artwork", SettingsPage.ARTWORK),
+        Entry("Get artwork for new games", "Artwork", SettingsPage.ARTWORK),
         Entry("Get missing artwork", "Artwork", SettingsPage.ARTWORK),
         Entry("Preferred source", "Artwork", SettingsPage.ARTWORK),
-        Entry("Try the other sources", "Artwork", SettingsPage.ARTWORK),
-        Entry("Where details come from", "Artwork, Details", SettingsPage.ARTWORK),
+        Entry("Try the other sources too", "Artwork", SettingsPage.ARTWORK),
+        Entry("Get details for new games", "Artwork, Details", SettingsPage.ARTWORK),
         Entry("Get missing details", "Artwork, Details", SettingsPage.ARTWORK),
-        Entry("Get all details again", "Artwork, Details", SettingsPage.ARTWORK),
-        Entry("Scraper keys", "Artwork, Keys", SettingsPage.ARTWORK),
+        Entry("Sources for details", "Artwork, Details", SettingsPage.ARTWORK),
+        Entry("Replace artwork and details", "Artwork, Again", SettingsPage.ARTWORK),
+        Entry("Accounts and keys", "Artwork", SettingsPage.ARTWORK),
+        Entry("SteamGridDB key", "Artwork, Accounts and keys", SettingsPage.ARTWORK),
+        Entry("TheGamesDB key", "Artwork, Accounts and keys", SettingsPage.ARTWORK),
+        Entry("IGDB key", "Artwork, Accounts and keys", SettingsPage.ARTWORK),
+        Entry("ScreenScraper key", "Artwork, Accounts and keys", SettingsPage.ARTWORK),
         Entry("Copy the pictures log", "System, Help", SettingsPage.SYSTEM),
         Entry("Notifications", "Playing", SettingsPage.PLAYING),
         Entry("Auto save", "Playing, Saves", SettingsPage.PLAYING),
@@ -1305,7 +1310,6 @@ private val entries =
         Entry("Showcase", "Look and sound, Library style", SettingsPage.LOOK),
         Entry("Open the game page first", "Look and sound, Library", SettingsPage.LOOK),
         Entry("Background blur", "Look and sound, Library", SettingsPage.LOOK),
-        Entry("Pictures for Showcase", "Look and sound, Library", SettingsPage.LOOK),
         Entry("Favorites and Recent cover shape", "Look and sound, Library", SettingsPage.LOOK),
         Entry("Cover shape", "Platform settings: hold a system's tab; Favorites and Recent in Look and sound", SettingsPage.LOOK),
         Entry("Titles on covers", "Look and sound, Library", SettingsPage.LOOK),

@@ -296,20 +296,25 @@ object FlintPrefs {
         name: String,
     ) = p(ctx).edit().putBoolean("cauldron_tip_$name", true).apply()
 
-    fun replaceExisting(ctx: Context) = p(ctx).getBoolean("flint_replace_existing", false)
-
-    fun setReplaceExisting(
-        ctx: Context,
-        v: Boolean,
-    ) = p(ctx).edit().putBoolean("flint_replace_existing", v).apply()
-
-    /** Scrape covers and details by itself after a library scan. */
+    /** "Get artwork for new games": pictures only. */
     fun autoScrape(ctx: Context) = p(ctx).getBoolean("flint_auto_scrape", true)
 
     fun setAutoScrape(
         ctx: Context,
         v: Boolean,
-    ) = p(ctx).edit().putBoolean("flint_auto_scrape", v).apply()
+    ) {
+        // until kit 32 this one switch did both: the details keep what it said
+        if (!p(ctx).contains("flint_auto_details")) setAutoDetails(ctx, autoDetails(ctx))
+        p(ctx).edit().putBoolean("flint_auto_scrape", v).apply()
+    }
+
+    /** "Get details for new games": text only. As the one switch of before says, until it is set. */
+    fun autoDetails(ctx: Context) = p(ctx).getBoolean("flint_auto_details", autoScrape(ctx))
+
+    fun setAutoDetails(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("flint_auto_details", v).apply()
 
     // ---- 0.3.0 ----
 

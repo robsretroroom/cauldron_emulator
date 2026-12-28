@@ -489,7 +489,7 @@ private fun Tips(
         noKey && "art" !in hidden && !FlintPrefs.tipShown(ctx, "art") ->
             TipBar(
                 "Better covers and backgrounds",
-                "A free SteamGridDB key gives covers, backgrounds and logos. Or take the keys from Hearth.",
+                "With a free SteamGridDB key, Cauldron finds more and better ones. Or take the keys from Hearth.",
                 "Add a key",
                 onLater = {
                     FlintPrefs.setTipShown(ctx, "art")

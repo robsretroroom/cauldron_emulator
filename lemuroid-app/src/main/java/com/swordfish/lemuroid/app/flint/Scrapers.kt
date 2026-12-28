@@ -179,7 +179,7 @@ object Scrapers {
             val p = key.split("|")
             val dev = p.getOrElse(0) { "" }
             val devPass = p.getOrElse(1) { "" }
-            if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials. Enter them under Settings, Artwork & details")
+            if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials. Enter them under Settings, Artwork")
             val sid = ids[systemId] ?: throw IOException("ScreenScraper has no id for this system")
             val user = p.getOrElse(2) { "" }
             val pass = p.getOrElse(3) { "" }
@@ -200,7 +200,7 @@ object Scrapers {
             val p = key.split("|")
             val dev = p.getOrElse(0) { "" }
             val devPass = p.getOrElse(1) { "" }
-            if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials. Enter them under Settings, Artwork & details")
+            if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials. Enter them under Settings, Artwork")
             val sid = ids[systemId] ?: return GameArt(null, null, null)
             val user = p.getOrElse(2) { "" }
             val pass = p.getOrElse(3) { "" }

@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -127,6 +128,18 @@ private fun Rows(
                     SettingsVersion.value++
                 }
         }
+    }
+    // this platform's games: "Choose artwork" is only in a game's menu
+    FireSettingGroup("Artwork and details", f)
+    val name = ctx.getString(meta.titleResId)
+
+    fun withGames(act: (List<com.swordfish.lemuroid.lib.library.db.entity.Game>) -> Unit) {
+        st.scope.launch { act(st.db.gameDao().flintAll().filter { it.systemId in ids }) }
+    }
+    SettingRow("Get missing artwork", "Covers, wide capsules, backgrounds and logos for this platform's games", "Start") { withGames { st.getMissingArtwork(it) } }
+    SettingRow("Get missing details", "Release date, genre, developer, publisher and description for this platform's games", "Start") { withGames { st.getMissingDetails(it) } }
+    SettingRow("Get again", "Artwork you chose yourself stays", "Artwork & details \u203A") {
+        st.askAgain(name) { what -> withGames { st.getAgain(it, what, keepMine = true) } }
     }
     // Cauldron's own, per system (not shared with Hearth): the border around the game and the screen size
     val borders = GameScreen.borders(ids)

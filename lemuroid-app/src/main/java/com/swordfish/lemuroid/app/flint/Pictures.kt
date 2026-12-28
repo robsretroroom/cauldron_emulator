@@ -416,6 +416,16 @@ class PictureBook(private val file: File, val artDir: File, val coversDir: File)
         edit(fileUri) { it.copy(removed = emptySet(), none = emptySet()) }
     }
 
+    /** "Get missing artwork" asks again for what no source had. What the player removed stays away. */
+    fun askAgain(fileUri: String) {
+        if (get(fileUri).none.isNotEmpty()) edit(fileUri) { it.copy(none = emptySet()) }
+    }
+
+    /** None of the game's wide capsule, background and logo is the player's own choice any more. */
+    fun nothingPicked(fileUri: String) {
+        if (get(fileUri).picked) edit(fileUri) { it.copy(picked = false) }
+    }
+
     /** What [kind] of [fileUri] uses now, if it is really a picture. */
     fun valid(
         fileUri: String,
