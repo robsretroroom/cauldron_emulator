@@ -61,7 +61,7 @@ object Backup {
             "flint_ff_speed", "flint_update_prereleases", "cauldron_update_auto", "cauldron_update_repo",
             "cauldron_controller_mode", "cauldron_game_buttons", "cauldron_own_buttons_", "cauldron_pad_", "cauldron_pad_style", "cauldron_pad_opacity", "cauldron_pad_fade",
             "cauldron_border_", "cauldron_whole_pixels_", "cauldron_show_fps", "cauldron_library_style", "cauldron_game_page_first", "cauldron_showcase_blur",
-            "cauldron_scraper_fallback", "cauldron_tip_", "cauldron_backup_weekly",
+            "cauldron_scraper_fallback", "cauldron_tip_", "cauldron_backup_weekly", "cauldron_backup_keys",
             // of one game, and the picture it chose: under "games"
             "flint_play_", "flint_game_core_", "flint_game_shader_", "cauldron_speed_tip_off_", "cauldron_pick_",
             // Lemuroid's own
@@ -73,6 +73,9 @@ object Backup {
     // ------------------------------------------------------------------------------------------------------ settings
 
     private const val PICK = "cauldron_pick_"
+
+    /** The keys of the artwork sources, the ScreenScraper login among them. Only in a backup when the player allows it. */
+    private const val KEY = "flint_key_"
 
     /** The settings of one game, saved under its number (#). */
     private val PER_GAME =
@@ -123,8 +126,10 @@ object Backup {
     ): JSONObject {
         val settings = JSONObject()
         val own = HashMap<Int, JSONObject>()
+        val keys = FlintPrefs.backupKeys(ctx)
         FlintPrefs.p(ctx).all.toSortedMap().forEach { (k, v) ->
             if (k in DEVICE_ONLY || k.startsWith(PICK) || v == null) return@forEach
+            if (k.startsWith(KEY) && (!keys || v.toString().isBlank())) return@forEach
             val g = perGame(k)
             if (g == null) settings.put(k, toJson(v)) else own.getOrPut(g.first) { JSONObject() }.put(g.second, toJson(v))
         }
@@ -148,7 +153,10 @@ object Backup {
         return JSONObject().put("flint", 1).put("settings", settings).put("games", list)
     }
 
-    /** Takes the settings of a backup, also of an old one. What it doesn't hold stays as it is. How many were taken. */
+    /**
+     * Takes the settings of a backup, also of an old one. What it doesn't hold stays as it is, so without keys in it this
+     * device keeps its own; an empty key counts as none. How many were taken.
+     */
     fun readSettings(
         ctx: Context,
         backup: JSONObject,
@@ -156,7 +164,11 @@ object Backup {
         val o = backup.getJSONObject("settings")
         val e = FlintPrefs.p(ctx).edit()
         var n = 0
-        o.keys().forEach { k -> if (k !in DEVICE_ONLY && !k.startsWith("flint_setup_") && !k.startsWith(PICK) && put(e, k, o.get(k))) n++ }
+        o.keys().forEach { k ->
+            val v = o.get(k)
+            val noKey = k.startsWith(KEY) && v.toString().isBlank()
+            if (k !in DEVICE_ONLY && !k.startsWith("flint_setup_") && !k.startsWith(PICK) && !noKey && put(e, k, v)) n++
+        }
         e.apply()
         return n
     }

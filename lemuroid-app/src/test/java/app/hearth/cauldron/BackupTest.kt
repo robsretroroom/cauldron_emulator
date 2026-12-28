@@ -417,4 +417,26 @@ class BackupTest {
             choose(a, Pictures.COVER, 1)
             changes("a picture")
         }
+
+    /** Keys and the ScreenScraper login only when the player allows it; the device's own stay when the file has none. */
+    @Test fun keysOnlyWhenAllowed() {
+        FlintPrefs.setKey(app, "SteamGridDB", "secret-1")
+        FlintPrefs.setKey(app, "ScreenScraper", "name:secret-2")
+        FlintPrefs.setKey(app, "TheGamesDB", "")
+        val without = Backup.write(app, emptyList()).toString()
+        assertFalse("off by default", without.contains("secret") || without.contains("flint_key_"))
+        FlintPrefs.setBackupKeys(app, true)
+        val with = Backup.write(app, emptyList()).toString()
+        assertTrue(with.contains("secret-1") && with.contains("secret-2"))
+        assertFalse("an empty one isn't a key", with.contains("flint_key_TheGamesDB"))
+
+        FlintPrefs.setKey(app, "SteamGridDB", "mine")
+        Backup.readSettings(app, JSONObject(without))
+        assertEquals("a file without keys leaves them", "mine", FlintPrefs.key(app, "SteamGridDB"))
+        Backup.readSettings(app, JSONObject("""{"settings":{"flint_key_SteamGridDB":""}}"""))
+        assertEquals("an old file with an empty key too", "mine", FlintPrefs.key(app, "SteamGridDB"))
+        Backup.readSettings(app, JSONObject(with))
+        assertEquals("a file with keys restores them", "secret-1", FlintPrefs.key(app, "SteamGridDB"))
+        assertEquals("name:secret-2", FlintPrefs.key(app, "ScreenScraper"))
+    }
 }

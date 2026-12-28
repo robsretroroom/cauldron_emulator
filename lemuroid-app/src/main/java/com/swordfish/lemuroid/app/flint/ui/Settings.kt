@@ -1146,9 +1146,10 @@ private fun SystemPage(st: FlintState) {
         SettingRow("Back up saves now", "Every game's saves into Hearth/Saves. Cauldron also does it after every game", if (st.savesBusy) "Copying" else null) { st.backUpSaves() }
         SettingRow("Restore saves", "All games or one, from Hearth/Saves. A save that differs here is only replaced after asking") { st.restoreSaves() }
         Group("Backup")
+        val keys = if (FlintPrefs.backupKeys(ctx)) ", keys" else ""
         SettingRow(
             "Back up now",
-            if (FlintPrefs.suiteFolder(ctx) != null) "Settings, keys, playtime, favorites and the pictures you chose, into Hearth/Backups" else "Settings, keys, playtime and favorites, to a file. Pictures you chose need the Hearth folder",
+            if (FlintPrefs.suiteFolder(ctx) != null) "Settings$keys, playtime, favorites and the pictures you chose, into Hearth/Backups" else "Settings$keys, playtime and favorites, to a file. Pictures you chose need the Hearth folder",
         ) { st.backUp() }
         // by itself only into the Hearth folder, so without one there is nothing to switch
         if (FlintPrefs.suiteFolder(ctx) != null) {
@@ -1156,6 +1157,10 @@ private fun SystemPage(st: FlintState) {
                 FlintPrefs.setWeeklyBackup(ctx, it)
                 changed()
             }
+        }
+        ToggleRow("Include API keys", "Off by default. Anyone with the file could use them", FlintPrefs.backupKeys(ctx)) {
+            FlintPrefs.setBackupKeys(ctx, it)
+            changed()
         }
         SettingRow("Restore", "From Cauldron's newest backup in the Hearth folder, or a file you pick") { st.restore() }
         Group("Help")
@@ -1351,6 +1356,7 @@ private val entries =
         Entry("Hearth folder", "Hearth", SettingsPage.HEARTH),
         Entry("Back up now", "System, Backup", SettingsPage.SYSTEM),
         Entry(WEEKLY, "System, Backup", SettingsPage.SYSTEM),
+        Entry("Include API keys", "System, Backup", SettingsPage.SYSTEM),
         Entry("Restore", "System, Backup", SettingsPage.SYSTEM),
         Entry("About Cauldron", "System, About", SettingsPage.SYSTEM),
         Entry("Licences", "System, About", SettingsPage.SYSTEM),

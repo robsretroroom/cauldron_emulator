@@ -524,6 +524,14 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("cauldron_backup_weekly", v).apply()
 
+    /** "Include API keys", off by default, as Hearth's: whoever has the file could use them. */
+    fun backupKeys(ctx: Context) = p(ctx).getBoolean("cauldron_backup_keys", false)
+
+    fun setBackupKeys(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("cauldron_backup_keys", v).apply()
+
     /** When this install made its last backup into the Hearth folder, by hand or by itself (0: never), and the print of what was in it. */
     fun lastBackup(ctx: Context) = p(ctx).getLong("cauldron_backup_last", 0L)
 

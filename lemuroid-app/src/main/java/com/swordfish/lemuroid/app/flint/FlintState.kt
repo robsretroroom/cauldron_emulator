@@ -238,10 +238,12 @@ class FlintState(
      */
     fun backUp() {
         val stamp = Backup.stamp()
+        val keys = FlintPrefs.backupKeys(context)
         if (FlintPrefs.suiteFolder(context) != null) {
             scope.launch {
                 val r = runCatching { Backup.toHearth(context, db, stamp) }.getOrNull()
-                val what = if (r == null || r.pictures == 0) "settings and keys" else "settings, keys and " + picturesOf(r.pictures)
+                val pictures = r?.pictures?.takeIf { it > 0 }?.let { picturesOf(it) }
+                val what = if (keys && pictures != null) "settings, keys and $pictures" else listOfNotNull("settings", if (keys) "keys" else null, pictures).joinToString(" and ")
                 when {
                     r == null || !r.written -> say("Could not write the backup")
                     r.failed > 0 -> say("Backed up $what. " + picturesOf(r.failed) + " could not be copied", 5000)
@@ -259,7 +261,7 @@ class FlintState(
                             context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(o.toString(2).toByteArray()) } != null
                         }.getOrDefault(false)
                     }
-                say(if (ok) "Backed up settings and keys, but no pictures" else "Could not write the backup")
+                say(if (ok) "Backed up settings" + (if (keys) " and keys" else "") + ", but no pictures" else "Could not write the backup")
             }
         }
     }
