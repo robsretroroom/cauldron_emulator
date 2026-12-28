@@ -137,6 +137,9 @@ class FlintState(
             }
             // what a search for new games had to leave (no internet, or Cauldron was closed) goes on at the next start
             if (FlintPrefs.setupDone(context)) getForNewGames()
+            // the weekly backup says nothing, only when a picture is missing from it (as Hearth's)
+            val weekly = runCatching { Backup.weekly(context, db) }.getOrNull()
+            if (weekly != null && weekly.failed > 0) say("Weekly backup saved. " + picturesOf(weekly.failed) + " could not be copied", 5000)
         }
     }
 
@@ -234,7 +237,7 @@ class FlintState(
      * the Hearth folder, else into a single file the person picks, which holds no pictures.
      */
     fun backUp() {
-        val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date())
+        val stamp = Backup.stamp()
         if (FlintPrefs.suiteFolder(context) != null) {
             scope.launch {
                 val r = runCatching { Backup.toHearth(context, db, stamp) }.getOrNull()

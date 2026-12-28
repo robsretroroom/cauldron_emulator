@@ -33,6 +33,8 @@ object Backup {
             "cauldron_letters_swapped",
             // this install has marked the pictures chosen in older versions
             "cauldron_picks_marked",
+            // when this install made its last backup, and what was in it
+            "cauldron_backup_last", "cauldron_backup_print",
             // where the first start is
             "flint_setup_done", "flint_setup_step", "flint_setup_anim_due", "cauldron_tour_done", "cauldron_notifications_asked", "cauldron_hearth_buttons_settled",
             // what runs right now, and what Hearth said last
@@ -59,7 +61,7 @@ object Backup {
             "flint_ff_speed", "flint_update_prereleases", "cauldron_update_auto", "cauldron_update_repo",
             "cauldron_controller_mode", "cauldron_game_buttons", "cauldron_own_buttons_", "cauldron_pad_", "cauldron_pad_style", "cauldron_pad_opacity", "cauldron_pad_fade",
             "cauldron_border_", "cauldron_whole_pixels_", "cauldron_show_fps", "cauldron_library_style", "cauldron_game_page_first", "cauldron_showcase_blur",
-            "cauldron_scraper_fallback", "cauldron_tip_",
+            "cauldron_scraper_fallback", "cauldron_tip_", "cauldron_backup_weekly",
             // of one game, and the picture it chose: under "games"
             "flint_play_", "flint_game_core_", "flint_game_shader_", "cauldron_speed_tip_off_", "cauldron_pick_",
             // Lemuroid's own
@@ -345,8 +347,10 @@ object Backup {
                 at(0, "BM") -> "bmp"
                 else -> "img"
             }
-        return MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) } + "." + type
+        return sha1(bytes) + "." + type
     }
+
+    private fun sha1(bytes: ByteArray) = MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
 
     /** What the backup says about the pictures, by the game's file; how many there are, and how many couldn't be copied. */
     class Copied(val games: Map<String, JSONObject>, val count: Int, val failed: Int)
@@ -446,6 +450,64 @@ object Backup {
     /** Whether [name] is one of Cauldron's own backups. */
     fun isOwn(name: String?) = name != null && (name.startsWith("cauldron-backup-") || name.startsWith("flint-backup-")) && name.endsWith(".json")
 
+    // ------------------------------------------------------------------------------------------------ the weekly backup
+
+    /** So many backups stay, those made by hand among them, as in Hearth. */
+    const val KEEP = 10
+
+    private const val WEEK = 7L * 24 * 3600 * 1000
+
+    /** The time in a backup's name. */
+    fun stamp(at: Long = System.currentTimeMillis()): String = java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date(at))
+
+    private val DATED = Regex("(cauldron|flint)-backup-\\d{8}-\\d{4,6}\\.json")
+
+    /** Which of the files [names] in one folder go: Cauldron's own backups after the newest ten. One that got another name stays. */
+    fun tooOld(names: List<String>): Set<String> =
+        names.filter { DATED.matches(it) }.sortedByDescending { it.substringAfter("-backup-") }.drop(KEEP).toSet()
+
+    /** The same text for the same content, whatever order Android gives it in. */
+    private fun plain(v: Any?): String =
+        when (v) {
+            is JSONObject -> v.keys().asSequence().toList().sorted().joinToString(",", "{", "}") { it + ":" + plain(v.opt(it)) }
+            is JSONArray -> (0 until v.length()).map { plain(v.opt(it)) }.sorted().joinToString(",", "[", "]")
+            else -> v.toString()
+        }
+
+    /** A short print of everything a backup would hold now: another one means something has changed since. Copies nothing. */
+    fun print(
+        ctx: Context,
+        games: List<Game>,
+    ): String {
+        val o = write(ctx, games)
+        // only where the player was last: no reason for a backup
+        o.getJSONObject("settings").remove("flint_last_tab")
+        val pictures =
+            games.flatMap { g ->
+                KINDS.filter { Meta.chosen(ctx, g, it) }.mapNotNull { k ->
+                    Meta.pictureFile(ctx, g, k)?.let { f -> listOf(g.fileUri, k, Meta.pickedCode(ctx, g, k), f.length(), f.lastModified()).joinToString("|") }
+                }
+            }.sorted()
+        return sha1((plain(o) + pictures).toByteArray())
+    }
+
+    /** A week since the last backup, by hand or by itself. A clock that was set back counts as due. */
+    fun due(
+        ctx: Context,
+        now: Long = System.currentTimeMillis(),
+    ): Boolean = FlintPrefs.weeklyBackup(ctx) && FlintPrefs.setupDone(ctx) && now - FlintPrefs.lastBackup(ctx) !in 0 until WEEK
+
+    /** At the start, as in Hearth: a backup by itself, only with the Hearth folder within reach and only when something changed since the last. */
+    suspend fun weekly(
+        ctx: Context,
+        db: RetrogradeDatabase,
+    ): Done? =
+        withContext(Dispatchers.IO) {
+            if (!due(ctx) || SuiteFolder.dir(ctx) == null) return@withContext null
+            if (print(ctx, db.gameDao().flintAll()) == FlintPrefs.backupPrint(ctx)) return@withContext null
+            toHearth(ctx, db, stamp()).takeIf { it.written }
+        }
+
     /** What a backup into the Hearth folder did. */
     class Done(val written: Boolean, val pictures: Int, val failed: Int)
 
@@ -458,6 +520,8 @@ object Backup {
         withContext(Dispatchers.IO) {
             lock.withLock {
                 val games = db.gameDao().flintAll()
+                // taken first: what changes while the backup is written counts for the next one
+                val print = print(ctx, games)
                 val place = place(ctx, create = true)
                 // the backup is written also when the folder for the pictures can't be: then all of them count as not copied
                 val copied =
@@ -465,7 +529,18 @@ object Backup {
                         ?: Copied(emptyMap(), 0, games.sumOf { g -> KINDS.count { Meta.chosen(ctx, g, it) && Meta.pictureFile(ctx, g, it) != null } })
                 val text = write(ctx, games, copied.games).toString(2)
                 val places = SuiteFolder.backupPlaces(ctx, create = true)
-                val n = places.count { SuiteFolder.writeFile(ctx, it, HearthFolder.backupPrefix("cauldron") + stamp + ".json", text) }
+                val written = places.filter { SuiteFolder.writeFile(ctx, it, HearthFolder.backupPrefix("cauldron") + stamp + ".json", text) }
+                val n = written.size
+                // the newest ten stay, in each place; only where the new one was written
+                written.forEach { d ->
+                    runCatching {
+                        val files = d.listFiles().filter { it.isFile }
+                        val go = tooOld(files.mapNotNull { it.name })
+                        files.filter { it.name in go }.forEach { it.delete() }
+                    }
+                }
+                // with a picture that couldn't be copied the next week tries again, also when nothing changed
+                if (n > 0) FlintPrefs.setLastBackup(ctx, System.currentTimeMillis(), if (copied.failed > 0) "" else print)
                 if (n > 0 && place != null) {
                     runCatching { dropPictures(ctx, places.flatMap { it.listFiles().toList() }.filter { isOwn(it.name) }.map { SuiteFolder.read(ctx, it) }, place) }
                 }

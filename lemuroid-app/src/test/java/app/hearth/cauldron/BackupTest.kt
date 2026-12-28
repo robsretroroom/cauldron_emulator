@@ -366,4 +366,55 @@ class BackupTest {
             assertEquals(0 to 1, c.count to c.failed)
             assertEquals(2, Backup.write(app, db.gameDao().flintAll(), c.games).getJSONObject("settings").getInt("flint_theme"))
         }
+
+    /** The newest ten stay, by hand or by itself; only files with a name as Cauldron gives them can go. */
+    @Test fun theNewestTenStay() {
+        val names = (1..12).map { "cauldron-backup-202612%02d-0900.json".format(it) }
+        assertEquals(emptySet<String>(), Backup.tooOld(names.take(10)))
+        assertEquals(setOf(names[0], names[1]), Backup.tooOld(names.shuffled()))
+        val others = listOf("flint-backup-20250101-0900.json", "cauldron-backup-mine.json", "hearth-backup-20200101-090000.json", "photo.png")
+        assertEquals("the old name counts too, others never go", setOf(names[0], names[1], others[0]), Backup.tooOld(names + others))
+    }
+
+    @Test fun aWeekAfterTheLastOne() {
+        val day = 24L * 3600 * 1000
+        val now = 1_800_000_000_000L
+        assertFalse("not before the setup is done", Backup.due(app, now))
+        FlintPrefs.p(app).edit().putBoolean("flint_setup_done", true).commit()
+        assertTrue("on by default, and there was none yet", Backup.due(app, now))
+        FlintPrefs.setLastBackup(app, now - 6 * day, "x")
+        assertFalse(Backup.due(app, now))
+        FlintPrefs.setLastBackup(app, now - 7 * day, "x")
+        assertTrue(Backup.due(app, now))
+        FlintPrefs.setLastBackup(app, now + day, "x")
+        assertTrue("the clock was set back", Backup.due(app, now))
+        FlintPrefs.setWeeklyBackup(app, false)
+        assertFalse(Backup.due(app, now))
+    }
+
+    /** Without a change there is no weekly backup. */
+    @Test fun onlyWhenSomethingChanged() =
+        runBlocking {
+            val a = add("snes", "A.sfc")
+            suspend fun print() = Backup.print(app, db.gameDao().flintAll())
+            FlintPrefs.p(app).edit().putStringSet("flint_hidden", setOf("a", "b", "c")).commit()
+            var last = print()
+            FlintPrefs.setLastBackup(app, 5L, last)
+            FlintPrefs.p(app).edit().putString("flint_last_tab", "gba").putStringSet("flint_hidden", setOf("c", "a", "b")).commit()
+            assertEquals("the last tab, the backup itself and another order are no change", last, print())
+
+            suspend fun changes(what: String) {
+                val now = print()
+                assertFalse(what, now == last)
+                last = now
+            }
+            FlintPrefs.setTheme(app, 2)
+            changes("a setting")
+            FlintPrefs.addPlayTime(app, a.id, 3_600_000)
+            changes("playtime")
+            db.gameDao().update(now(a).copy(isFavorite = true))
+            changes("a favorite")
+            choose(a, Pictures.COVER, 1)
+            changes("a picture")
+        }
 }

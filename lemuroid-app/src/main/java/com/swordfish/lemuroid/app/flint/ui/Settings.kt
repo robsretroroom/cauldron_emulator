@@ -1111,6 +1111,9 @@ private fun ButtonTest(onDone: () -> Unit) {
 
 // --------------------------------------------------------------------------------------------------------- system
 
+/** This row is only there with the Hearth folder, and so is its entry in the search. */
+private const val WEEKLY = "Weekly backup"
+
 @Composable
 private fun SystemPage(st: FlintState) {
     val ctx = LocalContext.current
@@ -1147,6 +1150,13 @@ private fun SystemPage(st: FlintState) {
             "Back up now",
             if (FlintPrefs.suiteFolder(ctx) != null) "Settings, keys, playtime, favorites and the pictures you chose, into Hearth/Backups" else "Settings, keys, playtime and favorites, to a file. Pictures you chose need the Hearth folder",
         ) { st.backUp() }
+        // by itself only into the Hearth folder, so without one there is nothing to switch
+        if (FlintPrefs.suiteFolder(ctx) != null) {
+            ToggleRow(WEEKLY, "Keeps the newest ten", FlintPrefs.weeklyBackup(ctx)) {
+                FlintPrefs.setWeeklyBackup(ctx, it)
+                changed()
+            }
+        }
         SettingRow("Restore", "From Cauldron's newest backup in the Hearth folder, or a file you pick") { st.restore() }
         Group("Help")
         SettingRow("Show the tour", "The short tour from after the setup: systems, games, playing") {
@@ -1340,6 +1350,7 @@ private val entries =
         Entry("Restore saves", "System, Saves", SettingsPage.SYSTEM),
         Entry("Hearth folder", "Hearth", SettingsPage.HEARTH),
         Entry("Back up now", "System, Backup", SettingsPage.SYSTEM),
+        Entry(WEEKLY, "System, Backup", SettingsPage.SYSTEM),
         Entry("Restore", "System, Backup", SettingsPage.SYSTEM),
         Entry("About Cauldron", "System, About", SettingsPage.SYSTEM),
         Entry("Licences", "System, About", SettingsPage.SYSTEM),
@@ -1352,9 +1363,10 @@ private val entries =
 @Composable
 private fun SettingsSearch(st: FlintState) {
     val p = LocalPal.current
+    val folder = FlintPrefs.suiteFolder(LocalContext.current) != null
     var q by remember { mutableStateOf("") }
     var shift by remember { mutableStateOf(false) }
-    val results = remember(q) { if (q.isBlank()) emptyList() else entries.filter { it.title.contains(q.trim(), true) || it.where.contains(q.trim(), true) } }
+    val results = remember(q) { if (q.isBlank()) emptyList() else entries.filter { (folder || it.title != WEEKLY) && (it.title.contains(q.trim(), true) || it.where.contains(q.trim(), true)) } }
     // as in Search: Android's keyboard for a finger on a screen held upright, else the app's own keys
     val which = rememberWhichKeys()
     val compact = which.android

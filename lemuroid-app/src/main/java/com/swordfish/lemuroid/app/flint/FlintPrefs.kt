@@ -516,6 +516,25 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("flint_update_prereleases", v).apply()
 
+    /** "Weekly backup", on for everyone who never set it, as Hearth's. */
+    fun weeklyBackup(ctx: Context) = p(ctx).getBoolean("cauldron_backup_weekly", true)
+
+    fun setWeeklyBackup(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("cauldron_backup_weekly", v).apply()
+
+    /** When this install made its last backup into the Hearth folder, by hand or by itself (0: never), and the print of what was in it. */
+    fun lastBackup(ctx: Context) = p(ctx).getLong("cauldron_backup_last", 0L)
+
+    fun backupPrint(ctx: Context) = p(ctx).getString("cauldron_backup_print", "") ?: ""
+
+    fun setLastBackup(
+        ctx: Context,
+        at: Long,
+        print: String,
+    ) = p(ctx).edit().putLong("cauldron_backup_last", at).putString("cauldron_backup_print", print).apply()
+
     /** Cauldron updates: "Check automatically", on for everyone who never set it: a look on GitHub at most once a day. */
     fun autoUpdateCheck(ctx: Context) = p(ctx).getBoolean("cauldron_update_auto", true)
 
