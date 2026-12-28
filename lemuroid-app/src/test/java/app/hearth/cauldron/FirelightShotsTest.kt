@@ -1,5 +1,9 @@
 package app.hearth.cauldron
 
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import androidx.compose.ui.semantics.getAllSemanticsNodes
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -357,8 +361,13 @@ class FirelightShotsTest {
             .putLong("flint_update_last", System.currentTimeMillis())
             .remove("cauldron_update_found")
             .remove("cauldron_update_told")
+            .remove("cauldron_letters_swapped")
+            .remove("flint_nintendo_layout")
             .also { e -> listOf("SNES", "GBA", "PSX").forEach { e.remove("flint_cover_ratio_$it"); e.remove("cauldron_border_$it"); e.remove("cauldron_whole_pixels_$it") } }
             .commit()
+        // every sample game counts as known, so nothing is searched for
+        java.io.File(app.filesDir, "cauldron_known_games.txt").delete()
+        com.swordfish.lemuroid.app.flint.Updates.notesForPictures = null
         // nor does a shot's auto save (a game with one shows Continue)
         runCatching { com.swordfish.lemuroid.lib.storage.DirectoriesManager(app).getStatesDirectory().listFiles()?.forEach { it.deleteRecursively() } }
     }
@@ -1072,7 +1081,7 @@ class FirelightShotsTest {
         com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putBoolean("flint_follow_hearth", true).putString("cauldron_hearth_theme", row).commit()
     }
 
-    /** A step of the setup, as the boards "Setup, …": [step] 0 welcome, 1 games, 2 Hearth or artwork, 3 done. */
+    /** A step of the setup, as the boards "Setup, …": [step] 0 welcome, 1 games, 2 artwork, 3 done. */
     private fun setupShot(
         name: String,
         step: Int,
@@ -1097,7 +1106,7 @@ class FirelightShotsTest {
     @Test fun realSetupArtwork() = setupShot("real_setup_artwork", 2)
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
-    @Test fun realSetupHearth() = setupShot("real_setup_hearth", 2, hearth = true)
+    @Test fun realSetupGamesHearth() = setupShot("real_setup_games_hearth", 1, hearth = true)
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realSetupDone() = setupShot("real_setup_done", 3)
@@ -1372,14 +1381,14 @@ class FirelightShotsTest {
             it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.LOOK))
         })
 
-    /** The setup's first step with Hearth's button layout in use, the focus on the locked Button layout (no About panel): down to Next, then up over both locked rows. */
+    /** The setup's first step with Hearth's button layout in use, and no letter from Hearth: Cauldron asks for it itself. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
-    @Test fun realLockedRowSetup() =
-        real("real_locked_row_setup", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
+    @Test fun realSetupLetter() =
+        real("real_setup_letter", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
             val app = org.robolectric.RuntimeEnvironment.getApplication()
             com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putInt("flint_setup_step", 0).putBoolean("flint_hearth_buttons", true).commit()
             hearthShapes(app, "snes=2:3")
-        }, then = { hearthFound() }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_UP))
+        }, then = { hearthFound() })
 
     /** Search settings before anything is typed: its line in the middle of the room for the results. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
@@ -1580,11 +1589,11 @@ class FirelightShotsTest {
     }
 
     /** Two used save slots of Super Metroid, saved at a fixed time. */
-    private fun seedSlots() {
+    private fun seedSlots(count: Int = 2) {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val core = com.swordfish.lemuroid.lib.library.GameSystem.findById("snes").systemCoreConfigs.first().coreID.coreName
         val dir = java.io.File(com.swordfish.lemuroid.lib.storage.DirectoriesManager(app).getStatesDirectory(), core).apply { mkdirs() }
-        listOf(1, 2).forEach { i ->
+        (1..count).forEach { i ->
             java.io.File(dir, "Super Metroid.rom.slot$i").apply {
                 writeBytes(byteArrayOf(1))
                 setLastModified(1_766_000_000_000L + i * 3_600_000L)
@@ -1680,4 +1689,164 @@ class FirelightShotsTest {
             com.swordfish.lemuroid.app.flint.FlintPrefs.p(org.robolectric.RuntimeEnvironment.getApplication()).edit()
                 .putBoolean("flint_setup_done", true).putBoolean("cauldron_tour_done", true).putBoolean("flint_animations", false).commit()
         }, then = { it.tour = 4 })
+
+    // ---- kit 32 ----
+
+    /** Artwork and details, as in Hearth. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSettingsArtwork() =
+        real("real_settings_artwork", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.ARTWORK)) })
+
+    /** The same page on a phone: the whole order at once. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realSettingsArtworkFinger() =
+        real("real_settings_artwork_finger", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.ARTWORK)) })
+
+    /** Controls on a phone: the letter on the button, and the touch controls. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realSettingsControlsFinger() =
+        real("real_settings_controls_finger", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.CONTROLS)) })
+
+    /** System on a phone: the lines of the update switches, the pictures log under Help. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realSettingsSystemFinger() =
+        real("real_settings_system_finger", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SYSTEM)) })
+
+    /** The artwork window opens on what the game has. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realArtworkInUse() =
+        real("real_artwork_in_use", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Covers(sampleGame("Super Metroid")) })
+
+    /** The same on a phone, two by two. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realArtworkInUseFinger() =
+        real("real_artwork_in_use_finger", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Covers(sampleGame("Super Metroid")) })
+
+    /** Get again for one game with pictures of the player's own: the choice says so first. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGetAgain() =
+        real("real_get_again", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.askAgain("Super Metroid", mine = true) {} })
+
+    /** Replace artwork and details, the first step. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realReplace() =
+        real("real_replace", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Replace() })
+
+    /** The second step. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realReplacePlatforms() =
+        real("real_replace_platforms", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.dialog = com.swordfish.lemuroid.app.flint.Dlg.ReplacePlatforms(2, false) })
+
+    /** What changed with more points than fit: they scroll. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realWhatChanged() =
+        real("real_what_changed", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SYSTEM)); com.swordfish.lemuroid.app.flint.Updates.notesForPictures = (1..9).joinToString("\n") { n -> "- **Point $n:** something is new in this version, and it is told in one or two sentences so everybody knows what to expect." }; it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Changes })
+
+    /** After the press: which letter is on that button. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLetterQuestion() =
+        real("real_letter_question", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.askConfirmButton {}; com.swordfish.lemuroid.app.flint.ConfirmLearn.onKey!!.invoke(android.view.KeyEvent.KEYCODE_BUTTON_B) })
+
+    /** The button that confirms says B: every hint shows the printed letters. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLettersSwapped() =
+        real("real_letters_swapped", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(); com.swordfish.lemuroid.app.flint.FlintPrefs.p(org.robolectric.RuntimeEnvironment.getApplication()).edit().putString("cauldron_letters_swapped", "yes").commit() }, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.CONTROLS)) })
+
+    /** Used slots with their short date. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realPauseSlots() =
+        real("real_pause_slots", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() })
+
+    /** Restart asks first; the first empty slot is offered. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realPauseRestart() =
+        real("real_pause_restart", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() }, onActivity = { press(it, "Restart") })
+
+    /** All four slots used: the oldest one goes, and the question says so. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realPauseRestartFull() =
+        real("real_pause_restart_full", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots(4) }, intent = { pauseIntent() }, onActivity = { press(it, "Restart") })
+
+    /** Saving over a slot and taking it back: the old save, its picture and its date are there again. */
+    @Test fun aSaveCanBeTakenBack() =
+        kotlinx.coroutines.runBlocking {
+            val app = org.robolectric.RuntimeEnvironment.getApplication()
+            val dirs = com.swordfish.lemuroid.lib.storage.DirectoriesManager(app)
+            val m = com.swordfish.lemuroid.lib.saves.StatesManager(dirs)
+            val core = com.swordfish.lemuroid.lib.library.GameSystem.findById("snes").systemCoreConfigs.first().coreID
+            val g = com.swordfish.lemuroid.lib.library.db.entity.Game(id = 1, fileName = "undo.rom", fileUri = "file:///undo.rom", title = "Undo", systemId = "snes", developer = null, coverFrontUrl = null, lastIndexedAt = 0L)
+            fun save(n: Int) = com.swordfish.lemuroid.lib.saves.SaveState(ByteArray(64) { n.toByte() }, com.swordfish.lemuroid.lib.saves.SaveState.Metadata(0, 1))
+            assertNull("an empty slot has nothing to bring back", m.keepSlot(g, core, 2))
+            assertTrue(m.setSlotSave(g, save(1), core, 2))
+            val picture = java.io.File(java.io.File(dirs.getStatesPreviewDirectory(), core.coreName).apply { mkdirs() }, "undo.rom.slot3.jpg").apply { writeText("old") }
+            java.io.File(java.io.File(dirs.getStatesDirectory(), core.coreName), "undo.rom.slot3").setLastModified(1_700_000_000_000L)
+            val kept = m.keepSlot(g, core, 2)!!
+            assertTrue(m.setSlotSave(g, save(2), core, 2))
+            picture.writeText("new")
+            assertEquals(2, m.getSlotSave(g, core, 2)!!.state[0].toInt())
+            assertTrue(m.putBack(kept))
+            assertEquals(1, m.getSlotSave(g, core, 2)!!.state[0].toInt())
+            assertEquals("old", picture.readText())
+            assertEquals(1_700_000_000_000L, m.getSavedSlotsInfo(g, core)[2].date)
+        }
+
+    /** The printed letters: nothing changes before an answer; then the print stays right when the layout changes; Hearth's letter counts over it. */
+    @Test fun printedLetters() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        freshInstall()
+        val l = com.swordfish.lemuroid.app.flint.ButtonLetters
+        val p = com.swordfish.lemuroid.app.flint.FlintPrefs
+        fun all() = listOf("A", "B", "X", "Y").joinToString("") { l.shown(app, it) }
+        assertNull(l.of(app))
+        assertEquals("ABXY", all())
+        p.setNintendoLayout(app, true)
+        assertEquals("as before kit 32: the hints name what a button does", "ABXY", all())
+        // the button Android calls B confirms, and it says A: the print is the other way round
+        l.answer(app, "A")
+        assertEquals("ABXY", all())
+        assertEquals("A confirms", com.swordfish.lemuroid.app.flint.ui.buttonLayout(app))
+        p.setNintendoLayout(app, false)
+        assertEquals("BAYX", all())
+        assertEquals("B confirms", com.swordfish.lemuroid.app.flint.ui.buttonLayout(app))
+        // Hearth: the button Android calls A confirms, and it says A
+        val colors = com.swordfish.lemuroid.app.flint.HearthRow.COLORS.associateWith { "#FF101010" }
+        fun hearth(letter: String?) = com.swordfish.lemuroid.app.flint.HearthRow.of(colors + mapOf("format" to "1", "isDark" to "1", "confirm" to "bottom", "confirmLetter" to letter))!!
+        assertEquals("A", hearth("A").confirmLetter)
+        assertNull(hearth("").confirmLetter)
+        assertNull(hearth(null).confirmLetter)
+        p.p(app).edit().putBoolean("flint_hearth_buttons", true).putString("cauldron_hearth_theme", hearth("A").text()).commit()
+        com.swordfish.lemuroid.app.flint.HearthTheme::class.java.getDeclaredField("loaded").apply { isAccessible = true }.setBoolean(null, false)
+        assertEquals("A", l.hearth(app))
+        assertEquals("ABXY", all())
+        freshInstall()
+    }
+
+    /** Only games that come after the update are new; a game that was away and comes back is not. */
+    @Test fun onlyNewGamesAreSearchedFor() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val n = com.swordfish.lemuroid.app.flint.NewGames
+        fun g(name: String) = com.swordfish.lemuroid.lib.library.db.entity.Game(id = 0, fileName = name, fileUri = "file:///$name", title = name, systemId = "snes", developer = null, coverFrontUrl = null, lastIndexedAt = 0L)
+        java.io.File(app.filesDir, "cauldron_known_games.txt").delete()
+        n.start(app, listOf(g("a"), g("b")), setupDone = true)
+        assertEquals(emptyList<String>(), n.of(app, listOf(g("a"), g("b"))).map { it.title })
+        assertEquals(listOf("c"), n.of(app, listOf(g("a"), g("c"))).map { it.title })
+        n.add(app, listOf(g("c")))
+        n.start(app, listOf(g("d")), setupDone = true)
+        assertEquals("the start notes nothing twice", listOf("d"), n.of(app, listOf(g("a"), g("b"), g("c"), g("d"))).map { it.title })
+        java.io.File(app.filesDir, "cauldron_known_games.txt").delete()
+        n.start(app, listOf(g("a")), setupDone = false)
+        assertEquals("in a first setup every game is new", 1, n.of(app, listOf(g("a"))).size)
+    }
+
+    /** The one switch of before sets both new ones, and each goes its own way afterwards. */
+    @Test fun oneSwitchBecomesTwo() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val p = com.swordfish.lemuroid.app.flint.FlintPrefs
+        p.p(app).edit().remove("flint_auto_details").putBoolean("flint_auto_scrape", false).commit()
+        assertFalse(p.autoDetails(app))
+        p.setAutoScrape(app, true)
+        assertFalse("the details stay as they were", p.autoDetails(app))
+        p.p(app).edit().remove("flint_auto_details").remove("flint_auto_scrape").commit()
+        assertTrue(p.autoDetails(app) && p.autoScrape(app))
+    }
 }

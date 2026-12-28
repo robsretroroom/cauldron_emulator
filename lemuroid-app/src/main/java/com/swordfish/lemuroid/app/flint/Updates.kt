@@ -89,9 +89,13 @@ object Updates {
         },
     )
 
+    /** Only for the picture tests: their build has a version of its own without a part in the changelog. */
+    @Volatile var notesForPictures: String? = null
+
     /** What is new in the version that runs: every point of its part of the changelog, which is in the app. Null without one. */
     fun installedNotes(ctx: Context): com.swordfish.lemuroid.app.flint.ui.firelight.FireUpdateNotes? =
         runCatching {
+            notesForPictures?.let { return com.swordfish.lemuroid.app.flint.ui.firelight.fireUpdateNotes(it, most = 20) }
             val all = ctx.assets.open("licences/CHANGELOG.md").bufferedReader().use { it.readText() }
             val v = com.swordfish.lemuroid.BuildConfig.VERSION_NAME.removeSuffix("-debug")
             all.substringAfter("## $v\n", "").substringBefore("\n## ").ifBlank { null }?.let { com.swordfish.lemuroid.app.flint.ui.firelight.fireUpdateNotes(it, most = 20) }
