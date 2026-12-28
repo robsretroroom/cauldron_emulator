@@ -672,7 +672,7 @@ private fun LookPage(st: FlintState) {
                 Triple(FlintPrefs.THEME_AMOLED, "AMOLED", "True black"),
                 Triple(FlintPrefs.THEME_SYSTEM, "Follow system", "Switches with Android"),
             ).forEachIndexed { i, (theme, name, sub) ->
-                SettingRow(name, sub, focusRequester = if (i == 0) first else null, ember = now == theme) {
+                SettingRow(name, sub, focusRequester = if (i == 0) first else null, ember = now == theme, coal = true) {
                     FlintPrefs.setTheme(ctx, theme)
                     choseOwnTheme(ctx)
                     changed()

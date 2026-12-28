@@ -70,7 +70,7 @@ fun SystemPageScreen(
             Box(Modifier.weight(1f).fillMaxHeight().fireGlass(f, shape).clip(shape)) {
                 CompositionLocalProvider(LocalAbout provides if (wide) sink else null) {
                     Column(
-                        Modifier.fillMaxSize().panelScroll().padding(horizontal = 8.dp, vertical = 10.dp),
+                        Modifier.fillMaxSize().panelScroll(fade = true).padding(horizontal = 8.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         if (meta == null) {

@@ -94,6 +94,7 @@ import com.swordfish.lemuroid.app.flint.LongPress
 import com.swordfish.lemuroid.app.flint.Pad
 import kotlinx.coroutines.delay
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireListFade as softEnds
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireMode
 import com.swordfish.lemuroid.app.flint.ui.firelight.firePal
@@ -707,6 +708,8 @@ fun SettingRow(
     below: (@Composable () -> Unit)? = null,
     /** An ember before the title, for the rows of a pick list: lit on the current choice; false keeps its room empty. */
     ember: Boolean? = null,
+    /** A coal in the room an unlit [ember] keeps (the themes, as in the other apps). */
+    coal: Boolean = false,
     /** A lit ember right before [value]: something entered that is in use now (a key that is set), as Hearth's. */
     lit: Boolean = false,
     /** What a press sounds like when the action has none of its own (Back for Close or Hide). */
@@ -733,7 +736,7 @@ fun SettingRow(
         val on = LocalItemFocused.current
         Row(Modifier.fillMaxWidth().alpha(if (locked && !on) FireSpec.LOCKED_ALPHA else 1f).padding(horizontal = 14.dp, vertical = if (LocalDenseRows.current) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (ember != null) {
-                if (ember) FireEmberDot(true, f) else Spacer(Modifier.size(8.dp))
+                if (ember || coal) FireEmberDot(ember, f) else Spacer(Modifier.size(8.dp))
             }
             val iconInk = if (on) p.accent else f.accent
             if (mark != null) {
@@ -1252,11 +1255,15 @@ val ModifierLocalPanel = androidx.compose.ui.modifier.modifierLocalOf<PanelScrol
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun Modifier.panelScroll(): Modifier {
+fun Modifier.panelScroll(
+    /** The end where more of the list lies fades softly, as on the settings pages. */
+    fade: Boolean = false,
+): Modifier {
     val state = androidx.compose.foundation.rememberScrollState()
     val p = remember(state) { PanelScroll(state) }
     return this.onGloballyPositioned { p.coords = it }
         .modifierLocalProvider(ModifierLocalPanel) { p }
+        .then(if (fade) Modifier.softEnds(state) else Modifier)
         .verticalScroll(state)
 }
 
