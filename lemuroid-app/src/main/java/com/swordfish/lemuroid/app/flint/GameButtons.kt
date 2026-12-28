@@ -33,7 +33,9 @@ object GameButtons {
     /** Whether the game's A and B (and X and Y) trade places against the controller's mapping. */
     fun letters(ctx: Context): Boolean =
         when (layout(ctx)) {
-            Layout.LETTERS -> true
+            // the printed letters, once they are known (the player's own answer or Hearth's); until then those Android reports.
+            // Printed the other way round, the button that says A is already the game's A in the controller's mapping
+            Layout.LETTERS -> ButtonLetters.of(ctx)?.swapped != true
             Layout.POSITION -> false
             // the bottom button confirms in the menus: the labels' layout, where A sits at the bottom
             Layout.MENU -> !FlintPrefs.nintendoLayout(ctx)

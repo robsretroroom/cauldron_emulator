@@ -339,7 +339,7 @@ fun GameButtonsRow(changed: () -> Unit) {
     val gb = com.swordfish.lemuroid.app.flint.GameButtons
     val layouts = com.swordfish.lemuroid.app.flint.GameButtons.Layout.values().toList()
     val layout = gb.layout(ctx)
-    SettingRow("Game buttons", "Which button is the game's A, in every game. Each core can have its own in the pause menu", layout.title) {
+    SettingRow("Game buttons", "Which button is the game's A, in every game", layout.title) {
         picker?.invoke(
             com.swordfish.lemuroid.app.flint.Dlg.Pick("Game buttons", layouts.map { it.title }, layouts.indexOf(layout), subs = layouts.map { it.sub }) { i ->
                 gb.setLayout(ctx, layouts[i])

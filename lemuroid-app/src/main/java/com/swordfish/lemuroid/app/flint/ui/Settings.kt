@@ -934,7 +934,7 @@ private fun ControlsPage(st: FlintState) {
             ButtonLetterRow(locked) { changed() }
         } else {
             ButtonLayoutRow { changed() }
-            SettingRow("Learn the confirm button", "Press here, then press the button you use to confirm") { st.askConfirmButton { changed() } }
+            SettingRow("Learn the confirm button", "Press here, then press the button you use to confirm", "Start") { st.askConfirmButton { changed() } }
             ButtonLetterRow({}) { changed() }
         }
         // which of the controller's buttons is the game's A, in every game (each core can have its own in the pause menu)
