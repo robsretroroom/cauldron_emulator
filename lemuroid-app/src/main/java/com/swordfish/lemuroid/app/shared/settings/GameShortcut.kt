@@ -41,7 +41,7 @@ enum class GameShortcutType(private val label: String) {
     NEXT_SLOT("Next save slot"),
     PREVIOUS_SLOT("Previous save slot"),
     SCREENSHOT("Screenshot"),
-    MUTE("Mute"),
+    MUTE("Sound on or off"),
     ;
 
     fun displayName() = label

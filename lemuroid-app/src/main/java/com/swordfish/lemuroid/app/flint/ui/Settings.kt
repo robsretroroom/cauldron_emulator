@@ -353,7 +353,7 @@ internal fun ButtonStyleTiles(changed: () -> Unit) {
                 RoundedCornerShape(18.dp),
                 kind = com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind.Grow,
                 plain = true,
-                onFocus = { about?.onAbout("On-screen style", abouts[i]) },
+                onFocus = { about?.onAbout("Touch controls style", abouts[i]) },
             ) {
                 com.swordfish.lemuroid.app.flint.ui.firelight.FireIconTile(
                     st.title,
@@ -950,11 +950,11 @@ private fun ControlsPage(st: FlintState) {
             FlintPrefs.setBool(ctx, deviceRumble, it)
             changed()
         }
-        Group("On-screen")
+        Group("Touch controls")
         val modes = listOf("auto", "always", "never")
         SegRow(
-            "On-screen controls",
-            "Auto hides them while a controller is connected. Their layout is changed in a game: pause, Controls, Edit on-screen layout",
+            "Touch controls",
+            "Auto hides them while a controller is connected. Their layout is changed in a game: pause, Controller, Edit touch layout",
             listOf("Auto", "Show", "Hide"),
             modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0),
         ) {
@@ -963,11 +963,11 @@ private fun ControlsPage(st: FlintState) {
         }
         // the board "Settings, Controls: Button style" with the kit's tiles (FireIconTile, picked): three tiles, each a strip
         // of game with the D-pad, B and a pressed A in its style, the lit ember on the one in use
-        Group("On-screen style")
+        Group("Touch controls style")
         ButtonStyleTiles { changed() }
         // all buttons at once, on top of each button's own opacity from the layout editor
         val opacity = FlintPrefs.padOpacity(ctx)
-        SettingRow("On-screen opacity", "How see-through all on-screen buttons are, in every game", "$opacity%") {
+        SettingRow("Touch controls opacity", "How see-through all touch controls are, in every game", "$opacity%") {
             st.dialog = buttonOpacityDialog(ctx) { changed() }
         }
         FadeRow { changed() }
@@ -975,9 +975,9 @@ private fun ControlsPage(st: FlintState) {
         // row above)
         val n = com.swordfish.lemuroid.app.flint.PadLayouts.savedCount(ctx)
         if (n > 0) {
-            SettingRow("Reset on-screen layouts", "$n changed. Puts every system and game back to the default layout", n.toString()) {
+            SettingRow("Reset touch layouts", "$n changed. Puts every system and game back to the default layout", n.toString()) {
                 st.dialog =
-                    Dlg.Confirm("Reset all on-screen layouts?", "Every system and game goes back to the default layout.", "Reset", danger = true) {
+                    Dlg.Confirm("Reset all touch layouts?", "Every system and game goes back to the default layout.", "Reset", danger = true) {
                         com.swordfish.lemuroid.app.flint.PadLayouts.resetAll(ctx)
                         changed()
                     }
@@ -986,7 +986,7 @@ private fun ControlsPage(st: FlintState) {
         val k = ctx.getString(R.string.pref_key_haptic_feedback_mode)
         val v = ctx.resources.getStringArray(R.array.pref_key_haptic_feedback_mode_values).toList()
         val names = ctx.resources.getStringArray(R.array.pref_key_haptic_feedback_mode_display_names).toList()
-        SegRow("On-screen vibration", "How the on-screen buttons answer a press", names, v.indexOf(FlintPrefs.string(ctx, k, "press")).coerceAtLeast(0)) {
+        SegRow("Touch vibration", "How the touch controls answer a press", names, v.indexOf(FlintPrefs.string(ctx, k, "press")).coerceAtLeast(0)) {
             FlintPrefs.setString(ctx, k, v[it])
             changed()
         }
@@ -1144,7 +1144,7 @@ private fun SystemPage(st: FlintState) {
         Group("Backup")
         SettingRow(
             "Back up now",
-            if (FlintPrefs.suiteFolder(ctx) != null) "Settings, keys, playtime and on-screen layouts into Hearth/Backups" else "Settings, keys, playtime and on-screen layouts to a file you pick",
+            if (FlintPrefs.suiteFolder(ctx) != null) "Settings, keys, playtime and touch layouts into Hearth/Backups" else "Settings, keys, playtime and touch layouts to a file you pick",
         ) { st.backUp() }
         SettingRow("Restore", "From Cauldron's newest backup in the Hearth folder, or a file you pick") { st.restore() }
         Group("Help")
@@ -1191,7 +1191,7 @@ private fun SystemPage(st: FlintState) {
         ) {}
         // for testing every layout on one device: draws the app in a box of that many units
         val sim = FlintPrefs.simScreen(ctx)
-        SettingRow("Simulate screen", "Experimental, for testing layouts. The game picture and on-screen controls are not simulated", SIM_SCREENS.getOrNull(sim)?.first ?: "Real screen") {
+        SettingRow("Simulate screen", "Experimental, for testing layouts. The game picture and the touch controls are not simulated", SIM_SCREENS.getOrNull(sim)?.first ?: "Real screen") {
             st.dialog =
                 Dlg.Pick("Simulate screen", SIM_SCREENS.map { it.first }, sim) { i ->
                     FlintPrefs.setSimScreen(ctx, i)
@@ -1320,12 +1320,12 @@ private val entries =
         Entry("Controllers and shortcuts", "Controls, Controllers", SettingsPage.CONTROLLERS),
         Entry("Test buttons", "Controls, Controllers", SettingsPage.CONTROLLERS),
         Entry("Rumble", "Controls, Controllers", SettingsPage.CONTROLS),
-        Entry("On-screen controls", "Controls, On-screen", SettingsPage.CONTROLS),
-        Entry("On-screen style", "Controls, On-screen", SettingsPage.CONTROLS),
-        Entry("On-screen opacity", "Controls, On-screen", SettingsPage.CONTROLS),
-        Entry("Fade when not touched", "Controls, On-screen", SettingsPage.CONTROLS),
-        Entry("Reset on-screen layouts", "Controls, On-screen", SettingsPage.CONTROLS),
-        Entry("On-screen vibration", "Controls, On-screen", SettingsPage.CONTROLS),
+        Entry("Touch controls", "Controls, Touch controls", SettingsPage.CONTROLS),
+        Entry("Touch controls style", "Controls, Touch controls", SettingsPage.CONTROLS),
+        Entry("Touch controls opacity", "Controls, Touch controls", SettingsPage.CONTROLS),
+        Entry("Fade when not touched", "Controls, Touch controls", SettingsPage.CONTROLS),
+        Entry("Reset touch layouts", "Controls, Touch controls", SettingsPage.CONTROLS),
+        Entry("Touch vibration", "Controls, Touch controls", SettingsPage.CONTROLS),
         Entry("Check for updates", "System, Updates", SettingsPage.SYSTEM),
         Entry("What changed", "System, Updates", SettingsPage.SYSTEM),
         Entry("Check automatically", "System, Updates", SettingsPage.SYSTEM),

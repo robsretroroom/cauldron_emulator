@@ -320,7 +320,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
             com.swordfish.lemuroid.app.shared.settings.GameShortcutType.MUTE ->
                 baseGameScreenViewModel.retroGameView.retroGameView?.apply {
                     audioEnabled = !audioEnabled
-                    say(if (audioEnabled) "Sound on" else "Muted")
+                    say(if (audioEnabled) "Sound on" else "Sound off")
                 }
             else -> {}
         }

@@ -323,10 +323,10 @@ private fun HomePage(
                 }
             }
     }
-    quick += { m -> QuickToggle(m, KitIcons.mute, "Mute", !req.audioEnabled) { onResult { putExtra(GameMenuContract.RESULT_ENABLE_AUDIO, !req.audioEnabled) } } }
+    quick += { m -> QuickToggle(m, if (req.audioEnabled) KitIcons.volume else KitIcons.mute, "Sound", req.audioEnabled) { onResult { putExtra(GameMenuContract.RESULT_ENABLE_AUDIO, !req.audioEnabled) } } }
     quick +=
         { m ->
-            QuickToggle(m, KitIcons.bolt, "Frame rate", com.swordfish.lemuroid.app.flint.SpeedWatch.showFps) {
+            QuickToggle(m, KitIcons.bolt, "Show frame rate", com.swordfish.lemuroid.app.flint.SpeedWatch.showFps) {
                 val on = !com.swordfish.lemuroid.app.flint.SpeedWatch.showFps
                 com.swordfish.lemuroid.app.flint.SpeedWatch.showFps = on
                 FlintPrefs.setShowFps(ctx, on)
@@ -335,7 +335,7 @@ private fun HomePage(
     quick +=
         { m ->
             val tm = modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0)
-            QuickChoice(m, KitIcons.touch, "On-screen", listOf("Auto", "Show", "Hide")[tm], on = tm != 2) {
+            QuickChoice(m, KitIcons.touch, "Touch controls", listOf("Auto", "Show", "Hide")[tm], on = tm != 2) {
                 FlintPrefs.setTouchMode(ctx, modes[(tm + 1) % modes.size])
                 version++
             }
@@ -349,8 +349,8 @@ private fun HomePage(
         }
     quick +=
         { m ->
-            // what the game is played with right now: the connected controller's name, or the on-screen buttons
-            NavCard(m, KitIcons.pad, "Controls", playingWith()) {
+            // what the game is played with right now: the connected controller's name
+            NavCard(m, KitIcons.pad, "Controller", playingWith() ?: "None connected") {
                 nav.tab = 1
                 nav.page = "settings"
             }
@@ -459,7 +459,7 @@ private fun HomePage(
                         }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BlockTitle("Quick")
+                        BlockTitle("This game")
                         TileRows(quick, 2, gap = 8.dp)
                     }
                 }
@@ -470,7 +470,7 @@ private fun HomePage(
                         itemsIndexed(state.entries) { i, e -> slots(i, e, Modifier.width(slotWidth()), false) }
                     }
                 }
-                SectionTitle("Quick")
+                SectionTitle("This game")
                 // two tiles a row held sideways, one on a phone held upright
                 TileRows(quick, if (upright()) 1 else 2)
             }
@@ -832,11 +832,11 @@ private fun SettingsPanel(
     val ctx = LocalContext.current
     val f = LocalFire.current
     MenuVersion.value
-    val titles = listOf("Picture", "Controls", "Core options")
+    val titles = listOf("Picture", "Controller", "Core options")
     val intro =
         listOf(
             "Shaders and the HD mode apply after a restart of the game.",
-            "Controls for this game: on-screen controls, buttons and controllers.",
+            "The controller for this game: its buttons, and the touch controls.",
             "Settings of the " + req.coreConfig.coreID.coreDisplayName + " core. They apply as soon as you go back to the game.",
         )
     var aboutTitle by remember(nav.tab) { mutableStateOf(titles[nav.tab]) }
@@ -1029,7 +1029,7 @@ private fun ControlsPage(
     first: androidx.compose.ui.focus.FocusRequester,
     onResult: (Intent.() -> Unit) -> Unit,
 ) {
-    val withController = playingWith() != "On-screen"
+    val withController = playingWith() != null
     if (withController) {
         GameButtonsSection(req, ctx, first)
         ControllerSection(req, ctx, null, onResult)
@@ -1242,10 +1242,10 @@ private fun OnScreenSection(
 ) {
     val picker = LocalPicker.current
     val modes = listOf("auto", "always", "never")
-    SectionTitle("On-screen")
+    SectionTitle("Touch controls")
     val mode = FlintPrefs.touchMode(ctx)
     SegRow(
-        "On-screen controls",
+        "Touch controls",
         when {
             mode == "auto" && withController -> "Hidden while a controller is connected"
             mode == "auto" -> "Shown: no controller is connected"
@@ -1260,9 +1260,9 @@ private fun OnScreenSection(
     }
     val styles = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.values().toList()
     val style = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.of(FlintPrefs.padStyle(ctx))
-    SettingRow("On-screen style", "How the on-screen buttons look, in every game", style.title) {
+    SettingRow("Touch controls style", "How the touch controls look, in every game", style.title) {
         picker?.invoke(
-            com.swordfish.lemuroid.app.flint.Dlg.Pick("On-screen style", styles.map { it.title }, styles.indexOf(style)) { i ->
+            com.swordfish.lemuroid.app.flint.Dlg.Pick("Touch controls style", styles.map { it.title }, styles.indexOf(style)) { i ->
                 FlintPrefs.setPadStyle(ctx, styles[i].key)
                 PadStyleVersion.value.intValue++
                 MenuVersion.value++
@@ -1270,12 +1270,12 @@ private fun OnScreenSection(
         )
     }
     val opacity = FlintPrefs.padOpacity(ctx)
-    SettingRow("On-screen opacity", "All on-screen buttons at once, in every game", "$opacity%") {
+    SettingRow("Touch controls opacity", "All touch controls at once, in every game", "$opacity%") {
         picker?.invoke(buttonOpacityDialog(ctx) { MenuVersion.value++ })
     }
     FadeRow { MenuVersion.value++ }
     val inUse = remember(MenuVersion.value) { layoutInUse(ctx, req) }
-    SettingRow("Edit on-screen layout", inUse?.let { "In use: $it" } ?: "Move and resize the buttons", trailing = { Label("\u203A", size = 18, color = LocalPal.current.sub) }) {
+    SettingRow("Edit touch layout", inUse?.let { "In use: $it" } ?: "Move and resize the buttons", trailing = { Label("\u203A", size = 18, color = LocalPal.current.sub) }) {
         onResult { putExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, true) }
     }
 }
@@ -1351,10 +1351,10 @@ private fun ColumnScope.DiskPanel(
     }
 }
 
-/** The name of the connected controller (a real one, not a virtual device), or "On-screen" when none is connected. */
-private fun playingWith(): String =
+/** The name of the connected controller (a real one, not a virtual device), or null when none is connected. */
+private fun playingWith(): String? =
     android.view.InputDevice.getDeviceIds().asSequence().mapNotNull { android.view.InputDevice.getDevice(it) }.firstOrNull { d ->
         !d.isVirtual &&
             ((d.sources and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD ||
                 (d.sources and android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK)
-    }?.name?.takeIf { it.isNotBlank() } ?: "On-screen"
+    }?.name?.takeIf { it.isNotBlank() }
