@@ -132,6 +132,13 @@ object FolderActions {
             androidx.documentfile.provider.DocumentFile.fromTreeUri(ctx, tree)?.takeIf { it.isDirectory && runCatching { it.listFiles() }.isSuccess }?.let { tree }
         }.getOrNull()
 
+    /** Hearth's folder was just connected (the setup's first step): its Roms folder becomes the games folder, unless one is chosen. */
+    suspend fun takeHearthGames(st: FlintState) {
+        if (currentFolder(st) != null) return
+        val roms = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { romsOfSuite(st.context) } ?: return
+        save(st, roms)
+    }
+
     /**
      * Creates Hearth/Roms with one folder per system where the person allows it (normally the internal storage),
      * then opens the picker at the new folder to give Cauldron access to it.

@@ -246,12 +246,7 @@ class FlintState(
     /** Restores from the newest of Cauldron's backups in the Hearth folder (or the old place), else from a file the person picks. */
     fun restore() {
         scope.launch {
-            val newest =
-                kotlinx.coroutines.withContext(Dispatchers.IO) {
-                    SuiteFolder.backupPlaces(context, create = false).flatMap { it.listFiles().toList() }
-                        .filter { f -> (f.name ?: "").let { (it.startsWith("cauldron-backup-") || it.startsWith("flint-backup-")) && it.endsWith(".json") } }
-                        .maxByOrNull { (it.name ?: "").substringAfter("-backup-") }
-                }
+            val newest = newestOwnBackup()
             if (newest == null) {
                 restoreFromFile()
             } else {
@@ -264,24 +259,60 @@ class FlintState(
         }
     }
 
-    private fun restoreFromFile() = pickDocument { restoreFrom(it) }
+    private fun restoreFromFile() = pickDocument { restoreFrom(it); Unit }
 
-    private fun restoreFrom(uri: Uri) {
-        run {
-            val n =
-                runCatching {
-                    val text = context.contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() } ?: ""
-                    FlintPrefs.importAll(context, org.json.JSONObject(text).getJSONObject("settings"))
-                }.getOrNull()
-            if (n == null) {
-                say("That file is not a Cauldron backup")
-            } else {
-                Sounds.reload(context)
-                com.swordfish.lemuroid.app.flint.ui.ThemeVersion.value++
-                hiddenVersion++
-                say("Restored $n settings")
-            }
+    /** One of Cauldron's own backups in the Hearth folder; [day] is written out: "12 December 2026". */
+    class OwnBackup(val uri: Uri, val name: String, val day: String)
+
+    suspend fun newestOwnBackup(): OwnBackup? =
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            runCatching {
+                SuiteFolder.backupPlaces(context, create = false).flatMap { it.listFiles().toList() }
+                    .filter { f -> (f.name ?: "").let { (it.startsWith("cauldron-backup-") || it.startsWith("flint-backup-")) && it.endsWith(".json") } }
+                    .maxByOrNull { (it.name ?: "").substringAfter("-backup-") }
+                    ?.let { f ->
+                        val l = java.util.Locale.ENGLISH
+                        val text = java.text.SimpleDateFormat("d MMMM yyyy", l)
+                        // the date in its name; the file's own can be that of a copy
+                        val at = Regex("""\d{4}-?\d{2}-?\d{2}""").find(f.name ?: "")?.value?.replace("-", "")?.let { runCatching { java.text.SimpleDateFormat("yyyyMMdd", l).parse(it) }.getOrNull() }
+                        OwnBackup(f.uri, f.name ?: "", text.format(at ?: java.util.Date(f.lastModified())))
+                    }
+            }.getOrNull()
         }
+
+    /**
+     * "Restore a backup" in the setup: like Restore, but what the first step of this setup asked stays as it was chosen there
+     * (Match Hearth and the button layout; the printed letter is in no backup). True when it worked.
+     */
+    fun restoreInSetup(b: OwnBackup): Boolean {
+        val p = FlintPrefs.p(context)
+        val chosen = listOf("flint_follow_hearth", "flint_hearth_buttons", "flint_nintendo_layout").associateWith { if (p.contains(it)) p.getBoolean(it, false) else null }
+        return restoreFrom(b.uri) {
+            val e = p.edit()
+            chosen.forEach { (k, v) -> if (v == null) e.remove(k) else e.putBoolean(k, v) }
+            e.apply()
+        }
+    }
+
+    private fun restoreFrom(
+        uri: Uri,
+        /** Runs once the backup's settings are in, before anything reads them. */
+        then: () -> Unit = {},
+    ): Boolean {
+            val n =
+            runCatching {
+                val text = context.contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() } ?: ""
+                FlintPrefs.importAll(context, org.json.JSONObject(text).getJSONObject("settings")).also { then() }
+            }.getOrNull()
+        if (n == null) {
+            say("That file is not a Cauldron backup")
+        } else {
+            Sounds.reload(context)
+            com.swordfish.lemuroid.app.flint.ui.ThemeVersion.value++
+            hiddenVersion++
+            say("Restored $n settings")
+        }
+        return n != null
     }
 
     /** Set by the activity: opens Android's picture picker. */

@@ -514,13 +514,22 @@ private fun ArtworkPage(st: FlintState) {
     }
 }
 
-private fun keyHelp(name: String) =
+/** Where to get the key of a source. */
+internal fun keyHelp(name: String) =
     when (name) {
-        "SteamGridDB" -> "Covers in 2:3, backgrounds, logos and wide capsules. Free key at steamgriddb.com, Preferences, API"
-        "TheGamesDB" -> "Covers, descriptions and details"
-        "IGDB" -> "Covers and details. Enter clientId:clientSecret of a free Twitch app"
-        "ScreenScraper" -> "Covers and details. Enter devid|devpassword|user|password"
-        else -> "Covers, no key needed. Works best with standard file names"
+        "SteamGridDB" -> "Free from steamgriddb.com, Preferences, API"
+        "TheGamesDB" -> "Free from thegamesdb.net. Also used for details"
+        "IGDB" -> "A free Twitch application, dev.twitch.tv. Also used for details"
+        "ScreenScraper" -> "A free account at screenscraper.fr, and developer access. Also used for details"
+        else -> "No key needed. Works best with standard file names"
+    }
+
+/** What to type, for the keys that have several parts. */
+internal fun keyEntry(name: String): String? =
+    when (name) {
+        "IGDB" -> "clientId:clientSecret"
+        "ScreenScraper" -> "devid|devpassword|user|password"
+        else -> null
     }
 
 @Composable
