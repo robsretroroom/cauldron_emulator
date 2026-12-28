@@ -59,8 +59,10 @@ object PadLayouts {
         for ((scope, id) in listOf(Scope.GAME to gameId.toString(), Scope.SYSTEM to systemId, Scope.SHAPE to controller.name)) {
             val json = p.getString(key(scope, id, portrait), null) ?: continue
             val els = runCatching { decode(json) }.getOrNull()
-            // a saved layout only fits when it has the same buttons as this controller
-            if (els != null && els.map { it.id }.toSet() == defaults(controller, portrait, wDp, hDp).map { it.id }.toSet()) return els to scope
+            val now = defaults(controller, portrait, wDp, hDp).associateBy { it.id }
+            // a saved layout only fits when it has the same buttons as this controller. The pictures on them are this version's:
+            // their numbers change from version to version, and a backup may come from another one
+            if (els != null && els.map { it.id }.toSet() == now.keys) return els.map { it.copy(icon = now[it.id]?.icon) } to scope
         }
         return defaults(controller, portrait, wDp, hDp) to null
     }
