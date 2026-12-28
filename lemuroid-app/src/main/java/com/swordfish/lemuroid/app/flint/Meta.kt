@@ -156,6 +156,9 @@ object Meta {
 
     fun scrapeGame(game: Game): ScrapeGame = ScrapeGame(cleanTitle(game.displayName()), Uri.decode(game.fileName))
 
+    /** A fixed list for the picture tests, which have no internet. Null on a device. */
+    @Volatile var coversForPictures: List<CoverCandidate>? = null
+
     /** Covers of one source, for the picker's tab of that source. */
     suspend fun coversFrom(
         ctx: Context,
@@ -163,6 +166,7 @@ object Meta {
         s: Scraper,
     ): Result<List<CoverCandidate>> =
         withContext(Dispatchers.IO) {
+            coversForPictures?.let { return@withContext Result.success(it) }
             runCatching { s.searchFor(scrapeGame(game), scraperSystem(game.systemId), FlintPrefs.gameCoverRatio(ctx, game.systemId), FlintPrefs.key(ctx, s.name)) }
         }
 
@@ -246,6 +250,37 @@ object Meta {
         if (!keepOld && old != null && old != dest.path && File(old).parentFile?.path == coversDir(ctx).path) File(old).delete()
         return updated
     }
+
+    /** The file of the game's [kind] picture, also the cover's. Null without one, or when it isn't Cauldron's own. */
+    fun pictureFile(
+        ctx: Context,
+        game: Game,
+        kind: String,
+    ): File? = (if (kind == Pictures.COVER) game.customCoverUri?.let { Uri.parse(it).path } else artPath(ctx, game, kind))?.let { File(it) }?.takeIf { it.isFile }
+
+    /** A picture the player chose, from a backup: it is the player's choice again, so no search replaces it. */
+    suspend fun restorePicture(
+        ctx: Context,
+        db: RetrogradeDatabase,
+        game: Game,
+        kind: String,
+        bytes: ByteArray,
+        code: String,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            // read again: the cover may have changed since the list was made
+            val now = db.gameDao().selectById(game.id) ?: return@withContext false
+            val same = pictureFile(ctx, now, kind)?.takeIf { it.length() == bytes.size.toLong() && it.readBytes().contentEquals(bytes) }
+            if (same != null) {
+                book(ctx).use(keyOf(now), kind, same.path)
+            } else {
+                val f = book(ctx).replace(keyOf(now), kind, byPlayer = true, keepOld = kind == Pictures.COVER, why = "from the backup") { it.writeBytes(bytes) } ?: return@withContext false
+                if (kind == Pictures.COVER) useCover(ctx, db, now, f)
+            }
+            setPickedCode(ctx, now, kind, code)
+            changed()
+            true
+        }
 
     /** Goes back to the cover Lemuroid found by itself. The player removed it: a search by itself doesn't bring one back. */
     suspend fun clearCover(

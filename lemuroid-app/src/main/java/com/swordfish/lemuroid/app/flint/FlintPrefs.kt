@@ -562,48 +562,6 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("flint_setup_anim_due", v).apply()
 
-    private val DEVICE_ONLY = setOf("flint_from_hearth", "flint_suite_folder", "flint_hearth_folder")
-
-    /** Every Cauldron setting and key, for a backup. */
-    fun exportAll(ctx: Context): org.json.JSONObject {
-        val o = org.json.JSONObject()
-        // not the folder accesses: Android gives them to this install only
-        p(ctx).all.filterKeys { it.startsWith("flint_") && !it.startsWith("flint_setup_") && it !in DEVICE_ONLY }.forEach { (k, v) ->
-            when (v) {
-                is Set<*> -> o.put(k, org.json.JSONObject().put("set", org.json.JSONArray(v.map { it.toString() })))
-                is Long -> o.put(k, org.json.JSONObject().put("long", v))
-                else -> o.put(k, v)
-            }
-        }
-        return o
-    }
-
-    fun importAll(
-        ctx: Context,
-        o: org.json.JSONObject,
-    ): Int {
-        val e = p(ctx).edit()
-        var n = 0
-        o.keys().forEach { k ->
-            if (!k.startsWith("flint_") || k in DEVICE_ONLY) return@forEach
-            when (val v = o.get(k)) {
-                is org.json.JSONObject ->
-                    when {
-                        v.has("set") -> e.putStringSet(k, (0 until v.getJSONArray("set").length()).map { v.getJSONArray("set").getString(it) }.toSet())
-                        v.has("long") -> e.putLong(k, v.getLong("long"))
-                    }
-                is Boolean -> e.putBoolean(k, v)
-                is Int -> e.putInt(k, v)
-                is Long -> e.putLong(k, v)
-                is Double -> e.putFloat(k, v.toFloat())
-                is String -> e.putString(k, v)
-            }
-            n++
-        }
-        e.apply()
-        return n
-    }
-
     // Lemuroid's own settings, read and written with the same keys
     fun bool(
         ctx: Context,

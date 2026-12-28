@@ -13,7 +13,6 @@ import org.json.JSONObject
 object Collections {
     class Collection(val id: String, val name: String, val files: List<String>)
 
-    // "flint_" so the settings backup carries it
     private const val KEY = "flint_collections"
 
     /** Raised on every change, so the library's tabs and counts are read again. */

@@ -124,6 +124,8 @@ class FlintState(
         games.askNotifications = { start -> dialog = Dlg.Notifications(start) }
         // pictures are never lost: what is noted is compared with the files at every start (Pictures.kt)
         scope.launch {
+            // what a restore still keeps for games that have been found since comes before any search
+            runCatching { Backup.applyGames(context, db) }
             val lost = Meta.checkOnStart(context, db)
             kotlinx.coroutines.withContext(Dispatchers.IO) { NewGames.start(context, db.gameDao().flintAll(), FlintPrefs.setupDone(context)) }
             // as Hearth: with automatic artwork on, only the pictures that are really gone are fetched again
@@ -224,32 +226,39 @@ class FlintState(
     var createDocument: (name: String, cb: (Uri) -> Unit) -> Unit = { _, _ -> }
 
     /**
-     * Writes every Cauldron setting and key: as cauldron-backup-<time>.json into Hearth/Backups (and, for a few versions, the
-     * old place Documents/Hearth) when Cauldron has the Hearth folder, else into a file the person picks.
+     * Writes everything the player can't get back otherwise ([Backup]): as cauldron-backup-<time>.json into Hearth/Backups
+     * (and, for a few versions, the old place Documents/Hearth) with the pictures the player chose beside it when Cauldron has
+     * the Hearth folder, else into a single file the person picks, which holds no pictures.
      */
     fun backUp() {
         val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date())
         if (FlintPrefs.suiteFolder(context) != null) {
             scope.launch {
-                val n =
-                    kotlinx.coroutines.withContext(Dispatchers.IO) {
-                        val text = org.json.JSONObject().put("flint", 1).put("settings", FlintPrefs.exportAll(context)).toString(2)
-                        val name = com.swordfish.lemuroid.app.flint.ui.firelight.HearthFolder.backupPrefix("cauldron") + stamp + ".json"
-                        SuiteFolder.backupPlaces(context, create = true).count { SuiteFolder.writeFile(context, it, name, text) }
-                    }
-                say(if (n > 0) "Backed up settings and keys to the Hearth folder" else "Could not write the backup")
+                val r = runCatching { Backup.toHearth(context, db, stamp) }.getOrNull()
+                val what = if (r == null || r.pictures == 0) "settings and keys" else "settings, keys and " + picturesOf(r.pictures)
+                when {
+                    r == null || !r.written -> say("Could not write the backup")
+                    r.failed > 0 -> say("Backed up $what. " + picturesOf(r.failed) + " could not be copied", 5000)
+                    else -> say("Backed up $what to the Hearth folder")
+                }
             }
             return
         }
         createDocument("cauldron-backup-$stamp.json") { uri ->
-            val ok =
-                runCatching {
-                    val o = org.json.JSONObject().put("flint", 1).put("settings", FlintPrefs.exportAll(context))
-                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(o.toString(2).toByteArray()) } != null
-                }.getOrDefault(false)
-            say(if (ok) "Backed up settings and keys" else "Could not write the backup")
+            scope.launch {
+                val ok =
+                    kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        runCatching {
+                            val o = Backup.write(context, db.gameDao().flintAll())
+                            context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(o.toString(2).toByteArray()) } != null
+                        }.getOrDefault(false)
+                    }
+                say(if (ok) "Backed up settings and keys, but no pictures" else "Could not write the backup")
+            }
         }
     }
+
+    private fun picturesOf(n: Int) = "$n picture" + if (n == 1) "" else "s"
 
     /** Restores from the newest of Cauldron's backups in the Hearth folder (or the old place), else from a file the person picks. */
     fun restore() {
@@ -276,7 +285,7 @@ class FlintState(
         kotlinx.coroutines.withContext(Dispatchers.IO) {
             runCatching {
                 SuiteFolder.backupPlaces(context, create = false).flatMap { it.listFiles().toList() }
-                    .filter { f -> (f.name ?: "").let { (it.startsWith("cauldron-backup-") || it.startsWith("flint-backup-")) && it.endsWith(".json") } }
+                    .filter { f -> Backup.isOwn(f.name) }
                     .maxByOrNull { (it.name ?: "").substringAfter("-backup-") }
                     ?.let { f ->
                         val l = java.util.Locale.ENGLISH
@@ -310,7 +319,11 @@ class FlintState(
         val n =
             runCatching {
                 val text = context.contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() } ?: ""
-                FlintPrefs.importAll(context, org.json.JSONObject(text).getJSONObject("settings")).also { then() }
+                val o = org.json.JSONObject(text)
+                Backup.readSettings(context, o).also {
+                    Backup.keepGames(context, o)
+                    then()
+                }
             }.getOrNull()
         if (n == null) {
             say("That file is not a Cauldron backup")
@@ -318,7 +331,13 @@ class FlintState(
             Sounds.reload(context)
             com.swordfish.lemuroid.app.flint.ui.ThemeVersion.value++
             hiddenVersion++
-            say("Restored $n settings")
+            // then what belongs to single games, with the pictures the player chose; games that come later get theirs then
+            scope.launch {
+                val r = runCatching { Backup.applyGames(context, db) }.getOrDefault(Backup.Applied())
+                detailsVersion++
+                val all = "Restored ${n + r.settings} settings" + if (r.pictures > 0) " and " + picturesOf(r.pictures) else ""
+                if (r.missing > 0) say(all + ". " + picturesOf(r.missing) + if (r.missing == 1) " was not found" else " were not found", 5000) else say(all)
+            }
         }
         return n != null
     }
@@ -485,6 +504,7 @@ class FlintState(
         gettingDetails = !artwork
         scrapeJob =
             scope.launch {
+                runCatching { Backup.applyGames(context, db) }
                 val got =
                     Meta.getAll(context, db, list ?: db.gameDao().flintAll(), how, artwork, text, done) { i, total ->
                         activity = "$word $i of $total"
@@ -516,6 +536,8 @@ class FlintState(
     fun getForNewGames() {
         scope.launch {
             while (scraping()) scrapeJob?.join()
+            // the player's own pictures from a backup first, then the search gets what is still missing
+            if (runCatching { Backup.applyGames(context, db) }.getOrNull()?.let { it.settings + it.pictures > 0 } == true) detailsVersion++
             val fresh = kotlinx.coroutines.withContext(Dispatchers.IO) { NewGames.of(context, db.gameDao().flintAll()) }
             if (fresh.isEmpty()) return@launch
             val artwork = FlintPrefs.autoScrape(context) && Meta.usableScrapers(context).isNotEmpty()

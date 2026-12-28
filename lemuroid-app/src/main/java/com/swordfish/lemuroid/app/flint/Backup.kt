@@ -1,0 +1,419 @@
+package com.swordfish.lemuroid.app.flint
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.net.Uri
+import com.swordfish.lemuroid.app.flint.ui.firelight.HearthFolder
+import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
+import com.swordfish.lemuroid.lib.library.db.entity.Game
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.security.MessageDigest
+
+/**
+ * Cauldron's backup (the guide, "Backups hold everything the player can't get back otherwise"): every setting except what
+ * belongs only to this device, and every picture the player chose or uploaded, as a file in Backups/Artwork/cauldron.
+ *
+ * The JSON: "settings", as ever; and "games", for what belongs to one game: its own settings and its pictures. A game is
+ * named by its system and its file, never by the number the database gives it: another install gives that number to another
+ * game. What belongs to a game that isn't in the library yet (a restore in the setup) waits until the game is found.
+ */
+object Backup {
+    /** Only for this device, or only for the moment: in no backup, and never taken from one. */
+    val DEVICE_ONLY =
+        setOf(
+            // folders: Android gives the access to this install only
+            "flint_suite_folder", "flint_hearth_folder", "external_folder", "legacy_external_folder",
+            // the letters printed on this device's own buttons
+            "cauldron_letters_swapped",
+            // where the first start is
+            "flint_setup_done", "flint_setup_step", "flint_setup_anim_due", "cauldron_tour_done", "cauldron_notifications_asked", "cauldron_hearth_buttons_settled",
+            // what runs right now, and what Hearth said last
+            "flint_from_hearth", "cauldron_running_game", "cauldron_switch_result", "cauldron_handover_at",
+            "cauldron_hearth_theme", "cauldron_hearth_colors", "cauldron_hearth_title", "cauldron_hearth_volume",
+            // the last look for an update
+            "flint_update_last", "cauldron_update_found", "cauldron_update_told",
+            // the last look for saves elsewhere
+            "last_save_sync",
+            // another screen's size, for testing
+            "cauldron_sim_screen",
+        )
+
+    /**
+     * What is in the backup, so BackupTest can tell a setting nobody has thought about. The backup itself doesn't read this
+     * list: it takes everything that isn't in [DEVICE_ONLY]. A name with a "_" at its end stands for all that start with it.
+     */
+    val IN_BACKUP =
+        setOf(
+            "flint_theme", "flint_accent", "flint_animations", "flint_ui_sounds", "flint_sound_volume", "flint_nintendo_layout", "flint_touch_mode",
+            "flint_grid_view", "flint_sort", "flint_last_tab", "flint_cover_titles", "flint_cover_ratio", "flint_cover_ratio_", "flint_fav_cover_ratio",
+            "flint_hidden", "flint_hearth_hidden", "flint_collections", "flint_follow_hearth", "flint_hearth_buttons", "flint_share_hearth",
+            "flint_auto_scrape", "flint_auto_details", "flint_scraper_order", "flint_key_", "flint_resume", "flint_bg_save", "flint_quick_slot",
+            "flint_ff_speed", "flint_update_prereleases", "cauldron_update_auto", "cauldron_update_repo",
+            "cauldron_controller_mode", "cauldron_game_buttons", "cauldron_own_buttons_", "cauldron_pad_", "cauldron_pad_style", "cauldron_pad_opacity", "cauldron_pad_fade",
+            "cauldron_border_", "cauldron_whole_pixels_", "cauldron_show_fps", "cauldron_library_style", "cauldron_game_page_first", "cauldron_showcase_blur",
+            "cauldron_scraper_fallback", "cauldron_tip_",
+            // of one game, and the picture it chose: under "games"
+            "flint_play_", "flint_game_core_", "flint_game_shader_", "cauldron_speed_tip_off_", "cauldron_pick_",
+            // Lemuroid's own
+            "haptic_feedback_mode", "tilt_sensitivity_index", "hd_mode_quality", "autosave", "low_latency_audio", "enable_rumble", "enable_device_rumble",
+            "max_cache_size_bytes", "allow_direct_game_load", "enable_immersive_mode", "save_sync_auto", "save_sync_enable", "save_sync_cores",
+            "shader_filter_0", "hd_mode", "viewport_alignment",
+        )
+
+    // ------------------------------------------------------------------------------------------------------ settings
+
+    private const val PICK = "cauldron_pick_"
+
+    /** The settings of one game, saved under its number (#). */
+    private val PER_GAME =
+        listOf("flint_play_#", "flint_game_core_#", "flint_game_shader_#", "cauldron_speed_tip_off_#", "cauldron_pad_game_#_p", "cauldron_pad_game_#_l")
+            .map { it to Regex("^" + it.replace("#", "(\\d+)") + "$") }
+
+    /** The game's number in [key], and the key with a # in its place. Null when it isn't about one game. */
+    private fun perGame(key: String): Pair<Int, String>? =
+        PER_GAME.firstNotNullOfOrNull { (name, r) -> r.find(key)?.groupValues?.get(1)?.toIntOrNull()?.let { it to name } }
+
+    private fun toJson(v: Any?): Any? =
+        when (v) {
+            is Set<*> -> JSONObject().put("set", JSONArray(v.map { it.toString() }))
+            is Long -> JSONObject().put("long", v)
+            is Float -> JSONObject().put("float", v.toDouble())
+            else -> v
+        }
+
+    private fun put(
+        e: SharedPreferences.Editor,
+        k: String,
+        v: Any,
+    ): Boolean {
+        when (v) {
+            is JSONObject ->
+                when {
+                    v.has("set") -> e.putStringSet(k, v.getJSONArray("set").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() })
+                    v.has("long") -> e.putLong(k, v.getLong("long"))
+                    v.has("float") -> e.putFloat(k, v.getDouble("float").toFloat())
+                    else -> return false
+                }
+            is Boolean -> e.putBoolean(k, v)
+            is Int -> e.putInt(k, v)
+            is Long -> e.putLong(k, v)
+            // a backup from before kit 33
+            is Double -> e.putFloat(k, v.toFloat())
+            is String -> e.putString(k, v)
+            else -> return false
+        }
+        return true
+    }
+
+    /** The whole backup. [pictures]: what [copyPictures] gave, by the game's file. */
+    fun write(
+        ctx: Context,
+        games: List<Game>,
+        pictures: Map<String, JSONObject> = emptyMap(),
+    ): JSONObject {
+        val settings = JSONObject()
+        val own = HashMap<Int, JSONObject>()
+        FlintPrefs.p(ctx).all.toSortedMap().forEach { (k, v) ->
+            if (k in DEVICE_ONLY || k.startsWith(PICK) || v == null) return@forEach
+            val g = perGame(k)
+            if (g == null) settings.put(k, toJson(v)) else own.getOrPut(g.first) { JSONObject() }.put(g.second, toJson(v))
+        }
+        val list = JSONArray()
+        games.forEach { g ->
+            val s = own[g.id]
+            val p = pictures[g.fileUri]
+            if (s != null || p != null) list.put(name(g).apply { s?.let { put("settings", it) }; p?.let { put("pictures", it) } })
+        }
+        // what a restore still keeps for games that aren't here yet stays in the next backup too
+        waiting(ctx).filter { find(it, games) == null }.forEach { list.put(JSONObject(it.toString()).apply { remove("later") }) }
+        return JSONObject().put("flint", 1).put("settings", settings).put("games", list)
+    }
+
+    /** Takes the settings of a backup, also of an old one. What it doesn't hold stays as it is. How many were taken. */
+    fun readSettings(
+        ctx: Context,
+        backup: JSONObject,
+    ): Int {
+        val o = backup.getJSONObject("settings")
+        val e = FlintPrefs.p(ctx).edit()
+        var n = 0
+        o.keys().forEach { k -> if (k !in DEVICE_ONLY && !k.startsWith("flint_setup_") && !k.startsWith(PICK) && put(e, k, o.get(k))) n++ }
+        e.apply()
+        return n
+    }
+
+    // --------------------------------------------------------------------------------------------------------- games
+
+    private fun folder(g: Game) = Uri.decode(g.fileUri).substringAfterLast(':').substringBeforeLast('/', "").trim('/')
+
+    private fun name(g: Game) = JSONObject().put("system", g.systemId).put("file", g.fileName).put("folder", folder(g))
+
+    /** The game a backup means: the same system and file. Of two with one name, the one whose folder is most alike. */
+    private fun find(
+        o: JSONObject,
+        games: List<Game>,
+    ): Game? {
+        val at = o.optString("folder").split('/').reversed()
+        return games.filter { it.systemId == o.optString("system") && it.fileName == o.optString("file") }
+            .maxByOrNull { g -> folder(g).split('/').reversed().zip(at).takeWhile { (a, b) -> a.equals(b, true) }.size }
+    }
+
+    private fun waitingFile(ctx: Context) = File(ctx.filesDir, "cauldron_restore.json")
+
+    private fun good(t: String) = runCatching { JSONObject(t).getJSONArray("games") }.isSuccess
+
+    private fun waiting(ctx: Context): List<JSONObject> =
+        runCatching {
+            val f = waitingFile(ctx)
+            if (!f.exists()) return emptyList()
+            val a = JSONObject(Durable.read(f, ::good).text ?: return emptyList()).getJSONArray("games")
+            (0 until a.length()).map { a.getJSONObject(it) }
+        }.getOrDefault(emptyList())
+
+    private fun setWaiting(
+        ctx: Context,
+        list: List<JSONObject>,
+    ) {
+        val f = waitingFile(ctx)
+        if (list.isEmpty()) {
+            f.delete()
+            Durable.bak(f).delete()
+        } else {
+            Durable.write(f, JSONObject().put("games", JSONArray(list)).toString(), ::good)
+        }
+    }
+
+    /** Remembers what the backup says about single games; [applyGames] gives it to them, now and whenever new ones are found. */
+    fun keepGames(
+        ctx: Context,
+        backup: JSONObject,
+    ) {
+        val a = backup.optJSONArray("games") ?: return
+        setWaiting(ctx, (0 until a.length()).mapNotNull { a.optJSONObject(it) })
+    }
+
+    /** What came of a restore: settings of single games, pictures, and pictures whose file wasn't there. */
+    class Applied(val settings: Int = 0, val pictures: Int = 0, val missing: Int = 0)
+
+    private val lock = Mutex()
+
+    /**
+     * Gives every game that is there what the backup kept for it. Runs before every search for artwork, so the player's
+     * pictures are back first and the search only gets what is still missing. Right after a restore the backup's picture
+     * takes the place of a chosen one; for a game that was found later, a picture chosen meanwhile stays.
+     */
+    suspend fun applyGames(
+        ctx: Context,
+        db: RetrogradeDatabase,
+        placeOf: () -> Place? = { place(ctx, create = false) },
+    ): Applied =
+        withContext(Dispatchers.IO) {
+            if (!waitingFile(ctx).exists()) return@withContext Applied()
+            lock.withLock {
+                val place = placeOf()
+                val games = db.gameDao().flintAll()
+                val stay = ArrayList<JSONObject>()
+                var settings = 0
+                var pictures = 0
+                var missing = 0
+                // connected but out of reach (the card is not in): the pictures wait for it
+                val later = place == null && FlintPrefs.suiteFolder(ctx) != null
+                val there = place?.files().orEmpty()
+                for (o in waiting(ctx)) {
+                    val g = find(o, games)
+                    if (g == null) {
+                        stay += o.put("later", true)
+                        continue
+                    }
+                    o.optJSONObject("settings")?.let { s ->
+                        val e = FlintPrefs.p(ctx).edit()
+                        s.keys().forEach { k -> if (PER_GAME.any { it.first == k } && put(e, k.replace("#", g.id.toString()), s.get(k))) settings++ }
+                        e.apply()
+                    }
+                    val p = o.optJSONObject("pictures") ?: continue
+                    if (later) {
+                        stay += o.put("later", true).apply { remove("settings") }
+                        continue
+                    }
+                    for (kind in KINDS) {
+                        val one = p.optJSONObject(kind) ?: continue
+                        if (o.optBoolean("later") && Meta.chosen(ctx, g, kind)) continue
+                        val file = one.optString("file")
+                        val bytes = if (OWN.matches(file) && file in there) place?.read(file) else null
+                        val ok = bytes != null && runCatching { Meta.restorePicture(ctx, db, g, kind, bytes, one.optString("code").ifBlank { "upload" }) }.getOrDefault(false)
+                        if (ok) pictures++ else missing++
+                    }
+                }
+                setWaiting(ctx, stay)
+                Applied(settings, pictures, missing)
+            }
+        }
+
+    // ------------------------------------------------------------------------------------------------------ pictures
+
+    private val KINDS = listOf(Pictures.COVER, Pictures.WIDE, Pictures.HERO, Pictures.LOGO)
+
+    /** A picture's name in the folder: what is in it (so each is there only once) and its type. */
+    private val OWN = Regex("[0-9a-f]{40}\\.(png|jpg|gif|webp|bmp|img)")
+
+    /** The folder with the pictures; the tests have one of their own. */
+    interface Place {
+        /** Every file and its size. */
+        fun files(): Map<String, Long>
+
+        fun read(name: String): ByteArray?
+
+        fun write(
+            name: String,
+            bytes: ByteArray,
+        ): Boolean
+
+        fun delete(name: String): Boolean
+    }
+
+    /** Backups/Artwork/cauldron in the Hearth folder, or null without one. */
+    fun place(
+        ctx: Context,
+        create: Boolean,
+    ): Place? {
+        var d = SuiteFolder.dir(ctx) ?: return null
+        for (p in HearthFolder.artwork("cauldron").split('/')) d = SuiteFolder.sub(d, p, create) ?: return null
+        val dir = d
+        return object : Place {
+            private var seen: MutableMap<String, androidx.documentfile.provider.DocumentFile>? = null
+
+            private fun all() = seen ?: dir.listFiles().filter { it.isFile && it.name != null }.associateBy { it.name!! }.toMutableMap().also { seen = it }
+
+            override fun files() = all().mapValues { it.value.length() }
+
+            override fun read(name: String) = runCatching { all()[name]?.let { f -> ctx.contentResolver.openInputStream(f.uri)?.use { it.readBytes() } } }.getOrNull()
+
+            override fun write(
+                name: String,
+                bytes: ByteArray,
+            ): Boolean =
+                runCatching {
+                    val f = all()[name] ?: dir.createFile("application/octet-stream", name) ?: return false
+                    // Android may give a new file another name; then it isn't the one the backup would look for
+                    if (f.name != name) {
+                        f.delete()
+                        return false
+                    }
+                    ctx.contentResolver.openOutputStream(f.uri, "wt")?.use { it.write(bytes) } ?: return false
+                    all()[name] = f
+                    f.length() == bytes.size.toLong()
+                }.getOrDefault(false)
+
+            override fun delete(name: String) = runCatching { all().remove(name)?.delete() == true }.getOrDefault(false)
+        }
+    }
+
+    private fun nameOf(bytes: ByteArray): String {
+        fun at(
+            i: Int,
+            s: String,
+        ) = bytes.size >= i + s.length && s.indices.all { bytes[i + it] == s[it].code.toByte() }
+        val type =
+            when {
+                at(1, "PNG") -> "png"
+                bytes[0] == 0xFF.toByte() -> "jpg"
+                at(0, "GIF") -> "gif"
+                at(8, "WEBP") -> "webp"
+                at(0, "BM") -> "bmp"
+                else -> "img"
+            }
+        return MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) } + "." + type
+    }
+
+    /** What the backup says about the pictures, by the game's file; how many there are, and how many couldn't be copied. */
+    class Copied(val games: Map<String, JSONObject>, val count: Int, val failed: Int)
+
+    /** Copies the pictures the player chose or uploaded into [place], only those that aren't there yet. */
+    fun copyPictures(
+        ctx: Context,
+        games: List<Game>,
+        place: Place,
+    ): Copied {
+        val out = HashMap<String, JSONObject>()
+        val there = HashMap(place.files())
+        var count = 0
+        var failed = 0
+        for (g in games) {
+            for (kind in KINDS) {
+                if (!Meta.chosen(ctx, g, kind)) continue
+                val f = Meta.pictureFile(ctx, g, kind)?.takeIf { Pictures.isPicture(it) } ?: continue
+                val bytes = runCatching { f.readBytes() }.getOrNull() ?: continue
+                val name = nameOf(bytes)
+                val size = bytes.size.toLong()
+                if (there[name] != size) {
+                    if (!place.write(name, bytes)) {
+                        failed++
+                        continue
+                    }
+                    there[name] = size
+                }
+                count++
+                out.getOrPut(g.fileUri) { JSONObject() }.put(kind, JSONObject().put("file", name).put("code", Meta.pickedCode(ctx, g, kind) ?: "upload"))
+            }
+        }
+        return Copied(out, count, failed)
+    }
+
+    /**
+     * Deletes the pictures none of the kept [backups] (their texts) names any more. With one that can't be read nothing goes:
+     * it may name any of them. Only files with a name as Cauldron gives them.
+     */
+    fun dropPictures(
+        ctx: Context,
+        backups: List<String?>,
+        place: Place,
+    ): Int {
+        val named = HashSet<String>()
+        fun names(games: JSONArray?) {
+            games ?: return
+            for (i in 0 until games.length()) {
+                val p = games.optJSONObject(i)?.optJSONObject("pictures") ?: continue
+                p.keys().forEach { k -> p.optJSONObject(k)?.optString("file")?.let { named += it } }
+            }
+        }
+        for (t in backups) {
+            val o = t?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return 0
+            names(o.optJSONArray("games"))
+        }
+        names(JSONArray(waiting(ctx)))
+        return place.files().keys.filter { OWN.matches(it) && it !in named }.count { place.delete(it) }
+    }
+
+    /** Whether [name] is one of Cauldron's own backups. */
+    fun isOwn(name: String?) = name != null && (name.startsWith("cauldron-backup-") || name.startsWith("flint-backup-")) && name.endsWith(".json")
+
+    /** What a backup into the Hearth folder did. */
+    class Done(val written: Boolean, val pictures: Int, val failed: Int)
+
+    /** A whole backup into the Hearth folder (and, for a few versions, the old place): the pictures first, then the file that names them. */
+    suspend fun toHearth(
+        ctx: Context,
+        db: RetrogradeDatabase,
+        stamp: String,
+    ): Done =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                val games = db.gameDao().flintAll()
+                val place = place(ctx, create = true)
+                val copied = place?.let { copyPictures(ctx, games, it) } ?: Copied(emptyMap(), 0, 0)
+                val text = write(ctx, games, copied.games).toString(2)
+                val places = SuiteFolder.backupPlaces(ctx, create = true)
+                val n = places.count { SuiteFolder.writeFile(ctx, it, HearthFolder.backupPrefix("cauldron") + stamp + ".json", text) }
+                if (n > 0 && place != null) {
+                    runCatching { dropPictures(ctx, places.flatMap { it.listFiles().toList() }.filter { isOwn(it.name) }.map { SuiteFolder.read(ctx, it) }, place) }
+                }
+                Done(n > 0, copied.count, copied.failed)
+            }
+        }
+}

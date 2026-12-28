@@ -1,0 +1,276 @@
+package app.hearth.cauldron
+
+import com.swordfish.lemuroid.app.flint.Backup
+import com.swordfish.lemuroid.app.flint.FlintPrefs
+import com.swordfish.lemuroid.app.flint.Meta
+import com.swordfish.lemuroid.app.flint.Pictures
+import com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase
+import com.swordfish.lemuroid.lib.library.db.entity.Game
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.File
+
+/** The backup holds everything the player can't get back otherwise (FIRELIGHT.md, "The Hearth folder"). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = android.app.Application::class)
+class BackupTest {
+    private val app get() = RuntimeEnvironment.getApplication()
+    private lateinit var db: RetrogradeDatabase
+
+    /** The folder Backups/Artwork/cauldron, without Android's folder access. */
+    private class Folder : Backup.Place {
+        val all = HashMap<String, ByteArray>()
+        var writes = 0
+
+        override fun files() = all.mapValues { it.value.size.toLong() }
+
+        override fun read(name: String) = all[name]
+
+        override fun write(
+            name: String,
+            bytes: ByteArray,
+        ): Boolean {
+            writes++
+            all[name] = bytes
+            return true
+        }
+
+        override fun delete(name: String) = all.remove(name) != null
+    }
+
+    @Before fun setUp() {
+        FlintPrefs.p(app).let { p -> p.edit().also { e -> p.all.keys.forEach { e.remove(it) } }.commit() }
+        // the library of pictures is read again, as after a start
+        Meta::class.java.getDeclaredField("bookOf").apply { isAccessible = true }.set(null, null)
+        app.filesDir.listFiles()?.forEach { it.deleteRecursively() }
+        newInstall()
+    }
+
+    @After fun tearDown() = db.close()
+
+    private fun newInstall() {
+        db = androidx.room.Room.inMemoryDatabaseBuilder(app, RetrogradeDatabase::class.java).allowMainThreadQueries().build()
+    }
+
+    private fun add(
+        system: String,
+        file: String,
+        folder: String = "Roms/$system",
+    ): Game {
+        val uri = "content://com.android.externalstorage.documents/tree/primary%3ARoms/document/" + android.net.Uri.encode("primary:$folder/$file")
+        db.gameDao().insert(listOf(Game(fileName = file, fileUri = uri, title = file, systemId = system, developer = null, coverFrontUrl = null, lastIndexedAt = 0L)))
+        return db.gameDao().selectByFileUri(uri)!!
+    }
+
+    private fun png(n: Int) = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) + ByteArray(64) { (it + n).toByte() }
+
+    private fun now(g: Game) = runBlocking { db.gameDao().selectById(g.id)!! }
+
+    private fun bytes(
+        g: Game,
+        kind: String,
+    ) = Meta.pictureFile(app, now(g), kind)?.readBytes()
+
+    private suspend fun choose(
+        g: Game,
+        kind: String,
+        n: Int,
+    ) = assertTrue(Meta.restorePicture(app, db, g, kind, png(n), "code$n"))
+
+    private suspend fun backup(f: Folder): String {
+        val games = db.gameDao().flintAll()
+        return Backup.write(app, games, Backup.copyPictures(app, games, f).games).toString()
+    }
+
+    /** Another device: no settings, no pictures, a new database that gives out its numbers from the start. */
+    private fun anotherDevice() {
+        db.close()
+        setUp()
+    }
+
+    /** Every name of a setting in the code stands in one of the two lists. A new one makes this fail until somebody has decided. */
+    @Test fun everySettingIsInTheBackupOrBelongsToTheDevice() {
+        // files, folders, what screens hand to each other, and two controller types: no settings
+        val other =
+            setOf(
+                "cauldron_art", "cauldron_known_games", "cauldron_restore", "cauldron_pause_still", "cauldron_still", "cauldron_sim", "cauldron_controller", "cauldron_launched",
+                "flint_covers", "flint_details", "flint_dreamcast", "flint_saturn",
+            )
+        val names = HashSet<String>()
+        val roots = listOf("src/main/java", "../retrograde-app-shared/src/main/java").map { File(it) }
+        roots.forEach { assertTrue("not found: " + it.absolutePath, it.isDirectory) }
+        roots.flatMap { it.walkTopDown().toList() }.filter { it.extension == "kt" && it.name != "Backup.kt" }.forEach { f ->
+            Regex("\"((?:flint|cauldron)_[A-Za-z0-9_]*)").findAll(f.readText()).forEach { names += it.groupValues[1] }
+        }
+        assertTrue("the settings were found", names.size > 60)
+        val known = Backup.IN_BACKUP + Backup.DEVICE_ONLY + other
+        assertEquals("in neither the backup nor DEVICE_ONLY", emptyList<String>(), names.filter { it !in known }.sorted())
+        assertEquals("in both", emptySet<String>(), Backup.IN_BACKUP.intersect(Backup.DEVICE_ONLY))
+        // Lemuroid's own: these are rows that do something, not settings
+        val rows =
+            setOf(
+                "rescan", "stop_rescan", "display_bios_info", "advanced_settings", "open_cores_selection", "open_gamepad_settings", "open_save_sync_settings",
+                "save_sync_force_refresh", "reset_gamepad_bindings", "reset_settings", "save_sync_configure",
+            )
+        val lemuroid =
+            listOf("src/main/res/values/keys.xml", "../retrograde-app-shared/src/main/res/values/keys.xml").flatMap { f ->
+                Regex("<string name=\"pref_key_[^\"]*\"[^>]*>([^<]*)<").findAll(File(f).readText()).map { it.groupValues[1] }.toList()
+            }
+        assertTrue(lemuroid.size > 20)
+        assertEquals("Lemuroid's, in neither", emptyList<String>(), lemuroid.filter { it !in known && it !in rows })
+    }
+
+    @Test fun everySettingComesBack() =
+        runBlocking {
+            FlintPrefs.p(app).edit()
+                .putInt("flint_theme", 2).putInt("cauldron_controller_mode", 1).putString("cauldron_game_buttons", "letters").putString("cauldron_own_buttons_snes9x", "96:97")
+                .putString("cauldron_pad_system_snes_l", "[]").putBoolean("cauldron_update_auto", false).putFloat("some_number", 1f).putLong("some_long", 5L)
+                .putStringSet("flint_hidden", setOf("a", "b")).putBoolean("enable_rumble", true).putString("pref_key_core_selection_snes", "x")
+                .putString("flint_suite_folder", "here").putString("cauldron_letters_swapped", "yes").putBoolean("flint_setup_done", true).commit()
+            val text = Backup.write(app, emptyList()).toString()
+            anotherDevice()
+            FlintPrefs.p(app).edit().putString("flint_suite_folder", "there").commit()
+            assertEquals(11, Backup.readSettings(app, JSONObject(text)))
+            val p = FlintPrefs.p(app)
+            assertEquals(2, p.getInt("flint_theme", 0))
+            assertEquals(1, p.getInt("cauldron_controller_mode", 0))
+            assertEquals("letters", p.getString("cauldron_game_buttons", null))
+            assertEquals("96:97", p.getString("cauldron_own_buttons_snes9x", null))
+            assertEquals("[]", p.getString("cauldron_pad_system_snes_l", null))
+            assertFalse(p.getBoolean("cauldron_update_auto", true))
+            assertEquals(1f, p.getFloat("some_number", 0f))
+            assertEquals(5L, p.getLong("some_long", 0L))
+            assertEquals(setOf("a", "b"), p.getStringSet("flint_hidden", null))
+            assertTrue(p.getBoolean("enable_rumble", false))
+            assertEquals("the folder of this device stays", "there", p.getString("flint_suite_folder", null))
+            assertFalse(p.contains("cauldron_letters_swapped"))
+            assertFalse(p.contains("flint_setup_done"))
+        }
+
+    @Test fun anOldBackupStillRestores() {
+        FlintPrefs.p(app).edit().putInt("cauldron_pad_opacity", 40).commit()
+        val old = JSONObject("""{"flint":1,"settings":{"flint_theme":1,"flint_play_7":{"long":12},"flint_hidden":{"set":["x"]},"flint_suite_folder":"old"}}""")
+        assertEquals(3, Backup.readSettings(app, old))
+        Backup.keepGames(app, old)
+        assertEquals(1, FlintPrefs.theme(app))
+        assertEquals(12L, FlintPrefs.playMinutes(app, 7))
+        assertEquals("what it doesn't hold stays", 40, FlintPrefs.padOpacity(app))
+        assertEquals(null, FlintPrefs.suiteFolder(app))
+    }
+
+    /** The number of a game is another one on the next install: its settings and pictures still go to the right game. */
+    @Test fun whatBelongsToAGameFindsItAgain() =
+        runBlocking {
+            val folder = Folder()
+            val mario = add("snes", "Mario.sfc")
+            val zelda = add("snes", "Zelda.sfc")
+            FlintPrefs.addPlayTime(app, zelda.id, 3_600_000)
+            FlintPrefs.setGameCore(app, zelda.id, "core")
+            FlintPrefs.p(app).edit().putString("cauldron_pad_game_${zelda.id}_l", "[1]").commit()
+            choose(zelda, Pictures.COVER, 1)
+            choose(zelda, Pictures.HERO, 2)
+            val text = backup(folder)
+            assertFalse("no number of the database", text.contains("_${zelda.id}\"") || text.contains("game_${zelda.id}_"))
+
+            anotherDevice()
+            val z = add("snes", "Zelda.sfc", "Games/snes")
+            val m = add("snes", "Mario.sfc", "Games/snes")
+            assertEquals("the numbers are the other way round", mario.id, z.id)
+            Backup.readSettings(app, JSONObject(text))
+            Backup.keepGames(app, JSONObject(text))
+            val r = Backup.applyGames(app, db, { folder })
+            assertEquals(listOf(3, 2, 0), listOf(r.settings, r.pictures, r.missing))
+            assertEquals(60L, FlintPrefs.playMinutes(app, z.id))
+            assertEquals(0L, FlintPrefs.playMinutes(app, m.id))
+            assertEquals("core", FlintPrefs.gameCore(app, z.id))
+            assertEquals("[1]", FlintPrefs.p(app).getString("cauldron_pad_game_${z.id}_l", null))
+            assertArrayEquals(png(1), bytes(z, Pictures.COVER))
+            assertArrayEquals(png(2), bytes(z, Pictures.HERO))
+            assertEquals("code1", Meta.pickedCode(app, now(z), Pictures.COVER))
+            assertTrue("no search replaces it", Meta.chosen(app, now(z), Pictures.HERO))
+        }
+
+    @Test fun onlyChosenPicturesAndEachOnlyOnce() =
+        runBlocking {
+            val folder = Folder()
+            val a = add("snes", "A.sfc")
+            val b = add("snes", "B.sfc")
+            choose(a, Pictures.COVER, 1)
+            choose(b, Pictures.COVER, 1)
+            choose(b, Pictures.LOGO, 2)
+            // found by a search: not the player's
+            Meta.book(app).replace(a.fileUri, Pictures.WIDE, byPlayer = false, keepOld = false, why = "found") { it.writeBytes(png(9)) }
+            val first = backup(folder)
+            assertEquals(2, folder.all.size)
+            assertEquals(2, folder.writes)
+            assertFalse(first.contains("\"wide\""))
+            backup(folder)
+            assertEquals("only what is new is copied", 2, folder.writes)
+            choose(a, Pictures.COVER, 3)
+            backup(folder)
+            assertEquals(3, folder.writes)
+        }
+
+    @Test fun aPictureGoesOnlyWhenNoBackupNamesIt() =
+        runBlocking {
+            val folder = Folder()
+            val a = add("snes", "A.sfc")
+            choose(a, Pictures.COVER, 1)
+            val first = backup(folder)
+            choose(a, Pictures.COVER, 2)
+            val second = backup(folder)
+            folder.all["my own.png"] = png(5)
+            assertEquals(0, Backup.dropPictures(app, listOf(first, second), folder))
+            assertEquals("one that can't be read may name it", 0, Backup.dropPictures(app, listOf(null, second), folder))
+            assertEquals(0, Backup.dropPictures(app, listOf("{broken", second), folder))
+            assertEquals(1, Backup.dropPictures(app, listOf(second), folder))
+            assertEquals("another file is never touched", 2, folder.all.size)
+            assertTrue("my own.png" in folder.all)
+        }
+
+    /** In the setup the games aren't there yet: what belongs to them waits, and stays in a backup made meanwhile. */
+    @Test fun aGameFoundLaterGetsItsPictures() =
+        runBlocking {
+            val folder = Folder()
+            choose(add("snes", "A.sfc"), Pictures.COVER, 1)
+            choose(add("gba", "B.gba"), Pictures.COVER, 2)
+            val text = backup(folder)
+            anotherDevice()
+            Backup.keepGames(app, JSONObject(text))
+            assertEquals(0, Backup.applyGames(app, db, { folder }).pictures)
+            assertEquals("still in the next backup", 0, Backup.dropPictures(app, listOf(backup(folder)), folder))
+            val a = add("snes", "A.sfc")
+            assertEquals(1, Backup.applyGames(app, db, { folder }).pictures)
+            assertArrayEquals(png(1), bytes(a, Pictures.COVER))
+            // chosen before the backup's one could come: the player's newer choice stays
+            val b = add("gba", "B.gba")
+            choose(b, Pictures.COVER, 7)
+            Backup.applyGames(app, db, { folder })
+            assertArrayEquals(png(7), bytes(b, Pictures.COVER))
+        }
+
+    @Test fun aMissingFileIsCounted() =
+        runBlocking {
+            val folder = Folder()
+            val a = add("snes", "A.sfc")
+            choose(a, Pictures.COVER, 1)
+            val text = backup(folder)
+            folder.all.clear()
+            choose(a, Pictures.COVER, 2)
+            Backup.keepGames(app, JSONObject(text))
+            val r = Backup.applyGames(app, db, { folder })
+            assertEquals(0 to 1, r.pictures to r.missing)
+            assertArrayEquals("what is there stays", png(2), bytes(a, Pictures.COVER))
+        }
+}

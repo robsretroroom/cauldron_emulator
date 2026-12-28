@@ -1145,7 +1145,7 @@ private fun SystemPage(st: FlintState) {
         Group("Backup")
         SettingRow(
             "Back up now",
-            if (FlintPrefs.suiteFolder(ctx) != null) "Settings, keys, playtime and touch layouts into Hearth/Backups" else "Settings, keys, playtime and touch layouts to a file you pick",
+            if (FlintPrefs.suiteFolder(ctx) != null) "All settings, keys, playtime and the pictures you chose, into Hearth/Backups" else "All settings, keys and playtime to a file. Pictures you chose need the Hearth folder",
         ) { st.backUp() }
         SettingRow("Restore", "From Cauldron's newest backup in the Hearth folder, or a file you pick") { st.restore() }
         Group("Help")

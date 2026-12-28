@@ -67,6 +67,13 @@ class FreshPrefs(private val base: SharedPreferences) : SharedPreferences by bas
         return e.value !== removed
     }
 
+    /** All of them, with what was written a moment ago (a backup made right after a change). */
+    override fun getAll(): MutableMap<String, *> {
+        val all = HashMap<String, Any?>(base.all)
+        recent.keys.toList().forEach { k -> fresh(k)?.let { e -> if (e.value === removed) all.remove(k) else all[k] = e.value } }
+        return all
+    }
+
     override fun edit(): SharedPreferences.Editor = Editor(base.edit())
 
     private inner class Editor(private val e: SharedPreferences.Editor) : SharedPreferences.Editor by e {
