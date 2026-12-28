@@ -1582,9 +1582,13 @@ class FirelightShotsTest {
             (if (v is androidx.compose.ui.node.RootForTest) listOf(v) else emptyList()) +
                 (if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { roots(v.getChildAt(it)) } else emptyList())
         val click =
-            roots(a.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
-                .mapNotNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
-                .first { it.label == name }
+            // merged: a button of Cauldron's own is found by the word in it, one of the kit by its name
+            roots(a.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }
+                .first { n ->
+                    n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.let { c ->
+                        c.label == name || n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().any { it.text == name }
+                    } == true
+                }.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)!!
         click.action!!.invoke()
     }
 

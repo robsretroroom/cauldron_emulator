@@ -939,8 +939,8 @@ private fun PicturesInUse(
             }
         } else {
             // the cover is higher than the flat ones
-            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = gap, verticalAlignment = Alignment.Bottom) {
-                one(0, Modifier.weight((coverRatio * 1.8f).coerceIn(0.9f, 1.8f)), coverRatio)
+            Row(horizontalArrangement = gap, verticalAlignment = Alignment.Bottom) {
+                one(0, Modifier.weight((coverRatio * 1.35f).coerceIn(0.8f, 1.8f)), coverRatio)
                 for (i in 1..3) one(i, Modifier.weight(flat), flat)
             }
         }
@@ -1272,7 +1272,7 @@ private fun ReplaceDialog(
     val fr = rememberAutoFocus()
     var what by remember { mutableStateOf(d.what) }
     var mine by remember { mutableStateOf(d.mine) }
-    DialogTitle("Replace artwork and details", "Gets them again and swaps them for the ones Cauldron has now.")
+    DialogTitle("Replace artwork and details")
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         listOf(
             "Artwork" to "Cover, wide capsule, background and logo",

@@ -175,7 +175,7 @@ private fun Welcome(
     val live = HearthTheme.answer == HearthTheme.Answer.FOUND
     val here = remember { FolderActions.hearthFolderExists() } || live
     val fr = rememberAutoFocus(live)
-    StepText("Welcome to Cauldron", "Plays your games with the look of Hearth. A few short steps, all changeable later in Settings.")
+    StepText("Welcome to Cauldron", "A few short steps, all changeable later in Settings.")
     StepPanel {
         version
         ThemeVersion.value
@@ -222,7 +222,7 @@ private fun Welcome(
 private fun StepPanel(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
     androidx.compose.runtime.CompositionLocalProvider(LocalDenseRows provides true) {
         // the board's rows: three fit above the step's buttons
-        Column(Modifier.fillMaxWidth().fireGlass(LocalFire.current, RoundedCornerShape(FireSpec.CARD_RADIUS)).clip(RoundedCornerShape(FireSpec.CARD_RADIUS)).panelScroll().padding(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp), content = content)
+        Column(Modifier.fillMaxWidth().fireGlass(LocalFire.current, RoundedCornerShape(FireSpec.CARD_RADIUS)).clip(RoundedCornerShape(FireSpec.CARD_RADIUS)).panelScroll(fade = true).padding(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp), content = content)
     }
 
 /** A row's value with an ember before it: lit for what is ready (Found, Set, Connected), a coal for what is not. */

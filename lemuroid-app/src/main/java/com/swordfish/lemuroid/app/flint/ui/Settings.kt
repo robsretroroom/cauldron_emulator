@@ -955,7 +955,7 @@ private fun ControlsPage(st: FlintState) {
         val modes = listOf("auto", "always", "never")
         SegRow(
             "Touch controls",
-            "Auto hides them while a controller is connected. Their layout is changed in a game: pause, Controller, Edit touch layout",
+            "Auto hides them while a controller is connected. Edit their layout while a game runs",
             listOf("Auto", "Show", "Hide"),
             modes.indexOf(FlintPrefs.touchMode(ctx)).coerceAtLeast(0),
         ) {
