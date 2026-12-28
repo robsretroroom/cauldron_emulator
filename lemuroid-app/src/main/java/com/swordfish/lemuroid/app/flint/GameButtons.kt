@@ -13,7 +13,7 @@ object GameButtons {
         /** The default: the button that confirms in Cauldron's menus also confirms in games. */
         MENU("menu", "Follow the menu layout", "The button that confirms in menus is the game's A"),
         /** As on the console's own pad: the right button is A (Lemuroid's mapping). */
-        POSITION("position", "By position", "As on the original pad: the right button is A"),
+        POSITION("position", "By position", "The same places as on the original pad"),
         /** The button labelled A is the game's A. */
         LETTERS("letters", "By the letters", "The button labelled A is A"),
         ;

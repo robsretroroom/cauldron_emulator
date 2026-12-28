@@ -152,7 +152,7 @@ fun CoresList(
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val controller = LocalController.current
         // by touch there is no X: holding a system does the same
-        val how = if (controller) "X picks another" else "hold a system to pick another"
+        val how = if (controller) keyShown("X") + " picks another" else "hold a system to pick another"
         if (only == null) {
             SubLabel("One core per system, used by all of its games unless a game has its own under Game settings. Cores download by themselves the first time you start a game. Each system names its fastest core; $how.", size = 13, maxLines = 3)
         } else {
@@ -194,7 +194,7 @@ fun CoresList(
                         com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(inUse, com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current)
                         Spacer(Modifier.width(8.dp))
                         Label(
-                            if (inUse) "Fastest core, in use" else "Fastest: " + fastest.coreDisplayName + if (controller) " · X to switch" else "",
+                            if (inUse) "Fastest core, in use" else "Fastest: " + fastest.coreDisplayName + if (controller) " · " + keyShown("X") + " to switch" else "",
                             size = 13,
                             color = LocalPal.current.sub,
                             weight = FontWeight.SemiBold,

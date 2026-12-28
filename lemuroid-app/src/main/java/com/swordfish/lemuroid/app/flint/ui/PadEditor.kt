@@ -924,13 +924,13 @@ fun PadEditor(
                             // held upright: the name, then the hints in two rows
                             BarTitle(title)
                             hints.chunked((hints.size + 1) / 2).forEach { part ->
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { HintItems(part) }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { HintItems(part, byName = true) }
                             }
                         } else {
                             // one row while it fits; otherwise two rows in four lined-up columns, the name first (board "Editor bar name", B3-1)
                             BarRows(touch = false) {
                                 BarTitle(title, Modifier.padding(end = 10.dp))
-                                HintItems(hints)
+                                HintItems(hints, byName = true)
                             }
                         }
                     }

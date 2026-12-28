@@ -1164,11 +1164,11 @@ private fun GameButtonsSection(
         val map = GB.ownComplete(ctx, core.coreName, buttons.map { it.first })
         buttons.forEach { (game, name) ->
             val physical = map[game] ?: return@forEach
-            SettingRow(name, null, trailing = { com.swordfish.lemuroid.app.flint.ui.firelight.FireHintKey(keyName(physical), LocalFire.current, dim = !LocalItemFocused.current, size = FireSpec.HINT_KEY_COMPACT) }) {
+            SettingRow(name, null, trailing = { com.swordfish.lemuroid.app.flint.ui.firelight.FireHintKey(com.swordfish.lemuroid.app.flint.ButtonLetters.printed(ctx, keyName(physical)), LocalFire.current, dim = !LocalItemFocused.current, size = FireSpec.HINT_KEY_COMPACT) }) {
                 picker?.invoke(
                     com.swordfish.lemuroid.app.flint.Dlg.Capture(
                         "Press a button for $name",
-                        "The game's $name, for every game with ${core.coreDisplayName}. Any button of your controller, also B. Wait 5 seconds to keep the one it has.",
+                        "The game's $name, for every game with ${core.coreDisplayName}. Any button of your controller, also the one that goes back. Wait 5 seconds to keep the one it has.",
                     ) { code ->
                         GB.assign(ctx, core.coreName, buttons.map { it.first }, game, code)
                         MenuVersion.value++
@@ -1280,10 +1280,7 @@ private fun ControllerSection(
     if (hearthSetsButtons(ctx)) {
         SetInHearthRow("Button layout", buttonLayout(ctx), "Set in Hearth: Use Hearth's button layout is on. Turn it off in Cauldron's Settings, Hearth, to choose here.")
     } else {
-        SegRow("Button layout", BUTTON_LAYOUT_ABOUT, BUTTON_LAYOUTS, if (FlintPrefs.nintendoLayout(ctx)) 1 else 0) {
-            chooseConfirm(ctx, it == 1)
-            MenuVersion.value++
-        }
+        ButtonLayoutRow { MenuVersion.value++ }
     }
     ShortcutsRow()
 }

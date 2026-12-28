@@ -471,7 +471,7 @@ object LastFocus {
 @Composable
 fun kitHints(hints: List<Pair<String, String>>): List<com.swordfish.lemuroid.app.flint.ui.firelight.FireHint> {
     if (!showHints()) return emptyList()
-    return hints.map { (k, v) -> com.swordfish.lemuroid.app.flint.ui.firelight.FireHint(k, v, onClick = hintAction(k)) }
+    return hints.map { (k, v) -> com.swordfish.lemuroid.app.flint.ui.firelight.FireHint(keyShown(k), v, com.swordfish.lemuroid.app.flint.ui.firelight.firePriority(k), onClick = hintAction(k)) }
 }
 
 /**
@@ -918,17 +918,61 @@ fun chooseConfirm(
     ThemeVersion.value++
 }
 
-/** "The bottom button confirms": by place, since the letters differ between controllers. */
-fun confirmText(ctx: Context) = if (FlintPrefs.nintendoLayout(ctx)) "The right button confirms" else "The bottom button confirms"
-
-/** The choices of "Button layout", named as in every Firelight app: the bottom button (A on most controllers), the right one (B). */
+/** The choices of "Button layout", named as in every Firelight app, always with the printed letter. */
 val BUTTON_LAYOUTS = listOf("A confirms", "B confirms")
 
-/** What "Button layout" says about its choices: the place of each button. */
-const val BUTTON_LAYOUT_ABOUT = "Which button confirms in Cauldron's menus; the other one goes back. A confirms: the bottom button. B confirms: the right button"
+/** What "Button layout" says about its choices, as in every Firelight app. */
+const val BUTTON_LAYOUT_ABOUT = "Which button confirms in Cauldron's menus; the other one goes back"
+
+private fun layoutIndex(ctx: Context): Int {
+    val l = com.swordfish.lemuroid.app.flint.ButtonLetters.of(ctx)
+    return if (if (l != null) l.confirm == "B" else FlintPrefs.nintendoLayout(ctx)) 1 else 0
+}
 
 /** The layout in use. */
-fun buttonLayout(ctx: Context) = BUTTON_LAYOUTS[if (FlintPrefs.nintendoLayout(ctx)) 1 else 0]
+fun buttonLayout(ctx: Context) = BUTTON_LAYOUTS[layoutIndex(ctx)]
+
+/** "Button layout": the button with this letter confirms. */
+@Composable
+fun ButtonLayoutRow(
+    focusRequester: FocusRequester? = null,
+    changed: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    ThemeVersion.value
+    SegRow("Button layout", BUTTON_LAYOUT_ABOUT, BUTTON_LAYOUTS, layoutIndex(ctx), focusRequester = focusRequester) {
+        val swapped = com.swordfish.lemuroid.app.flint.ButtonLetters.of(ctx)?.swapped == true
+        chooseConfirm(ctx, (it == 1) != swapped)
+        changed()
+    }
+}
+
+/** "Letter on the button": set in Hearth only while Hearth sends one; else it is asked for here, also under Hearth's layout. */
+@Composable
+fun ButtonLetterRow(
+    onLocked: () -> Unit,
+    focusRequester: FocusRequester? = null,
+    changed: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    val picker = LocalPicker.current
+    ThemeVersion.value
+    val letters = com.swordfish.lemuroid.app.flint.ButtonLetters
+    val hearth = if (hearthSetsButtons(ctx)) letters.hearth(ctx) else null
+    if (hearth != null) {
+        SetInHearthRow("Letter on the button", hearth, "Set in Hearth: Use Hearth's button layout is on. Turn it off in Settings, Hearth, to choose here.", onTap = onLocked, focusRequester = focusRequester)
+        return
+    }
+    val now = letters.of(ctx)?.confirm
+    SettingRow("Letter on the button", "The letter printed on the button that confirms. The hints show it", now ?: "Not set", focusRequester = focusRequester) {
+        picker?.invoke(
+            com.swordfish.lemuroid.app.flint.Dlg.Pick("Letter on the button", listOf("A", "B"), if (now == null) -1 else if (now == "B") 1 else 0) { i ->
+                letters.answer(ctx, if (i == 1) "B" else "A")
+                changed()
+            },
+        )
+    }
+}
 
 @Composable
 fun SectionTitle(text: String) {
@@ -1049,17 +1093,26 @@ private tailrec fun Context.findActivity(): android.app.Activity? =
 /** Hints for the kit's bar (FireBottomBar), each also a touch target that does what its button does. */
 @Composable
 fun fireHints(hints: List<Pair<String, String>>): List<com.swordfish.lemuroid.app.flint.ui.firelight.FireHint> =
-    hints.map { (k, v) -> com.swordfish.lemuroid.app.flint.ui.firelight.FireHint(k, v, onClick = hintAction(k)) }
+    hints.map { (k, v) -> com.swordfish.lemuroid.app.flint.ui.firelight.FireHint(keyShown(k), v, com.swordfish.lemuroid.app.flint.ui.firelight.firePriority(k), onClick = hintAction(k)) }
 
 /** A hint key in Firelight's look. A finger can press it; the controller never stops on it (it has the button itself). */
 @Composable
 fun HintKey(key: String) {
-    FireHintKey(key, LocalFire.current, onTap = hintAction(key))
+    FireHintKey(keyShown(key), LocalFire.current, onTap = hintAction(key))
 }
 
+/** The letter to draw for a button of the hints: the printed one, once somebody has said which it is ([com.swordfish.lemuroid.app.flint.ButtonLetters]). */
 @Composable
-fun HintItems(hints: List<Pair<String, String>>) {
+fun keyShown(role: String): String = com.swordfish.lemuroid.app.flint.ButtonLetters.shown(LocalContext.current, role)
+
+@Composable
+fun HintItems(
+    hints: List<Pair<String, String>>,
+    /** The names are Android's, not what the buttons do in the menus (the layout editor). */
+    byName: Boolean = false,
+) {
     val f = LocalFire.current
+    val ctx = LocalContext.current
     hints.forEach { (k, v) ->
         val act = hintAction(k)
         // the key and the word beside it are one touch target; their places are known, so a Start menu can open right above
@@ -1067,7 +1120,7 @@ fun HintItems(hints: List<Pair<String, String>>) {
             Modifier.tourTarget("hint-$k").then(if (act != null) Modifier.focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, null, onClick = act) else Modifier),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.tourTarget("key-$k")) { FireHintKey(k, f, onTap = act) }
+            Box(Modifier.tourTarget("key-$k")) { FireHintKey(if (byName) com.swordfish.lemuroid.app.flint.ButtonLetters.printed(ctx, k) else keyShown(k), f, onTap = act) }
             // a key without a word ("L2" before "R2 Jump to a letter") stands close to the next one
             // the word in the kit's hint type, as FireHintItem draws it; the boards: 8 after the key, 14 to the next hint
             if (v.isEmpty()) Spacer(Modifier.width(6.dp)) else androidx.compose.foundation.text.BasicText(

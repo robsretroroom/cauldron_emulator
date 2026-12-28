@@ -98,13 +98,14 @@ fun pauseButtons(ctx: android.content.Context): String {
 @Composable
 private fun keyText(s: String): androidx.compose.ui.text.AnnotatedString {
     val f = LocalFire.current
+    val ctx = LocalContext.current
     return buildAnnotatedString {
         var i = 0
         val re = Regex("\\[([^\\]]+)\\]")
         for (m in re.findAll(s)) {
             append(s.substring(i, m.range.first))
             // as Hearth's tour: the button's name as a word of the text, only a little stronger
-            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = f.text)) { append(m.groupValues[1]) }
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = f.text)) { append(com.swordfish.lemuroid.app.flint.ButtonLetters.shown(ctx, m.groupValues[1])) }
             i = m.range.last + 1
         }
         append(s.substring(i))

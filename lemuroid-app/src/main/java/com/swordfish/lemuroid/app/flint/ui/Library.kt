@@ -437,7 +437,7 @@ private fun BusyPill(
     ) {
         Label(text, size = 14, maxLines = 1)
         if (stoppable) {
-            Label("Stop (B)", Modifier.clip(RoundedCornerShape(50)).clickable { stop() }.padding(horizontal = 4.dp, vertical = 8.dp), 14, f.accent, FontWeight.SemiBold)
+            Label("Stop (" + keyShown("B") + ")", Modifier.clip(RoundedCornerShape(50)).clickable { stop() }.padding(horizontal = 4.dp, vertical = 8.dp), 14, f.accent, FontWeight.SemiBold)
         }
     }
 }

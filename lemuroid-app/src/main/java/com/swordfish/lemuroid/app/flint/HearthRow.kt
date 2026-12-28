@@ -15,6 +15,9 @@ class HearthRow private constructor(private val values: Map<String, String>) {
             else -> null
         }
 
+    /** The letter printed on the button that confirms, "A" or "B" (kit 32); null while nobody answered there, or from an older Hearth. */
+    val confirmLetter: String? = values["confirmLetter"]?.takeIf { it == "A" || it == "B" }
+
     /** The Hearth folder of the suite, a full path, empty when Hearth has none (column folder). */
     val folder: String = values["folder"].orEmpty()
 
@@ -40,7 +43,7 @@ class HearthRow private constructor(private val values: Map<String, String>) {
 
     companion object {
         val COLORS = listOf("bg", "surface", "surface2", "text", "sub", "line", "accent", "onAccent", "btn")
-        private val KNOWN = listOf("format", "mode", "isDark", "accentName", "confirm", "soundVolume", "coverShapes", "folder") + COLORS
+        private val KNOWN = listOf("format", "mode", "isDark", "accentName", "confirm", "confirmLetter", "soundVolume", "coverShapes", "folder") + COLORS
         private val HEX = Regex("#[0-9A-Fa-f]{8}")
 
         private fun argb(s: String?): Int? = s?.takeIf { HEX.matches(it) }?.drop(1)?.toLong(16)?.toInt()

@@ -1285,7 +1285,7 @@ fun CloseHintHost(st: FlintState) {
     // FireSpec.EDGE above the bar, as every message; it is more than the glow's FireSpec.REACH, so the glow has its room
     Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR + FireSpec.EDGE, start = FireSpec.REACH, end = FireSpec.REACH), contentAlignment = Alignment.BottomCenter) {
         if (withKey) {
-            com.swordfish.lemuroid.app.flint.ui.firelight.FireKeyMessage("Press", f, key = "B", after = "again to close Cauldron")
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireKeyMessage("Press", f, key = keyShown("B"), after = "again to close Cauldron")
         } else {
             com.swordfish.lemuroid.app.flint.ui.firelight.FireKeyMessage("Swipe back again to close Cauldron", f)
         }

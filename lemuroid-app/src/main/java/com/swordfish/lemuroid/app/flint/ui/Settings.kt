@@ -436,7 +436,7 @@ private fun LibraryPage(st: FlintState) {
         val hidden = (FlintPrefs.hidden(ctx) + FlintPrefs.hearthHidden(ctx)).sorted()
         SettingRow(
             "Hidden games",
-            if (hidden.isEmpty()) "Hide a game from its sheet (X on a game)" else FlintPrefs.hidden(ctx).size.toString() + " hidden here, " + FlintPrefs.hearthHidden(ctx).size + " hidden in Hearth. Pick one to show it again",
+            if (hidden.isEmpty()) "Hide a game from its sheet (" + keyShown("X") + " on a game)" else FlintPrefs.hidden(ctx).size.toString() + " hidden here, " + FlintPrefs.hearthHidden(ctx).size + " hidden in Hearth. Pick one to show it again",
             hidden.size.toString(),
         ) {
             if (hidden.isEmpty()) return@SettingRow
@@ -601,7 +601,7 @@ private fun HearthPage(st: FlintState) {
         SettingRow(
             "Hearth folder",
             if (suite) {
-                (com.swordfish.lemuroid.app.flint.SuiteFolder.shown(ctx) ?: "Hearth") + ". Favorites, hidden games, artwork keys, backups and save backups. A picks it again"
+                (com.swordfish.lemuroid.app.flint.SuiteFolder.shown(ctx) ?: "Hearth") + ". Favorites, hidden games, artwork keys, backups and save backups. " + keyShown("A") + " picks it again"
             } else {
                 "Favorites, hidden games, artwork keys, backups and save backups. Android asks once to open it"
             },
@@ -710,7 +710,7 @@ private fun LookPage(st: FlintState) {
             changed()
         }
         if (FlintPrefs.libraryStyle(ctx) == 1) {
-            ToggleRow("Open the game page first", "A on a game opens its page. Off: A starts the game right away", FlintPrefs.gamePageFirst(ctx)) {
+            ToggleRow("Open the game page first", keyShown("A") + " on a game opens its page. Off: " + keyShown("A") + " starts the game right away", FlintPrefs.gamePageFirst(ctx)) {
                 FlintPrefs.setGamePageFirst(ctx, it)
                 changed()
             }
@@ -915,26 +915,17 @@ private fun ControlsPage(st: FlintState) {
             FlintPrefs.setControllerMode(ctx, it)
             SettingsVersion.value++
         }
-        // two rows, like Hearth: the layout, and learning it from a button press
+        // as Hearth: the layout, learning it from a press, and the letter printed on that button
         if (hearthSetsButtons(ctx)) {
             val locked: () -> Unit = { st.say("Set in Hearth. Turn Use Hearth's button layout off in Settings, Hearth") }
             val why = "Set in Hearth: Use Hearth's button layout is on. Turn it off in Settings, Hearth, to choose here."
             SetInHearthRow("Button layout", buttonLayout(ctx), why, onTap = locked)
             SetInHearthRow("Learn the confirm button", null, why, onTap = locked)
+            ButtonLetterRow(locked) { changed() }
         } else {
-            SegRow("Button layout", BUTTON_LAYOUT_ABOUT, BUTTON_LAYOUTS, if (FlintPrefs.nintendoLayout(ctx)) 1 else 0) {
-                chooseConfirm(ctx, it == 1)
-                changed()
-            }
-            SettingRow("Learn the confirm button", "Press the button you use to confirm") {
-                st.dialog = Dlg.Info("Press the confirm button", "Press the button you want to confirm with in Cauldron's menus.")
-                com.swordfish.lemuroid.app.flint.ConfirmLearn.onKey = { code ->
-                    chooseConfirm(ctx, code == KeyEvent.KEYCODE_BUTTON_B)
-                    st.dialog = null
-                    st.say(confirmText(ctx) + " now")
-                    changed()
-                }
-            }
+            ButtonLayoutRow { changed() }
+            SettingRow("Learn the confirm button", "Press here, then press the button you use to confirm") { st.askConfirmButton { changed() } }
+            ButtonLetterRow({}) { changed() }
         }
         // which of the controller's buttons is the game's A, in every game (each core can have its own in the pause menu)
         GameButtonsRow { changed() }
@@ -1103,7 +1094,7 @@ private fun ButtonTest(onDone: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Label("Press any button", size = 18, weight = FontWeight.SemiBold)
-        SubLabel("Each press shows here, newest first. Press B twice quickly to leave.", size = 14)
+        SubLabel("Each press shows here, newest first. Press " + com.swordfish.lemuroid.app.flint.ButtonLetters.printed(LocalContext.current, "B") + " twice quickly to leave.", size = 14)
         last.forEachIndexed { i, s -> Label(s, size = if (i == 0) 22 else 15, color = if (i == 0) p.accent else p.sub) }
     }
 }
@@ -1317,6 +1308,7 @@ private val entries =
         Entry("Button layout", "Controls, Buttons", SettingsPage.CONTROLS),
         Entry("Game buttons", "Controls, Buttons", SettingsPage.CONTROLS),
         Entry("Learn the confirm button", "Controls, Buttons", SettingsPage.CONTROLS),
+        Entry("Letter on the button", "Controls, Buttons", SettingsPage.CONTROLS),
         Entry("Controllers and shortcuts", "Controls, Controllers", SettingsPage.CONTROLLERS),
         Entry("Test buttons", "Controls, Controllers", SettingsPage.CONTROLLERS),
         Entry("Rumble", "Controls, Controllers", SettingsPage.CONTROLS),

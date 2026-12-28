@@ -153,8 +153,30 @@ class FlintState(
                 dialogOpener = null
                 if (current == screenBeforeDialog) com.swordfish.lemuroid.app.flint.ui.FocusHolders.giveBack(back)
             }
+            // the window that waits for the confirm button was closed: the next A or B is an ordinary press again
+            if (v !== waitsForConfirm) ConfirmLearn.onKey = null
             dialogState = v
         }
+
+    private var waitsForConfirm: Dlg? = null
+
+    /** "Confirm button", in the setup and in Settings: the button that is pressed confirms, then its letter is asked for once. */
+    fun askConfirmButton(changed: () -> Unit) {
+        val d = Dlg.Info("Confirm button", "Press the button you use to confirm. Cauldron then asks which letter is on it. Close this window to cancel.")
+        waitsForConfirm = d
+        dialog = d
+        ConfirmLearn.onKey = { code ->
+            com.swordfish.lemuroid.app.flint.ui.chooseConfirm(context, code == android.view.KeyEvent.KEYCODE_BUTTON_B)
+            changed()
+            val now = ButtonLetters.of(context)?.confirm ?: if (FlintPrefs.nintendoLayout(context)) "B" else "A"
+            dialog =
+                Dlg.Pick("Which letter is on that button?", listOf("A", "B"), if (now == "B") 1 else 0) { i ->
+                    ButtonLetters.answer(context, if (i == 1) "B" else "A")
+                    say("Confirm button set")
+                    changed()
+                }
+        }
+    }
     var toast by mutableStateOf<String?>(null)
 
     /** A background job's progress line, shown in the header. Null when nothing runs. */
