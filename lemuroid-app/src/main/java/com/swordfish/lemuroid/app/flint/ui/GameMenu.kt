@@ -465,7 +465,9 @@ private fun HomePage(
                 if (req.numDisks > 1) HButton({ nav.page = "disk" }, icon = null, label = "Disc ${req.currentDisk + 1}/${req.numDisks}", size = 40.dp)
                 HButton(
                     { onResult { putExtra(GameMenuContract.RESULT_QUIT, true) } },
-                    icon = KitIcons.back,
+                    // where it leads: Hearth's own logo, or the books of Cauldron's library
+                    icon = KitIcons.library,
+                    mark = if (FlintPrefs.fromHearth(ctx)) FireApp.Hearth else null,
                     label = if (FlintPrefs.fromHearth(ctx)) "Back to Hearth" else "Back to library",
                     size = 40.dp,
                     sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back,

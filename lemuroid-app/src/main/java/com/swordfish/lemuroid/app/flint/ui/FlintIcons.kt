@@ -63,6 +63,7 @@ object KitIcons {
     private val fire = com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons
     val back get() = kit("back", fire.back)
     val search get() = kit("search", fire.search)
+    val library get() = kit("library", fire.library)
     val settings get() = kit("settings", fire.settings)
     val grid get() = kit("grid", fire.grid)
     val list get() = kit("list", fire.list)
