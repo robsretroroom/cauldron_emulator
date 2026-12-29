@@ -322,4 +322,16 @@ class SettingsShotsTest : FirelightShots() {
         p.p(app).edit().remove("flint_auto_details").remove("flint_auto_scrape").commit()
         assertTrue(p.autoDetails(app) && p.autoScrape(app))
     }
+
+    // ---- rc19 ----
+
+    /** System on a phone with the Hearth folder connected: Weekly backup and Include API keys under Back up now, both as they are at first. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realSettingsBackup() =
+        real("real_settings_backup", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
+            seedLibrary()
+            val app = org.robolectric.RuntimeEnvironment.getApplication()
+            val dir = java.io.File(app.filesDir, "Hearth").apply { mkdirs() }
+            com.swordfish.lemuroid.app.flint.FlintPrefs.setSuiteFolder(app, android.net.Uri.fromFile(dir).toString())
+        }, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SYSTEM)) })
 }

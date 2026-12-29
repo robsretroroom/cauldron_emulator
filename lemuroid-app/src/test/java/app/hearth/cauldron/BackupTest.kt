@@ -539,7 +539,7 @@ class BackupTest {
     private val old get() = File(app.filesDir, "Documents/Hearth")
 
     /** The backups in Hearth/Backups or the old place, the oldest name first. */
-    private fun backups(d: File = File(hearth, "Backups")) = d.listFiles().orEmpty().map { it.name }.filter { it.endsWith(".json") }.sorted()
+    private fun backups(d: File = File(hearth, "Backups")) = d.listFiles().orEmpty().map { it.name }.filter { Backup.isOwn(it) }.sorted()
 
     private fun connect(withOld: Boolean = true) {
         hearth.mkdirs()

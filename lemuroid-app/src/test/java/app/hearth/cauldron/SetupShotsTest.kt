@@ -280,7 +280,7 @@ class SetupShotsTest : FirelightShots() {
         com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putInt("flint_setup_step", 1).commit()
         com.swordfish.lemuroid.app.flint.FlintPrefs.setSuiteFolder(app, android.net.Uri.fromFile(dir.parentFile).toString())
         if (hearth) hearthShapes(app, "snes=2:3", match = false)
-    }, then = { if (hearth) hearthFound() }, after = after)
+    }, then = { if (hearth) hearthFound() }, after = listOf<(android.app.Activity) -> Unit>({ a -> key(a, android.view.KeyEvent.KEYCODE_DPAD_UP) }, { a -> assertTrue("the focus is on the row that is pressed: " + focused(a), "Restore a backup" in focused(a)) }) + after)
 
     /** Restored without Hearth on the device: the focus goes on to the folder of the games, and Look has the backup's theme and colour. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
@@ -328,6 +328,8 @@ class SetupShotsTest : FirelightShots() {
         setupShot("", 0, hearth = true, after = listOf(
             { a -> assertTrue("" + onScreen(a), "STEP 1 OF 4" in onScreen(a)); press(a, "Match Hearth") },
             { a -> assertTrue("" + onScreen(a), "STEP 1 OF 5" in onScreen(a) && "Look" in onScreen(a)); press(a, "Match Hearth") },
+            // switched on, Cauldron asks Hearth again, and there is none in the tests
+            { hearthFound() },
             { a -> assertTrue("" + onScreen(a), "STEP 1 OF 4" in onScreen(a) && "Look" !in onScreen(a)) },
         ))
 }

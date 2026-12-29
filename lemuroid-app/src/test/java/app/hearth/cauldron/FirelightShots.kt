@@ -815,6 +815,15 @@ abstract class FirelightShots {
     private fun words(n: androidx.compose.ui.semantics.SemanticsNode): List<String> =
         n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap { words(it) }
 
+    /** One press of a key of the controller. */
+    protected fun key(
+        a: android.app.Activity,
+        code: Int,
+    ) {
+        a.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
+        a.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
+    }
+
     /** Every word on the screen. */
     protected fun onScreen(a: android.app.Activity): List<String> = roots(a.window.decorView).flatMap { words(it.semanticsOwner.rootSemanticsNode) }
 
