@@ -154,6 +154,8 @@ android {
         unitTests.all {
             it.systemProperty("roborazzi.test.record", "true")
             it.maxHeapSize = "2g"
+            // the four classes with the pictures at the same time, each in a process of its own
+            it.maxParallelForks = 4
         }
     }
 }

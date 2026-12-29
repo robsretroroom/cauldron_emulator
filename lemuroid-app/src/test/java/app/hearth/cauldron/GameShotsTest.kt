@@ -1,0 +1,350 @@
+package app.hearth.cauldron
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.swordfish.lemuroid.app.flint.ui.firelight.*
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The game page, the pause menu, the borders and the touch controls. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w1280dp-h720dp-land-mdpi", application = android.app.Application::class)
+class GameShotsTest : FirelightShots() {
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGamePage() =
+        real("real_game_page", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.GamePage(sampleId("Super Metroid")))
+        })
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realPause() =
+        real("real_pause", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() })
+
+    /** The focus on an empty save slot: A saves there. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realPauseEmptySlot() =
+        real("real_pause_empty_slot", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN))
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realIngamePicture() = ingame("real_ingame_picture", 0)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realIngameControls() = ingame("real_ingame_controls", 1)
+
+    /** A choice over the pause menu (Button style): the picked row has the focus, as soon as the window is open. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realIngameButtonStyle() =
+        real("real_ingame_button_style", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() }, onActivity = { a ->
+            val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.ui.GameMenuNav
+            nav.tab = 1
+            nav.page = "settings"
+            nav.pick = com.swordfish.lemuroid.app.flint.Dlg.Pick("On-screen style", listOf("Dark", "Light", "Outline"), 1) {}
+        })
+
+    /** "Press a button for A" over the pause menu: any button, B too; the bar runs down, Cancel by touch. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realIngamePressButton() =
+        real("real_ingame_press_button", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() }, onActivity = { a ->
+            val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.ui.GameMenuNav
+            nav.tab = 1
+            nav.page = "settings"
+            nav.pick = com.swordfish.lemuroid.app.flint.Dlg.Capture("Press a button for A", "The game's A, for every game with Snes9x. Any button of your controller, also B. Wait 5 seconds to keep the one it has.") {}
+        })
+
+    /** Button opacity over the pause menu: Hearth's slider dialog, the bar focused. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realIngameButtonOpacity() =
+        real("real_ingame_button_opacity", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() }, onActivity = { a ->
+            val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.ui.GameMenuNav
+            nav.tab = 1
+            nav.page = "settings"
+            nav.pick = com.swordfish.lemuroid.app.flint.ui.buttonOpacityDialog(a) {}
+        })
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realIngameCore() = ingame("real_ingame_core", 2)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGameSheet() =
+        real("real_game_sheet", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Options(sampleGame("Super Metroid"))
+        })
+
+    @Test fun borderBlackFill() = borderShot("border_black_fill", com.swordfish.lemuroid.app.flint.GameScreen.Border.BLACK, false)
+
+    @Test fun borderBlackWhole() = borderShot("border_black_whole", com.swordfish.lemuroid.app.flint.GameScreen.Border.BLACK, true)
+
+    @Test fun borderBezelFill() = borderShot("border_bezel_fill", com.swordfish.lemuroid.app.flint.GameScreen.Border.BEZEL, false)
+
+    @Test fun borderBezelWhole() = borderShot("border_bezel_whole", com.swordfish.lemuroid.app.flint.GameScreen.Border.BEZEL, true)
+
+    @Test fun borderBezelFillGbc() = borderShot("border_bezel_fill_gbc", com.swordfish.lemuroid.app.flint.GameScreen.Border.BEZEL, false, "gbc")
+
+    @Test fun borderBezelFillGba() = borderShot("border_bezel_fill_gba", com.swordfish.lemuroid.app.flint.GameScreen.Border.BEZEL, false, "gba")
+
+    // the same rectangle and border on other screens: 4:3, 1:1, a phone held upright
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun borderBezelWhole43() = borderShot("border_bezel_whole_43", com.swordfish.lemuroid.app.flint.GameScreen.Border.BEZEL, true)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun borderBezelWhole11() = borderShot("border_bezel_whole_11", com.swordfish.lemuroid.app.flint.GameScreen.Border.BEZEL, true, "gbc")
+
+    @Config(qualifiers = "w412dp-h915dp-port-mdpi")
+    @Test fun borderBezelFillUpright() = borderShot("border_bezel_fill_upright", com.swordfish.lemuroid.app.flint.GameScreen.Border.BEZEL, false, upright = true)
+
+    @Config(qualifiers = "w412dp-h915dp-port-mdpi")
+    @Test fun borderBezelWholeUpright() = borderShot("border_bezel_whole_upright", com.swordfish.lemuroid.app.flint.GameScreen.Border.BEZEL, true, "gbc", upright = true)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGamePageLight() = gamePage("real_game_page_light", theme = com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGamePageAmoled() = gamePage("real_game_page_amoled", theme = com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_AMOLED)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun realGamePage43() = gamePage("real_game_page_43")
+
+    /** A bright picture and a name on two lines, without a logo. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGamePageBright() =
+        gamePage("real_game_page_bright", "Donkey Kong Country 2") { app, g ->
+            com.swordfish.lemuroid.app.flint.Meta.useArtFile(app, g, "hero", brightScene(app, 1280, 720, "hero").path)
+            com.swordfish.lemuroid.app.flint.Meta.useArtFile(app, g, "wide", brightScene(app, 920, 430, "wide").path)
+            com.swordfish.lemuroid.app.flint.Meta.clearArt(app, g, "logo", keepFile = false)
+            // a name on two lines: the game renamed, as from its sheet
+            val db = androidx.room.Room.databaseBuilder(app, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase::class.java, com.swordfish.lemuroid.lib.library.db.RetrogradeDatabase.DB_NAME)
+                .allowMainThreadQueries().build()
+            db.gameDao().update(listOf(g.copy(customName = "Donkey Kong Country 2: Diddy's Kong Quest")))
+            db.close()
+        }
+
+    /** A game with an auto save: Continue and Start fresh, and the line when it was saved. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGamePageAutoSave() =
+        gamePage("real_game_page_autosave") { app, g ->
+            // for each SNES core: which one plays the game comes from the core choice, which this shot doesn't fix
+            val states = com.swordfish.lemuroid.lib.storage.DirectoriesManager(app).getStatesDirectory()
+            com.swordfish.lemuroid.lib.library.GameSystem.findById(g.systemId).systemCoreConfigs.forEach { c ->
+                val dir = java.io.File(states, c.coreID.coreName)
+                dir.mkdirs()
+                java.io.File(dir, g.fileName + ".state").writeBytes(ByteArray(64) { 1 })
+            }
+        }
+
+    /** A game with its own shader: the extra line moves the name, and the fade with it. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGamePageShader() =
+        gamePage("real_game_page_shader") { app, g -> com.swordfish.lemuroid.app.flint.FlintPrefs.setGameShader(app, g.id, "crt") }
+
+    /** A game without a wide picture: today's plain background. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realGamePageNoArt() = gamePage("real_game_page_no_art", "Mega Man X")
+
+    /** Held upright: unchanged. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realGamePageUpright() = gamePage("real_game_page_upright")
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realStillRunningAsk() = stillRunning("real_still_running_ask", com.swordfish.lemuroid.app.flint.ui.StillRunning.Ask("Zelda"))
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realStillRunningSaving() = stillRunning("real_still_running_saving", com.swordfish.lemuroid.app.flint.ui.StillRunning.Saving("Zelda"), 600)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realStillRunningFailed() = stillRunning("real_still_running_failed", com.swordfish.lemuroid.app.flint.ui.StillRunning.Failed("Zelda"))
+
+    /** The crash screen, as the board "Crash screen". */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realCrash() =
+        cauldronShot("real_crash") {
+            com.swordfish.lemuroid.app.shared.gamecrash.CrashScreen("Super Metroid", "Snes9x", "Game crashed: core error 3 (snes9x_libretro.so)", {}, {})
+        }
+
+    /** The on-screen layout editor over a game, as the board "On-screen layout editor" (SNES, the d-pad picked). */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLayoutEditor() =
+        cauldronShot("real_layout_editor") {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                val w = maxWidth.value
+                val h = maxHeight.value
+                // a game behind it: sky, grass, ground
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxWidth().weight(0.56f).background(Color(0xFF8AB8EA)))
+                    Box(Modifier.fillMaxWidth().weight(0.14f).background(Color(0xFF3F8A3A)))
+                    Box(Modifier.fillMaxWidth().weight(0.30f).background(Color(0xFFB0743A)))
+                }
+                val d = com.swordfish.lemuroid.app.flint.PadLayouts.defaults(com.swordfish.touchinput.radial.settings.TouchControllerID.SNES, false, w, h)
+                com.swordfish.lemuroid.app.flint.ui.PadEditor(d, d, com.swordfish.lemuroid.app.flint.PadLayouts.Scope.SYSTEM, "SNES", w, h, { _, _ -> }, {})
+            }
+        }
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realLayoutEditorWindow() = editorWindow("real_layout_editor_window")
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realLayoutEditorWindowUpright() = editorWindow("real_layout_editor_window_upright")
+
+    /** The editor with a controller on a phone-shaped screen: the bar's hints wrap to a second row, never cut off. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w854dp-h480dp-land-mdpi")
+    @Test fun realLayoutEditorController() = editorWindow("real_layout_editor_controller", press = false)
+
+    /** The on-screen controls' parts in the three styles over sky and ground, as the board "every part in each style". */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realPadStyles() = padStyles("real_pad_styles")
+
+    /** Another controller chosen in the pause menu: Restart now has the focus. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realIngameRestartNow() =
+        real("real_ingame_restart_now", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() }, onActivity = { a ->
+            val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.ui.GameMenuNav
+            nav.tab = 1
+            nav.page = "settings"
+            nav.pick = com.swordfish.lemuroid.app.flint.ui.restartQuestion(a, "Spyro 2", 0, "DualShock", true) {}
+        })
+
+    /** The same without save states: what it costs, and the focus on Later. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realIngameRestartNowNoStates() =
+        real("real_ingame_restart_now_no_states", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() }, onActivity = { a ->
+            val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.ui.GameMenuNav
+            nav.tab = 1
+            nav.page = "settings"
+            nav.pick = com.swordfish.lemuroid.app.flint.ui.restartQuestion(a, "Spyro 2", 0, "DualShock", false) {}
+        })
+
+    /** Only a game that asks for it starts again, never one that simply ended or crashed. */
+    @Test fun startsAgainOnlyWhenAsked() {
+        val B = com.swordfish.lemuroid.app.shared.game.BaseGameActivity
+        val g = com.swordfish.lemuroid.lib.library.db.entity.Game(
+            id = 7, fileName = "a.rom", fileUri = "file:///a.rom", title = "A", systemId = "psx", developer = null, coverFrontUrl = null, lastIndexedAt = 0L,
+        )
+        fun data(again: Boolean) = android.content.Intent().putExtra(B.PLAY_GAME_RESULT_GAME, g).putExtra(B.PLAY_GAME_RESULT_START_AGAIN, again)
+        val ok = android.app.Activity.RESULT_OK
+        org.junit.Assert.assertEquals(7, B.gameToStartAgain(ok, data(true))?.id)
+        org.junit.Assert.assertNull(B.gameToStartAgain(ok, data(false)))
+        org.junit.Assert.assertNull(B.gameToStartAgain(B.RESULT_ERROR, data(true)))
+        org.junit.Assert.assertNull(B.gameToStartAgain(ok, null))
+    }
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlarePauseDark() = flarePause("real_flare_pause_dark", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_DARK)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlarePadStylesDark() = padStyles("real_flare_pad_styles_dark") { flare(com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_DARK) }
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlarePauseLight() = flarePause("real_flare_pause_light", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlarePadStylesLight() = padStyles("real_flare_pad_styles_light") { flare(com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_LIGHT) }
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlarePauseAmoled() = flarePause("real_flare_pause_amoled", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_AMOLED)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realFlarePadStylesAmoled() = padStyles("real_flare_pad_styles_amoled") { flare(com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_AMOLED) }
+
+    /** The same for a page of the pause menu: a round back button, no hints and no L1 or R1. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realIngamePictureFinger() = ingame("real_ingame_picture_finger", 0)
+
+    /** Used save slots by touch have a round button. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realPauseSlotsFinger() =
+        real("real_pause_slots_finger", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() })
+
+    /** Its small menu. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realPauseSlotMenu() =
+        real("real_pause_slot_menu", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() }, onActivity = { press(it, "More for Slot 1") })
+
+    /** Used slots with their short date. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realPauseSlots() =
+        real("real_pause_slots", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() })
+
+    /** Restart asks first; the first empty slot is offered. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realPauseRestart() =
+        real("real_pause_restart", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() }, onActivity = { press(it, "Restart") })
+
+    /** All four slots used: the oldest one goes, and the question says so. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realPauseRestartFull() =
+        real("real_pause_restart_full", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots(4) }, intent = { pauseIntent() }, onActivity = { press(it, "Restart") })
+
+    /** Saving over a slot and taking it back: the old save, its picture and its date are there again. */
+    @Test fun aSaveCanBeTakenBack() =
+        kotlinx.coroutines.runBlocking {
+            val app = org.robolectric.RuntimeEnvironment.getApplication()
+            val dirs = com.swordfish.lemuroid.lib.storage.DirectoriesManager(app)
+            val m = com.swordfish.lemuroid.lib.saves.StatesManager(dirs)
+            val core = com.swordfish.lemuroid.lib.library.GameSystem.findById("snes").systemCoreConfigs.first().coreID
+            val g = com.swordfish.lemuroid.lib.library.db.entity.Game(id = 1, fileName = "undo.rom", fileUri = "file:///undo.rom", title = "Undo", systemId = "snes", developer = null, coverFrontUrl = null, lastIndexedAt = 0L)
+            fun save(n: Int) = com.swordfish.lemuroid.lib.saves.SaveState(ByteArray(64) { n.toByte() }, com.swordfish.lemuroid.lib.saves.SaveState.Metadata(0, 1))
+            assertNull("an empty slot has nothing to bring back", m.keepSlot(g, core, 2))
+            assertTrue(m.setSlotSave(g, save(1), core, 2))
+            val picture = java.io.File(java.io.File(dirs.getStatesPreviewDirectory(), core.coreName).apply { mkdirs() }, "undo.rom.slot3.jpg").apply { writeText("old") }
+            java.io.File(java.io.File(dirs.getStatesDirectory(), core.coreName), "undo.rom.slot3").setLastModified(1_700_000_000_000L)
+            val kept = m.keepSlot(g, core, 2)!!
+            assertTrue(m.setSlotSave(g, save(2), core, 2))
+            picture.writeText("new")
+            assertEquals(2, m.getSlotSave(g, core, 2)!!.state[0].toInt())
+            assertTrue(m.putBack(kept))
+            assertEquals(1, m.getSlotSave(g, core, 2)!!.state[0].toInt())
+            assertEquals("old", picture.readText())
+            assertEquals(1_700_000_000_000L, m.getSavedSlotsInfo(g, core)[2].date)
+        }
+
+    /** Started by Hearth: the way back shows Hearth's logo. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realPauseFromHearth() =
+        real("real_pause_from_hearth", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); com.swordfish.lemuroid.app.flint.FlintPrefs.setFromHearth(org.robolectric.RuntimeEnvironment.getApplication(), true) }, intent = { pauseIntent() })
+
+    /** "By the letters": as before until somebody has said which letter is printed, then by the print. The other two never ask. */
+    @Test fun gameButtonsByTheLetters() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        freshInstall()
+        val b = com.swordfish.lemuroid.app.flint.GameButtons
+        val l = com.swordfish.lemuroid.app.flint.ButtonLetters
+        val a = android.view.KeyEvent.KEYCODE_BUTTON_A
+        val bb = android.view.KeyEvent.KEYCODE_BUTTON_B
+        val x = android.view.KeyEvent.KEYCODE_BUTTON_X
+        val y = android.view.KeyEvent.KEYCODE_BUTTON_Y
+        fun all() = listOf(a, bb, x, y).map { b.physicalFor(app, it) }
+        b.setLayout(app, com.swordfish.lemuroid.app.flint.GameButtons.Layout.LETTERS)
+        assertEquals("nobody has answered", listOf(a, bb, x, y), all())
+        l.answer(app, "A")
+        assertEquals("printed as Android reports it", listOf(a, bb, x, y), all())
+        l.answer(app, "B")
+        assertEquals("the button that says A is the one Android calls B", listOf(bb, a, y, x), all())
+        val letters = all()
+        b.setLayout(app, com.swordfish.lemuroid.app.flint.GameButtons.Layout.POSITION)
+        assertEquals(listOf(bb, a, y, x), all())
+        b.setLayout(app, com.swordfish.lemuroid.app.flint.GameButtons.Layout.MENU)
+        assertEquals("the menu layout as it was", listOf(a, bb, x, y), all())
+        // Hearth's letter counts over the own answer
+        val colors = com.swordfish.lemuroid.app.flint.HearthRow.COLORS.associateWith { "#FF101010" }
+        val row = com.swordfish.lemuroid.app.flint.HearthRow.of(colors + mapOf("format" to "1", "isDark" to "1", "confirm" to "bottom", "confirmLetter" to "A"))!!
+        com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putBoolean("flint_hearth_buttons", true).putString("cauldron_hearth_theme", row.text()).commit()
+        com.swordfish.lemuroid.app.flint.HearthTheme::class.java.getDeclaredField("loaded").apply { isAccessible = true }.setBoolean(null, false)
+        b.setLayout(app, com.swordfish.lemuroid.app.flint.GameButtons.Layout.LETTERS)
+        assertEquals(listOf(a, bb, x, y), all())
+        assertFalse(letters == all())
+        freshInstall()
+    }
+}

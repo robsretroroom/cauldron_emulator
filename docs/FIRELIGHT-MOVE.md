@@ -7,7 +7,7 @@ draw it, in the order to move them. It belongs to Cauldron only; docs/FIRELIGHT.
 
 1. Read docs/FIRELIGHT.md first: the kit, the rules, and the table that says which layout draws which board.
 2. Open the board on the canvas "Kindling UI rework", page "Firelight — all four apps", and the picture of the layout
-   (`FirelightShotsTest` writes it to `build/screens/`; the build prints each picture in its log as `FIREPIC name`).
+   (one of the four `…ShotsTest` classes writes it to `build/screens/`; the build prints each picture in its log as `FIREPIC name`).
 3. Change only what the screen **draws**. Every focus requester, `onFocus`, `focusProperties`, key handler, long press,
    scroll-into-view and the order of focusable items stay exactly as they are. Where a layout of the kit takes
    `itemModifier` / `rowModifier` / `tabModifier` / `cardModifier` / `keyModifier` / `modifierOf`, pass the app's own
@@ -16,7 +16,7 @@ draw it, in the order to move them. It belongs to Cauldron only; docs/FIRELIGHT.
 5. Check the screen: its picture in the build next to its board. The `real_…` pictures show the real app.
    Then read the step "Compare the Firelight pictures": only this screen's pictures may have changed. Make them the new
    references in the same commit (docs/FIRELIGHT.md, "Picture comparison").
-6. Add the moved screen to `FirelightShotsTest` as `real_<screen>`, drawn by the app's own code with sample data, and
+6. Add the moved screen to the `…ShotsTest` class it belongs to (see `FirelightShots`) as `real_<screen>`, drawn by the app's own code with sample data, and
    save its picture as a reference (docs/FIRELIGHT.md, "Moving a real screen").
 7. A part with no board of its own follows the closest board named in the table below, built only from kit parts and
    `FirePal`. If nothing fits, or it needs a new part, stop and ask first.
