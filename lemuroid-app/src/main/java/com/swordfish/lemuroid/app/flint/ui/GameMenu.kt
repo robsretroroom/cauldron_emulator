@@ -1143,7 +1143,7 @@ private fun GameButtonsSection(
 ) {
     val picker = LocalPicker.current
     val GB = com.swordfish.lemuroid.app.flint.GameButtons
-    SectionTitle("Game buttons")
+    GroupTitle("Game buttons")
     val layouts = com.swordfish.lemuroid.app.flint.GameButtons.Layout.values().toList()
     val layout = GB.layout(ctx)
     SettingRow("Game buttons", "Which button is the game's A, in every game", layout.title, focusRequester = first) {
@@ -1236,7 +1236,7 @@ private fun ControllerSection(
     onResult: (Intent.() -> Unit) -> Unit,
 ) {
     val picker = LocalPicker.current
-    SectionTitle("Controller")
+    GroupTitle("Controller")
     val rumble = ctx.getString(R.string.pref_key_enable_rumble)
     ToggleRow("Rumble", null, FlintPrefs.bool(ctx, rumble, false), first) {
         FlintPrefs.setBool(ctx, rumble, it)
@@ -1332,7 +1332,7 @@ private fun OnScreenSection(
 ) {
     val picker = LocalPicker.current
     val modes = listOf("auto", "always", "never")
-    SectionTitle("Touch controls")
+    GroupTitle("Touch controls")
     val mode = FlintPrefs.touchMode(ctx)
     SegRow(
         "Touch controls",

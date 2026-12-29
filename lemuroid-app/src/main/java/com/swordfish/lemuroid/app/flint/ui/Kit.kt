@@ -746,7 +746,7 @@ fun SettingRow(
         val p = LocalPal.current
         val f = LocalFire.current
         val on = LocalItemFocused.current
-        Row(Modifier.fillMaxWidth().alpha(if (locked && !on) FireSpec.LOCKED_ALPHA else 1f).padding(horizontal = 14.dp, vertical = if (LocalDenseRows.current) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.align(Alignment.CenterStart).fillMaxWidth().alpha(if (locked && !on) FireSpec.LOCKED_ALPHA else 1f).padding(horizontal = 14.dp, vertical = if (LocalDenseRows.current) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (ember != null) FireEmberDot(ember, f)
             // as in the other apps: the colour of the row's words, the accent only with the focus
             val iconInk = com.swordfish.lemuroid.app.flint.ui.firelight.fireInk(on, f.onFocusAccent, f.text, com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current)

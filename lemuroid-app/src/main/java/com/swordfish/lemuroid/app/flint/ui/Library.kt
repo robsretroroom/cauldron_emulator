@@ -437,7 +437,9 @@ internal fun LibraryBar(
 ) {
     val f = LocalFire.current
     val anim = LocalFireAnimate.current
-    var at by remember { mutableStateOf<String?>(null) }
+    // the bar starts anew when "Random" comes or goes, so each button keeps its own focus
+    val withRandom = random != null
+    var at by remember(withRandom) { mutableStateOf<String?>(null) }
 
     @Composable
     fun stop(
@@ -451,7 +453,7 @@ internal fun LibraryBar(
                 FireTouchItem("Search", FireIcons.search) to stop("Search", search),
                 FireTouchItem("Menu", FireIcons.more) to stop("Menu", menu).tourTarget("menu"),
             )
-        FireTouchBar(items.map { it.first }, f, focused = items.indexOfFirst { it.first.label == at }.takeIf { it >= 0 }, animate = anim, itemModifier = { items[it].second })
+        androidx.compose.runtime.key(withRandom) { FireTouchBar(items.map { it.first }, f, focused = items.indexOfFirst { it.first.label == at }.takeIf { it >= 0 }, animate = anim, itemModifier = { items[it].second }) }
     } else {
         HintBar(hints) { if (random != null) FireBarButton("Random", FireIcons.random, f, at == "Random", stop("Random", random), animate = anim) }
     }

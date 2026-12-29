@@ -161,7 +161,7 @@ fun CoresList(
         if (only == null) {
             SubLabel("One core per system, used by all of its games unless a game has its own under Game settings. Cores download by themselves the first time you start a game. Each system names its fastest core; $how.", size = FireType.SMALL, maxLines = 3)
         } else {
-            SectionTitle("Core")
+            GroupTitle("Core")
             SubLabel(
                 if (systems.any { it.systemCoreConfigs.size > 1 }) {
                     "Used by all of this system's games unless a game has its own under Game settings. " + how.replaceFirstChar { it.uppercase() } + "."
@@ -229,7 +229,7 @@ fun CoresList(
                 }
             }
         }
-        SectionTitle("BIOS files")
+        GroupTitle("BIOS files")
         SubLabel(
             "Some systems need BIOS files. Copy them into the bios folder of your games folder (Hearth/Roms/bios) and scan again: Cauldron finds and keeps the ones it knows.",
             size = FireType.SMALL,

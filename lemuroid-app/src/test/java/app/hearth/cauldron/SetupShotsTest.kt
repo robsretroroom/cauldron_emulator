@@ -334,7 +334,10 @@ class SetupShotsTest : FirelightShots() {
         ))
 
     /** From every step down leads to its buttons, and up leads back: the buttons stand in the line of the hints now. */
-    private fun downAndUp(step: Int) {
+    private fun downAndUp(
+        step: Int,
+        classic: Boolean = false,
+    ) {
         val buttons = setOf("Back", "Skip", "Next", "Finish", "Open the library")
         fun onButton(a: android.app.Activity) = focused(a).any { it in buttons }
         var went = 0
@@ -347,7 +350,7 @@ class SetupShotsTest : FirelightShots() {
                     }
                 }
             }
-        setupShot("", step, hearth = false, after = listOf<(android.app.Activity) -> Unit>({ a -> if (onButton(a)) key(a, android.view.KeyEvent.KEYCODE_DPAD_UP) }) + down + listOf<(android.app.Activity) -> Unit>(
+        setupShot("", step, hearth = false, controller = classic, after = listOf<(android.app.Activity) -> Unit>({ a -> if (onButton(a)) key(a, android.view.KeyEvent.KEYCODE_DPAD_UP) }) + down + listOf<(android.app.Activity) -> Unit>(
             { a -> assertTrue("step $step, down $went times: " + focused(a), onButton(a)); key(a, android.view.KeyEvent.KEYCODE_DPAD_UP) },
             { a ->
                 val on = focusedName(a)
@@ -371,13 +374,13 @@ class SetupShotsTest : FirelightShots() {
 
     /** 4:3 with a controller: the buttons stand in the line of the hints there too. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w472dp-h411dp-land-420dpi")
-    @Test fun setupDownAndUpClassicArtwork() = downAndUp(2)
+    @Test fun setupDownAndUpClassicArtwork() = downAndUp(2, classic = true)
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w472dp-h411dp-land-420dpi")
-    @Test fun setupDownAndUpClassicLook() = downAndUp(4)
+    @Test fun setupDownAndUpClassicLook() = downAndUp(4, classic = true)
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w472dp-h411dp-land-420dpi")
-    @Test fun realSetupClassic() = setupShot("real_setup_classic", 2, hearth = false)
+    @Test fun realSetupClassic() = setupShot("real_setup_classic", 2, hearth = false, controller = true)
 
     /** On the lowest screen, where the rows scroll. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w780dp-h360dp-land-xhdpi")

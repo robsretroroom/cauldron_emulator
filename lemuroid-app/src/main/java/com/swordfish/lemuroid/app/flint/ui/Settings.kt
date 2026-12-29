@@ -594,7 +594,7 @@ private fun ImportHearthPage(st: FlintState) {
                     changed()
                 }
             }
-            SectionTitle("Systems in Hearth")
+            GroupTitle("Systems in Hearth")
             f.systems.forEach { s ->
                 val inside = root.isNotBlank() && s.folder.startsWith(root.trimEnd('/'))
                 SettingRow(

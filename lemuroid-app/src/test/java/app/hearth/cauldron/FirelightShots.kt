@@ -266,6 +266,7 @@ abstract class FirelightShots {
             .remove("flint_fav_cover_ratio")
             .remove("flint_follow_hearth")
             .remove("cauldron_match_by_hand")
+            .remove("cauldron_game_page_first")
             .remove("cauldron_setup_layout_by_hand")
             .remove("cauldron_setup_confirm_by_hand")
             .remove("flint_suite_folder")
@@ -306,6 +307,7 @@ abstract class FirelightShots {
         snesShape: String? = null,
     ) {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
+        com.swordfish.lemuroid.app.flint.FlintPrefs.setHidden(app, emptySet())
         com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit()
             .putBoolean("flint_setup_done", true)
             .putBoolean("cauldron_tour_done", true)
@@ -612,12 +614,13 @@ abstract class FirelightShots {
         accent: String? = null,
         keys: List<Int> = emptyList(),
         after: List<(android.app.Activity) -> Unit> = emptyList(),
+        controller: Boolean = false,
     ) = real(name, com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putInt("flint_setup_step", step).commit()
         if (accent != null) com.swordfish.lemuroid.app.flint.FlintPrefs.setAccent(app, com.swordfish.lemuroid.app.flint.ui.accentNames.indexOf(accent))
         if (hearth) hearthShapes(app, "snes=2:3")
-    }, then = { if (hearth) hearthFound() }, keys = keys, after = after)
+    }, then = { if (controller) controllerInUse(true); if (hearth) hearthFound() }, keys = keys, after = after)
 
     /** Cauldron's own screens drawn alone, with its theme (the splash, the crash screen, the layout editor). */
     protected fun cauldronShot(
@@ -822,7 +825,7 @@ abstract class FirelightShots {
 
     /** The hints of the bar as a screen reader says them ("A, Play"), from left to right. */
     protected fun hints(a: android.app.Activity): List<String> =
-        nodes(a, false).filter { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty().any { HINT.matches(it) } }
+        nodes(a, false).filter { n -> n.layoutInfo.isPlaced && n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty().any { HINT.matches(it) } }
             .sortedBy { it.positionInWindow.x }.map { it.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].first() }
 
     private val HINT = Regex("(L1|R1|L2|R2|L1 or R1|L2 or R2|A|B|X|Y|Select|Start), .+")

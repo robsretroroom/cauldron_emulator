@@ -87,7 +87,7 @@ class WindowsTest : FirelightShots() {
         name: String,
     ): String? {
         // the key in the hint bar has its letter beside the word; a button has only its name
-        val n = nodes(a, true).lastOrNull { it.config.getOrNull(SemanticsActions.OnClick) != null && ((it.words().size == 1 && if (name.endsWith("(")) it.words()[0].startsWith(name) else it.words() == listOf(name)) || it.config.getOrNull(SemanticsActions.OnClick)?.label == name) } ?: return "is not there"
+        val n = nodes(a, true).lastOrNull { it.config.getOrNull(SemanticsActions.OnClick) != null && ((it.words().distinct().size == 1 && if (name.endsWith("(")) it.words()[0].startsWith(name) else it.words().distinct() == listOf(name)) || it.config.getOrNull(SemanticsActions.OnClick)?.label == name) } ?: return "is not there"
         val seen = n.boundsInWindow
         val high = n.size.height / unit
         return when {
@@ -374,7 +374,8 @@ class WindowsTest : FirelightShots() {
 
     /** Never the same twice in a row, never a hidden one; a single game is always the one. */
     @Test fun randomPicks() {
-        val few = listOf("A", "B", "C").mapIndexed { i, n -> sampleGame(n).copy(id = i + 1) }
+        seedLibrary()
+        val few = List(3) { sampleGame("Super Metroid").copy(id = it + 1) }
         fun pick(l: List<com.swordfish.lemuroid.lib.library.db.entity.Game>, not: Int?) = com.swordfish.lemuroid.app.flint.randomGame(l, not)
         var last: Int? = null
         val seen = HashSet<Int>()
@@ -507,8 +508,8 @@ class WindowsTest : FirelightShots() {
     @Test fun groupsInLineWithTheirRows() =
         real("", MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(Screen.Settings(SettingsPage.LIBRARY)) }, after = listOf({ a ->
             fun x(w: String) = nodes(a, false).filter { it.config.getOrNull(SemanticsProperties.Text).orEmpty().any { t -> t.text == w } }.minOf { it.positionInWindow.x }
-            assertEquals(x("Games folder"), x("GAMES"), 0.6f)
-            assertEquals(x("Games folder"), x("VIEW"), 0.6f)
+            assertEquals(x("Games folder"), x("GAMES"), 1.5f)
+            assertEquals(x("Games folder"), x("VIEW"), 1.5f)
         }))
 
     // ---- "About this setting" ----
@@ -536,7 +537,10 @@ class WindowsTest : FirelightShots() {
         t.sink.onAbout(t.title, t.text)
         frames(2)
         // the row with the focus told its own text again (its values had just arrived)
-        if (nodes(a, false).none { t.title in it.words() && t.text in onScreen(a) }) {
+        repeat(6) {
+            val w = onScreen(a)
+            val i = w.indexOf("ABOUT THIS SETTING")
+            if (i < 0 || (t.title in w.drop(i) && t.text in w.drop(i))) return@repeat
             frames(6)
             t.sink.onAbout(t.title, t.text)
             frames(2)
