@@ -12,6 +12,7 @@
 - **The searches** show where you type, also while the text is still empty.
 - **Windows on a low screen:** what stands above the buttons scrolls, the buttons always stay whole.
 - **Every list that scrolls** fades out softly where more follows.
+- **In every window with a choice** the current one has a lit ember and the others a coal.
 - **In the setup held sideways** Back, Skip and Next stand in the bottom line.
 - **Restoring a backup in the setup** also brings its button layout. What you have set by hand in this setup stays.
 

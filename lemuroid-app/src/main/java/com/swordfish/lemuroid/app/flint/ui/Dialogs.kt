@@ -1172,7 +1172,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.PickDialog(
     d: Dlg.Pick,
 ) = PickList(d, { st.dialog = null })
 
-/** Hearth's pick dialog: plain rows, the lit ember before the name of the current choice; the current one has the focus. */
+/** Hearth's pick dialog: plain rows, the lit ember before the name of the current choice, a coal before the others; the current one has the focus. */
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.PickList(
     d: Dlg.Pick,
@@ -1181,7 +1181,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.PickList(
 ) {
     val first = picked ?: rememberAutoFocus()
     DialogTitle(d.title)
-    val marks = d.index >= 0
+    val marks = d.choice
     val at = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyColumn(Modifier.weight(1f, fill = false).fireListFade(at), at, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         itemsIndexed(d.options) { i, o ->
@@ -1403,7 +1403,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReplaceDialog(
             "Artwork" to "Cover, wide capsule, background and logo",
             "Details" to "Release date, genre, developer, publisher and description",
             "Both" to null,
-        ).forEachIndexed { i, (name, sub) -> SettingRow(name, sub, focusRequester = if (i == d.what) fr else null, ember = what == i, coal = true) { what = i } }
+        ).forEachIndexed { i, (name, sub) -> SettingRow(name, sub, focusRequester = if (i == d.what) fr else null, ember = what == i) { what = i } }
         if (what != 1) ToggleRow("Also replace artwork I chose myself", "Off: pictures you picked or uploaded stay as they are", mine) { mine = it }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1433,11 +1433,11 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReplacePlatformsDialo
     LazyColumn(Modifier.weight(1f, fill = false).fireListFade(at), at, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
             val every = platforms.isNotEmpty() && picked.size == platforms.size
-            SettingRow("All platforms", null, focusRequester = fr, ember = every, coal = true) { picked = if (every) emptySet() else platforms.map { it.first.name }.toSet() }
+            SettingRow("All platforms", null, focusRequester = fr, ember = every) { picked = if (every) emptySet() else platforms.map { it.first.name }.toSet() }
         }
         items(platforms.size) { i ->
             val (m, list) = platforms[i]
-            SettingRow(ctx.getString(m.titleResId), list.size.toString() + if (list.size == 1) " game" else " games", ember = m.name in picked, coal = true) {
+            SettingRow(ctx.getString(m.titleResId), list.size.toString() + if (list.size == 1) " game" else " games", ember = m.name in picked) {
                 picked = if (m.name in picked) picked - m.name else picked + m.name
             }
         }

@@ -58,6 +58,8 @@ sealed class Dlg {
         val index: Int,
         val subs: List<String?>? = null,
         val tags: List<List<String>>? = null,
+        /** One of the rows is or can be the current one: they have an ember or a coal. A list of actions has none. */
+        val choice: Boolean = index >= 0,
         val onPick: (Int) -> Unit,
     ) : Dlg()
 

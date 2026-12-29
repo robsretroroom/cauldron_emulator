@@ -711,10 +711,8 @@ fun SettingRow(
     wide: Boolean = false,
     /** An extra line under the description, such as the fastest-core hint. */
     below: (@Composable () -> Unit)? = null,
-    /** An ember before the title, for the rows of a pick list: lit on the current choice; false keeps its room empty. */
+    /** An ember before the title, for the rows of a choice: lit on the current one, a coal on the others. Null where nothing is chosen. */
     ember: Boolean? = null,
-    /** A coal in the room an unlit [ember] keeps (the themes, as in the other apps). */
-    coal: Boolean = false,
     /** A lit ember right before [value]: something entered that is in use now (a key that is set), as Hearth's. */
     lit: Boolean = false,
     /** What a press sounds like when the action has none of its own (Back for Close or Hide). */
@@ -741,9 +739,7 @@ fun SettingRow(
         val f = LocalFire.current
         val on = LocalItemFocused.current
         Row(Modifier.fillMaxWidth().alpha(if (locked && !on) FireSpec.LOCKED_ALPHA else 1f).padding(horizontal = 14.dp, vertical = if (LocalDenseRows.current) 4.dp else 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (ember != null) {
-                if (ember || coal) FireEmberDot(ember, f) else Spacer(Modifier.size(8.dp))
-            }
+            if (ember != null) FireEmberDot(ember, f)
             // as in the other apps: the colour of the row's words, the accent only with the focus
             val iconInk = com.swordfish.lemuroid.app.flint.ui.firelight.fireInk(on, f.onFocusAccent, f.text, com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current)
             if (mark != null) {
@@ -1100,7 +1096,7 @@ fun ButtonLetterRow(
     val now = letters.of(ctx)?.confirm
     SettingRow("Letter on the button", "The letter printed on the button that confirms. The hints show it", now ?: "Not set", focusRequester = focusRequester) {
         picker?.invoke(
-            com.swordfish.lemuroid.app.flint.Dlg.Pick("Letter on the button", listOf("A", "B"), if (now == null) -1 else if (now == "B") 1 else 0) { i ->
+            com.swordfish.lemuroid.app.flint.Dlg.Pick("Letter on the button", listOf("A", "B"), if (now == null) -1 else if (now == "B") 1 else 0, choice = true) { i ->
                 letters.answer(ctx, if (i == 1) "B" else "A")
                 changed()
             },
