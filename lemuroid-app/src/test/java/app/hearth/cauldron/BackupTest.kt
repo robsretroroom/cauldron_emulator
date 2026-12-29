@@ -370,10 +370,18 @@ class BackupTest {
     /** The newest ten stay, by hand or by itself; only files with a name as Cauldron gives them can go. */
     @Test fun theNewestTenStay() {
         val names = (1..12).map { "cauldron-backup-202612%02d-0900.json".format(it) }
-        assertEquals(emptySet<String>(), Backup.tooOld(names.take(10)))
-        assertEquals(setOf(names[0], names[1]), Backup.tooOld(names.shuffled()))
+        assertEquals(emptySet<String>(), Backup.tooOld(names.take(10), names[9]))
+        assertEquals(setOf(names[0], names[1]), Backup.tooOld(names.shuffled(), names[11]))
         val others = listOf("flint-backup-20250101-0900.json", "cauldron-backup-mine.json", "hearth-backup-20200101-090000.json", "photo.png")
-        assertEquals("the old name counts too, others never go", setOf(names[0], names[1], others[0]), Backup.tooOld(names + others))
+        assertEquals("the old name counts too, others never go", setOf(names[0], names[1], others[0]), Backup.tooOld(names + others, names[11]))
+    }
+
+    /** The clock was set back (an empty battery): the new backup has the oldest name and still stays, and ten stay in all. */
+    @Test fun theOneJustWrittenStays() {
+        val names = (1..10).map { "cauldron-backup-202612%02d-0900.json".format(it) }
+        val fresh = "cauldron-backup-20250101-0003.json"
+        assertEquals(setOf(names[0]), Backup.tooOld(names + fresh, fresh))
+        assertEquals("the next one is right again: then it is an old one like any other", setOf(fresh), Backup.tooOld(names + fresh, names[9]))
     }
 
     @Test fun aWeekAfterTheLastOne() {

@@ -474,9 +474,16 @@ object Backup {
 
     private val DATED = Regex("(cauldron|flint)-backup-\\d{8}-\\d{4,6}\\.json")
 
-    /** Which of the files [names] in one folder go: Cauldron's own backups after the newest ten. One that got another name stays. */
-    fun tooOld(names: List<String>): Set<String> =
-        names.filter { DATED.matches(it) }.sortedByDescending { it.substringAfter("-backup-") }.drop(KEEP).toSet()
+    /**
+     * Which of the files [names] in one folder go, so that ten stay: Cauldron's own backups with the oldest dates. One that got
+     * another name stays. [fresh], the one just written, is never among them: after the device's clock was set back its
+     * name can look like the oldest.
+     */
+    fun tooOld(
+        names: List<String>,
+        fresh: String,
+    ): Set<String> =
+        names.filter { DATED.matches(it) && it != fresh }.sortedByDescending { it.substringAfter("-backup-") }.drop(if (fresh in names) KEEP - 1 else KEEP).toSet()
 
     /** The same text for the same content, whatever order Android gives it in. */
     private fun plain(v: Any?): String =
@@ -541,13 +548,14 @@ object Backup {
                         ?: Copied(emptyMap(), 0, games.sumOf { g -> KINDS.count { Meta.chosen(ctx, g, it) && Meta.pictureFile(ctx, g, it) != null } })
                 val text = write(ctx, games, copied.games).toString(2)
                 val places = SuiteFolder.backupPlaces(ctx, create = true)
-                val written = places.filter { SuiteFolder.writeFile(ctx, it, HearthFolder.backupPrefix("cauldron") + stamp + ".json", text) }
+                val name = HearthFolder.backupPrefix("cauldron") + stamp + ".json"
+                val written = places.filter { SuiteFolder.writeFile(ctx, it, name, text) }
                 val n = written.size
                 // the newest ten stay, in each place; only where the new one was written
                 written.forEach { d ->
                     runCatching {
                         val files = d.listFiles().filter { it.isFile }
-                        val go = tooOld(files.mapNotNull { it.name })
+                        val go = tooOld(files.mapNotNull { it.name }, name)
                         files.filter { it.name in go }.forEach { it.delete() }
                     }
                 }
