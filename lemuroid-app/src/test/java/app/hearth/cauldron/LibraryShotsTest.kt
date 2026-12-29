@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.app.flint.ui.firelight.*
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.*
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -265,4 +266,29 @@ class LibraryShotsTest : FirelightShots() {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "+notnight")
     @Test fun realFollowSystem() =
         real("real_follow_system", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(theme = com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_SYSTEM) }, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.LOOK)) })
+
+    // ---- rc19 ----
+
+    /** Look and sound while Hearth sets the look, the focus on a colour: at full strength, no A in the bar, Hearth's name at the right. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realAccentFromHearth() =
+        real("real_accent_from_hearth", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
+            seedLibrary()
+            hearthShapes(org.robolectric.RuntimeEnvironment.getApplication(), "snes=4:3,favorites=2:3")
+        }, then = {
+            hearthFound()
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.LOOK))
+        }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN))
+
+    /** What the heading over the colours says. */
+    @Test fun theHeadingOverTheColours() {
+        val names = com.swordfish.lemuroid.app.flint.ui.accentNames
+        fun h(focused: String?, chosen: String, hearth: Boolean = false) = com.swordfish.lemuroid.app.flint.ui.accentHeading(focused?.let { names.indexOf(it) }, names.indexOf(chosen), hearth).replace("  ", " ")
+        assertEquals("Accent colour \u00B7 Amber", h(null, "Amber"))
+        assertEquals("Accent colour \u00B7 Blue", h("Blue", "Amber"))
+        assertEquals("Accent colour \u00B7 Flare, with grey surfaces", h(null, "Flare"))
+        assertEquals("Accent colour \u00B7 Flare, with grey surfaces", h("Flare", "Amber"))
+        assertEquals("Accent colour \u00B7 Set in Hearth", h("Blue", "Amber", hearth = true))
+        assertEquals("a colour of Hearth's Cauldron doesn't know has no check mark", -1, com.swordfish.lemuroid.app.flint.ui.accentNamed("Turquoise"))
+    }
 }

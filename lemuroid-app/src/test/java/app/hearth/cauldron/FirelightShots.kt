@@ -163,6 +163,7 @@ abstract class FirelightShots {
      * its first-run or empty state, or fail here: the picture step never stops the build.
      */
     protected fun real(
+        /** The picture's name; empty for a test that only looks where things are. */
         name: String,
         activity: Class<out android.app.Activity>,
         /** Prepares the app's settings and data before it starts; they always start from a fresh install. */
@@ -177,6 +178,8 @@ abstract class FirelightShots {
         keys: List<Int> = emptyList(),
         /** Tapped before [keys], in pixels of the picture: A doesn't press an item here (TestImages.controller puts the focus around it). */
         taps: List<Pair<Float, Float>> = emptyList(),
+        /** Done one after the other after everything else: pressing a button by its name, looking where the focus is. */
+        after: List<(android.app.Activity) -> Unit> = emptyList(),
     ) {
         freshInstall()
         prepare()
@@ -220,7 +223,11 @@ abstract class FirelightShots {
             a.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, k))
             settle()
         }
-        a.window.decorView.captureRoboImage("build/screens/firelight/$name.png")
+        after.forEach {
+            it(a)
+            settle()
+        }
+        if (name.isNotEmpty()) a.window.decorView.captureRoboImage("build/screens/firelight/$name.png")
     }
 
     /**
@@ -258,6 +265,8 @@ abstract class FirelightShots {
             .remove("flint_grid_view")
             .remove("flint_fav_cover_ratio")
             .remove("flint_follow_hearth")
+            .remove("cauldron_match_by_hand")
+            .remove("flint_suite_folder")
             .remove("flint_hearth_buttons")
             .remove("flint_collections")
             // per game settings (a game's own shader) don't outlive their test
@@ -583,26 +592,30 @@ abstract class FirelightShots {
     })
 
     /** Hearth's answer with cover shapes, while Match Hearth is on (column coverShapes). */
-    protected fun hearthShapes(app: android.content.Context, shapes: String) {
+    protected fun hearthShapes(app: android.content.Context, shapes: String, match: Boolean = true) {
         val row =
             listOf(
                 "format=1", "mode=dark", "isDark=1", "accentName=Orange", "confirm=bottom",
                 "bg=#FF140B08", "surface=#FF1F120C", "surface2=#FF2A1810", "text=#FFFFF3E6", "sub=#FFE8C9AE", "line=#24FFC496",
                 "accent=#FFFFA24D", "onAccent=#FF2A1208", "btn=#FF2A1810", "coverShapes=$shapes",
             ).joinToString("\n")
-        com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putBoolean("flint_follow_hearth", true).putString("cauldron_hearth_theme", row).commit()
+        com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().also { if (match) it.putBoolean("flint_follow_hearth", true) }.putString("cauldron_hearth_theme", row).commit()
     }
 
-    /** A step of the setup, as the boards "Setup, …": [step] 0 welcome, 1 games, 2 artwork, 3 done. */
+    /** A step of the setup, as the boards "Setup, …": [step] is the number it is saved with, 0 welcome, 1 games, 2 artwork, 4 look, 3 done. */
     protected fun setupShot(
         name: String,
         step: Int,
         hearth: Boolean = false,
+        accent: String? = null,
+        keys: List<Int> = emptyList(),
+        after: List<(android.app.Activity) -> Unit> = emptyList(),
     ) = real(name, com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putInt("flint_setup_step", step).commit()
+        if (accent != null) com.swordfish.lemuroid.app.flint.FlintPrefs.setAccent(app, com.swordfish.lemuroid.app.flint.ui.accentNames.indexOf(accent))
         if (hearth) hearthShapes(app, "snes=2:3")
-    }, then = { if (hearth) hearthFound() })
+    }, then = { if (hearth) hearthFound() }, keys = keys, after = after)
 
     /** Cauldron's own screens drawn alone, with its theme (the splash, the crash screen, the layout editor). */
     protected fun cauldronShot(
@@ -795,14 +808,26 @@ abstract class FirelightShots {
 
     // ---- kit 31 ----
 
+    private fun roots(v: android.view.View): List<androidx.compose.ui.node.RootForTest> =
+        (if (v is androidx.compose.ui.node.RootForTest) listOf(v) else emptyList()) +
+            (if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { roots(v.getChildAt(it)) } else emptyList())
+
+    private fun words(n: androidx.compose.ui.semantics.SemanticsNode): List<String> =
+        n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap { words(it) }
+
+    /** Every word on the screen. */
+    protected fun onScreen(a: android.app.Activity): List<String> = roots(a.window.decorView).flatMap { words(it.semanticsOwner.rootSemanticsNode) }
+
+    /** The words of the item with the focus, or nothing when the focus is lost. */
+    protected fun focused(a: android.app.Activity): List<String> =
+        roots(a.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }
+            .filter { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Focused) == true }.flatMap { words(it) }.distinct()
+
     /** Presses a button of the kit by its name, as a screen reader does: no pixels to find. */
     protected fun press(
         a: android.app.Activity,
         name: String,
     ) {
-        fun roots(v: android.view.View): List<androidx.compose.ui.node.RootForTest> =
-            (if (v is androidx.compose.ui.node.RootForTest) listOf(v) else emptyList()) +
-                (if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { roots(v.getChildAt(it)) } else emptyList())
         val click =
             // merged: a button of Cauldron's own is found by the word in it, one of the kit by its name
             roots(a.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }

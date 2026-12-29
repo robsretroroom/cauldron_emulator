@@ -658,6 +658,8 @@ private fun HearthPage(st: FlintState) {
 
 // ----------------------------------------------------------------------------------------------- look and sound
 
+private const val ACCENT_ABOUT = "Tints the glow of the focused item, the embers and the main buttons. The whole look follows it."
+
 @Composable
 private fun LookPage(st: FlintState) {
     val ctx = LocalContext.current
@@ -671,7 +673,17 @@ private fun LookPage(st: FlintState) {
         if (follow) {
             val mode = mapOf("light" to "Light", "dark" to "Dark", "amoled" to "AMOLED", "system" to "Follow system")[hearthRow?.mode.orEmpty()]
             SetInHearthRow("Theme", mode, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's theme. Turn Match Hearth off in Settings, Hearth, to choose here.", onTap = locked, focusRequester = first)
-            SetInHearthRow("Accent colour", hearthRow?.accentName?.ifBlank { null }, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's accent colour. Turn Match Hearth off in Settings, Hearth, to choose here.", onTap = locked)
+            // the colours stay to be seen, locked; the heading says who sets them, so "About this setting" names Hearth's
+            val about = LocalAbout.current
+            val theirs = accentNamed(hearthRow?.accentName)
+            val named = accentNames.getOrNull(theirs)?.let { ", $it" }.orEmpty()
+            AccentColours(
+                theirs,
+                Modifier.padding(horizontal = 12.dp),
+                setInHearth = true,
+                onTap = locked,
+                onFocus = { about?.onAbout("Accent colour", "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's accent colour$named. Turn Match Hearth off in Settings, Hearth, to choose here.") },
+            ) {}
         } else {
             // four rows as Hearth's, a lit ember on the one in use; saved by number, so the order here is only for the eye
             val now = FlintPrefs.theme(ctx)
@@ -687,38 +699,16 @@ private fun LookPage(st: FlintState) {
                     changed()
                 }
             }
-            // as Hearth's Look page: the colours as round swatches on the page itself, six to a row, a check on the one in use
-            val accent = FlintPrefs.accent(ctx).coerceIn(0, accentNames.size - 1)
-            SectionTitle("Accent colour  \u00B7  " + accentNames[accent])
+            // as Hearth's Look page: the colours on the page itself, a check on the one in use
             val about = LocalAbout.current
-            accentColors.chunked(6).forEachIndexed { r, row ->
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEachIndexed { c, color ->
-                        val i = r * 6 + c
-                        FocusBox(
-                            {
-                                FlintPrefs.setAccent(ctx, i)
-                                choseOwnTheme(ctx)
-                                changed()
-                            },
-                            Modifier,
-                            androidx.compose.foundation.shape.CircleShape,
-                            onFocus = { about?.onAbout("Accent colour", "Tints the glow of the focused item, the embers and the main buttons. The whole look follows it.") },
-                        ) {
-                            Box(Modifier.padding(7.dp).size(38.dp).clip(androidx.compose.foundation.shape.CircleShape).background(color), contentAlignment = Alignment.Center) {
-                                if (accent == i) {
-                                    com.swordfish.lemuroid.app.flint.ui.firelight.FireIcon(
-                                        com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.check,
-                                        LocalPal.current.onAccent,
-                                        Modifier,
-                                        20.dp,
-                                        stroke = 3f,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+            AccentColours(
+                FlintPrefs.accent(ctx).coerceIn(0, accentNames.size - 1),
+                Modifier.padding(horizontal = 12.dp),
+                onFocus = { about?.onAbout("Accent colour", ACCENT_ABOUT) },
+            ) {
+                FlintPrefs.setAccent(ctx, it)
+                choseOwnTheme(ctx)
+                changed()
             }
         }
         Group("Library")
