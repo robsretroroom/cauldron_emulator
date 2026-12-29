@@ -48,25 +48,56 @@ import com.swordfish.lemuroid.app.flint.HearthTheme
 import com.swordfish.lemuroid.app.flint.Screen
 import com.swordfish.lemuroid.app.flint.Scrapers
 
-/** The steps, with or without Hearth: everything about Hearth is on the first one (kit 32). */
-private val STEPS = listOf("Welcome", "Games", "Artwork", "Done")
+/**
+ * The steps: everything about Hearth is on the first one (kit 32). [saved] is the number a setup that was left is noted with.
+ * It never changes, so an update in the middle of the setup goes on at the right step: Look came later and has a new one.
+ */
+enum class SetupStep(val saved: Int, val title: String) {
+    WELCOME(0, "Welcome"),
+    GAMES(1, "Games"),
+    ARTWORK(2, "Artwork"),
+    LOOK(4, "Look"),
+    DONE(3, "Done"),
+    ;
+
+    companion object {
+        /** The steps there are now: Look only while Cauldron's look is its own. */
+        fun shown(hearthSetsTheme: Boolean) = entries.filter { it != LOOK || !hearthSetsTheme }
+
+        /** The step noted as [saved], or the one after it when it isn't there now. */
+        fun of(
+            saved: Int,
+            shown: List<SetupStep>,
+        ): SetupStep = (entries.firstOrNull { it.saved == saved } ?: WELCOME).let { if (it in shown) it else DONE }
+    }
+}
 
 @Composable
 fun SetupScreen(st: FlintState) {
     val ctx = LocalContext.current
     val p = LocalPal.current
     val compact = LocalCompact.current
-    var step by remember { mutableIntStateOf(FlintPrefs.setupStep(ctx).coerceIn(0, STEPS.size - 1)) }
-    androidx.compose.runtime.LaunchedEffect(step) { FlintPrefs.setSetupStep(ctx, step) }
+    var saved by remember { mutableIntStateOf(FlintPrefs.setupStep(ctx)) }
+    // read again for every press: Match Hearth on the first step, or a backup, changes which steps there are
+    fun shown() = SetupStep.shown(hearthSetsTheme(ctx))
+    fun at() = SetupStep.of(saved, shown())
+    fun go(by: Int) {
+        val all = shown()
+        saved = all[(all.indexOf(at()) + by).coerceIn(0, all.size - 1)].saved
+    }
+    ThemeVersion.value
+    val steps = shown()
+    val now = at()
+    val step = steps.indexOf(now)
+    androidx.compose.runtime.LaunchedEffect(now) { FlintPrefs.setSetupStep(ctx, now.saved) }
     var version by remember { mutableIntStateOf(0) }
     // Hearth is asked directly: right after installing both, its folder may not exist yet
     androidx.compose.runtime.LaunchedEffect(Unit) { HearthTheme.refresh(ctx) }
-    val steps = STEPS
-    val back: () -> Unit = { if (step > 0) step-- else if (st.canGoBack()) st.back() }
+    val back: () -> Unit = { if (at() != SetupStep.WELCOME) go(-1) else if (st.canGoBack()) st.back() }
     androidx.compose.runtime.DisposableEffect(Unit) {
         st.backHandler = {
-            if (step > 0) {
-                step--
+            if (at() != SetupStep.WELCOME) {
+                go(-1)
                 true
             } else {
                 false
@@ -97,7 +128,7 @@ fun SetupScreen(st: FlintState) {
             com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupFrame(
                 com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron,
                 LocalFire.current,
-                steps,
+                steps.map { it.title },
                 step,
                 words.value?.first ?: "",
                 Modifier.weight(1f),
@@ -111,11 +142,12 @@ fun SetupScreen(st: FlintState) {
                 content = {
                     // the step takes what the title and the buttons leave: its rows scroll before a button is lost
                     Box(Modifier.weight(1f, fill = false)) {
-                        when (step) {
-                            0 -> Welcome(st, version, { version++ }) { step = 1 }
-                            1 -> Games(st, version, { version++ }) { step = 2 }
-                            2 -> Artwork(st, version, { version++ }) { step = 3 }
-                            else -> Done(st) { finish() }
+                        when (now) {
+                            SetupStep.WELCOME -> Welcome(st, version, { version++ }) { go(1) }
+                            SetupStep.GAMES -> Games(st, version, { version++ }) { go(1) }
+                            SetupStep.ARTWORK -> Artwork(st, version, { version++ }) { go(1) }
+                            SetupStep.LOOK -> Look { go(1) }
+                            SetupStep.DONE -> Done(st) { finish() }
                         }
                     }
                 },
@@ -274,6 +306,15 @@ private fun Games(
             runCatching { nextFr.requestFocus() }
         }
     }
+    // a restored backup is an answer too: the focus goes on to what comes next, the folder of the games or Next
+    var restores by remember { mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(restores) {
+        if (restores > 0) {
+            kotlinx.coroutines.delay(120)
+            com.swordfish.lemuroid.app.flint.Sounds.quiet()
+            runCatching { (if (current == null) fr else nextFr).requestFocus() }
+        }
+    }
     val hearthChosen = current?.trim('/')?.equals("Hearth/Roms", ignoreCase = true) == true
     val connected = version >= 0 && FlintPrefs.suiteFolder(ctx) != null
     // a backup of Cauldron's own in the connected folder comes before anything it would replace; it appears as soon as the
@@ -286,6 +327,7 @@ private fun Games(
         backup?.let { b ->
             SettingRow("Restore a backup", "Found: " + b.day, trailing = { if (restored) EmberValue("Restored", true) }) {
                 restored = st.restoreInSetup(b)
+                if (restored) restores++
                 changed()
             }
         }
@@ -413,6 +455,29 @@ private fun KeyRows(
             com.swordfish.lemuroid.app.flint.Sounds.quiet()
             runCatching { moreFr.requestFocus() }
         }
+    }
+}
+
+/** Theme and accent colour, only while Hearth doesn't set them. A takes one at once; the words of the colours are the heading's. */
+@Composable
+private fun Look(next: () -> Unit) {
+    val ctx = LocalContext.current
+    ThemeVersion.value
+    val fr = rememberAutoFocus()
+    StepText("Make it yours", "You find both in Settings too.")
+    Column(Modifier.fillMaxWidth().panelScroll(fade = true), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        Segmented(themeChoices.map { it.second }, themeChoices.indexOfFirst { it.first == FlintPrefs.theme(ctx) }, focusRequester = fr) {
+            FlintPrefs.setTheme(ctx, themeChoices[it].first)
+            choseOwnTheme(ctx)
+        }
+        AccentColours(FlintPrefs.accent(ctx).coerceIn(0, accentNames.size - 1), heading = { SectionTitle(it) }) {
+            FlintPrefs.setAccent(ctx, it)
+            choseOwnTheme(ctx)
+        }
+    }
+    Buttons {
+        BackButton()
+        HButton(next, label = "Next", kind = BtnKind.Page)
     }
 }
 

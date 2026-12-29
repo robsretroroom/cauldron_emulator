@@ -105,7 +105,7 @@ val CauldronSettingsCards = listOf(
 )
 
 /** The steps of Cauldron's setup, for FireSetupFrame. */
-val CauldronSetupSteps = listOf("Welcome", "Games", "Controls", "Done")
+val CauldronSetupSteps = listOf("Welcome", "Games", "Artwork", "Look", "Done")
 
 /** A recent game beside the Continue tile: its platform, title and when. */
 data class CauldronRecent(val platform: String, val title: String, val whenPlayed: String)

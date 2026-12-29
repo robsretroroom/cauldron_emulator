@@ -1,5 +1,6 @@
 package app.hearth.cauldron
 
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import androidx.compose.foundation.layout.size
 import com.swordfish.lemuroid.app.flint.ui.firelight.*
@@ -235,4 +236,98 @@ class SetupShotsTest : FirelightShots() {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realArtworkRound() =
         real("real_artwork_round", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Covers(sampleGame("Super Metroid")) }, keys = listOf(android.view.KeyEvent.KEYCODE_BUTTON_L1))
+
+    // ---- rc19 ----
+
+    /** Look, the step before the last, only while Cauldron's look is its own: the heading names the colour with the focus. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSetupLook() = setupShot("real_setup_look", 4, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_DPAD_RIGHT))
+
+    /** Flare chosen: grey surfaces, and the heading says so. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSetupLookFlare() =
+        setupShot("real_setup_look_flare", 4, accent = "Flare", after = listOf { a ->
+            assertTrue("the focus starts on the theme in use: " + focused(a), "Dark" in focused(a))
+            assertTrue("" + onScreen(a), "ACCENT COLOUR  \u00B7  FLARE, WITH GREY SURFACES" in onScreen(a))
+        })
+
+    /** On a phone held upright: the themes scroll sideways, the title and the buttons stay. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun realSetupLookFinger() = setupShot("real_setup_look_finger", 4)
+
+    /** A setup that was left before the update goes on where it was: the numbers of rc18 still mean the same steps. */
+    @Test fun aSetupLeftBeforeTheUpdate() {
+        val s = com.swordfish.lemuroid.app.flint.ui.SetupStep
+        listOf(false, true).forEach { hearth ->
+            assertEquals(listOf("Welcome", "Games", "Artwork", "Done"), (0..3).map { s.of(it, s.shown(hearth)).title })
+        }
+        assertEquals(listOf("Welcome", "Games", "Artwork", "Look", "Done"), s.shown(false).map { it.title })
+        assertEquals(listOf("Welcome", "Games", "Artwork", "Done"), s.shown(true).map { it.title })
+        assertEquals("Look", s.of(4, s.shown(false)).title)
+        assertEquals("left on Look, and Hearth sets the look now", "Done", s.of(4, s.shown(true)).title)
+        assertEquals("a number nobody knows", "Welcome", s.of(9, s.shown(false)).title)
+    }
+
+    /** On the step Games with a backup in the Hearth folder: another theme and accent, and Match Hearth on. */
+    private fun restoring(
+        name: String,
+        hearth: Boolean,
+        after: List<(android.app.Activity) -> Unit>,
+    ) = real(name, com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val dir = java.io.File(app.filesDir, "Hearth/Backups").apply { mkdirs() }
+        java.io.File(dir, "cauldron-backup-20261212-0900.json").writeText("""{"flint":1,"settings":{"flint_theme":1,"flint_accent":2,"flint_follow_hearth":true},"games":[]}""")
+        com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putInt("flint_setup_step", 1).commit()
+        com.swordfish.lemuroid.app.flint.FlintPrefs.setSuiteFolder(app, android.net.Uri.fromFile(dir.parentFile).toString())
+        if (hearth) hearthShapes(app, "snes=2:3", match = false)
+    }, then = { if (hearth) hearthFound() }, after = after)
+
+    /** Restored without Hearth on the device: the focus goes on to the folder of the games, and Look has the backup's theme and colour. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSetupGamesRestored() =
+        restoring("real_setup_games_restored", hearth = false, after = listOf(
+            { a -> assertTrue("" + onScreen(a), "STEP 2 OF 5" in onScreen(a)); press(a, "Restore a backup") },
+            { a ->
+                assertTrue("the focus goes on: " + focused(a), "Use Hearth's folders" in focused(a))
+                assertTrue("Hearth is missing, so Look stays", "STEP 2 OF 5" in onScreen(a))
+            },
+        ))
+
+    /** The same all the way: the focus is never lost, Look shows what the backup brought. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun restoredThenLook() =
+        restoring("", hearth = false, after = listOf(
+            { a -> press(a, "Restore a backup") },
+            { a -> press(a, "Skip") },
+            { a -> assertTrue("" + focused(a), focused(a).isNotEmpty()); press(a, "Skip") },
+            { a ->
+                assertTrue("" + onScreen(a), "Make it yours" in onScreen(a) && "STEP 4 OF 5" in onScreen(a) && "ACCENT COLOUR  \u00B7  BLUE" in onScreen(a))
+                assertTrue("the backup's theme: " + focused(a), "Light" in focused(a))
+                press(a, "Next")
+            },
+            { a -> assertTrue("" + onScreen(a), "STEP 5 OF 5" in onScreen(a)); assertTrue(focused(a).isNotEmpty()) },
+        ))
+
+    /** Restored with Hearth there: the backup turns Match Hearth on, Look goes, and the count follows at once. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun restoredWithHearth() =
+        restoring("", hearth = true, after = listOf(
+            { a -> assertTrue("" + onScreen(a), "STEP 2 OF 5" in onScreen(a) && "Look" in onScreen(a)); press(a, "Restore a backup") },
+            { a ->
+                assertTrue("" + onScreen(a), "STEP 2 OF 4" in onScreen(a) && "Look" !in onScreen(a))
+                assertTrue("" + focused(a), "Use Hearth's folders" in focused(a))
+                press(a, "Skip")
+            },
+            { a -> assertTrue("STEP 3 OF 4" in onScreen(a)); press(a, "Skip") },
+            { a -> assertTrue("" + onScreen(a), "STEP 4 OF 4" in onScreen(a) && "Almost ready" in onScreen(a)) },
+        ))
+
+    /** Match Hearth switched on the first step: the steps follow at once, and again when it is switched off. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun matchHearthChangesTheSteps() =
+        setupShot("", 0, hearth = true, after = listOf(
+            { a -> assertTrue("" + onScreen(a), "STEP 1 OF 4" in onScreen(a)); press(a, "Match Hearth") },
+            { a -> assertTrue("" + onScreen(a), "STEP 1 OF 5" in onScreen(a) && "Look" in onScreen(a)); press(a, "Match Hearth") },
+            { a -> assertTrue("" + onScreen(a), "STEP 1 OF 4" in onScreen(a) && "Look" !in onScreen(a)) },
+        ))
 }
