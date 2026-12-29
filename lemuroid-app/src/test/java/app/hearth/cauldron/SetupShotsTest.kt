@@ -369,6 +369,16 @@ class SetupShotsTest : FirelightShots() {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun setupDownAndUpLook() = downAndUp(4)
 
+    /** 4:3 with a controller: the buttons stand in the line of the hints there too. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun setupDownAndUpClassicArtwork() = downAndUp(2)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun setupDownAndUpClassicLook() = downAndUp(4)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun realSetupClassic() = setupShot("real_setup_classic", 2, hearth = false)
+
     /** On the lowest screen, where the rows scroll. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun setupDownAndUpLow() = downAndUp(2)

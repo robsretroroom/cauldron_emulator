@@ -14,8 +14,10 @@ Only the standard library: it runs on the build machine without installing anyth
 """
 import base64, os, re, shutil, struct, sys, zlib
 
-THRESHOLD = 16        # a pixel counts as changed when a colour channel moved by more than this
-MIN_CHANGED = 0.0005  # a picture counts as changed when more than this share of its pixels did (0.05 %)
+THRESHOLD = 8         # a pixel counts as changed when a colour channel moved by more than this
+# Every changed picture is named, with its number of changed pixels. Left out is only what differs from one build machine to the
+# next without any change: a few pixels in one tiny spot (the flame of a logo, about 30 in 10 x 10). They are listed as noise.
+NOISE_PIXELS, NOISE_BOX = 40, 12
 
 
 def read_png(path):
@@ -59,7 +61,7 @@ def write_png(path, w, h, rgb):
 def compare(pics, refs):
     names = sorted(f for f in os.listdir(pics) if f.endswith('.png'))
     known = set(f for f in os.listdir(refs) if f.endswith('.png')) if os.path.isdir(refs) else set()
-    changed, new, same = [], [], 0
+    changed, new, noise, same = [], [], [], 0
     for n in names:
         if n not in known:
             new.append(n); continue
@@ -68,24 +70,27 @@ def compare(pics, refs):
         w, h, a = read_png(os.path.join(pics, n))
         rw, rh, b = read_png(os.path.join(refs, n))
         if (w, h) != (rw, rh):
-            changed.append((n, 1.0, f'size {rw}x{rh} -> {w}x{h}')); continue
-        diff = bytearray(len(a)); count = 0
+            changed.append((n, w * h, f'size {rw}x{rh} -> {w}x{h}')); continue
+        diff = bytearray(len(a)); count = 0; xs, ys = [w, -1], [h, -1]
         for i in range(0, len(a), 3):
             moved = max(abs(a[i] - b[i]), abs(a[i + 1] - b[i + 1]), abs(a[i + 2] - b[i + 2])) > THRESHOLD
             if moved:
                 count += 1; diff[i:i + 3] = b'\xff\x30\x30'
+                y, x = divmod(i // 3, w); xs = [min(xs[0], x), max(xs[1], x)]; ys = [min(ys[0], y), max(ys[1], y)]
             else:
                 diff[i], diff[i + 1], diff[i + 2] = a[i] // 3, a[i + 1] // 3, a[i + 2] // 3
-        share = count / (w * h)
-        if share > MIN_CHANGED:
-            changed.append((n, share, '')); out = f'/tmp/firediff_{n}'; write_png(out, w, h, diff)
-        else:
+        if count == 0:
             same += 1
+        elif count <= NOISE_PIXELS and xs[1] - xs[0] < NOISE_BOX and ys[1] - ys[0] < NOISE_BOX:
+            same += 1; noise.append((n, count))
+        else:
+            changed.append((n, count, '')); write_png(f'/tmp/firediff_{n}', w, h, diff)
     gone = sorted(known - set(names))
     print(f'FIRELIGHT PICTURES: {len(changed)} changed, {len(new)} new, {len(gone)} gone, {same} unchanged')
-    for n, s, note in changed: print(f'FIRECHANGE changed {n} {s * 100:.2f}% {note}')
+    for n, c, note in changed: print(f'FIRECHANGE changed {n} {c} pixels {note}')
     for n in new: print(f'FIRECHANGE new {n}')
     for n in gone: print(f'FIRECHANGE gone {n}')
+    if noise: print('FIRELIGHT NOISE: ' + ', '.join(f'{n} {c}' for n, c in noise))
     for n, _, note in changed:
         if not note: print(f'FIREDIFF {n} ' + base64.b64encode(open(f'/tmp/firediff_{n}', 'rb').read()).decode())
     summary = os.environ.get('GITHUB_STEP_SUMMARY')
@@ -94,7 +99,7 @@ def compare(pics, refs):
             s.write(f'### Firelight pictures\n\n{len(changed)} changed, {len(new)} new, {len(gone)} gone, {same} unchanged.\n\n')
             if changed or new or gone:
                 s.write('| Picture | |\n|---|---|\n')
-                for n, sh, note in changed: s.write(f'| {n} | changed, {sh * 100:.2f}% {note} |\n')
+                for n, c, note in changed: s.write(f'| {n} | changed, {c} pixels {note} |\n')
                 for n in new: s.write(f'| {n} | new |\n')
                 for n in gone: s.write(f'| {n} | gone |\n')
                 s.write('\nCheck each changed picture against its board. If the change is meant, make it the new reference '

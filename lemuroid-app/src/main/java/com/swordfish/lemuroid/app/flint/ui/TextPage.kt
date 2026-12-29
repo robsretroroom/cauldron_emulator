@@ -1,5 +1,8 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle
+import androidx.compose.ui.unit.sp
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import android.content.ClipboardManager
 import android.view.InputDevice
 import androidx.compose.foundation.focusGroup
@@ -36,8 +39,6 @@ import com.swordfish.lemuroid.app.flint.FlintState
 import com.swordfish.lemuroid.app.flint.Pad
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireBackdrop
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireField
-import com.swordfish.lemuroid.app.flint.ui.firelight.FireHint
-import com.swordfish.lemuroid.app.flint.ui.firelight.FireHintRow
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireLines
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
@@ -152,9 +153,6 @@ internal fun TextPage(
             add("B" to "Cancel")
         }
 
-    // what goes first on a narrow bar
-    fun order(k: String) = if (k == "Y") 1 else if (k == "L1") 4 else if (k == "Select") 5 else 0
-
     // the page lies over the one that opened it, which gets no taps through it
     FireBackdrop(f, Modifier.pointerInput(Unit) { detectTapGestures {} }) {
         CompositionLocalProvider(LocalBack provides { st.dialog = null }) {
@@ -163,24 +161,17 @@ internal fun TextPage(
                     d.title,
                     hints,
                     // a long name still fits beside the clock
-                    headerCenter = if (d.title.length <= 20) null else ({ Label(d.title, size = 22, weight = FontWeight.SemiBold) }),
-                    bar = {
-                        if (showHints()) {
-                            Row(Modifier.fillMaxWidth().height(FireSpec.BAR).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-                                FireHintRow(hints.map { (k, v) -> FireHint(k, v, order(k)) }, spacing = 0.dp) { HintItems(listOf(it.key to it.label)) }
-                            }
-                        }
-                    },
+                    headerCenter = if (d.title.length <= 20) null else ({ androidx.compose.foundation.text.BasicText(d.title, style = fireTitle(FireType.SCREEN_TITLE_LONG, f.text), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }),
                 ) {
                     Row(Modifier.fillMaxSize().padding(horizontal = sidePad(), vertical = FireSpec.EDGE), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
                         Box(Modifier.onFocusChanged { onKeys = it.hasFocus }) {
-                            HearthKeyboard(onType = ::type, onDelete = ::delete, onClear = { value = "" }, shift = shift, onShift = { shift = !shift }, first = first, small = LocalScreenSize.current.width < 800.dp)
+                            HearthKeyboard(onType = ::type, onDelete = ::delete, onClear = { value = "" }, shift = shift, onShift = { shift = !shift }, first = first)
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             FireField(value, "", f, focused = false, modifier = Modifier.fillMaxWidth(), icon = null, height = 42.dp, animate = LocalFireAnimate.current, typing = true)
                             // the words take what the buttons leave
                             if (d.hint != null) {
-                                Column(Modifier.weight(1f, fill = false).panelScroll().padding(horizontal = 18.dp)) { SubLabel(d.hint, size = 14, maxLines = 12) }
+                                Column(Modifier.weight(1f, fill = false).panelScroll().padding(horizontal = 18.dp)) { SubLabel(d.hint, size = FireType.BODY, maxLines = 12) }
                             }
                             var onPaste by remember { mutableStateOf(false) }
                             // there is nothing to paste any more: the button goes, but only after the focus has left it

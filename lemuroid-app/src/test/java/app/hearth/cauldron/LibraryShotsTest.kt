@@ -145,7 +145,34 @@ class LibraryShotsTest : FirelightShots() {
     @Test fun realSearchTyped() =
         real("real_search_typed", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
             it.open(com.swordfish.lemuroid.app.flint.Screen.Search)
-        }, taps = listOf(197f to 194f))
+        }, after = listOf({ a -> press(a, "e") }))
+
+    /** On a result: L1 leads back to the keys, A does what it does in the library. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSearchResult() =
+        real("real_search_result", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Search)
+        }, after = listOf({ a -> press(a, "m") }, { a -> press(a, "e") }, { a -> key(a, android.view.KeyEvent.KEYCODE_BUTTON_R1) }, { a -> key(a, android.view.KeyEvent.KEYCODE_DPAD_DOWN) }))
+
+    /** Letters that no game has. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSearchNothing() =
+        real("real_search_nothing", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Search)
+        }, after = listOf({ a -> press(a, "q") }, { a -> press(a, "q") }))
+
+    /** The narrowest screen held sideways: small keys, only the names of the games. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun realSearchClassic() =
+        real("real_search_classic", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            controllerInUse(true)
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Search)
+        }, after = listOf({ a -> press(a, "e") }, { a -> key(a, android.view.KeyEvent.KEYCODE_BUTTON_R1) }))
+
+    /** 4:3 with a controller: only "Random" at the left of the bar, the search is in the header. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun realLibraryClassic() =
+        real("real_library_classic", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { controllerInUse(true) })
 
     /** Held upright, opened with a button: Cauldron's own keys. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")

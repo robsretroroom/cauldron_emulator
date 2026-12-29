@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireGameTitle
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireSideFade
 import com.swordfish.lemuroid.app.flint.ui.firelight.onArt
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -170,7 +172,7 @@ private fun LastPlayedChip(modifier: Modifier = Modifier) {
     val f = LocalFire.current
     // as Hearth's own chip: the accent, its words 12 semibold with 10 and 3 around them, so they sit in the middle
     Box(modifier.clip(RoundedCornerShape(50)).background(f.accent).padding(horizontal = 10.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
-        Label("Last played", size = 12, color = f.onAccent, weight = FontWeight.SemiBold, maxLines = 1)
+        Label("Last played", size = FireType.CAPS, color = f.onAccent, weight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -195,7 +197,7 @@ fun WidePicture(
                 BlurredCover(cover, Modifier.matchParentSize())
                 Box(Modifier.fillMaxHeight().aspectRatio(coverRatioOf(g)).align(Alignment.Center)) { CoverArt(g, 34) }
             }
-            else -> Label(g.displayName(), Modifier.align(Alignment.Center).padding(16.dp), size = 20, color = LocalPal.current.sub, maxLines = 3)
+            else -> Label(g.displayName(), Modifier.align(Alignment.Center).padding(16.dp), size = 20.sp, color = LocalPal.current.sub, maxLines = 3)
         }
     }
 }
@@ -244,13 +246,13 @@ fun ShowcaseRow(
                 // the name in words: the cover right below already carries the logo
                 androidx.compose.foundation.text.BasicText(
                     g.displayName(),
-                    style = fireTitle(34.sp, f.text).copy(lineHeight = 37.sp),
+                    style = fireTitle(FireType.SHOWCASE_TITLE, f.text).copy(lineHeight = FireType.SHOWCASE_TITLE * 1.09f),
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
-                SubLabel(info, size = 15, maxLines = 1)
+                SubLabel(info, size = FireType.BODY, maxLines = 1)
                 val summary = details?.summary
-                if (!summary.isNullOrBlank() && boxH > 300.dp) Label(summary, size = 15, color = p.text, maxLines = 1)
+                if (!summary.isNullOrBlank() && boxH > 300.dp) Label(summary, size = FireType.BODY, color = p.text, maxLines = 1)
             }
             Box(
                 Modifier.fillMaxWidth()
@@ -561,7 +563,7 @@ fun GamePageScreen(
             // on the picture the system's name and the clock each sit on a label of their own (FireArtLabel)
             headerCenter = {
                 Row {
-                    if (onArt) com.swordfish.lemuroid.app.flint.ui.firelight.FireArtLabel(f) { Label(systemName(g) ?: "", size = 15, maxLines = 1) } else Label(systemName(g) ?: "", size = 15, maxLines = 1)
+                    if (onArt) com.swordfish.lemuroid.app.flint.ui.firelight.FireArtLabel(f) { Label(systemName(g) ?: "", size = FireType.BODY, maxLines = 1) } else Label(systemName(g) ?: "", size = FireType.BODY, maxLines = 1)
                 }
             },
             status = !compact && !upright(),
@@ -601,7 +603,7 @@ fun GamePageScreen(
                 } else {
                     // the name with the kit's soft halo on the picture, drawn twice: first only for its wide halo (fireHalos)
                     val halos = if (onArt) com.swordfish.lemuroid.app.flint.ui.firelight.fireHalos(f) else null
-                    val style = fireTitle(if (compact) 28.sp else 44.sp, f.text)
+                    val style = fireTitle(fireGameTitle(g.displayName(), compact), f.text)
                     Box(atName) {
                         if (halos != null) {
                             androidx.compose.foundation.text.BasicText(
@@ -644,7 +646,7 @@ fun GamePageScreen(
                 val most = if (onArt && !compact) LocalScreenSize.current.width - 28.dp * 2 - 290.dp else 2000.dp
                 Row(Modifier.widthIn(max = most), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     FireEmberDot(played, f)
-                    SubLabel(last, size = 13, maxLines = 1)
+                    SubLabel(last, size = FireType.SMALL, maxLines = 1)
                 }
             }
 
@@ -656,7 +658,7 @@ fun GamePageScreen(
                             Column {
                                 meta.forEach { (k, v) ->
                                     androidx.compose.foundation.text.BasicText(k.uppercase(), style = fireCaps(f.sub), maxLines = 1)
-                                    Label(v, size = 15, maxLines = 2)
+                                    Label(v, size = FireType.BODY, maxLines = 2)
                                 }
                             }
                         } else {
@@ -664,16 +666,16 @@ fun GamePageScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
                                 meta.forEach { (k, v) ->
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Label(k, size = 12, color = f.sub, maxLines = 1)
-                                        Label(v, size = 15, weight = FontWeight.SemiBold, maxLines = 1)
+                                        Label(k, size = FireType.CAPS, color = f.sub, maxLines = 1)
+                                        Label(v, size = FireType.BODY, weight = FontWeight.SemiBold, maxLines = 1)
                                     }
                                 }
                             }
                         }
                     }
-                    if (!details?.summary.isNullOrBlank()) Label(details?.summary ?: "", size = 15, color = f.text.copy(alpha = 0.88f), maxLines = if (compact) 6 else 3)
+                    if (!details?.summary.isNullOrBlank()) Label(details?.summary ?: "", size = FireType.BODY, color = f.text.copy(alpha = 0.88f), maxLines = if (compact) 6 else 3)
                     Status()
-                    if (info.isNotBlank()) SubLabel(info, size = 13, maxLines = 1)
+                    if (info.isNotBlank()) SubLabel(info, size = FireType.SMALL, maxLines = 1)
                 }
             }
 

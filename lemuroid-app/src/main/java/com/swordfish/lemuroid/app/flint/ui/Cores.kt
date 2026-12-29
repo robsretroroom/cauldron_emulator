@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import androidx.compose.ui.unit.sp
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireListFade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -157,7 +159,7 @@ fun CoresList(
         // by touch there is no X: holding a system does the same
         val how = if (controller) keyShown("X") + " picks another" else "hold a system to pick another"
         if (only == null) {
-            SubLabel("One core per system, used by all of its games unless a game has its own under Game settings. Cores download by themselves the first time you start a game. Each system names its fastest core; $how.", size = 13, maxLines = 3)
+            SubLabel("One core per system, used by all of its games unless a game has its own under Game settings. Cores download by themselves the first time you start a game. Each system names its fastest core; $how.", size = FireType.SMALL, maxLines = 3)
         } else {
             SectionTitle("Core")
             SubLabel(
@@ -166,7 +168,7 @@ fun CoresList(
                 } else {
                     "Used by all of this system's games. There is no other core to choose."
                 },
-                size = 13,
+                size = FireType.SMALL,
                 maxLines = 2,
             )
         }
@@ -198,7 +200,7 @@ fun CoresList(
                         Spacer(Modifier.width(8.dp))
                         Label(
                             if (inUse) "Fastest core, in use" else "Fastest: " + fastest.coreDisplayName + if (controller) " · " + keyShown("X") + " to switch" else "",
-                            size = 13,
+                            size = FireType.SMALL,
                             color = LocalPal.current.sub,
                             weight = FontWeight.SemiBold,
                             maxLines = 1,
@@ -230,13 +232,13 @@ fun CoresList(
         SectionTitle("BIOS files")
         SubLabel(
             "Some systems need BIOS files. Copy them into the bios folder of your games folder (Hearth/Roms/bios) and scan again: Cauldron finds and keeps the ones it knows.",
-            size = 13,
+            size = FireType.SMALL,
             maxLines = 3,
         )
         val b = bios
         if (b != null) {
             val files = (b.detected + b.notDetected).filter { only == null || it.systemID.dbname in only }
-            if (only != null && files.isEmpty()) SubLabel("This system needs none.", size = 13)
+            if (only != null && files.isEmpty()) SubLabel("This system needs none.", size = FireType.SMALL)
             files.forEach { f ->
                 val ok = f in b.detected
                 SettingRow(f.displayName(), f.description + " · " + f.systemID.dbname.uppercase(), modifier = Modifier.onlyRead(), icon = null, sound = null, trailing = { Pill(if (ok) "Found" else "Missing", ok) }) {}

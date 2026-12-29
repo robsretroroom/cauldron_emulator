@@ -2,6 +2,8 @@
 
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireTouchSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireListFade
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.background
@@ -113,6 +115,10 @@ fun DialogHost(st: FlintState) {
         StartMenuHost(st)
         return
     }
+    if (d == Dlg.View) {
+        ViewHost(st)
+        return
+    }
     if (d is Dlg.Text) {
         TextHost(st, d)
         return
@@ -161,7 +167,7 @@ private fun DialogCard(
             verticalArrangement = Arrangement.spacedBy(if (d is Dlg.Covers && artworkLow()) 8.dp else 12.dp),
         ) {
             when (d) {
-                is Dlg.Options, is Dlg.Update, Dlg.Changes -> {}
+                is Dlg.Options, is Dlg.Update, Dlg.Changes, Dlg.View -> {}
                 is Dlg.Replace -> ReplaceDialog(st, d)
                 is Dlg.ReplacePlatforms -> ReplacePlatformsDialog(st, d)
                 is Dlg.Covers -> CoversDialog(st, d.game)
@@ -208,6 +214,38 @@ private fun UpdateHost(
                         st.installUpdate()
                     }, { onUpdate = it }, update),
                 animate = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current,
+            )
+        }
+    }
+}
+
+/** The window "View", from the Start menu and from Settings, Library: the kit's. Choosing closes it, and so do B and a tap beside it. */
+@Composable
+private fun ViewHost(st: FlintState) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val f = LocalFire.current
+    val now = remember { LibraryView.of(ctx) }
+    val first = rememberAutoFocus()
+    var at by remember { mutableStateOf<Int?>(null) }
+    val rows =
+        LibraryView.ALL.mapIndexed { i, v ->
+            focusStop({
+                st.dialog = null
+                LibraryView.choose(ctx, v)
+            }, { if (it) at = i else if (at == i) at = null }, if (v == now) first else null)
+        }
+    Box(Modifier.fillMaxSize()) {
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null })
+        Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireViewWindow(
+                LibraryView.ALL,
+                now,
+                at,
+                f,
+                // a tap on the card itself does nothing
+                Modifier.pointerInput(Unit) { detectTapGestures { } }.holdFocus(Dlg.View, first).focusGroup(),
+                animate = LocalFireAnimate.current,
+                rowModifier = { rows[it] },
             )
         }
     }
@@ -413,8 +451,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
         Cover(game, Modifier.height(60.dp), letterSize = 14, radius = 8.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            androidx.compose.foundation.text.BasicText(game.displayName(), style = fireTitle(24.sp, LocalFire.current.text), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            SubLabel(androidx.compose.ui.res.stringResource(system.shortTitleResId) + " · " + playedLine(ctx, game), size = 13, maxLines = 1)
+            androidx.compose.foundation.text.BasicText(game.displayName(), style = fireTitle(FireType.MENU_TITLE, LocalFire.current.text), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            SubLabel(androidx.compose.ui.res.stringResource(system.shortTitleResId) + " · " + playedLine(ctx, game), size = FireType.SMALL, maxLines = 1)
         }
     }
     // plain rows without icons, as Hearth's game menu
@@ -538,7 +576,7 @@ private fun StartMenuHost(st: FlintState) {
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null },
         )
         // right above what opened it, in line with the right edge of the content
-        val below = if (byButton) (76.dp + 40.dp) / 2 else (FireSpec.BAR + FireSpec.HINT_KEY) / 2
+        val below = if (byButton) FireTouchSpec.HEIGHT - 10.dp else (FireSpec.BAR + FireSpec.HINT_KEY) / 2
         Box(
             Modifier.fillMaxSize().padding(top = FireSpec.HEADER - FireSpec.EDGE, bottom = below, end = sidePad() - FireSpec.EDGE),
             contentAlignment = Alignment.BottomEnd,
@@ -577,7 +615,7 @@ private fun StartMenuDialog(
             st.open(com.swordfish.lemuroid.app.flint.Screen.Settings())
         }
         val view = LibraryView.of(ctx)
-        SettingRow("View", null, view.title, icon = view.icon) { st.dialog = LibraryView.window(ctx) }
+        SettingRow("View", null, view.title, icon = KitIcons.view(view)) { st.dialog = Dlg.View }
         val sorts = listOf("A–Z", "Recent", "Most played")
         val sort = FlintPrefs.sort(ctx).coerceIn(0, sorts.lastIndex)
         SettingRow("Sort", null, sorts[sort], icon = KitIcons.list) {
@@ -675,8 +713,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.ResumeDialog(
         Cover(d.game, Modifier.height(86.dp), letterSize = 22, radius = 8.dp)
         Spacer(Modifier.width(16.dp))
         Column {
-            androidx.compose.foundation.text.BasicText("Continue " + d.game.displayName() + "?", style = fireTitle(22.sp, LocalFire.current.text), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            SubLabel("Auto save from $ago, when you left the game.", size = 14, maxLines = 2)
+            androidx.compose.foundation.text.BasicText("Continue " + d.game.displayName() + "?", style = fireTitle(FireType.DIALOG_TITLE, LocalFire.current.text), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            SubLabel("Auto save from $ago, when you left the game.", size = FireType.BODY, maxLines = 2)
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
@@ -689,7 +727,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ResumeDialog(
             st.games.onGamePlay(d.game)
         }, icon = KitIcons.play, label = "Continue", kind = BtnKind.Primary, focusRequester = fr)
     }
-    SubLabel("Settings, System, Continue where you left off: Ask", size = 12)
+    SubLabel("Settings, System, Continue where you left off: Ask", size = FireType.CAPS)
 }
 
 /**
@@ -914,7 +952,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.CoversDialog(
             }
         }
         // as Hearth: what is going on, and Load more, at the end of the pictures, across the whole width
-        if (message != null) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { SubLabel(message, size = 16, maxLines = 3) }
+        if (message != null) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { SubLabel(message, size = FireType.ROW, maxLines = 3) }
         if (shown < all.size) {
             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 // in the middle of the window, as in Hearth
@@ -1037,11 +1075,11 @@ private fun androidx.compose.foundation.layout.ColumnScope.PicturesInUse(
                             )
                         },
                         contentAlignment = Alignment.Center,
-                    ) { SubLabel("None yet", size = 14, maxLines = 1) }
+                    ) { SubLabel("None yet", size = FireType.BODY, maxLines = 1) }
                 }
             }
         }
-        Label(names[i], size = 14, weight = FontWeight.Medium)
+        Label(names[i], size = FireType.HINT, weight = FontWeight.Medium)
     }
     val flat = 16f / 9f
     val gap = Arrangement.spacedBy(FireSpec.GAP)
@@ -1117,14 +1155,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.TextDialog(
             androidx.compose.foundation.text.BasicText(
                 value,
                 Modifier.weight(1f, fill = false).fireSideFade({ (end.value / soft).coerceIn(0f, 1f) }, { 0f }).horizontalScroll(end, enabled = false),
-                style = androidx.compose.ui.text.TextStyle(color = f.text, fontSize = 16.sp),
+                style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(FireType.ROW, f.text),
                 maxLines = 1,
                 softWrap = false,
             )
             Box(Modifier.padding(start = 1.dp).width(2.dp).height(22.dp).background(f.accent))
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            HearthKeyboard(onType = ::type, onDelete = { value = value.dropLast(1) }, onClear = { value = "" }, shift = shift, onShift = { shift = !shift }, first = fr, small = true)
+            HearthKeyboard(onType = ::type, onDelete = { value = value.dropLast(1) }, onClear = { value = "" }, shift = shift, onShift = { shift = !shift }, first = fr)
         }
     } else {
     // the caret starts where it always did; after the app's own keys, behind what they typed
@@ -1136,7 +1174,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.TextDialog(
             value = it.text
         },
         singleLine = true,
-        textStyle = androidx.compose.ui.text.TextStyle(color = f.text, fontSize = 16.sp),
+        textStyle = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(FireType.ROW, f.text),
         cursorBrush = androidx.compose.ui.graphics.SolidColor(f.accent),
         modifier = Modifier.fillMaxWidth().focusRequester(fr),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -1368,10 +1406,10 @@ private fun androidx.compose.foundation.layout.ColumnScope.SliderBody(
                 Box(Modifier.fillMaxWidth(frac).height(8.dp).clip(RoundedCornerShape(50)).background(inside.accent))
             }
             Spacer(Modifier.width(14.dp))
-            Label(if (v == d.min && d.min == 0 && d.unit.isBlank()) "Off" else v.toString() + d.unit, Modifier.width(56.dp), 17, weight = FontWeight.Medium)
+            Label(if (v == d.min && d.min == 0 && d.unit.isBlank()) "Off" else v.toString() + d.unit, Modifier.width(56.dp), FireType.ROW, weight = FontWeight.Medium)
         }
     }
-    SubLabel("Left and right change the value" + (if (d.step > 1) ", in steps of ${d.step}." else "."), Modifier.padding(top = 2.dp), 13, 1)
+    SubLabel("Left and right change the value" + (if (d.step > 1) ", in steps of ${d.step}." else "."), Modifier.padding(top = 2.dp), FireType.SMALL, 1)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Spacer(Modifier.weight(1f))
@@ -1546,7 +1584,7 @@ fun ToastHost(st: FlintState) {
             com.swordfish.lemuroid.app.flint.ui.firelight.FireMessage(t, f, ok = null)
         } else {
             Box(Modifier.padding(horizontal = 28.dp).fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS)).padding(horizontal = 20.dp, vertical = 12.dp)) {
-                Label(t, size = 15, maxLines = 4)
+                Label(t, size = FireType.BODY, maxLines = 4)
             }
         }
     }
@@ -1620,7 +1658,7 @@ private fun PictureSegments(
                     )
             FocusBox({ onChange(i) }, m.heightIn(min = 40.dp), shape, background = if (i == index) f.text.copy(alpha = 0.14f) else null, elevate = false) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 9.dp).align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Label(o, size = 15, weight = if (i == index) FontWeight.SemiBold else FontWeight.Medium)
+                    Label(o, size = FireType.BODY, weight = if (i == index) FontWeight.SemiBold else FontWeight.Medium)
                     lit?.getOrNull(i)?.let { FireEmberDot(it, f, size = 7.dp) }
                 }
             }

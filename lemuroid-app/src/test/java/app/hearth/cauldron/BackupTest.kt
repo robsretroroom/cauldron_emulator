@@ -575,12 +575,12 @@ class BackupTest {
 
     /** The view of the games chosen before 0.3.0-rc20 stays, on the device and from an older backup: it is saved as it always was. */
     @Test fun theViewStays() {
-        fun view(json: String): com.swordfish.lemuroid.app.flint.ui.LibraryView {
+        fun view(json: String): com.swordfish.lemuroid.app.flint.ui.firelight.FireView {
             FlintPrefs.p(app).let { p -> p.edit().also { e -> p.all.keys.forEach { e.remove(it) } }.commit() }
             Backup.readSettings(app, JSONObject(json))
             return com.swordfish.lemuroid.app.flint.ui.LibraryView.of(app)
         }
-        val views = com.swordfish.lemuroid.app.flint.ui.LibraryView.entries.associateBy { it.title }
+        val views = com.swordfish.lemuroid.app.flint.ui.LibraryView.ALL.associateBy { it.title }
         assertEquals("nothing chosen", views["Grid"], view("""{"settings":{"flint_theme":1}}"""))
         assertEquals(views["Grid"], view("""{"settings":{"flint_grid_view":true,"cauldron_library_style":0}}"""))
         assertEquals(views["List"], view("""{"settings":{"flint_grid_view":false}}"""))

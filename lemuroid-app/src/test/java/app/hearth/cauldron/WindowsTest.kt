@@ -58,7 +58,8 @@ class WindowsTest : FirelightShots() {
             runCatching { rule.mainClock.advanceTimeBy(60) }
         }
 
-    private fun SemanticsNode.words() = config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+    private fun SemanticsNode.words() =
+        config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().flatMap { listOf(it, it.substringAfter(", ")) }.distinct()
 
     /** Whether anything has the focus; a cover has no words of its own. */
     private fun hasFocus(a: Activity) = nodes(a, true).any { it.config.getOrNull(SemanticsProperties.Focused) == true }
@@ -127,6 +128,7 @@ class WindowsTest : FirelightShots() {
             win("the notification", Dlg.Notifications {}, "Not now", "Continue"),
             win("an update", Dlg.Update(Updates.Release("9.9.9", "https://example.org/a.apk", null, "https://example.org", true, "- $long\n- $long\n- $long")), "Later", "Update"),
             win("what changed", Dlg.Changes, "Close"),
+            win("the view", Dlg.View),
             win("replace artwork", Dlg.Replace(), "Cancel", "Choose platforms"),
             win("for which platforms", Dlg.ReplacePlatforms(2, false), "Back", "Replace ("),
             Win("another game is open", LibrarySwitch.javaClass, listOf("Cancel", "Start")) { LibrarySwitch.ask("Donkey Kong Country 2: Diddy's Kong Quest", "The Legend of Zelda: A Link to the Past") {} },
@@ -296,10 +298,10 @@ class WindowsTest : FirelightShots() {
             { a -> key(a, android.view.KeyEvent.KEYCODE_BUTTON_START) },
             { a -> assertEquals(Dlg.StartMenu, flint(a).dialog); key(a, android.view.KeyEvent.KEYCODE_BUTTON_B) },
             look("the menu closed"),
-            { a -> flint(a).dialog = LibraryView.window(app) },
+            { a -> flint(a).dialog = Dlg.View },
             { a -> press(a, "Grid") },
             look("changed to Grid", row = false),
-            { a -> flint(a).dialog = LibraryView.window(app) },
+            { a -> flint(a).dialog = Dlg.View },
             { a -> press(a, "Showcase") },
             look("and back"),
         ))
@@ -315,7 +317,7 @@ class WindowsTest : FirelightShots() {
             com.swordfish.lemuroid.app.flint.LastInput.finger = true
             controllerInUse(false)
         }, after = listOf(
-            { a -> assertTrue("" + onScreen(a), "Menu" in onScreen(a) && "View" !in onScreen(a)) },
+            { a -> assertTrue("" + onScreen(a), "Menu" in onScreen(a) && "Random" in onScreen(a) && "View" !in onScreen(a)) },
             { a ->
                 // "Menu" of the bar: a button with the word, or the hint with its key
                 nodes(a, true).last { "Menu" in it.words() && it.config.getOrNull(SemanticsActions.OnClick) != null }.config.getOrNull(SemanticsActions.OnClick)!!.action!!.invoke()
@@ -326,7 +328,7 @@ class WindowsTest : FirelightShots() {
     @Config(qualifiers = "w360dp-h740dp-port-xhdpi")
     @Test fun menuByTouchUpright() = menuByTouch("")
 
-    /** The bar of a phone held upright: Search and Menu, nothing else. */
+    /** The bar of a phone held upright: Random, Search and Menu. */
     @Config(qualifiers = "w360dp-h740dp-port-xhdpi")
     @Test fun realLibraryByTouchUpright() =
         real("real_library_touch_upright", MainActivity::class.java, prepare = { seedLibrary() }, then = {
@@ -342,6 +344,172 @@ class WindowsTest : FirelightShots() {
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
     @Test fun menuByTouchOnASquareScreen() = menuByTouch("")
+
+    /** The window "View": choosing closes it, and so do B and a tap beside it, which change nothing. */
+    @Test fun theViewWindowCloses() =
+        real("", MainActivity::class.java, prepare = { seedLibrary() }, after = listOf(
+            { a -> flint(a).dialog = Dlg.View },
+            { a -> assertTrue("the current one has the focus: " + focused(a), "Grid" in focused(a)); key(a, android.view.KeyEvent.KEYCODE_DPAD_DOWN) },
+            { a -> assertTrue("" + focused(a), "List" in focused(a)); key(a, android.view.KeyEvent.KEYCODE_BUTTON_B) },
+            { a ->
+                assertEquals(null, flint(a).dialog)
+                assertEquals("Grid", LibraryView.of(app).title)
+                flint(a).dialog = Dlg.View
+            },
+            { a -> tap(a, 20f, 300f) },
+            { a -> assertEquals("a tap beside it", null, flint(a).dialog); assertEquals("Grid", LibraryView.of(app).title) },
+        ))
+
+    private fun tap(
+        a: Activity,
+        x: Float,
+        y: Float,
+    ) {
+        val t = android.os.SystemClock.uptimeMillis()
+        a.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0))
+        a.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 20, android.view.MotionEvent.ACTION_UP, x, y, 0))
+    }
+
+    // ---- "Random" ----
+
+    /** Never the same twice in a row, never a hidden one; a single game is always the one. */
+    @Test fun randomPicks() {
+        val few = listOf("A", "B", "C").mapIndexed { i, n -> sampleGame(n).copy(id = i + 1) }
+        fun pick(l: List<com.swordfish.lemuroid.lib.library.db.entity.Game>, not: Int?) = com.swordfish.lemuroid.app.flint.randomGame(l, not)
+        var last: Int? = null
+        val seen = HashSet<Int>()
+        repeat(200) {
+            val g = pick(few, last)!!
+            assertTrue("twice in a row", g.id != last)
+            last = g.id
+            seen += g.id
+        }
+        assertEquals(setOf(1, 2, 3), seen)
+        assertEquals(1, pick(few.take(1), 1)!!.id)
+        assertEquals(null, pick(emptyList(), 1))
+    }
+
+    /** It opens a page of the tab that is shown and never starts a game, also with "Open game page first" off. */
+    @Test fun randomOpensThePage() {
+        val pages = ArrayList<Int>()
+        var shown = emptySet<Int>()
+        fun look(a: Activity) {
+            val s = flint(a).current
+            assertTrue("a page: $s", s is Screen.GamePage)
+            pages += (s as Screen.GamePage).gameId
+            assertTrue("of this tab, and not hidden", s.gameId in shown)
+            assertTrue("nothing asks to start it", flint(a).dialog == null)
+            flint(a).backOrClose(byController = true)
+        }
+        real("", MainActivity::class.java, prepare = { seedLibrary() }, after = listOf<(Activity) -> Unit>({ a ->
+            com.swordfish.lemuroid.app.flint.FlintPrefs.setGamePageFirst(app, false)
+            val st = flint(a)
+            val snes = kotlinx.coroutines.runBlocking { st.db.gameDao().flintAll() }.filter { it.systemId == "snes" }
+            // all but two are hidden
+            snes.drop(2).forEach { st.setHidden(it, true) }
+            shown = snes.take(2).map { it.id }.toSet()
+        }) + List(4) { listOf<(Activity) -> Unit>({ a -> press(a, "Random") }, ::look) }.flatten() + listOf({ a ->
+            assertEquals("the other one every time: $pages", 2, pages.zipWithNext().count { (x, y) -> x != y }.coerceAtMost(2))
+            assertTrue("" + pages, pages.zipWithNext().all { (x, y) -> x != y })
+            // the last two are hidden too: no game, no button
+            val st = flint(a)
+            kotlinx.coroutines.runBlocking { st.db.gameDao().flintAll() }.filter { it.id in shown }.forEach { st.setHidden(it, true) }
+        }, { a -> assertTrue("" + onScreen(a), "Random" !in onScreen(a)) }))
+    }
+
+    /** Down leads from the games to "Random", and up back. */
+    @Test fun randomWithTheController() =
+        real("", MainActivity::class.java, prepare = { seedLibrary(showcase = true) }, after = listOf(
+            { a -> key(a, android.view.KeyEvent.KEYCODE_DPAD_DOWN) },
+            { a -> assertTrue("" + focused(a), "Random" in focused(a)); key(a, android.view.KeyEvent.KEYCODE_DPAD_UP) },
+            { a -> assertTrue("up leads back to the games", rowHasFocus(a)) },
+        ))
+
+    // ---- the hints ----
+
+    /** L and R keys, A, X, Y, B, Select, Start, on every screen; with the letters swapped by what a button does. */
+    @Test fun hintsInOrder() {
+        val order = listOf("L", "R", "A", "X", "Y", "B", "Select", "Start")
+        fun check(a: Activity, swapped: Boolean = false) {
+            val h = hints(a)
+            val at = h.map { t ->
+                val k = t.substringBefore(',')
+                val role = if (!swapped) k else mapOf("A" to "B", "B" to "A", "X" to "Y", "Y" to "X")[k] ?: k
+                order.indexOf(if (role.length > 1 && role[0] in "LR") role.take(1) else role).coerceAtLeast(0).let { if (it == 1) 0 else it }
+            }
+            assertTrue("no hints on " + flint(a).current, h.isNotEmpty())
+            assertEquals("" + h, at.sorted(), at)
+        }
+        val screens = listOf(Screen.Search, Screen.Settings(SettingsPage.LIBRARY), Screen.Settings(), Screen.Settings(SettingsPage.SEARCH), Screen.SystemPage("SNES"), Screen.GamePage(1))
+        real("", MainActivity::class.java, prepare = { seedLibrary() }, after = listOf<(Activity) -> Unit>({ a ->
+            check(a)
+            assertEquals(listOf("L2 or R2, Letter", "A, Play", "X, Options", "Y, Favorite", "Start, Menu"), hints(a))
+        }) + screens.flatMap { s -> listOf<(Activity) -> Unit>({ a -> flint(a).open(s) }, { a -> check(a) }, { a -> flint(a).backOrClose(byController = true) }) })
+    }
+
+    // ---- the search ----
+
+    /** The way through the search with a controller, the same in the settings. */
+    private fun throughTheSearch(
+        s: Screen,
+        letter: String,
+        options: Boolean,
+    ) {
+        val r1 = android.view.KeyEvent.KEYCODE_BUTTON_R1
+        val l1 = android.view.KeyEvent.KEYCODE_BUTTON_L1
+        real("", MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(s) }, after = listOf<(Activity) -> Unit>(
+            { a ->
+                assertTrue("the focus starts on Q: " + focused(a), "q" in focused(a))
+                assertEquals(listOf("L1, Shift", "A, Type", "B, Back"), hints(a))
+                // no space before a letter, and nothing to go to
+                key(a, android.view.KeyEvent.KEYCODE_BUTTON_Y)
+                key(a, r1)
+            },
+            { a -> assertTrue("" + focused(a), "q" in focused(a)); assertEquals(3, hints(a).size); key(a, l1) },
+            { a -> assertTrue("Shift: " + focused(a), "Q" in focused(a)); key(a, l1) },
+            { a -> press(a, letter) },
+            { a -> assertEquals(listOf("L1, Shift", "R1, Results", "A, Type", "X, Delete", "Y, Space", "B, Back", "Select, Clear"), hints(a)); key(a, r1) },
+            { a ->
+                assertTrue("on a result: " + focused(a), focused(a).size >= 2)
+                assertEquals(listOfNotNull("L1, Keys", if (options) "A, Play" else "A, Open", if (options) "X, Options" else null, "B, Back"), hints(a))
+                key(a, l1)
+            },
+            { a -> assertTrue("back on the keys: " + focused(a), "q" in focused(a)); key(a, r1) },
+            { a -> key(a, android.view.KeyEvent.KEYCODE_BUTTON_X) },
+            { a ->
+                if (options) assertTrue("" + flint(a).dialog, flint(a).dialog is Dlg.Options) else assertEquals(null, flint(a).dialog)
+                assertTrue("X deleted nothing", letter in onScreen(a))
+                if (options) flint(a).dialog = null
+            },
+            { a -> key(a, android.view.KeyEvent.KEYCODE_BUTTON_B) },
+            { a -> assertTrue("B closes it from a result: " + flint(a).current, flint(a).current != s) },
+        ))
+    }
+
+    @Test fun throughTheGames() = throughTheSearch(Screen.Search, "s", options = true)
+
+    @Test fun throughTheSettings() = throughTheSearch(Screen.Settings(SettingsPage.SEARCH), "s", options = false)
+
+    /** A on a result opens the game's page where the library does, and the hint says so. Names that begin with the letters come first. */
+    @Test fun aOnAResult() =
+        real("", MainActivity::class.java, prepare = { seedLibrary(showcase = true) }, then = { it.open(Screen.Search) }, after = listOf(
+            { a -> press(a, "s") },
+            { a -> key(a, android.view.KeyEvent.KEYCODE_BUTTON_R1) },
+            { a ->
+                assertTrue("" + hints(a), "A, Open" in hints(a))
+                assertTrue("the first begins with S: " + focused(a), focused(a).first().startsWith("S"))
+                press(a, focused(a).first())
+            },
+            { a -> assertTrue("" + flint(a).current, flint(a).current is Screen.GamePage) },
+        ))
+
+    /** The small capitals over a group start where the text of the rows starts. */
+    @Test fun groupsInLineWithTheirRows() =
+        real("", MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(Screen.Settings(SettingsPage.LIBRARY)) }, after = listOf({ a ->
+            fun x(w: String) = nodes(a, false).filter { it.config.getOrNull(SemanticsProperties.Text).orEmpty().any { t -> t.text == w } }.minOf { it.positionInWindow.x }
+            assertEquals(x("Games folder"), x("GAMES"), 0.6f)
+            assertEquals(x("Games folder"), x("VIEW"), 0.6f)
+        }))
 
     // ---- "About this setting" ----
 

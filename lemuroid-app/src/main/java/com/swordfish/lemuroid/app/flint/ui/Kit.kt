@@ -2,6 +2,15 @@
 
 package com.swordfish.lemuroid.app.flint.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireText
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireInOrder
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireHintItem
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireHint
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireBottomBar
 import com.swordfish.lemuroid.app.flint.ui.firelight.markAsIcon
 import android.content.Context
 import android.content.Intent
@@ -415,23 +424,23 @@ private val tightStyle =
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
     )
 
+/** One text in the plain font, as the kit writes it ([fireText]): the weight Medium, nothing between the letters. [size] from [FireType]. */
 @Composable
 fun Label(
     text: String,
     modifier: Modifier = Modifier,
-    size: Int = 16,
+    size: androidx.compose.ui.unit.TextUnit = FireType.ROW,
     color: Color? = null,
-    weight: FontWeight = FontWeight.Normal,
+    weight: FontWeight = FontWeight.Medium,
     maxLines: Int = 1,
     align: androidx.compose.ui.text.style.TextAlign? = null,
 ) {
-    Text(
+    val style = fireText(size, color ?: LocalPal.current.text, weight)
+    androidx.compose.foundation.text.BasicText(
         text,
-        modifier = modifier,
-        color = color ?: LocalPal.current.text,
-        fontSize = size.sp,
-        fontWeight = weight,
-        textAlign = align,
+        modifier,
+        // whole paragraphs get the kit's air between their lines
+        style = style.copy(textAlign = align ?: style.textAlign, lineHeight = if (maxLines > 2) size * 1.45f else style.lineHeight),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
@@ -441,7 +450,7 @@ fun Label(
 fun SubLabel(
     text: String,
     modifier: Modifier = Modifier,
-    size: Int = 14,
+    size: androidx.compose.ui.unit.TextUnit = FireType.BODY,
     maxLines: Int = 2,
     align: androidx.compose.ui.text.style.TextAlign? = null,
 ) = Label(text, modifier, size, LocalPal.current.sub, maxLines = maxLines, align = align)
@@ -470,8 +479,7 @@ object LastFocus {
  */
 @Composable
 fun kitHints(hints: List<Pair<String, String>>): List<com.swordfish.lemuroid.app.flint.ui.firelight.FireHint> {
-    if (!showHints()) return emptyList()
-    return hints.map { (k, v) -> com.swordfish.lemuroid.app.flint.ui.firelight.FireHint(keyShown(k), v, com.swordfish.lemuroid.app.flint.ui.firelight.firePriority(k), onClick = hintAction(k)) }
+    return if (showHints()) fireHints(hints) else emptyList()
 }
 
 /**
@@ -669,7 +677,7 @@ fun HButton(
             } else if (icon != null) {
                 Icon(icon, contentDescription = label, tint = fg, modifier = Modifier.size(20.dp))
             }
-            if (label != null) Label(label, size = 15, color = fg, weight = if (main) FontWeight.SemiBold else FontWeight.Medium)
+            if (label != null) Label(label, size = FireType.BODY, color = fg, weight = if (main) FontWeight.SemiBold else FontWeight.Medium)
         }
     }
 }
@@ -750,18 +758,18 @@ fun SettingRow(
             if (download != null) {
                 com.swordfish.lemuroid.app.flint.ui.firelight.FireDownloading(download.progress, f, on, Modifier.weight(1f), com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Label(download.name, size = 16, weight = FontWeight.Medium, maxLines = 2)
-                        SubLabel(download.text, size = 13, maxLines = 1)
+                        Label(download.name, size = FireType.ROW, weight = FontWeight.SemiBold, maxLines = 2)
+                        SubLabel(download.text, size = FireType.SMALL, maxLines = 1)
                     }
                 }
             } else {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Label(title, size = 16, weight = FontWeight.Medium, maxLines = 2)
-                    if (shownSub != null) SubLabel(shownSub, size = 13, maxLines = subLines)
+                    Label(title, size = FireType.ROW, weight = FontWeight.SemiBold, maxLines = 2)
+                    if (shownSub != null) SubLabel(shownSub, size = FireType.SMALL, maxLines = subLines)
                     if (below != null) below()
                 }
                 if (lit) com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(true, f)
-                if (value != null) Label(value, Modifier.widthIn(max = 220.dp), 15, p.sub, FontWeight.Medium)
+                if (value != null) Label(value, Modifier.widthIn(max = 220.dp), FireType.BODY, p.sub, FontWeight.Medium)
                 if (trailing != null) trailing()
                 // the kit's small lock: Hearth sets this row, the line or the value says so in words
                 if (locked) com.swordfish.lemuroid.app.flint.ui.firelight.FireIcon(com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.lock, p.sub, size = 18.dp)
@@ -894,7 +902,7 @@ fun Segmented(
                 background = if (i == index) f.text.copy(alpha = 0.14f) else null,
                 focusRequester = if (i == index) focusRequester else null,
             ) {
-                Label(o, Modifier.align(Alignment.Center).padding(horizontal = 16.dp, vertical = 9.dp), 15, weight = if (i == index) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+                Label(o, Modifier.align(Alignment.Center).padding(horizontal = 16.dp, vertical = 9.dp), FireType.BODY, weight = if (i == index) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
             }
         }
     }
@@ -933,7 +941,7 @@ fun AccentColours(
     setInHearth: Boolean = false,
     onTap: () -> Unit = {},
     onFocus: () -> Unit = {},
-    heading: @Composable (String) -> Unit = { com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingGroup(it, LocalFire.current, lock = setInHearth) },
+    heading: @Composable (String) -> Unit = { GroupTitle(it, lock = setInHearth) },
     onChoose: (Int) -> Unit,
 ) {
     var at by remember { mutableStateOf<Int?>(null) }
@@ -1104,6 +1112,13 @@ fun ButtonLetterRow(
     }
 }
 
+/** A group's name in small capitals, over the settings below it: it starts where the text of the rows starts ([SettingRow], 14). */
+@Composable
+fun GroupTitle(
+    text: String,
+    lock: Boolean = false,
+) = Box(Modifier.offset(x = (-4).dp)) { com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingGroup(text, LocalFire.current, lock = lock) }
+
 @Composable
 fun SectionTitle(text: String) {
     androidx.compose.foundation.text.BasicText(
@@ -1147,12 +1162,12 @@ fun Pill(
     if (ok == null) {
         val c = if (color != null) LabelInk else p.sub
         Box(Modifier.clip(RoundedCornerShape(50)).background(color ?: p.text.copy(alpha = 0.10f)).padding(horizontal = 10.dp, vertical = 3.dp)) {
-            Label(text, size = 13, color = c)
+            Label(text, size = FireType.SMALL, color = c)
         }
     } else {
         Row(Modifier.padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(ok, LocalFire.current)
-            Label(text, size = 13, color = p.sub)
+            Label(text, size = FireType.SMALL, color = p.sub)
         }
     }
 }
@@ -1202,10 +1217,44 @@ private tailrec fun Context.findActivity(): android.app.Activity? =
         else -> null
     }
 
-/** Hints for the kit's bar (FireBottomBar), each also a touch target that does what its button does. */
+/**
+ * Hints by the role of their button ("A" confirms) in the order of every bar ([fireInOrder]). The role decides the place and what
+ * gives way first; the letter that is drawn comes last ([keyShown]).
+ */
+internal fun hintsInOrder(hints: List<Pair<String, String>>): List<FireHint> = fireInOrder(hints.map { (k, v) -> FireHint(k, v) })
+
+/** Hints for a bar the kit draws, each also a touch target that does what its button does. */
 @Composable
-fun fireHints(hints: List<Pair<String, String>>): List<com.swordfish.lemuroid.app.flint.ui.firelight.FireHint> =
-    hints.map { (k, v) -> com.swordfish.lemuroid.app.flint.ui.firelight.FireHint(keyShown(k), v, com.swordfish.lemuroid.app.flint.ui.firelight.firePriority(k), onClick = hintAction(k)) }
+fun fireHints(hints: List<Pair<String, String>>): List<FireHint> = hintsInOrder(hints).map { it.copy(key = keyShown(it.key), onClick = hintAction(it.key)) }
+
+/**
+ * One hint as the kit draws it, whose word a finger can press too. [role]: the button by what it does. Its place is known, so the
+ * Start menu can open right above it. [byName]: the names are Android's, not what the buttons do in the menus (the layout editor).
+ */
+@Composable
+fun HintItem(
+    role: String,
+    word: String,
+    byName: Boolean = false,
+) {
+    val f = LocalFire.current
+    val ctx = LocalContext.current
+    val keys = role.split("/")
+    val letters = keys.map { if (byName) com.swordfish.lemuroid.app.flint.ButtonLetters.printed(ctx, it) else keyShown(it) }
+    val acts by rememberUpdatedState(keys.map { hintAction(it) })
+    val tap =
+        when {
+            acts.all { it == null } -> Modifier
+            keys.size == 1 -> Modifier.focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, null) { acts[0]?.invoke() }
+            // two keys: a finger on the first one presses that, everything after it the second
+            else -> Modifier.pointerInput(role) { detectTapGestures { p -> (if (p.x < (FireSpec.HINT_KEY + 2.dp).toPx()) acts[0] else acts[1])?.invoke() } }
+        }
+    Box(Modifier.tourTarget("hint-$role").then(tap), contentAlignment = Alignment.CenterStart) {
+        FireHintItem(FireHint(letters.joinToString("/"), word), f)
+        // where the key itself is: the ring around it while the Start menu is open. Never seen or read
+        if (role == "Start") Box(Modifier.alpha(0f).clearAndSetSemantics { }) { FireHintKey(role, f, Modifier.tourTarget("key-$role")) }
+    }
+}
 
 /** A hint key in Firelight's look. A finger can press it; the controller never stops on it (it has the button itself). */
 @Composable
@@ -1229,41 +1278,24 @@ fun TabKey(key: String) {
 @Composable
 fun keyShown(role: String): String = com.swordfish.lemuroid.app.flint.ButtonLetters.shown(LocalContext.current, role)
 
+/** The bar of a screen: the hints, and at the left the app's own button where the screen has one. Without hints there is no bar. */
 @Composable
-fun HintItems(
+fun HintBar(
     hints: List<Pair<String, String>>,
-    /** The names are Android's, not what the buttons do in the menus (the layout editor). */
-    byName: Boolean = false,
+    left: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
-    val f = LocalFire.current
-    val ctx = LocalContext.current
-    hints.forEach { (k, v) ->
-        val act = hintAction(k)
-        // the key and the word beside it are one touch target; their places are known, so a Start menu can open right above
-        Row(
-            Modifier.tourTarget("hint-$k").then(if (act != null) Modifier.focusProperties { canFocus = false }.clickable(remember { MutableInteractionSource() }, null, onClick = act) else Modifier),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.tourTarget("key-$k")) { FireHintKey(if (byName) com.swordfish.lemuroid.app.flint.ButtonLetters.printed(ctx, k) else keyShown(k), f, onTap = act) }
-            // a key without a word ("L2" before "R2 Jump to a letter") stands close to the next one
-            // the word in the kit's hint type, as FireHintItem draws it; the boards: 8 after the key, 14 to the next hint
-            if (v.isEmpty()) Spacer(Modifier.width(6.dp)) else androidx.compose.foundation.text.BasicText(
-                v.removePrefix("~"),
-                Modifier.padding(start = 8.dp, end = 14.dp),
-                style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.HINT, f.tint(if (f.isDark) Color(0xFFFFE7CF) else Color(0xFF4A3426)))
-                    .copy(textDecoration = if (v.startsWith("~")) TextDecoration.LineThrough else null),
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-fun HintBar(hints: List<Pair<String, String>>) {
     if (!showHints()) return
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-        HintItems(hints)
-    }
+    val roles = hintsInOrder(hints)
+    // the bar measures the letters that are drawn; each hint finds its button again by its place in the list
+    val shown = roles.map { it.copy(key = keyShown(it.key)) }
+    FireBottomBar(
+        LocalFire.current,
+        shown,
+        side = sidePad(),
+        band = false,
+        item = { h -> roles.getOrNull(shown.indexOf(h))?.let { HintItem(it.key, it.label) } },
+        left = left,
+    )
 }
 
 /** Side margin of a screen: tighter on a narrow phone. */
@@ -1287,6 +1319,8 @@ fun Frame(
     titleSub: String? = null,
     /** The words lie right on a sharp picture (a game page held sideways): the clock sits on a label of its own. */
     onArt: Boolean = false,
+    /** The app's own button at the left of the bar. */
+    barLeft: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     val back = LocalBack.current
@@ -1331,7 +1365,7 @@ fun Frame(
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-        if (bar != null) bar() else HintBar(hints)
+        if (bar != null) bar() else HintBar(hints, barLeft)
     }
 }
 

@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -166,7 +167,7 @@ private fun PadPart(
 private fun BarTitle(
     title: String,
     modifier: Modifier = Modifier,
-) = androidx.compose.foundation.text.BasicText(title, modifier, style = fireTitle(21.sp, LocalFire.current.text), maxLines = 1)
+) = androidx.compose.foundation.text.BasicText(title, modifier, style = fireTitle(FireType.MENU_TITLE, LocalFire.current.text), maxLines = 1)
 
 /**
  * The bar's parts in one row while they fit. Otherwise, with a controller, two rows of four columns, each column
@@ -179,7 +180,7 @@ private fun BarRows(
     content: @Composable () -> Unit,
 ) = androidx.compose.ui.layout.Layout(content) { ms, c ->
     val ps = ms.map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
-    val gap = (if (touch) 8.dp else 12.dp).roundToPx()
+    val gap = (if (touch) 8.dp else FireSpec.HINT_GAP).roundToPx()
     val rowGap = 6.dp.roundToPx()
     val oneW = ps.sumOf { it.width } + gap * (ps.size - 1)
     if (oneW <= c.maxWidth) {
@@ -212,9 +213,8 @@ private fun BarRows(
             }
         }
     } else {
-        // the hints already end with their own space, so the columns need only a little more
         val cols = 4
-        val colGap = 4.dp.roundToPx()
+        val colGap = FireSpec.HINT_GAP_LEAST.roundToPx()
         val rows = ps.chunked(cols)
         val colW = IntArray(cols) { i -> rows.maxOf { r -> r.getOrNull(i)?.width ?: 0 } }
         val rowH = rows.map { r -> r.maxOf { it.height } }
@@ -901,7 +901,7 @@ fun PadEditor(
                             .background(f.accent)
                             .pointerInput(ids) { detectTapGestures { Sounds.tap(null) { openWindow() } } },
                         contentAlignment = Alignment.Center,
-                    ) { Label("Edit", size = 14, color = f.onAccent, weight = FontWeight.Bold) }
+                    ) { Label("Edit", size = FireType.HINT, color = f.onAccent, weight = FontWeight.Bold) }
                 }
             }
 
@@ -909,12 +909,13 @@ fun PadEditor(
                 val title = if (onlyGame) "This game's layout" else "$systemName layout"
                 // the one bar: with a controller the layout's name and the hints, Select shows the options
                 if (controller && !options) {
-                    val hints =
+                    val hints = hintsInOrder(
                         when {
-                            window -> listOf("D-pad" to "Choose", "\u25C0 \u25B6" to "Change", "A" to "Press", "B" to "Cancel")
-                            one -> listOf("D-pad" to "Move", "L1 R1" to "Next button", "L2 R2" to "Size", "A" to "Whole group", "X" to "Edit", "Y" to "Swap", "Start" to "Done")
-                            else -> listOf("D-pad" to "Move", "L1 R1" to "Next group", "L2 R2" to "Size", "A" to "Just this button", "X" to "Edit", "Select" to "Options", "Start" to "Done")
-                        }
+                            window -> listOf("D-pad" to "Choose", "\u25C0/\u25B6" to "Change", "A" to "Press", "B" to "Cancel")
+                            one -> listOf("D-pad" to "Move", "L1/R1" to "Next button", "L2/R2" to "Size", "A" to "Whole group", "X" to "Edit", "Y" to "Swap", "Start" to "Done")
+                            else -> listOf("D-pad" to "Move", "L1/R1" to "Next group", "L2/R2" to "Size", "A" to "Just this button", "X" to "Edit", "Select" to "Options", "Start" to "Done")
+                        },
+                    )
                     Column(
                         Modifier.align(Alignment.TopCenter).padding(top = 12.dp, start = 12.dp, end = 12.dp).clip(RoundedCornerShape(26.dp)).fireSolid(f, RoundedCornerShape(26.dp))
                             .padding(horizontal = 16.dp, vertical = 5.dp),
@@ -924,13 +925,13 @@ fun PadEditor(
                             // held upright: the name, then the hints in two rows
                             BarTitle(title)
                             hints.chunked((hints.size + 1) / 2).forEach { part ->
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { HintItems(part, byName = true) }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FireSpec.HINT_GAP)) { part.forEach { HintItem(it.key, it.label, byName = true) } }
                             }
                         } else {
                             // one row while it fits; otherwise two rows in four lined-up columns, the name first (board "Editor bar name", B3-1)
                             BarRows(touch = false) {
                                 BarTitle(title, Modifier.padding(end = 10.dp))
-                                HintItems(hints, byName = true)
+                                hints.forEach { HintItem(it.key, it.label, byName = true) }
                             }
                         }
                     }
@@ -989,7 +990,7 @@ fun PadEditor(
                 val shown = note ?: if (showOne && one && me != null && !controller) "Just ${partName(me).removePrefix("Button ")}. Tap again for the whole group" else null
                 if (shown != null) {
                     Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 90.dp).clip(RoundedCornerShape(22.dp)).fireSolid(f, RoundedCornerShape(22.dp)).padding(horizontal = 18.dp, vertical = 9.dp)) {
-                        Label(shown, size = 15, weight = FontWeight.Medium)
+                        Label(shown, size = FireType.BODY, weight = FontWeight.Medium)
                     }
                 }
 
@@ -1064,7 +1065,7 @@ private fun BarSwitch(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Label(label, size = 14, color = fireInk(focused, f.onFocus, f.text, anim), weight = FontWeight.SemiBold)
+        Label(label, size = FireType.HINT, color = fireInk(focused, f.onFocus, f.text, anim), weight = FontWeight.SemiBold)
         Box(Modifier.size(40.dp, 24.dp).clip(RoundedCornerShape(12.dp)).background(if (on) f.accent else f.text.copy(alpha = 0.16f))) {
             Box(Modifier.align(if (on) Alignment.CenterEnd else Alignment.CenterStart).padding(3.dp).size(18.dp).clip(CircleShape).background(if (on) f.onAccent else f.text))
         }
@@ -1102,7 +1103,7 @@ private fun EditorChip(
     ) {
         val ink = if (on) f.onAccent else fireInk(focused, f.onFocus, f.text, anim)
         if (icon != null) Icon(icon, null, tint = ink, modifier = Modifier.size(16.dp))
-        Label(label, size = 14, color = ink, weight = FontWeight.SemiBold)
+        Label(label, size = FireType.HINT, color = ink, weight = FontWeight.SemiBold)
     }
 }
 
@@ -1158,7 +1159,7 @@ private fun EditWindow(
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        androidx.compose.foundation.text.BasicText(title, Modifier.padding(horizontal = 4.dp), style = fireTitle(24.sp, p.text), maxLines = 1)
+        androidx.compose.foundation.text.BasicText(title, Modifier.padding(horizontal = 4.dp), style = fireTitle(FireType.DIALOG_TITLE, p.text), maxLines = 1)
         EditValueRow("Size", "$size%", sizeFraction, focused == "size") { Sounds.tap(null) { onStepSize(it) } }
         EditValueRow("Opacity", "${kotlin.math.round(opacity * 100f).toInt()}%", (opacity - 0.15f) / 0.85f, focused == "opacity") { Sounds.tap(null) { onStepOpacity(it) } }
         if (arrangement != null) {
@@ -1173,8 +1174,8 @@ private fun EditWindow(
                     .padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Label("Arrangement", Modifier.weight(1f), 15, color = fireInk(on, f.onFocus, f.text, anim))
-                Label("$arrangement \u203A", size = 15, color = fireInk(on, f.onFocusSub, f.sub, anim))
+                Label("Arrangement", Modifier.weight(1f), FireType.BODY, color = fireInk(on, f.onFocus, f.text, anim))
+                Label("$arrangement \u203A", size = FireType.BODY, color = fireInk(on, f.onFocusSub, f.sub, anim))
             }
         }
         val tools: @Composable () -> Unit = {
@@ -1214,7 +1215,7 @@ private fun EditValueRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Label(name, Modifier.width(72.dp), 15, color = fireInk(on, f.onFocus, f.text, anim))
+        Label(name, Modifier.width(72.dp), FireType.BODY, color = fireInk(on, f.onFocus, f.text, anim))
         com.swordfish.lemuroid.app.flint.ui.firelight.FireBarTrack(
             fraction.coerceIn(0f, 1f),
             f,
@@ -1249,7 +1250,7 @@ private fun SmallDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             androidx.compose.foundation.text.BasicText(title, style = fireTitle(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.DIALOG_TITLE, f.text))
-            SubLabel(body, size = 15, maxLines = 4)
+            SubLabel(body, size = FireType.BODY, maxLines = 4)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 buttons.forEachIndexed { i, b ->
                     EditorChip(b, null, i == buttons.size - 1, focused == i) { Sounds.tap(if (i == 0) FireSound.Back else null) { onChoose(i) } }

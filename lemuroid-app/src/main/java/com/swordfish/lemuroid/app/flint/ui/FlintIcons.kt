@@ -68,9 +68,8 @@ object KitIcons {
     val grid get() = kit("grid", fire.grid)
     val list get() = kit("list", fire.list)
 
-    /** The views List and Showcase. They come into the kit later; then the kit's are used. */
-    val viewList get() = kit("viewList", listOf("M9 6h11M9 12h11M9 18h11", "M4.5 6h.01M4.5 12h.01M4.5 18h.01"))
-    val viewShowcase get() = kit("viewShowcase", listOf("M3 6h9v12H3z", "M15 8h2.5v8H15z", "M20.5 9.5v5"))
+    /** A view of the library, the kit's icon for it. */
+    fun view(v: com.swordfish.lemuroid.app.flint.ui.firelight.FireView) = kit("view" + v.name, v.icon)
     val play get() = kit("play", fire.play)
     val close get() = kit("close", fire.close)
     val more get() = kit("more", fire.more)

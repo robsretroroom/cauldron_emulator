@@ -814,8 +814,18 @@ abstract class FirelightShots {
         (if (v is androidx.compose.ui.node.RootForTest) listOf(v) else emptyList()) +
             (if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { roots(v.getChildAt(it)) } else emptyList())
 
+    /** The words of an item and of what is in it. A part of the kit says its name: "Random", or a hint "Start, Menu", which has the word "Menu". */
     private fun words(n: androidx.compose.ui.semantics.SemanticsNode): List<String> =
-        n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { it.text } + n.children.flatMap { words(it) }
+        n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { it.text } +
+            n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty().flatMap { listOf(it, it.substringAfter(", ")) }.distinct() +
+            n.children.flatMap { words(it) }
+
+    /** The hints of the bar as a screen reader says them ("A, Play"), from left to right. */
+    protected fun hints(a: android.app.Activity): List<String> =
+        nodes(a, false).filter { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty().any { HINT.matches(it) } }
+            .sortedBy { it.positionInWindow.x }.map { it.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].first() }
+
+    private val HINT = Regex("(L1|R1|L2|R2|L1 or R1|L2 or R2|A|B|X|Y|Select|Start), .+")
 
     /** One press of a key of the controller. */
     protected fun key(
@@ -855,7 +865,8 @@ abstract class FirelightShots {
             roots(a.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }
                 .first { n ->
                     n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.let { c ->
-                        c.label == name || n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().any { it.text == name }
+                        c.label == name || n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().any { it.text == name } ||
+                            name in n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty()
                     } == true
                 }.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)!!
         click.action!!.invoke()

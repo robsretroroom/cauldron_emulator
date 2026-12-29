@@ -307,8 +307,8 @@ fun UndoNote(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Label(text, size = 15)
-        if (com.swordfish.lemuroid.app.flint.controllerInUse(LocalContext.current)) HintItems(listOf("Select" to "Undo")) else Label("Tap to undo", size = 14, color = p.sub)
+        Label(text, size = FireType.BODY)
+        if (com.swordfish.lemuroid.app.flint.controllerInUse(LocalContext.current)) HintItem("Select", "Undo") else Label("Tap to undo", size = FireType.HINT, color = p.sub)
     }
 }
 

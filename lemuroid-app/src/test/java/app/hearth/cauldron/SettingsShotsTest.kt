@@ -29,7 +29,7 @@ class SettingsShotsTest : FirelightShots() {
     @Test fun realSettingsSearch() =
         real("real_settings_search", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
             it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SEARCH))
-        }, keys = listOf(android.view.KeyEvent.KEYCODE_BUTTON_X), taps = listOf(70f to 317f, 70f to 317f))
+        }, after = listOf({ a -> press(a, "a") }, { a -> press(a, "a") }, { a -> key(a, android.view.KeyEvent.KEYCODE_BUTTON_X) }))
 
     /** The same for Search settings. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")

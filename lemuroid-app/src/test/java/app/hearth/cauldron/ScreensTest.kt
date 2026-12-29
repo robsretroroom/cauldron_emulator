@@ -1,5 +1,6 @@
 package app.hearth.cauldron
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,12 +32,11 @@ import com.swordfish.lemuroid.app.flint.ui.CauldronPad
 import com.swordfish.lemuroid.app.flint.ui.KitIcons
 import com.swordfish.lemuroid.app.flint.ui.FlintTheme
 import com.swordfish.lemuroid.app.flint.ui.HearthKeyboard
-import com.swordfish.lemuroid.app.flint.ui.HintItems
+import com.swordfish.lemuroid.app.flint.ui.HintItem
 import com.swordfish.lemuroid.app.flint.ui.hearthPalette
 import com.swordfish.lemuroid.app.flint.ui.Label
 import com.swordfish.lemuroid.app.flint.ui.LocalPal
 import com.swordfish.lemuroid.app.flint.ui.PadEditor
-import com.swordfish.lemuroid.app.flint.ui.SearchField
 import com.swordfish.lemuroid.app.flint.ui.SectionTitle
 import com.swordfish.lemuroid.app.flint.ui.SegRow
 import com.swordfish.lemuroid.app.flint.ui.SettingRow
@@ -100,7 +100,7 @@ class ScreensTest {
                 SegRow("On-screen controls", "Auto hides them while a controller is connected", listOf("Auto", "Show", "Hide"), seg, KitIcons.touch) { seg = it }
                 SectionTitle("Covers and details")
                 SettingRow("Sources and order", "Libretro, SteamGridDB", "Libretro first") {}
-                Row { HintItems(listOf("A" to "Change", "B" to "Back")) }
+                Row { HintItem("A", "Change"); HintItem("B", "Back") }
             }
         }
         shot("01_settings_rows_focused")
@@ -115,10 +115,10 @@ class ScreensTest {
             val first = rememberAutoFocus()
             Row(Modifier.padding(28.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Column(Modifier.width(400.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SearchField("mega", "Type a title")
+                    com.swordfish.lemuroid.app.flint.ui.firelight.FireField("mega", "Type a title", com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current, false, typing = true)
                     HearthKeyboard(onType = {}, onDelete = {}, onClear = {}, first = first)
                 }
-                Label("Results show here", size = 18)
+                Label("Results show here", size = 18.sp)
             }
         }
         shot("03_search_keyboard")

@@ -1,5 +1,9 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireTouchItem
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireTouchBar
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireBarButton
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireListFade
 import kotlinx.coroutines.flow.map
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireScrollTab
@@ -323,40 +327,21 @@ fun LibraryScreen(st: FlintState) {
             }
         },
         trailing = {
-            if (!compact) HButton({ st.open(Screen.Search) }, icon = KitIcons.search)
+            // on a phone without a controller the search is in the bar
+            if (!compact || LocalController.current) HButton({ st.open(Screen.Search) }, icon = KitIcons.search)
         },
         bar = {
-          androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val wideBar = maxWidth >= LETTER_HINT_FROM.dp
-            Row(
-                Modifier.fillMaxWidth().height(if (compact && !LocalController.current) 76.dp else FireSpec.BAR).padding(horizontal = if (compact && !LocalController.current) 12.dp else sidePad()),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (compact && !LocalController.current) {
-                    // the board "Library held upright": the icon over the word: Search and Menu (the view is in the menu)
-                    BarButton(Modifier.weight(1f), KitIcons.search, "Search") { st.open(Screen.Search) }
-                    BarButton(Modifier.weight(1f).tourTarget("menu"), KitIcons.more, "Menu") { st.dialog = Dlg.StartMenu }
-                } else if (compact) {
-                    // narrow screen with a controller (a 4:3 handheld, the Retroid Classic): Search, then the button hints, as in Hearth
-                    HButton({ st.open(Screen.Search) }, icon = KitIcons.search)
-                    Spacer(Modifier.weight(1f))
-                    val a = if (showcase && FlintPrefs.gamePageFirst(ctx)) "Open" else "Play"
-                    Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to a, "X" to "Options", "Y" to "Favorite")) }
-                    HintItems(listOf("Start" to "Menu"))
-                } else if (tabs.isEmpty()) {
-                    Spacer(Modifier.weight(1f))
-                    HintItems(listOf("A" to "Select", "Start" to "Menu"))
+            LibraryBar(
+                if (tabs.isEmpty()) {
+                    listOf("A" to "Select", "Start" to "Menu")
                 } else {
-                    // on a narrow screen (4:3, Retroid Classic) only the four button hints fit: the letter-jump hint is left out
-                    if (alphabetical && games.isNotEmpty() && wideBar) HintItems(listOf("L2" to "", "R2" to "Jump to a letter"))
-                    Spacer(Modifier.weight(1f))
-                    val a = if (showcase && FlintPrefs.gamePageFirst(ctx)) "Open" else "Play"
-                    Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to a, "X" to "Options", "Y" to "Favorite")) }
-                    HintItems(listOf("Start" to "Menu"))
-                }
-            }
-          }
+                    (if (alphabetical && games.isNotEmpty()) listOf("L2/R2" to "Letter") else emptyList()) + listOf("A" to st.openWord(), "X" to "Options", "Y" to "Favorite", "Start" to "Menu")
+                },
+                // from the tab that is shown, without its hidden games
+                random = if (games.isEmpty()) null else ({ st.random(games) }),
+                search = { st.open(Screen.Search) },
+                menu = { st.dialog = Dlg.StartMenu },
+            )
         },
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -432,28 +417,43 @@ private fun BusyPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Label(text, size = 14, maxLines = 1)
+        Label(text, size = FireType.HINT, maxLines = 1)
         if (stoppable) {
-            Label("Stop (" + keyShown("B") + ")", Modifier.clip(RoundedCornerShape(50)).clickable { stop() }.padding(horizontal = 4.dp, vertical = 8.dp), 14, f.accent, FontWeight.SemiBold)
+            Label("Stop (" + keyShown("B") + ")", Modifier.clip(RoundedCornerShape(50)).clickable { stop() }.padding(horizontal = 4.dp, vertical = 8.dp), FireType.HINT, f.accent, FontWeight.SemiBold)
         }
     }
 }
 
-/** A button of the bar held upright: 52 high, round ends, the icon over its word. */
+/**
+ * The library's bar, by the kit: "Random" at the left and the hints ([FireBarButton]); on a phone without a controller Random, Search
+ * and Menu ([FireTouchBar]). [random] null: there is no game to pick from, so there is no button.
+ */
 @Composable
-private fun BarButton(
-    modifier: Modifier,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit,
+internal fun LibraryBar(
+    hints: List<Pair<String, String>>,
+    random: (() -> Unit)?,
+    search: () -> Unit,
+    menu: () -> Unit,
 ) {
     val f = LocalFire.current
-    FocusBox(onClick, modifier.height(52.dp), RoundedCornerShape(26.dp), background = null, elevate = false) {
-        val p = LocalPal.current
-        Column(Modifier.fillMaxSize().fireGlass(f, RoundedCornerShape(26.dp)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
-            Icon(icon, null, tint = p.text, modifier = Modifier.size(20.dp))
-            Label(label, size = 12, maxLines = 1)
-        }
+    val anim = LocalFireAnimate.current
+    var at by remember { mutableStateOf<String?>(null) }
+
+    @Composable
+    fun stop(
+        name: String,
+        act: () -> Unit,
+    ) = focusStop(act, { if (it) at = name else if (at == name) at = null })
+    if (LocalCompact.current && !LocalController.current) {
+        val items =
+            listOfNotNull(
+                random?.let { FireTouchItem("Random", FireIcons.random) to stop("Random", it) },
+                FireTouchItem("Search", FireIcons.search) to stop("Search", search),
+                FireTouchItem("Menu", FireIcons.more) to stop("Menu", menu).tourTarget("menu"),
+            )
+        FireTouchBar(items.map { it.first }, f, focused = items.indexOfFirst { it.first.label == at }.takeIf { it >= 0 }, animate = anim, itemModifier = { items[it].second })
+    } else {
+        HintBar(hints) { if (random != null) FireBarButton("Random", FireIcons.random, f, at == "Random", stop("Random", random), animate = anim) }
     }
 }
 
@@ -565,10 +565,10 @@ private fun LetterBubble(jump: JumpState) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             androidx.compose.foundation.text.BasicText(c.toString(), style = fireTitle(88.sp, p.text, FontWeight.Medium), maxLines = 1)
-            Label(jump.shownTitle + " · " + jump.shownCount + (if (jump.shownCount == 1) " game" else " games"), Modifier.padding(horizontal = 14.dp), 15, p.sub)
+            Label(jump.shownTitle + " · " + jump.shownCount + (if (jump.shownCount == 1) " game" else " games"), Modifier.padding(horizontal = 14.dp), FireType.BODY, p.sub)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 (i - 2..i + 2).forEach { k ->
-                    if (k in letters.indices) Label(letters[k].toString(), size = 20, color = if (k == i) p.text else p.sub, weight = FontWeight.SemiBold)
+                    if (k in letters.indices) Label(letters[k].toString(), size = 20.sp, color = if (k == i) p.text else p.sub, weight = FontWeight.SemiBold)
                 }
             }
         }
@@ -987,14 +987,14 @@ private fun GameList(
                                 androidx.compose.foundation.text.BasicText(
                                     g.displayName(),
                                     Modifier.weight(1f, fill = false).fireLongName(LocalItemFocused.current, anim),
-                                    style = if (tall) fireTitle(21.sp, q.text) else fireText(17.sp, q.text),
+                                    style = if (tall) fireTitle(FireType.LIST_NAME_FOCUSED, q.text) else fireText(FireType.LIST_NAME, q.text),
                                     maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 )
                             }
                             if (details.isNotEmpty()) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    details.forEach { Label(it, size = 13, color = q.sub) }
+                                    details.forEach { Label(it, size = FireType.SMALL, color = q.sub) }
                                 }
                             }
                         }
@@ -1043,9 +1043,9 @@ private fun Scanning(st: FlintState) {
         Column(Modifier.width(320.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             FireDimMark(FireApp.Cauldron, LocalFire.current)
             androidx.compose.foundation.text.BasicText("Looking for games", style = fireTitle(FireType.STATE_TITLE, p.text), maxLines = 1)
-            SubLabel("Cauldron reads your ROM folder. Covers come in after the scan, so you can start playing now.", size = 14, maxLines = 3)
+            SubLabel("Cauldron reads your ROM folder. Covers come in after the scan, so you can start playing now.", size = FireType.BODY, maxLines = 3)
             FireLoadingLine(LocalFire.current, animate = LocalFireAnimate.current)
-            SubLabel(found.sumOf { it.count }.toString() + " games found", size = 13)
+            SubLabel(found.sumOf { it.count }.toString() + " games found", size = FireType.SMALL)
         }
         // the list of systems only where both columns fit beside each other
         if (found.isNotEmpty() && LocalScreenSize.current.width >= 800.dp) {
@@ -1058,8 +1058,8 @@ private fun Scanning(st: FlintState) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         FireEmberDot(true, LocalFire.current)
                         Spacer(Modifier.width(12.dp))
-                        Label(name, Modifier.weight(1f), 14)
-                        Label(c.count.toString() + " games", size = 14, color = p.sub)
+                        Label(name, Modifier.weight(1f), FireType.HINT)
+                        Label(c.count.toString() + " games", size = FireType.HINT, color = p.sub)
                     }
                 }
             }

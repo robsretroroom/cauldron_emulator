@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireSolid
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle
@@ -295,15 +296,15 @@ private fun TourCard(
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CauldronMark(64.dp) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.foundation.text.BasicText(title, style = fireTitle(26.sp, f.text))
+            androidx.compose.foundation.text.BasicText(title, style = fireTitle(FireType.CARD_TITLE, f.text))
             if (badge != null) Pill(badge)
         }
-        androidx.compose.material3.Text(keyText(body), color = f.sub, fontSize = 15.sp, lineHeight = 23.sp)
+        androidx.compose.foundation.text.BasicText(keyText(body), style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(FireType.BODY, f.sub).copy(lineHeight = 23.sp))
         if (step == TOUR_STEPS - 1 && demo) {
             val folder = com.swordfish.lemuroid.app.flint.ui.FolderActions.currentFolder(st) ?: "Hearth/Roms"
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(f.text.copy(alpha = 0.08f)).padding(horizontal = 12.dp, vertical = 10.dp)) {
-                Label("Games: $folder/<system>", size = 13, maxLines = 2)
-                Label("BIOS files: Roms/bios", size = 13)
+                Label("Games: $folder/<system>", size = FireType.SMALL, maxLines = 2)
+                Label("BIOS files: Roms/bios", size = FireType.SMALL)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -374,8 +375,8 @@ fun DemoLibrary() {
                             Modifier.height(40.dp).clip(RoundedCornerShape(50)).background(if (on) p.accent else Color.Transparent).padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Label(t, size = 15, color = if (on) p.onAccent else p.text, weight = if (on) FontWeight.SemiBold else FontWeight.Medium)
-                            if (n != null) Label(" $n", size = 13, color = if (on) p.onAccent else p.sub)
+                            Label(t, size = FireType.BODY, color = if (on) p.onAccent else p.text, weight = if (on) FontWeight.SemiBold else FontWeight.Medium)
+                            if (n != null) Label(" $n", size = FireType.SMALL, color = if (on) p.onAccent else p.sub)
                         }
                     }
                     if (showHints()) HintKey("R1")
@@ -383,18 +384,8 @@ fun DemoLibrary() {
             }
         },
         bar = {
-            // like the real library: on a phone held upright no button hints, only Search and Menu (here just for show)
-            Row(Modifier.fillMaxWidth().height(if (compact && !LocalController.current) 76.dp else 64.dp).padding(horizontal = sidePad()), verticalAlignment = Alignment.CenterVertically) {
-                if (compact && !LocalController.current) {
-                    HButton({}, icon = KitIcons.search, label = "Search")
-                    Spacer(Modifier.weight(1f))
-                    HButton({}, icon = KitIcons.more, label = "Menu")
-                } else {
-                    Spacer(Modifier.weight(1f))
-                    Row(Modifier.tourTarget("hints"), verticalAlignment = Alignment.CenterVertically) { HintItems(listOf("A" to "Play", "X" to "Options", "Y" to "Favorite")) }
-                    HintItems(listOf("Start" to "Menu"))
-                }
-            }
+            // the real library's bar, here just for show
+            LibraryBar(listOf("A" to "Play", "X" to "Options", "Y" to "Favorite", "Start" to "Menu"), {}, {}, {})
         },
     ) {
         val cols = if (compact) 3 else 7
@@ -407,9 +398,9 @@ fun DemoLibrary() {
                                 .clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(a, b))),
                         ) {
                             Box(Modifier.padding(8.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xD9F2F3F5)).padding(horizontal = 7.dp, vertical = 2.dp)) {
-                                Label("DEMO", size = 12, color = Color(0xFF14161B), weight = FontWeight.Bold)
+                                Label("DEMO", size = FireType.CAPS, color = Color(0xFF14161B), weight = FontWeight.Bold)
                             }
-                            Label(t, Modifier.align(Alignment.BottomStart).padding(10.dp), 14, Color.White, FontWeight.SemiBold, maxLines = 2)
+                            Label(t, Modifier.align(Alignment.BottomStart).padding(10.dp), FireType.HINT, Color.White, FontWeight.SemiBold, maxLines = 2)
                         }
                     }
                     repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
@@ -440,8 +431,8 @@ fun TipBar(
         if (compact) {
             // a narrow phone: the text gets the whole width, the buttons go underneath
             Column(card, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Label(title, size = 16, weight = FontWeight.SemiBold, maxLines = 2)
-                SubLabel(body, size = 14, maxLines = 4)
+                Label(title, size = FireType.ROW, weight = FontWeight.SemiBold, maxLines = 2)
+                SubLabel(body, size = FireType.BODY, maxLines = 4)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                     HButton(onLater, label = "Later", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                     HButton(onAction, label = action, kind = BtnKind.Primary)
@@ -450,8 +441,8 @@ fun TipBar(
         } else {
             Row(card, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Label(title, size = 16, weight = FontWeight.SemiBold, maxLines = 2)
-                    SubLabel(body, size = 14, maxLines = 3)
+                    Label(title, size = FireType.ROW, weight = FontWeight.SemiBold, maxLines = 2)
+                    SubLabel(body, size = FireType.BODY, maxLines = 3)
                 }
                 HButton(onLater, label = "Later", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                 HButton(onAction, label = action, kind = BtnKind.Primary)

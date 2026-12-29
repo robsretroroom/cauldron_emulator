@@ -148,7 +148,7 @@ fun FireCauldronLibrary(
                         trailing = {
                             Row(Modifier.padding(end = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 FireHintKey("A", pal.copy(hintKey = if (focused == 0) pal.onFocus else pal.hintKey, onHintKey = if (focused == 0) pal.focusFill else pal.onHintKey))
-                                BasicText("Continue", style = fireText(14.sp, if (focused == 0) pal.onFocusSub else pal.sub, FontWeight.SemiBold))
+                                BasicText("Continue", style = fireText(FireType.HINT, if (focused == 0) pal.onFocusSub else pal.sub, FontWeight.SemiBold))
                             }
                         },
                     )
@@ -166,7 +166,7 @@ fun FireCauldronLibrary(
                             BasicText(r.platform.uppercase(), style = fireText(11.sp, if (on) pal.onFocusSub else pal.sub, FontWeight.SemiBold).copy(letterSpacing = 0.09.sp * 11))
                             Column {
                                 BasicText(r.title, style = fireTitle(17.sp, if (on) pal.onFocus else pal.text, FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                BasicText(r.whenPlayed, style = fireText(12.sp, if (on) pal.onFocusSub else pal.sub), maxLines = 1)
+                                BasicText(r.whenPlayed, style = fireText(FireType.CAPS, if (on) pal.onFocusSub else pal.sub), maxLines = 1)
                             }
                         }
                     }
@@ -182,7 +182,7 @@ fun FireCauldronLibrary(
                 }
             }
         }
-        FireBottomBar(pal, hints, left = { FireHintItem(FireHint("L2/R2", "Jump to a letter"), pal) })
+        FireBottomBar(pal, hints, left = { FireHintItem(FireHint("L2/R2", "Letter"), pal) })
     }
 }
 
@@ -220,7 +220,7 @@ fun FireCauldronPause(
         Column(Modifier.weight(1f).padding(start = 40.dp, end = 40.dp, top = 28.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
-                    BasicText(played.uppercase(), style = fireCaps(pal.sub).copy(fontSize = 13.sp))
+                    BasicText(played.uppercase(), style = fireCaps(pal.sub))
                     Spacer(Modifier.height(8.dp))
                     FireLogoBox(title, pal, FireLogoSpec.PAUSE_W, FireLogoSpec.PAUSE_H, titleSize = 40f, logoAspect = logoAspect, minAspect = FireLogoSpec.PAUSE_MIN_ASPECT, logo = logo)
                 }
@@ -231,7 +231,7 @@ fun FireCauldronPause(
                     FireButton(label, pal, focus == "action:$i", modifierOf("action:$i"), style = FireButtonStyle.Solid, icon = icon, animate = animate, height = 48.dp)
                 }
             }
-            BasicText("SAVES", style = fireCaps(pal.sub).copy(fontSize = 13.sp))
+            BasicText("SAVES", style = fireCaps(pal.sub))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 slots.forEachIndexed { i, s ->
                     val on = focus == "slot:$i"
@@ -252,13 +252,13 @@ fun FireCauldronPause(
                                 }),
                         ) { if (s.used) slotArt(i) }
                         Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            BasicText("Slot ${s.number}", Modifier.weight(1f), style = fireText(14.sp, if (on) pal.onFocus else pal.text, FontWeight.SemiBold))
-                            BasicText(s.sub, style = fireText(12.sp, if (on) pal.onFocusSub else pal.sub), maxLines = 1)
+                            BasicText("Slot ${s.number}", Modifier.weight(1f), style = fireText(FireType.HINT, if (on) pal.onFocus else pal.text, FontWeight.SemiBold))
+                            BasicText(s.sub, style = fireText(FireType.CAPS, if (on) pal.onFocusSub else pal.sub), maxLines = 1)
                         }
                     }
                 }
             }
-            BasicText("QUICK", style = fireCaps(pal.sub).copy(fontSize = 13.sp))
+            BasicText("QUICK", style = fireCaps(pal.sub))
             quick.chunked(4).forEachIndexed { r, row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     row.forEachIndexed { c, q ->
@@ -276,10 +276,10 @@ fun FireCauldronPause(
                         ) {
                             FireIcon(q.icon, if (on) pal.onFocusAccent else if (q.on) pal.accent else pal.sub.copy(alpha = 0.75f), size = 20.dp, stroke = 2f)
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                BasicText(q.label, style = fireText(14.sp, if (on) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                BasicText(q.label, style = fireText(FireType.HINT, if (on) pal.onFocus else pal.text, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     if (q.on) FireEmberDot(true, pal, size = 6.dp)
-                                    BasicText(q.value, style = fireText(12.sp, if (on) pal.onFocusSub else pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    BasicText(q.value, style = fireText(FireType.CAPS, if (on) pal.onFocusSub else pal.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }

@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireSideFade
 import android.content.Intent
 import androidx.compose.foundation.Image
@@ -598,7 +599,7 @@ private fun SlotCard(
                 if (preview != null) {
                     Image(preview.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 } else if (used) {
-                    SubLabel("No picture", size = 12)
+                    SubLabel("No picture", size = FireType.CAPS)
                 }
             }
         }
@@ -608,7 +609,7 @@ private fun SlotCard(
             Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 picture(Modifier.fillMaxWidth().height(52.dp))
                 Column(Modifier.padding(horizontal = 4.dp).padding(bottom = 2.dp)) {
-                    Label(title, size = 14, weight = FontWeight.SemiBold)
+                    Label(title, size = FireType.HINT, weight = FontWeight.SemiBold)
                     SlotDate(savedAt, inside.sub)
                 }
             }
@@ -618,7 +619,7 @@ private fun SlotCard(
                 if (onMore != null) {
                     Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Label(title, size = 14, weight = FontWeight.SemiBold)
+                            Label(title, size = FireType.HINT, weight = FontWeight.SemiBold)
                             SlotDate(savedAt, inside.sub)
                         }
                         val at = remember { arrayOf(androidx.compose.ui.geometry.Rect.Zero) }
@@ -634,7 +635,7 @@ private fun SlotCard(
                     }
                 } else {
                     Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Label(title, Modifier.weight(1f), 14, weight = FontWeight.SemiBold)
+                        Label(title, Modifier.weight(1f), FireType.HINT, weight = FontWeight.SemiBold)
                         SlotDate(savedAt, inside.sub)
                     }
                 }
@@ -671,7 +672,7 @@ private fun SlotDate(
     color: Color,
 ) {
     if (savedAt == null) {
-        Label("Empty", size = 12, color = color, maxLines = 1)
+        Label("Empty", size = FireType.CAPS, color = color, maxLines = 1)
         return
     }
     val ctx = LocalContext.current
@@ -679,7 +680,7 @@ private fun SlotDate(
     val time = remember(savedAt) { SlotTimes.time(ctx, savedAt) }
     // the first of the two that fits: nothing of the other is drawn
     androidx.compose.ui.layout.SubcomposeLayout { room ->
-        val one = subcompose(0) { Label("$day, $time", size = 12, color = color, maxLines = 1) }.first()
+        val one = subcompose(0) { Label("$day, $time", size = FireType.CAPS, color = color, maxLines = 1) }.first()
         val fits = !room.hasBoundedWidth || one.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity) <= room.maxWidth
         val what =
             if (fits) {
@@ -687,8 +688,8 @@ private fun SlotDate(
             } else {
                 subcompose(1) {
                     Column {
-                        Label(day, size = 12, color = color, maxLines = 1)
-                        Label(time, size = 12, color = color, maxLines = 1)
+                        Label(day, size = FireType.CAPS, color = color, maxLines = 1)
+                        Label(time, size = FireType.CAPS, color = color, maxLines = 1)
                     }
                 }.first()
             }
@@ -740,8 +741,8 @@ private fun SlotMenuHost(
                 .focusGroup(),
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Label(m.title, size = 16, weight = FontWeight.SemiBold)
-                SubLabel(m.time, size = 13, maxLines = 1)
+                Label(m.title, size = FireType.ROW, weight = FontWeight.SemiBold)
+                SubLabel(m.time, size = FireType.SMALL, maxLines = 1)
             }
             FocusBox({ chosen(); m.onSave() }, Modifier.fillMaxWidth(), plain = true, focusRequester = first) {
                 com.swordfish.lemuroid.app.flint.ui.firelight.FireRow("Save here", f, LocalItemFocused.current, sub = "Replaces this save", animate = LocalFireAnimate.current)
@@ -801,17 +802,17 @@ private fun SpeedTip(req: GameMenuActivity.GameMenuRequest) {
             Spacer(Modifier.width(10.dp))
             Label(
                 if (answer == 1) "This game starts with ${fastest.coreDisplayName} next time" else "This game runs slowly with ${current.coreDisplayName}",
-                size = 16,
+                size = FireType.ROW,
                 weight = FontWeight.SemiBold,
                 maxLines = 2,
             )
         }
         if (answer == 1) {
-            SubLabel("Go back to the library and start it again to use it now. Game settings can change it back.", size = 13, maxLines = 3)
+            SubLabel("Go back to the library and start it again to use it now. Game settings can change it back.", size = FireType.SMALL, maxLines = 3)
         } else {
             SubLabel(
                 "${fastest.coreDisplayName} is the fastest core for ${ctx.getString(system.titleResId)}. " + (com.swordfish.lemuroid.app.flint.CoreSpeed.note(fastest) ?: ""),
-                size = 13,
+                size = FireType.SMALL,
                 maxLines = 3,
             )
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -848,9 +849,9 @@ private fun QuickTile(
         val f = LocalFire.current
         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(icon, null, tint = if (LocalItemFocused.current) inside.accent else if (on) f.accent else f.sub.copy(alpha = 0.75f), modifier = Modifier.size(16.dp))
-            Label(title, Modifier.weight(1f), 14, weight = FontWeight.Medium)
+            Label(title, Modifier.weight(1f), FireType.HINT, weight = FontWeight.SemiBold)
             if (on) FireEmberDot(true, f)
-            Label(value, size = 13, color = inside.sub, maxLines = 1)
+            Label(value, size = FireType.SMALL, color = inside.sub, maxLines = 1)
         }
     }
 }
@@ -954,7 +955,7 @@ private fun SettingsPanel(
         if (noOptions) {
             {
                 androidx.compose.foundation.text.BasicText("No options", style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.CARD_TITLE, f.text), maxLines = 1)
-                SubLabel("The $core core has no settings to change.", size = 14, maxLines = 3)
+                SubLabel("The $core core has no settings to change.", size = FireType.BODY, maxLines = 3)
             }
         } else {
             null
@@ -967,7 +968,7 @@ private fun SettingsPanel(
         if (noOptions) "Settings the emulator core offers for this system. $core offers none." else aboutText,
         Modifier.holdFocus(nav.tab to noOptions).focusGroup(),
         // a page without settings has nothing for A to change
-        hints = kitHints(whileItWorks(listOf("L1" to "", "R1" to "Page") + (if (noOptions) emptyList() else listOf("A" to "Change")) + listOf("B" to "Back to the menu"))),
+        hints = kitHints(whileItWorks(listOf("L1/R1" to "Page") + (if (noOptions) emptyList() else listOf("A" to "Change")) + listOf("B" to "Back to the menu"))),
         side = sidePad(),
         about = wide,
         aboutExtra = picture,
@@ -1071,7 +1072,7 @@ private fun GamePicture(req: GameMenuActivity.GameMenuRequest) {
                 else -> {}
             }
         } else {
-            SubLabel("The picture of the game is not there yet.", Modifier.align(Alignment.Center).padding(12.dp), 13, 2)
+            SubLabel("The picture of the game is not there yet.", Modifier.align(Alignment.Center).padding(12.dp), FireType.SMALL, 2)
         }
     }
 }
@@ -1086,7 +1087,7 @@ private fun PicturePage(
     val values = ctx.resources.getStringArray(R.array.pref_key_shader_filter_values).toList()
     val names = ctx.resources.getStringArray(R.array.pref_key_shader_filter_display_names).toList()
     val system = remember(req.game.systemId) { GameSystem.findById(req.game.systemId) }
-    if (LocalScreenSize.current.width < 700.dp) SubLabel("Shaders and the HD mode apply after a restart of the game.", Modifier.padding(6.dp), 13, 2)
+    if (LocalScreenSize.current.width < 700.dp) SubLabel("Shaders and the HD mode apply after a restart of the game.", Modifier.padding(6.dp), FireType.SMALL, 2)
     val own = FlintPrefs.gameShader(ctx, req.game.id)
     val ownIdx = (values.indexOf(own) + 1).coerceAtLeast(0)
     SegRow("Shader for this game", "Default follows the shader for every game", listOf("Default") + names, ownIdx, focusRequester = first) {
@@ -1306,7 +1307,7 @@ private fun ShortcutsRow() {
     val set = all[device].orEmpty().associateBy { it.type }
     val types = device.getLemuroidInputDevice().getSupportedShortcuts()
     val menu = set[com.swordfish.lemuroid.app.shared.settings.GameShortcutType.MENU]
-    SettingRow("Shortcuts", menu?.let { "Pause menu: " + it.name } ?: "Button combinations for this controller", trailing = { Label("\u203A", size = 18, color = LocalPal.current.sub) }) {
+    SettingRow("Shortcuts", menu?.let { "Pause menu: " + it.name } ?: "Button combinations for this controller", trailing = { Label("\u203A", size = 18.sp, color = LocalPal.current.sub) }) {
         picker?.invoke(
             com.swordfish.lemuroid.app.flint.Dlg.Pick("Shortcuts", types.map { it.displayName() }, -1, subs = types.map { set[it]?.name ?: "Not set" }) { i ->
                 ctx.startActivity(
@@ -1364,7 +1365,7 @@ private fun OnScreenSection(
     }
     FadeRow { MenuVersion.value++ }
     val inUse = remember(MenuVersion.value) { layoutInUse(ctx, req) }
-    SettingRow("Edit touch layout", inUse?.let { "In use: $it" } ?: "Move and resize the buttons", trailing = { Label("\u203A", size = 18, color = LocalPal.current.sub) }) {
+    SettingRow("Edit touch layout", inUse?.let { "In use: $it" } ?: "Move and resize the buttons", trailing = { Label("\u203A", size = 18.sp, color = LocalPal.current.sub) }) {
         onResult { putExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, true) }
     }
 }
@@ -1395,7 +1396,7 @@ private fun CorePage(
 ) {
     val all = req.coreOptions + req.advancedCoreOptions
     if (all.isEmpty()) return
-    if (LocalScreenSize.current.width < 700.dp) SubLabel("Settings of the " + req.coreConfig.coreID.coreDisplayName + " core. They apply as soon as you go back to the game.", Modifier.padding(6.dp), 13, 2)
+    if (LocalScreenSize.current.width < 700.dp) SubLabel("Settings of the " + req.coreConfig.coreID.coreDisplayName + " core. They apply as soon as you go back to the game.", Modifier.padding(6.dp), FireType.SMALL, 2)
     all.forEachIndexed { i, opt ->
         val prefKey = CoreVariablesManager.computeSharedPreferenceKey(opt.getKey(), req.game.systemId)
         val values = opt.getEntriesValues()
@@ -1425,7 +1426,7 @@ private fun ColumnScope.DiskPanel(
     Row(Modifier.fillMaxWidth().height(68.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         if (back != null) HButton(back, icon = KitIcons.back)
         Spacer(Modifier.width(12.dp))
-        androidx.compose.foundation.text.BasicText("Swap disc", style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(22.sp, LocalFire.current.text), maxLines = 1)
+        androidx.compose.foundation.text.BasicText("Swap disc", style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(FireType.MENU_TITLE, LocalFire.current.text), maxLines = 1)
     }
     Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val first = rememberAutoFocus()

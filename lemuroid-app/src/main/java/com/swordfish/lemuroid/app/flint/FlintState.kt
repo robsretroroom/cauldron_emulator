@@ -48,6 +48,9 @@ sealed class Dlg {
 
     data class Covers(val game: Game) : Dlg()
 
+    /** How the games are shown: Grid, List or Showcase. */
+    data object View : Dlg()
+
     /** One text. [key]: an API key or login, which a pasted one replaces as a whole. */
     data class Text(val title: String, val value: String, val hint: String? = null, val key: Boolean = false, val onDone: (String) -> Unit) : Dlg()
 
@@ -718,7 +721,21 @@ class FlintState(
 
     /** A on a game in Showcase: its page first (when that is on), otherwise the game starts as with A in Classic. */
     fun openGame(game: Game) {
-        if (FlintPrefs.libraryStyle(context) == 1 && FlintPrefs.gamePageFirst(context)) open(Screen.GamePage(game.id)) else play(game)
+        if (opensPage) open(Screen.GamePage(game.id)) else play(game)
+    }
+
+    private val opensPage get() = FlintPrefs.libraryStyle(context) == 1 && FlintPrefs.gamePageFirst(context)
+
+    /** The word for A on a game in the library and in the search: what [openGame] does. */
+    fun openWord(): String = if (opensPage) "Open" else "Play"
+
+    private var lastRandom: Int? = null
+
+    /** "Random": opens the page of one of [games], whatever "Open game page first" says. It never starts the game. */
+    fun random(games: List<Game>) {
+        val g = randomGame(games, lastRandom) ?: return
+        lastRandom = g.id
+        open(Screen.GamePage(g.id))
     }
 
     /** From the game page: Continue (from the auto save) or Start fresh, without asking again. */
@@ -1053,3 +1070,9 @@ class FlintState(
         activity = null
     }
 }
+
+/** One of [games] by chance, not the one it was the [last] time unless there is no other. */
+internal fun randomGame(
+    games: List<Game>,
+    last: Int?,
+): Game? = games.filter { it.id != last }.ifEmpty { games }.randomOrNull()

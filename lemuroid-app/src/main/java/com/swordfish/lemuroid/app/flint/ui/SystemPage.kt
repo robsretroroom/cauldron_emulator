@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import androidx.compose.ui.unit.sp
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,7 +32,6 @@ import com.swordfish.lemuroid.app.flint.FlintPrefs
 import com.swordfish.lemuroid.app.flint.FlintState
 import com.swordfish.lemuroid.app.flint.GameScreen
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireAboutPanel
-import com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingGroup
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireBarFade
@@ -75,7 +76,7 @@ fun SystemPageScreen(
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         if (meta == null) {
-                            SubLabel("This system has no games any more.", Modifier.padding(12.dp), 14)
+                            SubLabel("This system has no games any more.", Modifier.padding(12.dp), FireType.BODY)
                         } else {
                             Rows(st, meta, first) { onCore = it }
                         }
@@ -106,7 +107,7 @@ private fun Rows(
     val ctx = LocalContext.current
     val f = LocalFire.current
     val ids = meta.systemIDs.map { it.dbname }
-    FireSettingGroup("Covers", f)
+    GroupTitle("Covers")
     val shapes = FlintPrefs.coverRatios
     val fromHearth = FlintPrefs.hearthCoverRatio(ctx, meta.name)
     if (fromHearth != null) {
@@ -130,7 +131,7 @@ private fun Rows(
         }
     }
     // this platform's games: "Choose artwork" is only in a game's menu
-    FireSettingGroup("Artwork and details", f)
+    GroupTitle("Artwork and details")
     val name = ctx.getString(meta.titleResId)
 
     fun withGames(act: (List<com.swordfish.lemuroid.lib.library.db.entity.Game>) -> Unit) {
@@ -144,7 +145,7 @@ private fun Rows(
     // Cauldron's own, per system (not shared with Hearth): the border around the game and the screen size
     val borders = GameScreen.borders(ids)
     if (borders.isNotEmpty()) {
-        FireSettingGroup("Screen", f)
+        GroupTitle("Screen")
         val curB = GameScreen.border(ctx, ids.first())
         SettingRow(
             "Border",

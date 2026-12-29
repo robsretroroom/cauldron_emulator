@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import kotlinx.coroutines.launch
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.background
@@ -268,7 +269,7 @@ private fun EmberValue(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         // "Set" with a lit ember, "Not set" with nothing, not even a coal (the guide's Embers)
         if (lit) FireEmberDot(true, f)
-        Label(text, size = 15, color = p.sub, maxLines = 1)
+        Label(text, size = FireType.BODY, color = p.sub, maxLines = 1)
     }
 }
 
@@ -446,7 +447,7 @@ private fun KeyRows(
     val others = Scrapers.all.filter { it.needsKey() && it.name != main }.map { it.name }
     if (!more) {
         val ready = version >= 0 && others.any { FlintPrefs.key(ctx, it).isNotBlank() }
-        SettingRow("More sources", others.dropLast(1).joinToString(", ") + " and " + others.last(), trailing = { if (ready) EmberValue("Set", true) else Label("\u203A", size = 18, color = LocalPal.current.sub) }) { more = true }
+        SettingRow("More sources", others.dropLast(1).joinToString(", ") + " and " + others.last(), trailing = { if (ready) EmberValue("Set", true) else Label("\u203A", size = 18.sp, color = LocalPal.current.sub) }) { more = true }
     } else {
         others.forEachIndexed { i, n -> row(n, if (i == 0) moreFr else null) }
         // the row that opened them is gone: the focus goes on to the first of them

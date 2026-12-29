@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSearchOrder
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import android.content.Intent
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -395,7 +397,7 @@ private fun ButtonStylePreview(style: com.swordfish.lemuroid.app.flint.ui.fireli
 
 /** A group's name above its rows, in small capitals (the kit's). */
 @Composable
-private fun Group(name: String) = com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingGroup(name, LocalFire.current)
+private fun Group(name: String) = GroupTitle(name)
 
 /** A settings page: title, rows in a column that scrolls, and the hint bar. */
 @Composable
@@ -427,9 +429,9 @@ private fun LibraryPage(st: FlintState) {
     TabPage(st, SettingsPage.LIBRARY) {
         Group("View")
         val view = LibraryView.of(ctx)
-        SettingRow("View", "How your games are shown", view.title, focusRequester = first) { st.dialog = LibraryView.window(ctx) }
+        SettingRow("View", "How your games are shown", view.title, focusRequester = first) { st.dialog = Dlg.View }
         // only Showcase has a page of its own for a game
-        if (view == LibraryView.SHOWCASE) {
+        if (view == com.swordfish.lemuroid.app.flint.ui.firelight.FireView.Showcase) {
             ToggleRow("Open game page first", keyShown("A") + " opens the page, not the game", FlintPrefs.gamePageFirst(ctx)) {
                 FlintPrefs.setGamePageFirst(ctx, it)
                 changed()
@@ -562,7 +564,7 @@ private fun ImportHearthPage(st: FlintState) {
     Page(st, "Import from Hearth", listOf("A" to "Choose", "B" to "Back")) {
         val f = st.hearthFolders
         if (!com.swordfish.lemuroid.app.flint.SuiteFolder.connected(ctx)) {
-            SubLabel("Cauldron reads Hearth's newest backup in the Hearth folder. Android asks once to open that folder.", Modifier.padding(4.dp), 14, 3)
+            SubLabel("Cauldron reads Hearth's newest backup in the Hearth folder. Android asks once to open that folder.", Modifier.padding(4.dp), FireType.BODY, 3)
             SettingRow("Connect Hearth", "Opens the picker at the Hearth folder. Tap Use this folder, then Allow", mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth, focusRequester = first) {
                 st.connectHearth {
                     st.loadHearthFolders()
@@ -570,7 +572,7 @@ private fun ImportHearthPage(st: FlintState) {
                 }
             }
         } else if (f == null) {
-            SubLabel("Reading Hearth's backup…", Modifier.padding(4.dp), 14)
+            SubLabel("Reading Hearth's backup…", Modifier.padding(4.dp), FireType.BODY)
             SettingRow("Read again", "In Hearth: Settings, Back up now, so there is a backup", icon = null, focusRequester = first) { st.loadHearthFolders() }
         } else {
             val root = f.romRoot
@@ -726,7 +728,7 @@ private fun LookPage(st: FlintState) {
             }
         }
         Group("Library")
-        if (LibraryView.of(ctx) == LibraryView.SHOWCASE) {
+        if (LibraryView.of(ctx) == com.swordfish.lemuroid.app.flint.ui.firelight.FireView.Showcase) {
             // the same 0 to 30 slider as Hearth's Background blur
             val blur = FlintPrefs.showcaseBlur(ctx).coerceIn(0, 30)
             SettingRow("Background blur", "Only behind the Showcase row; the game page stays sharp", if (blur == 0) "Off" else blur.toString()) {
@@ -830,7 +832,7 @@ private fun PlayingPage(st: FlintState) {
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(allowed, LocalFire.current)
-                    Label(if (allowed) "On" else "Allow in Android settings", size = 15, color = LocalPal.current.sub, maxLines = 1)
+                    Label(if (allowed) "On" else "Allow in Android settings", size = FireType.BODY, color = LocalPal.current.sub, maxLines = 1)
                 }
             },
         ) {
@@ -1005,7 +1007,7 @@ private fun ControllersPage(st: FlintState) {
             ButtonTest { testing = false }
             return@Page
         }
-        if (devices.isEmpty()) SubLabel("No controller found. Built-in controls count as one once Android reports them.", Modifier.padding(6.dp), 14, 3)
+        if (devices.isEmpty()) SubLabel("No controller found. Built-in controls count as one once Android reports them.", Modifier.padding(6.dp), FireType.BODY, 3)
         devices.forEachIndexed { i, device ->
             val key = InputDeviceManager.computeEnabledGamePadPreference(device)
             val enabled = FlintPrefs.bool(ctx, key, device.getLemuroidInputDevice().isEnabledByDefault(ctx))
@@ -1099,9 +1101,9 @@ private fun ButtonTest(onDone: () -> Unit) {
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Label("Press any button", size = 18, weight = FontWeight.SemiBold)
-        SubLabel("Each press shows here, newest first. Press " + com.swordfish.lemuroid.app.flint.ButtonLetters.printed(LocalContext.current, "B") + " twice quickly to leave.", size = 14)
-        last.forEachIndexed { i, s -> Label(s, size = if (i == 0) 22 else 15, color = if (i == 0) p.accent else p.sub) }
+        Label("Press any button", size = 18.sp, weight = FontWeight.SemiBold)
+        SubLabel("Each press shows here, newest first. Press " + com.swordfish.lemuroid.app.flint.ButtonLetters.printed(LocalContext.current, "B") + " twice quickly to leave.", size = FireType.BODY)
+        last.forEachIndexed { i, s -> Label(s, size = if (i == 0) FireType.MENU_TITLE else FireType.BODY, color = if (i == 0) p.accent else p.sub) }
     }
 }
 
@@ -1370,90 +1372,17 @@ private val entries =
 
 @Composable
 private fun SettingsSearch(st: FlintState) {
-    val p = LocalPal.current
     val folder = FlintPrefs.suiteFolder(LocalContext.current) != null
     var q by remember { mutableStateOf("") }
-    var shift by remember { mutableStateOf(false) }
-    val results = remember(q) { if (q.isBlank()) emptyList() else entries.filter { (folder || it.title != WEEKLY) && (it.title.contains(q.trim(), true) || it.where.contains(q.trim(), true)) } }
-    // as in Search: Android's keyboard for a finger on a screen held upright, else the app's own keys
-    val which = rememberWhichKeys()
-    val compact = which.android
-
-    // as in Search: the page opens with the focus on the first key, or in the field with Android's keyboard
-    val first = rememberAutoFocus(compact)
-
-    // as in Search: a space only after something else, and Shift counts for one key
-    fun type(s: String) {
-        if (s == " " && q.isEmpty()) return
-        q += s
-        shift = false
-    }
-
-    PadEffect(enabled = st.dialog == null) {
-        when (it) {
-            com.swordfish.lemuroid.app.flint.Pad.X -> q = q.dropLast(1)
-            com.swordfish.lemuroid.app.flint.Pad.Y -> type(" ")
-            com.swordfish.lemuroid.app.flint.Pad.L1 -> shift = !shift
-            com.swordfish.lemuroid.app.flint.Pad.SELECT -> q = ""
-            else -> {}
+    val found =
+        remember(q) {
+            if (q.isBlank()) emptyList() else fireSearchOrder(entries.filter { (folder || it.title != WEEKLY) && (it.title.contains(q.trim(), true) || it.where.contains(q.trim(), true)) }, q) { it.title }
         }
-    }
-    // A only opens once there are results; X, Y and Select are in the bar once something is typed: before that they do nothing
-    // with Android's keyboard as in Search: only Open, once there are results, and Back
-    val hints =
-        if (compact) {
-            (if (results.isEmpty()) emptyList() else listOf("A" to "Open")) + listOf("B" to "Back")
-        } else {
-            listOf("A" to if (results.isEmpty()) "Type" else "Type or open") + (if (q.isEmpty()) emptyList() else listOf("X" to "Delete", "Y" to "Space")) + listOf("B" to "Back", "L1" to "Shift") + (if (q.isEmpty()) emptyList() else listOf("Select" to "Clear"))
-        }
-    Frame("Search settings", hints) {
-        val wideKeys = LocalScreenSize.current.width >= 800.dp
-        val keys = @Composable { mod: Modifier ->
-            Column(mod) {
-                SearchField(q, "Type a setting", which.onTouch)
-                Spacer(Modifier.size(6.dp))
-                HearthKeyboard(onType = ::type, onDelete = { q = q.dropLast(1) }, onClear = { q = "" }, shift = shift, onShift = { shift = !shift }, first = first, small = !wideKeys)
-            }
-        }
-        val list = @Composable { mod: Modifier ->
-          if (!compact && q.isBlank()) {
-            // in the middle of the room for the results, as in Search
-            Box(mod.fillMaxSize(), contentAlignment = Alignment.Center) {
-                SubLabel("Pick letters with the keys. Matching settings show up here.", Modifier.padding(8.dp), 15, 3, align = androidx.compose.ui.text.style.TextAlign.Center)
-            }
-          } else {
-            // ends softly where more of it lies (the guide, "The same everywhere", 5)
-            val at = rememberScrollState()
-            Column(mod.fireListFade(at).verticalScroll(at), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (compact) {
-                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surface).padding(14.dp)) {
-                        if (q.isEmpty()) Label("Type a setting", size = 18, color = p.sub)
-                        var typed by rememberCaret(q)
-                        BasicTextField(typed, { typed = it; q = it.text }, singleLine = true, textStyle = TextStyle(color = p.text, fontSize = 18.sp), cursorBrush = SolidColor(p.accent), modifier = Modifier.fillMaxWidth().focusRequester(first))
-                    }
-                }
-                if (q.isBlank()) {
-                    SubLabel("Type a setting above.", Modifier.padding(8.dp), 15, 3)
-                } else if (results.isEmpty()) {
-                    SubLabel("No setting matches \"$q\".", Modifier.padding(8.dp), 15)
-                } else {
-                    results.forEach { e -> SettingRow(e.title, e.where) { st.open(Screen.Settings(e.page)) } }
-                }
-            }
-          }
-        }
-        if (!compact && upright()) {
-            // held upright with a controller: the matching settings under the keys, as in Search
-            Column(Modifier.fillMaxSize().padding(horizontal = sidePad()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { keys(Modifier) }
-                list(Modifier.weight(1f).fillMaxWidth())
-            }
-        } else {
-            Row(Modifier.fillMaxSize().padding(horizontal = sidePad()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                // the keys are 405 wide, as in Search: ten of 36 with 5 between them
-                if (!compact) keys(Modifier.width(if (wideKeys) 405.dp else 318.dp))
-                list(Modifier.weight(1f))
-            }
-        }
-    }
+    SearchPage(
+        st, q, { q = it }, "Type a setting",
+        found, { it.title + it.where },
+        found.size.toString() + if (found.size == 1) " setting" else " settings",
+        title = "Search the settings", what = "setting",
+        open = "Open", options = null,
+    ) { e, fr, onFocus, _ -> SettingRow(e.title, e.where, focusRequester = fr, onFocus = onFocus) { st.open(Screen.Settings(e.page)) } }
 }

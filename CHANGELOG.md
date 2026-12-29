@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0-rc21
+**Firelight**, the twenty-first test version. It installs over rc20 and earlier and keeps your games, saves and settings.
+
+- **Random** in the bottom bar opens the page of a game picked by chance
+- **The search** works the same as in Hearth, also in the settings
+- **Texts and hints** have the same sizes and the same order everywhere
+- **Random** picks from the tab you are in, never a hidden game and not the same one twice in a row. It never starts a game.
+- **Phone without a controller:** Random, Search and Menu are in the bar.
+- **4:3 with a controller:** the search button is in the header now. In the setup Back, Skip and Next stand in the bottom line.
+- **Hints** come in one order on every screen: L and R keys, A, X, Y, B, Select, Start.
+- **In the search** the focus starts on Q. R1 goes to the results and L1 back to the keys. On a result X opens the options, and A does the same as in the library. Names that begin with your letters come first.
+- **The window "View"** is the same as in Hearth.
+- **Settings:** the small headings start in line with the rows.
+
+The Firelight kit, the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/0871756
+
 ## 0.3.0-rc20
 **Firelight**, the twentieth test version. It installs over rc19 and earlier and keeps your games, saves and settings.
 
