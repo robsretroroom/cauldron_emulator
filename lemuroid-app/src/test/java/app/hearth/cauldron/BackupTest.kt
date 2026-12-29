@@ -423,8 +423,77 @@ class BackupTest {
             changes("playtime")
             db.gameDao().update(now(a).copy(isFavorite = true))
             changes("a favorite")
+            db.gameDao().update(now(a).copy(customName = "Aladdin"))
+            changes("a name")
+            db.gameDao().update(now(a).copy(customName = null))
+            changes("no name of its own any more")
             choose(a, Pictures.COVER, 1)
             changes("a picture")
+        }
+
+    /** Names the player gave a game: the only thing changed on it is enough, and it finds its game on another install. */
+    @Test fun namesComeBack() =
+        runBlocking {
+            val a = add("snes", "A.sfc")
+            add("snes", "B.sfc")
+            val c = add("snes", "C.sfc")
+            db.gameDao().update(now(a).copy(customName = "Aladdin"))
+            db.gameDao().update(now(c).copy(customName = "Contra"))
+            val o = Backup.write(app, db.gameDao().flintAll())
+            assertEquals("only games with something of their own", 2, o.getJSONArray("games").length())
+            val text = o.toString()
+
+            anotherDevice()
+            val b2 = add("snes", "B.sfc")
+            val a2 = add("snes", "A.sfc")
+            db.gameDao().update(now(a2).copy(customName = "Newer"))
+            db.gameDao().update(now(b2).copy(customName = "Mine"))
+            Backup.keepGames(app, JSONObject(text))
+            Backup.applyGames(app, db, { null })
+            assertEquals("right after a restore the backup's counts", "Aladdin", now(a2).customName)
+            assertEquals("a game without a name in the backup keeps its own", "Mine", now(b2).customName)
+            // found later: it gets its name before any search, and one given meanwhile stays
+            val c2 = add("snes", "C.sfc")
+            Backup.applyGames(app, db, { null })
+            assertEquals("Contra", now(c2).customName)
+
+            anotherDevice()
+            Backup.keepGames(app, JSONObject(text))
+            Backup.applyGames(app, db, { null })
+            val c3 = add("snes", "C.sfc")
+            db.gameDao().update(now(c3).copy(customName = "Meanwhile"))
+            Backup.applyGames(app, db, { null })
+            assertEquals("Meanwhile", now(c3).customName)
+        }
+
+    /** With the card out only the pictures wait: the name comes at once, and not a second time over a newer one. */
+    @Test fun aNameDoesNotWaitForThePictures() =
+        runBlocking {
+            val folder = Folder()
+            val a = add("snes", "A.sfc")
+            choose(a, Pictures.COVER, 1)
+            db.gameDao().update(now(a).copy(customName = "Aladdin"))
+            val text = backup(folder)
+            anotherDevice()
+            val a2 = add("snes", "A.sfc")
+            FlintPrefs.setSuiteFolder(app, "content://out")
+            Backup.keepGames(app, JSONObject(text))
+            Backup.applyGames(app, db, { null })
+            assertEquals("Aladdin", now(a2).customName)
+            db.gameDao().update(now(a2).copy(customName = null))
+            Backup.applyGames(app, db, { folder })
+            assertEquals("removed meanwhile", null, now(a2).customName)
+            assertArrayEquals(png(1), bytes(a2, Pictures.COVER))
+        }
+
+    @Test fun anOldBackupLeavesTheNames() =
+        runBlocking {
+            val a = add("snes", "A.sfc")
+            db.gameDao().update(now(a).copy(customName = "Mine"))
+            Backup.keepGames(app, JSONObject("""{"games":[{"system":"snes","file":"A.sfc","folder":"Roms/snes","favorite":true}]}"""))
+            Backup.applyGames(app, db, { null })
+            assertEquals("Mine", now(a).customName)
+            assertTrue(now(a).isFavorite)
         }
 
     // ---- the whole way into a Hearth folder, a plain one here ----

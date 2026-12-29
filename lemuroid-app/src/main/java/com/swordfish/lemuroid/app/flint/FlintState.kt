@@ -133,7 +133,9 @@ class FlintState(
             kotlinx.coroutines.withContext(Dispatchers.IO) { NewGames.start(context, db.gameDao().flintAll(), FlintPrefs.setupDone(context)) }
             // as Hearth: with automatic artwork on, only the pictures that are really gone are fetched again
             if (lost.isNotEmpty() && FlintPrefs.autoScrape(context) && FlintPrefs.setupDone(context) && Meta.usableScrapers(context).isNotEmpty()) {
-                getMissingArtwork(lost, quiet = true)
+                // read again: a name that just came back from a backup counts for the search
+                val ids = lost.map { it.id }.toSet()
+                getMissingArtwork(db.gameDao().flintAll().filter { it.id in ids }, quiet = true)
             }
             // what a search for new games had to leave (no internet, or Cauldron was closed) goes on at the next start
             if (FlintPrefs.setupDone(context)) getForNewGames()

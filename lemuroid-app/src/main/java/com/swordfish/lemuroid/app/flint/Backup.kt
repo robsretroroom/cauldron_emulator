@@ -19,8 +19,8 @@ import java.security.MessageDigest
  * Cauldron's backup (the guide, "Backups hold everything the player can't get back otherwise"): every setting except what
  * belongs only to this device, and every picture the player chose or uploaded, as a file in Backups/Artwork/cauldron.
  *
- * The JSON: "settings", as ever; and "games", for what belongs to one game: its own settings, whether it is a favorite, the
- * collections it is in, and its pictures. A game is named by its system and its file, never by the number the database gives it: another install gives that number to another
+ * The JSON: "settings", as ever; and "games", for what belongs to one game: its own settings, the name the player gave
+ * it, whether it is a favorite, the collections it is in, and its pictures. A game is named by its system and its file, never by the number the database gives it: another install gives that number to another
  * game. What belongs to a game that isn't in the library yet (a restore in the setup) waits until the game is found.
  */
 object Backup {
@@ -140,10 +140,11 @@ object Backup {
             val s = own[g.id]
             val p = pictures[g.fileUri]
             val c = Collections.of(ctx, g.fileUri)
-            if (s == null && p == null && c.isEmpty() && !g.isFavorite) return@forEach
+            if (s == null && p == null && c.isEmpty() && !g.isFavorite && g.customName.isNullOrBlank()) return@forEach
             list.put(
                 name(g).apply {
                     s?.let { put("settings", it) }
+                    if (!g.customName.isNullOrBlank()) put(NAME, g.customName)
                     if (g.isFavorite) put("favorite", true)
                     if (c.isNotEmpty()) put("collections", JSONArray(c))
                     p?.let { put("pictures", it) }
@@ -176,6 +177,9 @@ object Backup {
     }
 
     // --------------------------------------------------------------------------------------------------------- games
+
+    /** The name the player gave the game ("Rename"); the title Cauldron found is not in the backup. */
+    private const val NAME = "ownName"
 
     private fun folder(g: Game) = Uri.decode(g.fileUri).substringAfterLast(':').substringBeforeLast('/', "").trim('/')
 
@@ -233,7 +237,8 @@ object Backup {
     /**
      * Gives every game that is there what the backup kept for it. Runs before every search for artwork, so the player's
      * pictures are back first and the search only gets what is still missing. Right after a restore the backup's picture
-     * takes the place of a chosen one; for a game that was found later, a picture chosen meanwhile stays.
+     * takes the place of a chosen one; for a game that was found later, a picture chosen meanwhile stays. The same with the
+     * game's name, which the search uses.
      */
     suspend fun applyGames(
         ctx: Context,
@@ -264,12 +269,17 @@ object Backup {
                         s.keys().forEach { k -> if (PER_GAME.any { it.first == k } && put(e, k.replace("#", g.id.toString()), s.get(k))) settings++ }
                         e.apply()
                     }
+                    val named = o.optString(NAME)
+                    if (named.isNotBlank()) {
+                        db.gameDao().selectById(g.id)?.takeIf { it.customName != named && !(o.optBoolean("later") && !it.customName.isNullOrBlank()) }
+                            ?.let { db.gameDao().update(it.copy(customName = named)) }
+                    }
                     // on Cauldron's own way, as if the player had pressed it: sharing with Hearth carries it on
                     if (o.optBoolean("favorite")) db.gameDao().selectById(g.id)?.takeIf { !it.isFavorite }?.let { db.gameDao().update(it.copy(isFavorite = true)) }
                     o.optJSONArray("collections")?.let { c -> Collections.found(ctx, (0 until c.length()).map { c.getString(it) }, g.fileUri, library) }
                     val p = o.optJSONObject("pictures") ?: continue
                     if (later) {
-                        stay += o.put("later", true).apply { listOf("settings", "favorite", "collections").forEach { remove(it) } }
+                        stay += o.put("later", true).apply { listOf("settings", NAME, "favorite", "collections").forEach { remove(it) } }
                         continue
                     }
                     for (kind in KINDS) {
