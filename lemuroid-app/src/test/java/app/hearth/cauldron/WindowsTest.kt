@@ -98,7 +98,8 @@ class WindowsTest : FirelightShots() {
         ) = Win(name, d.javaClass, buttons.toList()) { it.dialog = d }
         return listOf(
             win("a game's sheet", Dlg.Options(game)),
-            win("artwork", Dlg.Covers(game), "Upload my own", "Remove", "Done"),
+            win("artwork", Dlg.Covers(game), "Done"),
+            win("artwork, the covers", Dlg.Covers(game), "Upload my own", "Remove", "Done"),
             // sideways the text has a page of its own
             win("a text", Dlg.Text("SteamGridDB key", "0123456789abcdef".repeat(4), long.take(200), key = true) {}, *(if (sideways) arrayOf("Done", "Paste") else arrayOf("Cancel", "Save"))),
             win("a choice", Dlg.Pick("Which core plays these games?", rows, 0, subs = rows.map { "What this choice means, in a line of its own" }) {}),
@@ -131,6 +132,7 @@ class WindowsTest : FirelightShots() {
             all.forEach { w ->
                 w.open(st)
                 frames(16)
+                if (w.name == "artwork, the covers") key(a, android.view.KeyEvent.KEYCODE_BUTTON_R1)
                 Thread.sleep(150)
                 frames(4)
                 w.buttons.forEach { b -> wrong(a, b)?.let { bad += "${w.name}: \"$b\" $it" } }
@@ -271,6 +273,23 @@ class WindowsTest : FirelightShots() {
             )
         })
 
+    /** In Showcase the row of covers has the focus, and gets it back when the Start menu closes or the view is chosen there. */
+    @Test fun showcaseKeepsTheFocus() {
+        fun look(how: String): (Activity) -> Unit = { a -> println("SHOWCASE $how: " + hasFocus(a)); assertTrue("$how: nothing has the focus", hasFocus(a)) }
+        real("", MainActivity::class.java, prepare = { seedLibrary(showcase = true) }, after = listOf(
+            look("at the start"),
+            { a -> key(a, android.view.KeyEvent.KEYCODE_BUTTON_START) },
+            { a -> assertEquals(Dlg.StartMenu, flint(a).dialog); key(a, android.view.KeyEvent.KEYCODE_BUTTON_B) },
+            look("the menu closed"),
+            { a -> flint(a).dialog = LibraryView.window(app) },
+            { a -> press(a, "Grid") },
+            look("changed to Grid"),
+            { a -> flint(a).dialog = LibraryView.window(app) },
+            { a -> press(a, "Showcase") },
+            look("and back"),
+        ))
+    }
+
     /** Settings, Library in Showcase: the group View comes first. */
     @Test fun realSettingsLibrary() =
         real("real_settings_library", MainActivity::class.java, prepare = { seedLibrary(showcase = true) }, then = { it.open(Screen.Settings(SettingsPage.LIBRARY)) })
@@ -333,6 +352,12 @@ class WindowsTest : FirelightShots() {
     ): String? {
         t.sink.onAbout(t.title, t.text)
         frames(2)
+        // the row with the focus told its own text again (its values had just arrived)
+        if (nodes(a, false).none { t.title in it.words() && t.text in onScreen(a) }) {
+            frames(6)
+            t.sink.onAbout(t.title, t.text)
+            frames(2)
+        }
         val all = nodes(a, false)
         val at = all.indexOfFirst { "ABOUT THIS SETTING" in it.words() }
         if (at < 0) return "$where: no panel"

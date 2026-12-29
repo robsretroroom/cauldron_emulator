@@ -255,7 +255,11 @@ fun ShowcaseRow(
             Box(
                 Modifier.fillMaxWidth()
                     .focusRequester(fr)
-                    .onFocusChanged { rowFocused = it.hasFocus }
+                    .onFocusChanged {
+                        rowFocused = it.hasFocus
+                        // a window that opens here (the Start menu) gives the focus back to the row
+                        if (it.hasFocus) LastFocus.focused = fr
+                    }
                     .onPreviewKeyEvent { e ->
                         val left = e.key == Key.DirectionLeft
                         val right = e.key == Key.DirectionRight

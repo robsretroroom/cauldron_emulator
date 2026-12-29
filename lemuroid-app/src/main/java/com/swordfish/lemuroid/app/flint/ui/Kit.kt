@@ -52,6 +52,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -957,7 +960,11 @@ fun AccentColours(
                     onFocus = onFocus,
                 ) {
                     Box(
-                        Modifier.alpha(if (setInHearth && !LocalItemFocused.current) FireSpec.LOCKED_ALPHA else 1f).padding(7.dp).size(38.dp).clip(CircleShape).background(color),
+                        // a circle has no words: a screen reader says its colour, and whether it is the one in use
+                        Modifier.semantics {
+                            contentDescription = accentNames[i]
+                            selected = chosen == i
+                        }.alpha(if (setInHearth && !LocalItemFocused.current) FireSpec.LOCKED_ALPHA else 1f).padding(7.dp).size(38.dp).clip(CircleShape).background(color),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (chosen == i) {

@@ -337,7 +337,7 @@ internal fun ButtonStyleTiles(changed: () -> Unit) {
     val subs = listOf("The default", "Dark letters", "Lines only")
     val abouts =
         listOf(
-            "Dark: dark glass with cream letters. Hides the least of the game and stays readable on bright and dark games. The default. Your layouts stay as they are",
+            "Dark: dark glass with cream letters. Hides little and stays readable on every game. The default. Your layouts stay as they are",
             "Light: light keys with dark letters, like the hint bar's. The easiest to see; covers a little more of the game. Your layouts stay as they are",
             "Outline: lines only, see-through. Covers the least, but is harder to see on bright games. Your layouts stay as they are",
         )
@@ -744,7 +744,7 @@ private fun LookPage(st: FlintState) {
             SetInHearthRow("Favorites and Recent cover shape", favHearth, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's cover shapes. Turn Match Hearth off in Settings, Hearth, to choose here.", onTap = locked)
         } else {
             val fav = shapes.indexOf(FlintPrefs.ownFavCoverRatio(ctx)).coerceAtLeast(0)
-            SettingRow("Favorites and Recent cover shape", "One shape for the covers of these lists, which mix systems. Each system's own shape is on its page: hold its tab", shapes[fav]) {
+            SettingRow("Favorites and Recent cover shape", "One shape for both lists. A system's own shape is on its page: hold its tab", shapes[fav]) {
                 st.dialog =
                     Dlg.Pick("Favorites and Recent cover shape", shapes, fav) {
                         FlintPrefs.setFavCoverRatio(ctx, shapes[it])

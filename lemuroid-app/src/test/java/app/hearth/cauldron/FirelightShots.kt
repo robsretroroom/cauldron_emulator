@@ -840,6 +840,11 @@ abstract class FirelightShots {
         roots(a.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }
             .filter { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Focused) == true }.flatMap { words(it) }.distinct()
 
+    /** What a screen reader says of the item with the focus: its words, or the name of one that has none (a colour). */
+    protected fun focusedName(a: android.app.Activity): List<String> =
+        focused(a) + nodes(a, true).filter { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Focused) == true }
+            .flatMap { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty() }
+
     /** Presses a button of the kit by its name, as a screen reader does: no pixels to find. */
     protected fun press(
         a: android.app.Activity,

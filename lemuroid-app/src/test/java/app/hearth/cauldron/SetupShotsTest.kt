@@ -349,11 +349,11 @@ class SetupShotsTest : FirelightShots() {
             }
         setupShot("", step, hearth = false, after = listOf<(android.app.Activity) -> Unit>({ a -> if (onButton(a)) key(a, android.view.KeyEvent.KEYCODE_DPAD_UP) }) + down + listOf<(android.app.Activity) -> Unit>(
             { a -> assertTrue("step $step, down $went times: " + focused(a), onButton(a)); key(a, android.view.KeyEvent.KEYCODE_DPAD_UP) },
-            { a -> assertTrue(
-                    "step $step, and up again: " + focused(a),
-                    // a colour of the accents has no words
-                    !onButton(a) && nodes(a, true).any { it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Focused) { null } == true },
-                ) },
+            { a ->
+                val on = focusedName(a)
+                assertTrue("step $step, and up again: $on", on.isNotEmpty() && on.none { it in buttons })
+                if (step == 4) assertTrue("the lowest rows are the colours: $on", on.any { it in com.swordfish.lemuroid.app.flint.ui.accentNames })
+            },
         ))
     }
 
