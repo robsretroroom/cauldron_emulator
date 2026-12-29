@@ -48,7 +48,8 @@ sealed class Dlg {
 
     data class Covers(val game: Game) : Dlg()
 
-    data class Text(val title: String, val value: String, val hint: String? = null, val onDone: (String) -> Unit) : Dlg()
+    /** One text. [key]: an API key or login, which a pasted one replaces as a whole. */
+    data class Text(val title: String, val value: String, val hint: String? = null, val key: Boolean = false, val onDone: (String) -> Unit) : Dlg()
 
     /** A choice from a list. [subs] adds a line under each option, [tags] small labels beside it (such as Fastest). */
     data class Pick(
@@ -310,7 +311,7 @@ class FlintState(
         }
 
     /**
-     * "Restore a backup" in the setup: like Restore, but what the first step of this setup asked stays as it was chosen there
+     * "Restore a backup" in the setup: like Restore, but what the player set by hand in this setup stays
      * ([FlintPrefs.keepSetupChoices]; the printed letter is in no backup). True when it worked.
      */
     fun restoreInSetup(b: OwnBackup): Boolean = restoreFrom(b.uri, then = FlintPrefs.keepSetupChoices(context))

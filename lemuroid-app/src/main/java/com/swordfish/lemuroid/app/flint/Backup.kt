@@ -37,6 +37,7 @@ object Backup {
             "cauldron_backup_last", "cauldron_backup_print",
             // where the first start is
             "flint_setup_done", "flint_setup_step", "flint_setup_anim_due", "cauldron_tour_done", "cauldron_notifications_asked", "cauldron_hearth_buttons_settled", "cauldron_match_by_hand",
+            "cauldron_setup_layout_by_hand", "cauldron_setup_confirm_by_hand",
             // what runs right now, and what Hearth said last
             "flint_from_hearth", "cauldron_running_game", "cauldron_switch_result", "cauldron_handover_at",
             "cauldron_hearth_theme", "cauldron_hearth_colors", "cauldron_hearth_title", "cauldron_hearth_volume",

@@ -332,4 +332,40 @@ class SetupShotsTest : FirelightShots() {
             { hearthFound() },
             { a -> assertTrue("" + onScreen(a), "STEP 1 OF 4" in onScreen(a) && "Look" !in onScreen(a)) },
         ))
+
+    /** From every step down leads to its buttons, and up leads back: the buttons stand in the line of the hints now. */
+    private fun downAndUp(step: Int) {
+        val buttons = setOf("Back", "Skip", "Next", "Finish", "Open the library")
+        fun onButton(a: android.app.Activity) = focused(a).any { it in buttons }
+        var went = 0
+        val down =
+            List(14) {
+                { a: android.app.Activity ->
+                    if (!onButton(a)) {
+                        went++
+                        key(a, android.view.KeyEvent.KEYCODE_DPAD_DOWN)
+                    }
+                }
+            }
+        setupShot("", step, hearth = false, after = listOf<(android.app.Activity) -> Unit>({ a -> if (onButton(a)) key(a, android.view.KeyEvent.KEYCODE_DPAD_UP) }) + down + listOf<(android.app.Activity) -> Unit>(
+            { a -> assertTrue("step $step, down $went times: " + focused(a), onButton(a)); key(a, android.view.KeyEvent.KEYCODE_DPAD_UP) },
+            { a -> assertTrue("step $step, and up again: " + focused(a), focused(a).isNotEmpty() && !onButton(a)) },
+        ))
+    }
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun setupDownAndUpWelcome() = downAndUp(0)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun setupDownAndUpGames() = downAndUp(1)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun setupDownAndUpArtwork() = downAndUp(2)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun setupDownAndUpLook() = downAndUp(4)
+
+    /** On the lowest screen, where the rows scroll. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun setupDownAndUpLow() = downAndUp(2)
 }

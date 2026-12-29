@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireListFade
 import com.swordfish.lemuroid.app.flint.KeyRouter
 import com.swordfish.lemuroid.app.flint.Sounds
 import com.swordfish.lemuroid.app.flint.ui.BtnKind
@@ -154,8 +155,9 @@ fun CrashScreen(
                     BasicText("Cauldron", Modifier.weight(1f), style = fireTitle(26.sp, f.text), maxLines = 1)
                     StatusBar()
                 }
+                val at = rememberScrollState()
                 Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 28.dp),
+                    Modifier.weight(1f).fillMaxWidth().fireListFade(at).verticalScroll(at).padding(horizontal = 24.dp, vertical = 28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSideFade
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -500,7 +501,9 @@ private fun HomePage(
             } else {
                 if (req.coreConfig.statesSupported) {
                     SectionTitle("Saves")
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = FireSpec.EDGE)) {
+                    val at = androidx.compose.foundation.lazy.rememberLazyListState()
+                    // no wider than the air beside a slot with the focus, which is never dimmed
+                    LazyRow(Modifier.fireSideFade({ if (at.canScrollBackward) 1f else 0f }, { if (at.canScrollForward) 1f else 0f }, FireSpec.REACH), at, horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = FireSpec.EDGE)) {
                         itemsIndexed(state.entries) { i, e -> slots(i, e, Modifier.width(slotWidth()), false) }
                     }
                 }

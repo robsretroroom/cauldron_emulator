@@ -1,0 +1,466 @@
+package app.hearth.cauldron
+
+import android.app.Activity
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.text.TextLayoutResult
+import com.swordfish.lemuroid.app.flint.Dlg
+import com.swordfish.lemuroid.app.flint.FlintState
+import com.swordfish.lemuroid.app.flint.Screen
+import com.swordfish.lemuroid.app.flint.Updates
+import com.swordfish.lemuroid.app.flint.ui.AboutSink
+import com.swordfish.lemuroid.app.flint.ui.GameMenuNav
+import com.swordfish.lemuroid.app.flint.ui.LibrarySwitch
+import com.swordfish.lemuroid.app.flint.ui.LibraryView
+import com.swordfish.lemuroid.app.flint.ui.ScaleSpec
+import com.swordfish.lemuroid.app.flint.ui.SettingsPage
+import com.swordfish.lemuroid.app.flint.ui.StillRunning
+import com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity
+import com.swordfish.lemuroid.app.mobile.feature.main.MainActivity
+import com.swordfish.lemuroid.lib.library.GameSystem
+import com.swordfish.lemuroid.lib.library.MetaSystemID
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * The guide's two tests of every app, and the one of "About this setting": every window opens on the smallest screens with every
+ * button at its full height, every list that scrolls has a fade, and every text of the About panel is shown to its end.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w1280dp-h720dp-land-mdpi", application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+class WindowsTest : FirelightShots() {
+    // ---- what is on the screen ----
+
+    private val app get() = org.robolectric.RuntimeEnvironment.getApplication()
+
+    /** Pixels of one of Cauldron's units, as HearthScale works it out. */
+    private val unit: Float
+        get() {
+            val m = app.resources.displayMetrics
+            val short = minOf(m.widthPixels, m.heightPixels) / m.density
+            return m.density * (short / ScaleSpec.REF_SHORT_DP).coerceIn(ScaleSpec.RATIO_MIN, ScaleSpec.RATIO_MAX) * ScaleSpec.FACTOR
+        }
+
+    /** Lets the screen draw what has changed. */
+    private fun frames(n: Int = 8) =
+        repeat(n) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(60))
+            runCatching { rule.mainClock.advanceTimeBy(60) }
+        }
+
+    private fun SemanticsNode.words() = config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+
+    private fun flint(a: Activity) = a.javaClass.getDeclaredField("flint").apply { isAccessible = true }.get(a) as FlintState
+
+    /** What is wrong with the button [name], or null. */
+    private fun wrong(
+        a: Activity,
+        name: String,
+    ): String? {
+        // the key in the hint bar has its letter beside the word; a button has only its name
+        val n = nodes(a, true).lastOrNull { it.config.getOrNull(SemanticsActions.OnClick) != null && (it.words() == listOf(name) || it.config.getOrNull(SemanticsActions.OnClick)?.label == name) } ?: return "is not there"
+        val seen = n.boundsInWindow
+        val high = n.size.height / unit
+        return when {
+            high < 39.5f -> "is only $high high"
+            seen.height < n.size.height - 1.5f || seen.width < n.size.width - 1.5f -> "is cut off: ${seen.width} x ${seen.height} of ${n.size}"
+            else -> null
+        }
+    }
+
+    // ---- every window ----
+
+    private class Win(val name: String, val kind: Any, val buttons: List<String>, val open: (FlintState) -> Unit)
+
+    private val long = "Cauldron keeps the saves of this game in the Hearth folder, one file for every slot, and the automatic one from when you last left it. ".repeat(6).trim()
+    private val rows = List(24) { "Choice number ${it + 1}" }
+
+    private fun windows(sideways: Boolean): List<Win> {
+        val game = sampleGame("Super Metroid")
+
+        fun win(
+            name: String,
+            d: Dlg,
+            vararg buttons: String,
+        ) = Win(name, d.javaClass, buttons.toList()) { it.dialog = d }
+        return listOf(
+            win("a game's sheet", Dlg.Options(game)),
+            win("artwork", Dlg.Covers(game), "Cancel"),
+            // sideways the text has a page of its own
+            win("a text", Dlg.Text("SteamGridDB key", "0123456789abcdef".repeat(4), long.take(200), key = true) {}, *(if (sideways) arrayOf("Done", "Paste", "Clear") else arrayOf("Cancel", "Save"))),
+            win("a choice", Dlg.Pick("Which core plays these games?", rows, 0, subs = rows.map { "What this choice means, in a line of its own" }) {}),
+            win("a question", Dlg.Confirm("Get artwork and details again?", long, "Start", second = "Only for some" to {}) {}, "Cancel", "Only for some", "Start"),
+            win("a message", Dlg.Info("Nothing found for this game", long), "Close"),
+            win("a button to press", Dlg.Capture("Press a button for Select", long) {}, "Cancel"),
+            win("a number", Dlg.Slider("Background blur of the Showcase", 0, 100, 40, "%", 5) {}, "Cancel", "Save"),
+            win("the Start menu", Dlg.StartMenu),
+            win("go on or start again", Dlg.Resume(game, 1_766_000_000_000L), "Continue", "Start fresh"),
+            win("the notification", Dlg.Notifications {}, "Not now", "Continue"),
+            win("an update", Dlg.Update(Updates.Release("9.9.9", "https://example.org/a.apk", null, "https://example.org", true, "- $long\n- $long\n- $long")), "Later", "Update"),
+            win("what changed", Dlg.Changes, "Close"),
+            win("replace artwork", Dlg.Replace(), "Cancel", "Next"),
+            win("for which platforms", Dlg.ReplacePlatforms(2, false), "Cancel", "Start"),
+            Win("another game is open", LibrarySwitch.javaClass, listOf("Cancel", "Start")) { LibrarySwitch.ask("Donkey Kong Country 2: Diddy's Kong Quest", "The Legend of Zelda: A Link to the Past") {} },
+            Win("the open game wasn't saved", LibrarySwitch.javaClass, listOf("OK")) { LibrarySwitch.state.value = StillRunning.Failed("Donkey Kong Country 2: Diddy's Kong Quest") },
+        )
+    }
+
+    private fun everyWindow(sideways: Boolean) =
+        real("", MainActivity::class.java, prepare = { seedLibrary() }, then = { controllerInUse(true) }, after = listOf { a ->
+            Updates.notesForPictures = List(12) { "- $long" }.joinToString("\n")
+            val st = flint(a)
+            val cm = app.getSystemService(android.content.ClipboardManager::class.java)
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("a", "abc"))
+            val all = windows(sideways)
+            val kinds = Dlg::class.java.declaredClasses.filter { Dlg::class.java.isAssignableFrom(it) }.toSet()
+            assertEquals("a window this test doesn't know", emptySet<Any>(), kinds - all.map { it.kind }.toSet())
+            val bad = ArrayList<String>()
+            all.forEach { w ->
+                w.open(st)
+                frames(16)
+                Thread.sleep(150)
+                frames(4)
+                w.buttons.forEach { b -> wrong(a, b)?.let { bad += "${w.name}: \"$b\" $it" } }
+                if (w.name == "a choice" && "Choice number 1" !in onScreen(a)) bad += "a choice: its rows are not there"
+                if (focused(a).isEmpty()) bad += "${w.name}: nothing has the focus"
+                st.dialog = null
+                LibrarySwitch.state.value = null
+                frames(6)
+            }
+            assertTrue(bad.joinToString("\n"), bad.isEmpty())
+        })
+
+    /** A phone held sideways: the lowest screen there is. */
+    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun everyWindowOnAPhoneSideways() = everyWindow(true)
+
+    /** The Retroid Classic: low and narrow. */
+    @Config(qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun everyWindowOnTheClassic() = everyWindow(true)
+
+    /** A phone held upright: the narrowest. */
+    @Config(qualifiers = "w360dp-h740dp-port-xhdpi")
+    @Test fun everyWindowOnAPhoneUpright() = everyWindow(false)
+
+    /** The windows over the pause menu, which has a card of its own for them. */
+    private fun everyWindowInTheGame() =
+        real("", GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() }, after = listOf { a ->
+            val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as GameMenuNav
+            val bad = ArrayList<String>()
+            listOf(
+                Dlg.Pick("Which core plays these games?", rows, 0) {} to emptyList<String>(),
+                Dlg.Confirm("Delete the save in slot 2?", long, "Delete", danger = true) {} to listOf("Cancel", "Delete"),
+                Dlg.Slider("Volume of the game", 0, 100, 40, "%", 5) {} to listOf("Cancel", "Save"),
+                Dlg.Capture("Press a button for Select", long) {} to listOf("Cancel"),
+            ).forEach { (d, buttons) ->
+                nav.pick = d
+                frames(16)
+                buttons.forEach { b -> wrong(a, b)?.let { bad += "${d.javaClass.simpleName} in the game: \"$b\" $it" } }
+                nav.pick = null
+                frames(6)
+            }
+            assertTrue(bad.joinToString("\n"), bad.isEmpty())
+        })
+
+    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun inTheGameOnAPhoneSideways() = everyWindowInTheGame()
+
+    @Config(qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun inTheGameOnTheClassic() = everyWindowInTheGame()
+
+    // ---- the page for a text ----
+
+    /** The page for a text, held sideways: typed with the controller, with a real keyboard, pasted, and done. */
+    @Test fun realTextPage() {
+        var got: String? = null
+        real("real_text_page", MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            controllerInUse(true)
+            app.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("a", "\uFEFF new-key\n"))
+            it.dialog = Dlg.Text("Name of the new collection", "", "A list of your own") { t -> got = t }
+        }, after = listOf(
+            { a -> assertTrue("the first key has the focus: " + focused(a), "1" in focused(a)); press(a, "Shift") },
+            { a -> press(a, "Q") },
+            { a -> assertTrue("Shift is for one key", "q" in onScreen(a)); press(a, "w") },
+            { a -> key(a, android.view.KeyEvent.KEYCODE_BUTTON_Y) },
+            { a -> key(a, android.view.KeyEvent.KEYCODE_E) },
+            { a -> assertTrue("" + onScreen(a), "Qw e" in onScreen(a)); key(a, android.view.KeyEvent.KEYCODE_BUTTON_X) },
+            { a -> assertTrue("" + onScreen(a), "Qw " in onScreen(a)); key(a, android.view.KeyEvent.KEYCODE_DEL) },
+        ))
+        assertEquals("not done yet", null, got)
+    }
+
+    @Test fun textPageDone() {
+        var got: String? = null
+        val steps =
+            listOf<(Activity) -> Unit>(
+                // a key replaces the old one as a whole
+                { a -> press(a, "Paste") },
+                { a -> assertTrue("" + onScreen(a), "new-key" in onScreen(a)); key(a, android.view.KeyEvent.KEYCODE_BUTTON_START) },
+                { a ->
+                    assertEquals("new-key", got)
+                    assertEquals(null, flint(a).dialog)
+                    // B leaves everything as it was
+                    flint(a).dialog = Dlg.Text("Name of the game", "old", "Empty restores \"Super Metroid\"") { got = it }
+                },
+                { a -> press(a, "Clear") },
+                { a -> key(a, android.view.KeyEvent.KEYCODE_BUTTON_B) },
+                { a -> assertEquals(null, flint(a).dialog); assertEquals("new-key", got) },
+            )
+        real("", MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            app.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("a", "\uFEFF new-key\n"))
+            it.dialog = Dlg.Text("SteamGridDB key", "old-key", key = true) { t -> got = t }
+        }, after = steps)
+    }
+
+    /** The same on the narrowest screen held sideways, with a text longer than the field and the longest words. */
+    @Config(qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun realTextPageClassic() =
+        real("real_text_page_classic", MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            controllerInUse(true)
+            it.dialog = Dlg.Text("ScreenScraper key", "devid|devpassword|somebody|secret", "A free account at screenscraper.fr, and developer access. Also used for details. Enter devid|devpassword|user|password", key = true) {}
+        })
+
+    // ---- the view of the games ----
+
+    /** The window "View" over the library in Showcase: three rows, the ember on the current one. */
+    @Test fun realViewWindow() =
+        real("real_view_window", MainActivity::class.java, prepare = { seedLibrary(showcase = true) }, then = { it.dialog = Dlg.StartMenu }, after = listOf(
+            { a ->
+                val w = onScreen(a)
+                val menu = listOf("Settings", "View", "Sort", "Look for new games", "Platform settings")
+                assertEquals("the order of the Start menu", menu, w.subList(w.indexOf("Look for new games") - 5, w.size).filter { it in menu })
+                assertTrue("" + focused(a), "Settings" in focused(a))
+                key(a, android.view.KeyEvent.KEYCODE_DPAD_DOWN)
+            },
+            { a -> assertTrue("" + focused(a), focused(a).containsAll(listOf("View", "Showcase"))); press(a, "View") },
+            { a -> assertTrue("" + focused(a), focused(a).containsAll(listOf("Showcase", "One row of covers over the game's picture"))) },
+        ))
+
+    /** Each view chosen in the window is there at once, and Settings, Library names it too. */
+    @Test fun choosingTheView() =
+        real("", MainActivity::class.java, prepare = { seedLibrary() }, after = listOf("List", "Showcase", "Grid").flatMap { v ->
+            listOf<(Activity) -> Unit>(
+                { a -> flint(a).dialog = Dlg.StartMenu },
+                { a -> press(a, "View") },
+                { a -> press(a, v) },
+                { a ->
+                    assertEquals(null, flint(a).dialog)
+                    assertEquals(v, LibraryView.of(app).title)
+                    assertTrue("the games are there: " + focused(a), focused(a).isNotEmpty())
+                    flint(a).open(Screen.Settings(SettingsPage.LIBRARY))
+                },
+                { a ->
+                    assertTrue("the first row, with the view: " + focused(a), focused(a).containsAll(listOf("View", v)))
+                    assertEquals(v == "Showcase", "Open game page first" in onScreen(a))
+                    flint(a).backOrClose(byController = true)
+                },
+            )
+        })
+
+    /** Settings, Library in Showcase: the group View comes first. */
+    @Test fun realSettingsLibrary() =
+        real("real_settings_library", MainActivity::class.java, prepare = { seedLibrary(showcase = true) }, then = { it.open(Screen.Settings(SettingsPage.LIBRARY)) })
+
+    /** Without a controller "Menu" is in the bar and opens the Start menu; there is no "View" beside it. */
+    private fun menuByTouch(name: String) =
+        real(name, MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            com.swordfish.lemuroid.app.flint.LastInput.finger = true
+            controllerInUse(false)
+        }, after = listOf(
+            { a -> assertTrue("" + onScreen(a), "Menu" in onScreen(a) && "View" !in onScreen(a)) },
+            { a ->
+                // "Menu" of the bar: a button with the word, or the hint with its key
+                nodes(a, true).last { "Menu" in it.words() && it.config.getOrNull(SemanticsActions.OnClick) != null }.config.getOrNull(SemanticsActions.OnClick)!!.action!!.invoke()
+            },
+            { a -> assertEquals(Dlg.StartMenu, flint(a).dialog); flint(a).dialog = null },
+        ))
+
+    @Config(qualifiers = "w360dp-h740dp-port-xhdpi")
+    @Test fun realLibraryByTouchUpright() = menuByTouch("real_library_touch_upright")
+
+    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun menuByTouchSideways() = menuByTouch("")
+
+    @Config(qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun menuByTouchOnTheClassic() = menuByTouch("")
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun menuByTouchOnASquareScreen() = menuByTouch("")
+
+    // ---- "About this setting" ----
+
+    /** Texts told by the pages, each with the panel it is for. */
+    private class Told(val sink: AboutSink, val title: String, val text: String)
+
+    /** Runs [turn], which shows a page, and gives the texts it has for its panel. */
+    private fun told(turn: () -> Unit): List<Told> {
+        val all = LinkedHashMap<String, Told>()
+        AboutSink.watch = { s, t, x -> all[t + "\n" + x] = Told(s, t, x) }
+        turn()
+        frames(12)
+        AboutSink.watch = null
+        return all.values.toList()
+    }
+
+    /** Shows [t] in the panel; what is wrong with it, or null. */
+    private fun shown(
+        a: Activity,
+        where: String,
+        t: Told,
+        picture: Boolean = false,
+    ): String? {
+        t.sink.onAbout(t.title, t.text)
+        frames(2)
+        val all = nodes(a, false)
+        val at = all.indexOfFirst { "ABOUT THIS SETTING" in it.words() }
+        if (at < 0) return "$where: no panel"
+
+        fun cut(n: SemanticsNode): Boolean {
+            val r = ArrayList<TextLayoutResult>()
+            n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(r)
+            return r.isEmpty() || r.first().hasVisualOverflow
+        }
+        val title = all[at + 1]
+        val text = all[at + 2]
+        if (t.title !in title.words()) return "$where: the panel shows ${title.words()} for ${t.title}"
+        if (cut(title) || cut(text)) return "$where: \"${t.title}\" doesn't fit (${t.text.length}): ${t.text}"
+        if (picture) {
+            val p = all.firstOrNull { "The paused game" in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() } ?: return "$where: no picture under \"${t.title}\""
+            // a picture of the game is worth something from about half the panel's width on
+            if (p.size.width / unit < 100f) return "$where: \"${t.title}\" leaves the picture ${p.size.width / unit} wide (${t.text.length}): ${t.text}"
+        }
+        return null
+    }
+
+    private fun finish(
+        bad: List<String>,
+        count: Int,
+        least: Int,
+    ) {
+        println("ABOUT $count texts")
+        assertTrue(bad.joinToString("\n"), bad.isEmpty())
+        assertTrue("only $count texts", count >= least)
+    }
+
+    /** Every settings page and every system's page, on the lowest screen that shows the panel. */
+    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun aboutInTheSettings() =
+        real("", MainActivity::class.java, prepare = { seedLibrary() }, after = listOf { a ->
+            val st = flint(a)
+            val bad = ArrayList<String>()
+            var count = 0
+
+            fun page(
+                name: String,
+                s: Screen,
+            ) = told { st.open(s) }.forEach { t ->
+                count++
+                shown(a, name, t)?.let { bad += it }
+            }
+
+            fun settings(how: String) =
+                listOf(
+                    "Library" to SettingsPage.LIBRARY, "Artwork" to SettingsPage.ARTWORK, "Playing" to SettingsPage.PLAYING, "Cores and BIOS" to SettingsPage.CORES,
+                    "Hearth" to SettingsPage.HEARTH, "Look and sound" to SettingsPage.LOOK, "Controls" to SettingsPage.CONTROLS, "System" to SettingsPage.SYSTEM,
+                ).forEach { (n, p) -> page("$n$how", Screen.Settings(p)) }
+            settings("")
+            MetaSystemID.values().forEach { page("the page of ${it.name}", Screen.SystemPage(it.name)) }
+            // and with Hearth there, which sets some of them
+            val folder = File(app.filesDir, "Hearth").apply { mkdirs() }
+            com.swordfish.lemuroid.app.flint.FlintPrefs.setSuiteFolder(app, android.net.Uri.fromFile(folder).toString())
+            hearthShapes(app, "snes=2:3")
+            com.swordfish.lemuroid.app.flint.FlintPrefs.setHearthButtons(app, true)
+            com.swordfish.lemuroid.app.flint.HearthTheme::class.java.getDeclaredField("loaded").apply { isAccessible = true }.setBoolean(null, false)
+            hearthFound()
+            settings(", with Hearth")
+            page("the page of SNES, with Hearth", Screen.SystemPage("SNES"))
+            finish(bad, count, 150)
+        })
+
+    /** The pause menu's three pages, with the names of every core and every core's options. */
+    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun aboutInTheGame() =
+        real("", GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = {
+            val one = GameSystem.all().flatMap { it.systemCoreConfigs }.flatMap { it.exposedSettings }.first()
+            val option = com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption(one, com.swordfish.lemuroid.app.shared.coreoptions.CoreOption(com.swordfish.lemuroid.lib.core.CoreVariable(one.key, "a"), "Something", listOf("a", "b")))
+            pauseIntent().putExtra(com.swordfish.lemuroid.app.shared.GameMenuContract.EXTRA_CORE_OPTIONS, arrayOf(option))
+        }, after = listOf { a ->
+            val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as GameMenuNav
+            val mine = GameSystem.findById("snes").systemCoreConfigs.first()
+            val cores = GameSystem.all().flatMap { it.systemCoreConfigs }
+            val names = cores.map { it.coreID.coreDisplayName }.distinct()
+            val systems = GameSystem.all().map { app.getString(it.shortTitleResId) }.distinct()
+            val system = app.getString(GameSystem.findById("snes").shortTitleResId)
+            val options = cores.flatMap { it.exposedSettings + it.exposedAdvancedSettings }.map { app.getString(it.titleId) }.distinct()
+            nav.page = "settings"
+            val bad = ArrayList<String>()
+            var count = 0
+            listOf("Picture", "Controller", "Core options").forEachIndexed { i, page ->
+                val texts = told { nav.tab = i }
+                assertTrue("$page has no texts", texts.isNotEmpty())
+                val more =
+                    if (i == 2) {
+                        // the longest name of a core and the longest of an option are enough: the text is always the same
+                        val core = names.maxByOrNull { it.length }!!
+                        options.map { Told(texts.first().sink, it, texts.first().text.replace(mine.coreID.coreDisplayName, core)) }
+                    } else {
+                        texts.filter { mine.coreID.coreDisplayName in it.title + it.text }.flatMap { t -> names.map { n -> Told(t.sink, t.title.replace(mine.coreID.coreDisplayName, n), t.text.replace(mine.coreID.coreDisplayName, n)) } } +
+                            texts.filter { system in it.text }.flatMap { t -> systems.map { n -> Told(t.sink, t.title, t.text.replace(system, n)) } }
+                    }
+                (texts + more).distinctBy { it.title + "\n" + it.text }.forEach { t ->
+                    count++
+                    shown(a, page, t, picture = i == 0)?.let { bad += it }
+                }
+            }
+            finish(bad, count, 60)
+        })
+
+    // ---- every list that scrolls ----
+
+    /** Lists without a fade, each with its reason: the file, and what stands in the line. */
+    private val withoutFade =
+        mapOf(
+            "Showcase.kt: HorizontalPager(" to "one cover at a time on a phone held upright; the ones beside it are already smaller and dimmed",
+        )
+
+    /** Screens of Lemuroid's own that nothing in Cauldron opens any more. */
+    private val notOpened = listOf("mobile/feature/", "utils/android/settings/")
+
+    @Test fun everyListThatScrollsFades() {
+        val lists = Regex("""\b(verticalScroll|horizontalScroll|LazyColumn|LazyRow|LazyVerticalGrid|LazyHorizontalGrid|LazyVerticalStaggeredGrid|HorizontalPager|VerticalPager|scrollable)\(""")
+        val root = File("src/main/java/com/swordfish/lemuroid/app")
+        val bad = ArrayList<String>()
+        val used = HashSet<String>()
+        var seen = 0
+        root.walkTopDown().filter { it.extension == "kt" && notOpened.none { n -> n in it.path } }.forEach { f ->
+            val lines = f.readLines()
+            lines.forEachIndexed { i, line ->
+                if (line.trimStart().startsWith("import ") || line.trimStart().startsWith("*") || line.trimStart().startsWith("//")) return@forEachIndexed
+                val m = lists.find(line) ?: return@forEachIndexed
+                seen++
+                // the fade stands in the same chain of modifiers: in the line itself, a line above it, or the lines of the call
+                val around = lines.subList((i - 2).coerceAtLeast(0), (i + 4).coerceAtMost(lines.size)).joinToString("\n")
+                if (Regex("""\bfire(List|Side|Bar|Edge)Fade\(""").containsMatchIn(around)) return@forEachIndexed
+                val name = f.name + ": " + m.value
+                if (name in withoutFade) used += name else bad += "${f.name}:${i + 1} scrolls without a fade: ${line.trim()}"
+            }
+        }
+        assertTrue(bad.joinToString("\n"), bad.isEmpty())
+        assertEquals("an exception nobody needs any more", withoutFade.keys, used)
+        assertTrue("only $seen lists found", seen >= 12)
+        // and really nobody opens Lemuroid's own
+        listOf("mobile/feature/main/MainActivity.kt" to "MainScreen(", "mobile/feature/gamemenu/GameMenuActivity.kt" to "GameMenuScreen(").forEach { (file, call) ->
+            assertEquals("$call is opened", 1, File(root, file).readText().split(call).size - 1)
+        }
+    }
+}

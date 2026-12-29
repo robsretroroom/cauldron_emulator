@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.0-rc20
+**Firelight**, the twentieth test version. It installs over rc19 and earlier and keeps your games, saves and settings.
+
+- **View** is in the menu now: grid, list or Showcase
+- **Typing held sideways** has a page of its own
+- **Buttons in windows** always keep their full height
+- **"View" in the Start menu** has Grid, List and Showcase together, also while you are in Showcase. "Settings" is the first row. The button "View" in the bar of a phone held upright is gone. What you have chosen stays.
+- **Settings, Library** begins with "View" and "Open game page first". Both were in Look and sound before.
+- **A name or an API key** typed with a controller held sideways has Cauldron's own keys on a page of its own, with "Paste". A real keyboard works there too.
+- **The searches** show where you type, also while the text is still empty.
+- **Windows on a low screen:** what stands above the buttons scrolls, the buttons always stay whole.
+- **Every list that scrolls** fades out softly where more follows.
+- **In the setup held sideways** Back, Skip and Next stand in the bottom line.
+- **Restoring a backup in the setup** also brings its button layout. What you have set by hand in this setup stays.
+
+The Firelight kit, the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/320a182
+
 ## 0.3.0-rc19
 **Firelight**, the nineteenth test version. It installs over rc18 and earlier and keeps your games, saves and settings.
 

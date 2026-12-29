@@ -94,7 +94,7 @@ import com.swordfish.lemuroid.app.flint.LongPress
 import com.swordfish.lemuroid.app.flint.Pad
 import kotlinx.coroutines.delay
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot
-import com.swordfish.lemuroid.app.flint.ui.firelight.fireListFade as softEnds
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireListFade
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireMode
 import com.swordfish.lemuroid.app.flint.ui.firelight.firePal
@@ -288,10 +288,6 @@ val LocalController = staticCompositionLocalOf { false }
 
 /** The screen in layout units (the short side is about 467 on every device). */
 val LocalScreenSize = staticCompositionLocalOf { androidx.compose.ui.unit.DpSize(640.dp, 467.dp) }
-
-/** The most a list inside a dialog may take, so title, buttons and padding still fit on a short landscape screen. */
-@Composable
-fun dlgMax(wanted: Dp): Dp = minOf(wanted, (LocalScreenSize.current.height - 170.dp).coerceAtLeast(120.dp))
 
 /** A side sheet or panel: the whole width on a screen held upright, else a share of it, never so narrow that its rows break. */
 @Composable
@@ -557,7 +553,7 @@ fun FocusBox(
     // every focused item is scrolled in with air around it, as Hearth's lists do (LocalBringIntoViewSpec, 26 above and below):
     // a growing one with room for its glow (FireSpec.REACH) on every side, a row with room above and below, so the lowest
     // row of a panel never ends at the panel's edge
-    val rowAirPx = with(androidx.compose.ui.platform.LocalDensity.current) { 26.dp.toPx() }
+    val rowAirPx = with(androidx.compose.ui.platform.LocalDensity.current) { FireSpec.LIST_AIR.toPx() }
     // the scrolling panel the item lies in (Modifier.panelScroll), and where the item is
     var panel by remember { mutableStateOf<PanelScroll?>(null) }
     var itemAt by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
@@ -679,7 +675,12 @@ fun HButton(
  * Told which setting has the focus, so a page with "About this setting" can say what it does: the row's description, or
  * [fallback] for a row without one.
  */
-class AboutSink(val fallback: (String) -> String?, val onAbout: (String, String) -> Unit)
+class AboutSink(val fallback: (String) -> String?, val onAbout: (String, String) -> Unit) {
+    companion object {
+        /** For the test that every text fits: told every text a page has for its panel, also without the focus. Null on a device. */
+        @Volatile var watch: ((AboutSink, String, String) -> Unit)? = null
+    }
+}
 
 val LocalAbout = staticCompositionLocalOf<AboutSink?> { null }
 
@@ -730,6 +731,7 @@ fun SettingRow(
         onFocus?.invoke()
         about?.let { a -> a.onAbout(title, sub ?: a.fallback(title) ?: "") }
     }
+    if (about != null) AboutSink.watch?.invoke(about, title, sub ?: about.fallback(title) ?: "")
     // Hearth's plain list row: nothing at rest, the cream of focus; the value on the right, in the quiet colour
     FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = if (shownSub == null && download == null) 44.dp else if (LocalDenseRows.current) 48.dp else 52.dp), background = null, elevate = false, focusRequester = focusRequester, onFocus = focusAll, onLongClick = onLongClick, sound = sound) {
         val p = LocalPal.current
@@ -1009,6 +1011,7 @@ fun HearthButtonsRow(
     val on = FlintPrefs.hearthButtons(ctx)
     ToggleRow("Use Hearth's button layout", if (on && HearthTheme.answer == HearthTheme.Answer.MISSING) HEARTH_MISSING else "The same button confirms in both apps", on, focusRequester) {
         FlintPrefs.setHearthButtons(ctx, it)
+        FlintPrefs.markLayoutByHand(ctx)
         if (it) HearthTheme.refresh(ctx)
         ThemeVersion.value++
         changed()
@@ -1036,6 +1039,7 @@ fun chooseConfirm(
     right: Boolean,
 ) {
     FlintPrefs.setNintendoLayout(ctx, right)
+    FlintPrefs.markConfirmByHand(ctx)
     // on without an answer: the choice here wins. With an answer that has no button in it, the switch can stay on
     if (HearthTheme.answer != HearthTheme.Answer.FOUND || HearthTheme.last(ctx)?.right != null) FlintPrefs.setHearthButtons(ctx, false)
     ThemeVersion.value++
@@ -1117,24 +1121,6 @@ fun ChoiceRow(
     onChange: (Int) -> Unit,
 ) {
     SettingRow(title, sub, options.getOrElse(index) { "" }) { onChange((index + 1) % options.size) }
-}
-
-@Composable
-fun Segmented(
-    options: List<String>,
-    index: Int,
-    modifier: Modifier = Modifier,
-    onChange: (Int) -> Unit,
-) {
-    val p = LocalPal.current
-    val shape = RoundedCornerShape(50)
-    Row(modifier.clip(shape).then(if (LocalItemSurface.current == FireSurface.Solid) Modifier.fireSolid(LocalFire.current, shape) else Modifier.fireGlass(LocalFire.current, shape)).horizontalScroll(rememberScrollState()).padding(3.dp)) {
-        options.forEachIndexed { i, o ->
-            FocusBox({ onChange(i) }, Modifier.heightIn(min = 38.dp), shape, background = if (i == index) p.accent else Color.Transparent, elevate = false) {
-                Label(o, Modifier.padding(horizontal = 16.dp, vertical = 9.dp).align(Alignment.Center), 14)
-            }
-        }
-    }
 }
 
 /**
@@ -1437,53 +1423,22 @@ class PanelScroll(val state: androidx.compose.foundation.ScrollState) {
 val ModifierLocalPanel = androidx.compose.ui.modifier.modifierLocalOf<PanelScroll?> { null }
 
 /**
- * A settings or setup panel that scrolls (in place of verticalScroll): a focused row whose rows above it all fit takes the
+ * Every panel and list that scrolls (in place of verticalScroll). An end where more of it lies fades softly. A focused row whose rows above it all fit takes the
  * panel back to its very top, so a group's title above the first row stays in view, as in Hearth, where the list is at
  * its top then.
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun Modifier.panelScroll(
-    /** The end where more of the list lies fades softly, as on the settings pages. */
-    fade: Boolean = false,
+    /** How far the list is, when the page needs to know it. */
+    state: androidx.compose.foundation.ScrollState = androidx.compose.foundation.rememberScrollState(),
 ): Modifier {
-    val state = androidx.compose.foundation.rememberScrollState()
     val p = remember(state) { PanelScroll(state) }
     return this.onGloballyPositioned { p.coords = it }
         .modifierLocalProvider(ModifierLocalPanel) { p }
-        .then(if (fade) Modifier.softEnds(state) else Modifier)
+        .fireListFade(state)
         .verticalScroll(state)
 }
-
-/** The kit's soft ends for a grid that scrolls (the pictures of the artwork window). */
-fun Modifier.fireListFade(state: androidx.compose.foundation.lazy.grid.LazyGridState): Modifier =
-    this.fireEdgeFade(
-        above = { if (state.firstVisibleItemIndex > 0) Int.MAX_VALUE else state.firstVisibleItemScrollOffset },
-        below = {
-            val info = state.layoutInfo
-            val last = info.visibleItemsInfo.lastOrNull()
-            when {
-                last == null -> 0
-                last.index < info.totalItemsCount - 1 -> Int.MAX_VALUE
-                else -> last.offset.y + last.size.height + info.afterContentPadding - info.viewportEndOffset
-            }
-        },
-    )
-
-/** The kit's soft ends (fireListFade) for a lazy list: an edge fades while more of the list lies beyond it, as far as it does. */
-fun Modifier.fireListFade(state: androidx.compose.foundation.lazy.LazyListState): Modifier =
-    this.fireEdgeFade(
-        above = { if (state.firstVisibleItemIndex > 0) Int.MAX_VALUE else state.firstVisibleItemScrollOffset },
-        below = {
-            val info = state.layoutInfo
-            val last = info.visibleItemsInfo.lastOrNull()
-            when {
-                last == null -> 0
-                last.index < info.totalItemsCount - 1 -> Int.MAX_VALUE
-                else -> last.offset + last.size + info.afterContentPadding - info.viewportEndOffset
-            }
-        },
-    )
 
 /** The popups that hold the focus, the newest last (see [holdFocus]). */
 object FocusHolders {

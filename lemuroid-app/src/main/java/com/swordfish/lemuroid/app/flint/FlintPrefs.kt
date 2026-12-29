@@ -233,7 +233,7 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("cauldron_scraper_fallback", v).apply()
 
-    /** Library style: 0 Classic (grid or list), 1 Showcase. */
+    /** 0 grid or list ([gridView]), 1 Showcase. The app asks LibraryView. */
     fun libraryStyle(ctx: Context) = p(ctx).getInt("cauldron_library_style", 0)
 
     fun setLibraryStyle(
@@ -386,13 +386,32 @@ object FlintPrefs {
         if (!p(ctx).contains("cauldron_match_by_hand")) setMatchByHand(ctx, p(ctx).contains("flint_follow_hearth"))
     }
 
+    /** In this setup the player pressed the switch "Use Hearth's button layout", or learned the confirm button. */
+    private const val LAYOUT_BY_HAND = "cauldron_setup_layout_by_hand"
+    private const val CONFIRM_BY_HAND = "cauldron_setup_confirm_by_hand"
+
+    fun markLayoutByHand(ctx: Context) = p(ctx).edit().putBoolean(LAYOUT_BY_HAND, true).apply()
+
+    fun markConfirmByHand(ctx: Context) = p(ctx).edit().putBoolean(CONFIRM_BY_HAND, true).apply()
+
+    /** The setup is run again from its beginning: nothing in it has been set by hand yet. */
+    fun newSetup(ctx: Context) = p(ctx).edit().remove(LAYOUT_BY_HAND).remove(CONFIRM_BY_HAND).apply()
+
     /**
-     * What the first step of the setup asked stays as it was chosen there when a backup is restored later on in it: the button
-     * layout, and Match Hearth when the player set it by hand. Notes it now; the result puts it back after the backup.
+     * What the player set by hand stays when a backup is restored in the setup: Match Hearth, "Use Hearth's button layout" and the
+     * confirm button. Whoever learned the confirm button also keeps Hearth's layout off. Whatever nobody touched comes from the
+     * backup. Notes it now; the result puts it back after the backup.
      */
     fun keepSetupChoices(ctx: Context): () -> Unit {
         val p = p(ctx)
-        val keys = listOfNotNull("flint_hearth_buttons", "flint_nintendo_layout", if (matchByHand(ctx)) "flint_follow_hearth" else null)
+        val confirm = p.getBoolean(CONFIRM_BY_HAND, false)
+        val layout = confirm || p.getBoolean(LAYOUT_BY_HAND, false)
+        val keys =
+            listOfNotNull(
+                if (layout) "flint_hearth_buttons" else null,
+                if (confirm) "flint_nintendo_layout" else null,
+                if (matchByHand(ctx)) "flint_follow_hearth" else null,
+            )
         val chosen = keys.associateWith { if (p.contains(it)) p.getBoolean(it, false) else null }
         return {
             val e = p.edit()

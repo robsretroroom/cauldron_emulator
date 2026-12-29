@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireListFade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -104,14 +105,14 @@ fun rememberCaret(
 fun Modifier.fingerTap(onTap: (() -> Unit)?): Modifier =
     if (onTap == null) this else pointerInput(Unit) { detectTapGestures { onTap() } }
 
-/** Hearth's search field: a pill showing what was typed, or the hint. [onTouch]: a finger on it asks for Android's keyboard. */
+/** Hearth's search field, for Cauldron's own keys: a pill showing what was typed, or the hint, with the caret although the focus is on a key. [onTouch]: a finger on it asks for Android's keyboard. */
 @Composable
 fun SearchField(
     text: String,
     hint: String,
     onTouch: (() -> Unit)? = null,
 ) {
-    FireField(text, hint, LocalFire.current, focused = false, modifier = Modifier.fillMaxWidth().fingerTap(onTouch), height = 42.dp, textSize = 17f, animate = LocalFireAnimate.current)
+    FireField(text, hint, LocalFire.current, focused = false, modifier = Modifier.fillMaxWidth().fingerTap(onTouch), height = 42.dp, textSize = 17f, animate = LocalFireAnimate.current, typing = true)
 }
 
 /**

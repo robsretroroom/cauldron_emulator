@@ -266,6 +266,8 @@ abstract class FirelightShots {
             .remove("flint_fav_cover_ratio")
             .remove("flint_follow_hearth")
             .remove("cauldron_match_by_hand")
+            .remove("cauldron_setup_layout_by_hand")
+            .remove("cauldron_setup_confirm_by_hand")
             .remove("flint_suite_folder")
             .remove("flint_hearth_buttons")
             .remove("flint_collections")
@@ -823,6 +825,12 @@ abstract class FirelightShots {
         a.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code))
         a.dispatchKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code))
     }
+
+    /** Every item on the screen as a screen reader knows it; [merged]: a button together with its words. */
+    protected fun nodes(
+        a: android.app.Activity,
+        merged: Boolean,
+    ) = roots(a.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = merged) }
 
     /** Every word on the screen. */
     protected fun onScreen(a: android.app.Activity): List<String> = roots(a.window.decorView).flatMap { words(it.semanticsOwner.rootSemanticsNode) }

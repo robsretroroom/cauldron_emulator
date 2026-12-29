@@ -341,6 +341,7 @@ internal fun ButtonStyleTiles(changed: () -> Unit) {
             "Light: light keys with dark letters, like the hint bar's. The easiest to see; covers a little more of the game. Your layouts stay as they are",
             "Outline: lines only, see-through. Covers the least, but is harder to see on bright games. Your layouts stay as they are",
         )
+    if (about != null) abouts.forEach { AboutSink.watch?.invoke(about, "Touch controls style", it) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
         com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.values().forEachIndexed { i, st ->
             FocusBox(
@@ -424,8 +425,18 @@ private fun LibraryPage(st: FlintState) {
     val first = rememberAutoFocus()
     val scanning by remember { com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor(ctx).isDirectoryScanInProgress() }.collectAsState(initial = false)
     TabPage(st, SettingsPage.LIBRARY) {
+        Group("View")
+        val view = LibraryView.of(ctx)
+        SettingRow("View", "How your games are shown", view.title, focusRequester = first) { st.dialog = LibraryView.window(ctx) }
+        // only Showcase has a page of its own for a game
+        if (view == LibraryView.SHOWCASE) {
+            ToggleRow("Open game page first", keyShown("A") + " opens the page, not the game", FlintPrefs.gamePageFirst(ctx)) {
+                FlintPrefs.setGamePageFirst(ctx, it)
+                changed()
+            }
+        }
         Group("Games")
-        SettingRow("Games folder", "Cauldron looks through every folder inside it and finds each game's system by itself. One folder per system, like Hearth/Roms, works best", FolderActions.currentFolder(st) ?: "Not set", focusRequester = first) {
+        SettingRow("Games folder", "Cauldron looks through every folder inside it and finds each game's system by itself. One folder per system, like Hearth/Roms, works best", FolderActions.currentFolder(st) ?: "Not set") {
             FolderActions.chooseFolder(st) { changed() }
         }
         if (scanning) {
@@ -513,7 +524,7 @@ private fun ArtworkPage(st: FlintState) {
             // the guide's Embers: "Set" with a lit ember, "Not set" with nothing, not even a coal
             SettingRow(s.name + " key", keyHelp(s.name), if (set) "Set" else "Not set", lit = set) {
                 st.dialog =
-                    Dlg.Text(s.name + " key", FlintPrefs.key(ctx, s.name), listOfNotNull(keyHelp(s.name), keyEntry(s.name)?.let { "Enter $it" }, if (s === Scrapers.SteamGridDb) "Saving it gets missing artwork" else null).joinToString(". ")) {
+                    Dlg.Text(s.name + " key", FlintPrefs.key(ctx, s.name), listOfNotNull(keyHelp(s.name), keyEntry(s.name)?.let { "Enter $it" }, if (s === Scrapers.SteamGridDb) "Saving it gets missing artwork" else null).joinToString(". "), key = true) {
                         st.saveKey(s.name, it)
                         changed()
                     }
@@ -677,12 +688,14 @@ private fun LookPage(st: FlintState) {
             val about = LocalAbout.current
             val theirs = accentNamed(hearthRow?.accentName)
             val named = accentNames.getOrNull(theirs)?.let { ", $it" }.orEmpty()
+            val why = "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's accent colour$named. Turn Match Hearth off in Settings, Hearth, to choose here."
+            if (about != null) AboutSink.watch?.invoke(about, "Accent colour", why)
             AccentColours(
                 theirs,
                 Modifier.padding(horizontal = 12.dp),
                 setInHearth = true,
                 onTap = locked,
-                onFocus = { about?.onAbout("Accent colour", "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's accent colour$named. Turn Match Hearth off in Settings, Hearth, to choose here.") },
+                onFocus = { about?.onAbout("Accent colour", why) },
             ) {}
         } else {
             // four rows as Hearth's, a lit ember on the one in use; saved by number, so the order here is only for the eye
@@ -701,6 +714,7 @@ private fun LookPage(st: FlintState) {
             }
             // as Hearth's Look page: the colours on the page itself, a check on the one in use
             val about = LocalAbout.current
+            if (about != null) AboutSink.watch?.invoke(about, "Accent colour", ACCENT_ABOUT)
             AccentColours(
                 FlintPrefs.accent(ctx).coerceIn(0, accentNames.size - 1),
                 Modifier.padding(horizontal = 12.dp),
@@ -712,15 +726,7 @@ private fun LookPage(st: FlintState) {
             }
         }
         Group("Library")
-        SegRow("Library style", "Classic: grid or list. Showcase: one row over the game's picture", listOf("Classic", "Showcase"), FlintPrefs.libraryStyle(ctx).coerceIn(0, 1)) {
-            FlintPrefs.setLibraryStyle(ctx, it)
-            changed()
-        }
-        if (FlintPrefs.libraryStyle(ctx) == 1) {
-            ToggleRow("Open the game page first", keyShown("A") + " on a game opens its page. Off: " + keyShown("A") + " starts the game right away", FlintPrefs.gamePageFirst(ctx)) {
-                FlintPrefs.setGamePageFirst(ctx, it)
-                changed()
-            }
+        if (LibraryView.of(ctx) == LibraryView.SHOWCASE) {
             // the same 0 to 30 slider as Hearth's Background blur
             val blur = FlintPrefs.showcaseBlur(ctx).coerceIn(0, 30)
             SettingRow("Background blur", "Only behind the Showcase row; the game page stays sharp", if (blur == 0) "Off" else blur.toString()) {
@@ -1158,7 +1164,10 @@ private fun SystemPage(st: FlintState) {
             st.replace(Screen.Library)
             st.tour = 0
         }
-        SettingRow("Run the setup again", "Folders, buttons and Hearth, step by step") { st.open(Screen.Setup) }
+        SettingRow("Run the setup again", "Folders, buttons and Hearth, step by step") {
+            FlintPrefs.newSetup(ctx)
+            st.open(Screen.Setup)
+        }
         // what happened to the pictures, without web addresses, to paste where help is asked for
         SettingRow("Copy the pictures log", "When pictures were saved, replaced, linked again, lost or removed. For a bug report") {
             val text = com.swordfish.lemuroid.app.flint.PictureLog.text().ifBlank { "Nothing has happened to the pictures yet." }
@@ -1218,6 +1227,7 @@ private fun UpdateRow(
     var on by remember { mutableStateOf(false) }
     // beside the panel its words follow what the row does right now
     LaunchedEffect(on, state.title, state.about) { if (on) about?.onAbout(state.title, state.about) }
+    if (about != null) AboutSink.watch?.invoke(about, state.title, state.about)
     DisposableEffect(Unit) {
         st.updateSeen = true
         onDispose { st.updateSeen = false }
@@ -1269,6 +1279,11 @@ private class Entry(val title: String, val where: String, val page: Int)
 
 private val entries =
     listOf(
+        Entry("View", "Library, View", SettingsPage.LIBRARY),
+        Entry("Grid", "Library, View", SettingsPage.LIBRARY),
+        Entry("List", "Library, View", SettingsPage.LIBRARY),
+        Entry("Showcase", "Library, View", SettingsPage.LIBRARY),
+        Entry("Open game page first", "Library, View", SettingsPage.LIBRARY),
         Entry("Games folder", "Library", SettingsPage.LIBRARY),
         Entry("Look for new games", "Library", SettingsPage.LIBRARY),
         Entry("Hidden games", "Library", SettingsPage.LIBRARY),
@@ -1311,9 +1326,6 @@ private val entries =
         Entry("Theme", "Look and sound", SettingsPage.LOOK),
         Entry("Follow system", "Look and sound, Theme", SettingsPage.LOOK),
         Entry("Accent colour", "Look and sound", SettingsPage.LOOK),
-        Entry("Library style", "Look and sound, Library", SettingsPage.LOOK),
-        Entry("Showcase", "Look and sound, Library style", SettingsPage.LOOK),
-        Entry("Open the game page first", "Look and sound, Library", SettingsPage.LOOK),
         Entry("Background blur", "Look and sound, Library", SettingsPage.LOOK),
         Entry("Favorites and Recent cover shape", "Look and sound, Library", SettingsPage.LOOK),
         Entry("Cover shape", "Platform settings: hold a system's tab; Favorites and Recent in Look and sound", SettingsPage.LOOK),

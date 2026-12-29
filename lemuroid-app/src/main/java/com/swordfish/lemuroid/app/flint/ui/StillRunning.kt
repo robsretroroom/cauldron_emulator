@@ -72,7 +72,7 @@ fun StillRunningScreen(
                 when (state) {
                     is StillRunning.Ask -> {
                         val fr = rememberAutoFocus(state)
-                        DialogTitle("$old is still running", "Save and close it, and start $newTitle?")
+                        WindowPart { DialogTitle("$old is still running", "Save and close it, and start $newTitle?") }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Spacer(Modifier.weight(1f))
                             HButton(onBack, label = "Cancel", focusRequester = fr, sound = FireSound.Back)
@@ -86,7 +86,7 @@ fun StillRunningScreen(
                     }
                     is StillRunning.Failed -> {
                         val fr = rememberAutoFocus(state)
-                        DialogTitle("$old couldn’t be saved", "It stays open as it was, nothing is lost. $newTitle wasn’t started.")
+                        WindowPart { DialogTitle("$old couldn’t be saved", "It stays open as it was, nothing is lost. $newTitle wasn’t started.") }
                         Row {
                             Spacer(Modifier.weight(1f))
                             HButton(onBack, label = "OK", focusRequester = fr, sound = FireSound.Back)

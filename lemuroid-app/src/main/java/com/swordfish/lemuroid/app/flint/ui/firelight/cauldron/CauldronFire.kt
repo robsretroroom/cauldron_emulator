@@ -591,9 +591,10 @@ fun FireCauldronMenuPage(
                 if (empty != null) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically), content = empty)
                 } else {
-                    // the list is cut off at the panel and fades out over its lowest edge, never hard
+                    // where more of the list lies its edge fades, never cut hard
+                    val at = rememberScrollState()
                     Column(
-                        Modifier.fillMaxSize().fireBarFade().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = FireSpec.EDGE),
+                        Modifier.fillMaxSize().fireListFade(at).verticalScroll(at).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = FireSpec.EDGE),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                         content = content,
                     )

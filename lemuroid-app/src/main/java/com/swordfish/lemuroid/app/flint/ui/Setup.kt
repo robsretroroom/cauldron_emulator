@@ -254,7 +254,7 @@ private fun Welcome(
 private fun StepPanel(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
     androidx.compose.runtime.CompositionLocalProvider(LocalDenseRows provides true) {
         // the board's rows: three fit above the step's buttons
-        Column(Modifier.fillMaxWidth().fireGlass(LocalFire.current, RoundedCornerShape(FireSpec.CARD_RADIUS)).clip(RoundedCornerShape(FireSpec.CARD_RADIUS)).panelScroll(fade = true).padding(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp), content = content)
+        Column(Modifier.fillMaxWidth().fireGlass(LocalFire.current, RoundedCornerShape(FireSpec.CARD_RADIUS)).clip(RoundedCornerShape(FireSpec.CARD_RADIUS)).panelScroll().padding(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp), content = content)
     }
 
 /** A row's value with an ember before it: lit for what is ready (Found, Set, Connected), a coal for what is not. */
@@ -436,7 +436,7 @@ private fun KeyRows(
             trailing = { EmberValue(if (set) "Set" else "Not set", set) },
         ) {
             st.dialog =
-                Dlg.Text("$name key", FlintPrefs.key(ctx, name), keyEntry(name)) {
+                Dlg.Text("$name key", FlintPrefs.key(ctx, name), keyEntry(name), key = true) {
                     st.saveKey(name, it)
                     changed()
                 }
@@ -465,7 +465,7 @@ private fun Look(next: () -> Unit) {
     ThemeVersion.value
     val fr = rememberAutoFocus()
     StepText("Make it yours", "You find both in Settings too.")
-    Column(Modifier.fillMaxWidth().panelScroll(fade = true), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+    Column(Modifier.fillMaxWidth().panelScroll(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
         Segmented(themeChoices.map { it.second }, themeChoices.indexOfFirst { it.first == FlintPrefs.theme(ctx) }, focusRequester = fr) {
             FlintPrefs.setTheme(ctx, themeChoices[it].first)
             choseOwnTheme(ctx)

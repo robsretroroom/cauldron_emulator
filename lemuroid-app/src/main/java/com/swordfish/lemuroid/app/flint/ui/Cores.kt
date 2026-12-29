@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireListFade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -49,8 +50,10 @@ private fun coreFile(
 fun CoresScreen(st: FlintState) {
     val first = rememberAutoFocus()
     Frame("Cores and BIOS", listOf("A" to "Download", "X" to "Change core", "B" to "Back")) {
+        val at = androidx.compose.foundation.lazy.rememberLazyListState()
         LazyColumn(
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().fireListFade(at),
+            at,
             contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {

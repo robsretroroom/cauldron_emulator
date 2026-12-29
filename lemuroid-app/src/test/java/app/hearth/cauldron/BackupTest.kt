@@ -496,7 +496,7 @@ class BackupTest {
             assertTrue(now(a).isFavorite)
         }
 
-    /** A backup restored in the setup: Match Hearth set by hand stays, never touched the backup decides; the button layout always stays. */
+    /** A backup restored in the setup: Match Hearth set by hand stays, never touched the backup decides. */
     @Test fun matchHearthInTheSetup() {
         fun after(
             hand: Boolean?,
@@ -504,16 +504,13 @@ class BackupTest {
         ): Boolean {
             FlintPrefs.p(app).let { p -> p.edit().also { e -> p.all.keys.forEach { e.remove(it) } }.commit() }
             FlintPrefs.settleMatchHearth(app)
-            FlintPrefs.setHearthButtons(app, true)
             if (hand != null) {
                 FlintPrefs.setFollowHearth(app, hand)
                 FlintPrefs.setMatchByHand(app, true)
             }
             val back = FlintPrefs.keepSetupChoices(app)
-            Backup.readSettings(app, JSONObject("""{"settings":{"flint_follow_hearth":$backup,"flint_hearth_buttons":false,"flint_nintendo_layout":true,"cauldron_match_by_hand":true}}"""))
+            Backup.readSettings(app, JSONObject("""{"settings":{"flint_follow_hearth":$backup,"cauldron_match_by_hand":true}}"""))
             back()
-            assertTrue("as decided for rc17", FlintPrefs.hearthButtons(app))
-            assertFalse(FlintPrefs.nintendoLayout(app))
             assertEquals("what comes from a backup is not set by hand", hand != null, FlintPrefs.matchByHand(app))
             return FlintPrefs.followHearth(app)
         }
@@ -531,6 +528,73 @@ class BackupTest {
         FlintPrefs.p(app).edit().remove("cauldron_match_by_hand").putBoolean("flint_follow_hearth", false).commit()
         FlintPrefs.settleMatchHearth(app)
         assertTrue(FlintPrefs.matchByHand(app))
+    }
+
+    /** The button layout in the setup: whatever nobody touched in this setup comes from the backup, what was set by hand stays. */
+    @Test fun buttonLayoutInTheSetup() {
+        val left = """{"settings":{"flint_hearth_buttons":true,"flint_nintendo_layout":true,"cauldron_setup_layout_by_hand":true,"cauldron_setup_confirm_by_hand":true}}"""
+        val right = """{"settings":{"flint_hearth_buttons":false,"flint_nintendo_layout":false}}"""
+
+        /** "Use Hearth's button layout" and "the right button confirms" (Cauldron's own choice) after the backup. */
+        fun after(
+            backup: String,
+            before: () -> Unit,
+        ): Pair<Boolean, Boolean> {
+            FlintPrefs.p(app).let { p -> p.edit().also { e -> p.all.keys.forEach { e.remove(it) } }.commit() }
+            before()
+            val back = FlintPrefs.keepSetupChoices(app)
+            Backup.readSettings(app, JSONObject(backup))
+            back()
+            return FlintPrefs.hearthButtons(app) to FlintPrefs.ownNintendoLayout(app)
+        }
+        assertEquals("nobody touched it", true to true, after(left) {})
+        assertEquals("nobody touched it", false to false, after(right) {
+            // set by itself at the first start, and long before this setup
+            FlintPrefs.setHearthButtons(app, true)
+            FlintPrefs.setNintendoLayout(app, true)
+        })
+        assertEquals("the switch was pressed, the confirm button wasn't", false to true, after(left) {
+            FlintPrefs.setHearthButtons(app, false)
+            FlintPrefs.markLayoutByHand(app)
+        })
+        assertEquals("the switch was pressed", true to false, after(right) {
+            FlintPrefs.setHearthButtons(app, true)
+            FlintPrefs.markLayoutByHand(app)
+        })
+        assertEquals("the confirm button was learned: Hearth's layout stays off too", false to false, after(left) { com.swordfish.lemuroid.app.flint.ui.chooseConfirm(app, false) })
+        assertEquals("learned, the right one", false to true, after(right) { com.swordfish.lemuroid.app.flint.ui.chooseConfirm(app, true) })
+        assertEquals("the setup is run again: nothing in it was touched yet", true to true, after(left) {
+            com.swordfish.lemuroid.app.flint.ui.chooseConfirm(app, false)
+            FlintPrefs.markLayoutByHand(app)
+            FlintPrefs.newSetup(app)
+        })
+        // the marks of another device's setup are in no backup
+        after(left) {}
+        assertEquals("a second backup right after decides again", false, FlintPrefs.keepSetupChoices(app).let { Backup.readSettings(app, JSONObject(right)); it(); FlintPrefs.hearthButtons(app) })
+    }
+
+    /** The view of the games chosen before 0.3.0-rc20 stays, on the device and from an older backup: it is saved as it always was. */
+    @Test fun theViewStays() {
+        fun view(json: String): com.swordfish.lemuroid.app.flint.ui.LibraryView {
+            FlintPrefs.p(app).let { p -> p.edit().also { e -> p.all.keys.forEach { e.remove(it) } }.commit() }
+            Backup.readSettings(app, JSONObject(json))
+            return com.swordfish.lemuroid.app.flint.ui.LibraryView.of(app)
+        }
+        val views = com.swordfish.lemuroid.app.flint.ui.LibraryView.entries.associateBy { it.title }
+        assertEquals("nothing chosen", views["Grid"], view("""{"settings":{"flint_theme":1}}"""))
+        assertEquals(views["Grid"], view("""{"settings":{"flint_grid_view":true,"cauldron_library_style":0}}"""))
+        assertEquals(views["List"], view("""{"settings":{"flint_grid_view":false}}"""))
+        assertEquals(views["List"], view("""{"settings":{"flint_grid_view":false,"cauldron_library_style":0}}"""))
+        assertEquals(views["Showcase"], view("""{"settings":{"flint_grid_view":true,"cauldron_library_style":1,"cauldron_game_page_first":false}}"""))
+        assertFalse(FlintPrefs.gamePageFirst(app))
+        // and an older version still reads what is chosen now
+        views.values.forEach { v ->
+            com.swordfish.lemuroid.app.flint.ui.LibraryView.choose(app, v)
+            assertEquals(v, com.swordfish.lemuroid.app.flint.ui.LibraryView.of(app))
+            val all = FlintPrefs.p(app).all
+            assertEquals(if (v == views["Showcase"]) 1 else 0, all["cauldron_library_style"])
+            if (v != views["Showcase"]) assertEquals(v == views["Grid"], all["flint_grid_view"])
+        }
     }
 
     // ---- the whole way into a Hearth folder, a plain one here ----

@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireListFade
 import kotlinx.coroutines.flow.map
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireScrollTab
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireScrollTabLabel
@@ -333,12 +334,8 @@ fun LibraryScreen(st: FlintState) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (compact && !LocalController.current) {
-                    // the board "Library held upright": three buttons, the icon over the word: Search, View, Menu
+                    // the board "Library held upright": the icon over the word: Search and Menu (the view is in the menu)
                     BarButton(Modifier.weight(1f), KitIcons.search, "Search") { st.open(Screen.Search) }
-                    BarButton(Modifier.weight(1f), if (grid) KitIcons.list else KitIcons.grid, "View") {
-                        FlintPrefs.setGridView(ctx, !grid)
-                        grid = !grid
-                    }
                     BarButton(Modifier.weight(1f).tourTarget("menu"), KitIcons.more, "Menu") { st.dialog = Dlg.StartMenu }
                 } else if (compact) {
                     // narrow screen with a controller (a 4:3 handheld, the Retroid Classic): Search, then the button hints, as in Hearth
@@ -947,7 +944,7 @@ private fun GameList(
     Row(Modifier.fillMaxSize().padding(start = sidePad(), end = sidePad(), top = 6.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
         val panel = RoundedCornerShape(FireSpec.TILE_RADIUS)
         LazyColumn(
-            Modifier.weight(1f).fillMaxHeight().fireGlass(f, panel).clip(panel),
+            Modifier.weight(1f).fillMaxHeight().fireGlass(f, panel).clip(panel).fireListFade(state),
             state = state,
             contentPadding = PaddingValues(10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),

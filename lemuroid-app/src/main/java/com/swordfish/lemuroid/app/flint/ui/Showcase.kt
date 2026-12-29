@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSideFade
 import com.swordfish.lemuroid.app.flint.ui.firelight.onArt
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -33,10 +34,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -281,7 +280,8 @@ fun ShowcaseRow(
                     .focusable(),
             ) {
                 LazyRow(
-                    Modifier.fillMaxWidth().height(rowH + FireSpec.EDGE * 2),
+                    // as wide as the margin, so the game in front is never dimmed
+                    Modifier.fillMaxWidth().height(rowH + FireSpec.EDGE * 2).fireSideFade({ if (rowState.canScrollBackward) 1f else 0f }, { if (rowState.canScrollForward) 1f else 0f }, sidePad()),
                     state = rowState,
                     contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
                     horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP),
@@ -373,7 +373,7 @@ fun ShowcasePortrait(
                 (maxHeight * 0.40f).coerceIn(190.dp, 340.dp)
             }
         val coverW = coverH * ratio
-        Column((if (tall) Modifier.fillMaxSize() else Modifier.fillMaxSize().verticalScroll(rememberScrollState())).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column((if (tall) Modifier.fillMaxSize() else Modifier.fillMaxSize().panelScroll()).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (tall) Spacer(Modifier.weight(1f))
             FocusBox(
                 { st.play(g) },
@@ -703,7 +703,7 @@ fun GamePageScreen(
                     HButton({ st.dialog = Dlg.Options(g) }, icon = KitIcons.more, size = 50.dp)
                 }
             } else if (compact) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.fillMaxSize().panelScroll().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     if (hero == null) Cover(g, Modifier.height(170.dp), radius = 20.dp)
                     Title()
                     Actions()
