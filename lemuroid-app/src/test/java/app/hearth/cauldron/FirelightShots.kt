@@ -858,11 +858,44 @@ abstract class FirelightShots {
         focused(a) + nodes(a, true).filter { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Focused) == true }
             .flatMap { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty() }
 
+    /**
+     * Waits until something with this name is on the screen (the save slots are read on another thread), at most 20 seconds;
+     * a test whose data never comes fails here instead of drawing an empty screen.
+     */
+    protected fun await(
+        a: android.app.Activity,
+        name: String,
+    ) {
+        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        repeat(400) {
+            val there =
+                roots(a.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }.any { n ->
+                    n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().any { it.text == name } ||
+                        name in n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty()
+                }
+            if (there) return
+            Thread.sleep(50)
+            main.idleFor(java.time.Duration.ofMillis(200))
+            runCatching { rule.mainClock.advanceTimeBy(200) }
+        }
+        throw AssertionError("\"$name\" never came on the screen")
+    }
+
     /** Presses a button of the kit by its name, as a screen reader does: no pixels to find. */
     protected fun press(
         a: android.app.Activity,
         name: String,
     ) {
+        // a button of the kit inside a card (the round one of a save slot) is merged into the card, whose own press does something
+        // else: its press carries its name, so it is looked for by itself first
+        val own =
+            roots(a.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = false) }
+                .mapNotNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) }
+                .firstOrNull { it.label == name }
+        if (own != null) {
+            own.action!!.invoke()
+            return
+        }
         val click =
             // merged: a button of Cauldron's own is found by the word in it, one of the kit by its name
             roots(a.window.decorView).flatMap { it.semanticsOwner.getAllSemanticsNodes(mergingEnabled = true) }

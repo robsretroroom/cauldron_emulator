@@ -265,27 +265,27 @@ class GameShotsTest : FirelightShots() {
     /** Used save slots by touch have a round button. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
     @Test fun realPauseSlotsFinger() =
-        real("real_pause_slots_finger", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() })
+        real("real_pause_slots_finger", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() }, onActivity = { await(it, "More for Slot 2") })
 
     /** Its small menu. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
     @Test fun realPauseSlotMenu() =
-        real("real_pause_slot_menu", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() }, onActivity = { press(it, "More for Slot 1") })
+        real("real_pause_slot_menu", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() }, onActivity = { await(it, "More for Slot 1"); press(it, "More for Slot 1") }, after = listOf({ a -> await(a, "Save here") }))
 
     /** Used slots with their short date. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realPauseSlots() =
-        real("real_pause_slots", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() })
+        real("real_pause_slots", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() }, onActivity = { await(it, "Slot 4") })
 
     /** Restart asks first; the first empty slot is offered. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realPauseRestart() =
-        real("real_pause_restart", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() }, onActivity = { press(it, "Restart") })
+        real("real_pause_restart", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() }, onActivity = { await(it, "Slot 1"); press(it, "Restart") })
 
     /** All four slots used: the oldest one goes, and the question says so. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
     @Test fun realPauseRestartFull() =
-        real("real_pause_restart_full", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots(4) }, intent = { pauseIntent() }, onActivity = { press(it, "Restart") })
+        real("real_pause_restart_full", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots(4) }, intent = { pauseIntent() }, onActivity = { await(it, "Slot 1"); press(it, "Restart") })
 
     /** Saving over a slot and taking it back: the old save, its picture and its date are there again. */
     @Test fun aSaveCanBeTakenBack() =
