@@ -120,6 +120,7 @@ class FlintState(
 
     init {
         FlintPrefs.settleHearthButtons(context)
+        FlintPrefs.settleMatchHearth(context)
         // starting a game without the notification allowed asks once, in Cauldron's own dialog
         games.askNotifications = { start -> dialog = Dlg.Notifications(start) }
         // pictures are never lost: what is noted is compared with the files at every start (Pictures.kt)
@@ -310,17 +311,9 @@ class FlintState(
 
     /**
      * "Restore a backup" in the setup: like Restore, but what the first step of this setup asked stays as it was chosen there
-     * (Match Hearth and the button layout; the printed letter is in no backup). True when it worked.
+     * ([FlintPrefs.keepSetupChoices]; the printed letter is in no backup). True when it worked.
      */
-    fun restoreInSetup(b: OwnBackup): Boolean {
-        val p = FlintPrefs.p(context)
-        val chosen = listOf("flint_follow_hearth", "flint_hearth_buttons", "flint_nintendo_layout").associateWith { if (p.contains(it)) p.getBoolean(it, false) else null }
-        return restoreFrom(b.uri) {
-            val e = p.edit()
-            chosen.forEach { (k, v) -> if (v == null) e.remove(k) else e.putBoolean(k, v) }
-            e.apply()
-        }
-    }
+    fun restoreInSetup(b: OwnBackup): Boolean = restoreFrom(b.uri, then = FlintPrefs.keepSetupChoices(context))
 
     private fun restoreFrom(
         uri: Uri,

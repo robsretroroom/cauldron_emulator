@@ -496,6 +496,43 @@ class BackupTest {
             assertTrue(now(a).isFavorite)
         }
 
+    /** A backup restored in the setup: Match Hearth set by hand stays, never touched the backup decides; the button layout always stays. */
+    @Test fun matchHearthInTheSetup() {
+        fun after(
+            hand: Boolean?,
+            backup: Boolean,
+        ): Boolean {
+            FlintPrefs.p(app).let { p -> p.edit().also { e -> p.all.keys.forEach { e.remove(it) } }.commit() }
+            FlintPrefs.settleMatchHearth(app)
+            FlintPrefs.setHearthButtons(app, true)
+            if (hand != null) {
+                FlintPrefs.setFollowHearth(app, hand)
+                FlintPrefs.setMatchByHand(app, true)
+            }
+            val back = FlintPrefs.keepSetupChoices(app)
+            Backup.readSettings(app, JSONObject("""{"settings":{"flint_follow_hearth":$backup,"flint_hearth_buttons":false,"flint_nintendo_layout":true,"cauldron_match_by_hand":true}}"""))
+            back()
+            assertTrue("as decided for rc17", FlintPrefs.hearthButtons(app))
+            assertFalse(FlintPrefs.nintendoLayout(app))
+            assertEquals("what comes from a backup is not set by hand", hand != null, FlintPrefs.matchByHand(app))
+            return FlintPrefs.followHearth(app)
+        }
+        assertFalse("set by hand to off", after(false, backup = true))
+        assertTrue("set by hand to on", after(true, backup = false))
+        assertTrue("never touched", after(null, backup = true))
+        assertFalse("never touched", after(null, backup = false))
+        // a second backup right after: still nobody pressed the switch
+        after(null, backup = true)
+        val again = FlintPrefs.keepSetupChoices(app)
+        Backup.readSettings(app, JSONObject("""{"settings":{"flint_follow_hearth":false}}"""))
+        again()
+        assertFalse(FlintPrefs.followHearth(app))
+        // saved before rc19: nobody noted who had set it, so it counts as set by hand
+        FlintPrefs.p(app).edit().remove("cauldron_match_by_hand").putBoolean("flint_follow_hearth", false).commit()
+        FlintPrefs.settleMatchHearth(app)
+        assertTrue(FlintPrefs.matchByHand(app))
+    }
+
     // ---- the whole way into a Hearth folder, a plain one here ----
 
     private val hearth get() = File(app.filesDir, "card/Hearth")
@@ -565,7 +602,7 @@ class BackupTest {
         }
 
     /** A picture that can't be copied is no reason for a backup; once it can be, it is one. */
-    @Test fun aPictureThatCannotBeCopied() =
+    @Test fun aFailedPictureIsNoReasonForABackup() =
         runBlocking {
             connect()
             val a = add("snes", "A.sfc")

@@ -107,6 +107,7 @@ import com.swordfish.lemuroid.app.flint.ui.firelight.FireHintKey
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireStatus
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireSwitch
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireGlass
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSideFade
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireSolid
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.FireSurface
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
@@ -856,6 +857,125 @@ fun SetInHearthRow(
     )
 }
 
+/** A row of short choices side by side in one glass pill, as Hearth's: every word is a focus stop of its own, A takes it. What doesn't fit scrolls. */
+@Composable
+fun Segmented(
+    options: List<String>,
+    index: Int,
+    modifier: Modifier = Modifier,
+    /** Goes to the choice in use. */
+    focusRequester: FocusRequester? = null,
+    onChange: (Int) -> Unit,
+) {
+    val f = LocalFire.current
+    val scroll = rememberScrollState()
+    var at by remember { mutableStateOf<Int?>(null) }
+    val moves = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current
+    val to = at ?: index
+    LaunchedEffect(to, scroll.maxValue) {
+        if (scroll.maxValue in 1 until Int.MAX_VALUE && options.size > 1) {
+            val x = scroll.maxValue * to / (options.size - 1)
+            if (moves) scroll.animateScrollTo(x) else scroll.scrollTo(x)
+        }
+    }
+    val soft = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() }
+    Row(
+        modifier.clip(CircleShape).fireGlass(f, CircleShape)
+            .fireSideFade({ (scroll.value / soft).coerceIn(0f, 1f) }, { ((scroll.maxValue - scroll.value) / soft).coerceIn(0f, 1f) })
+            .horizontalScroll(scroll).padding(3.dp),
+    ) {
+        options.forEachIndexed { i, o ->
+            FocusBox(
+                { onChange(i) },
+                Modifier.onFocusChanged { if (it.hasFocus) at = i else if (at == i) at = null }.heightIn(min = 40.dp),
+                RoundedCornerShape(50),
+                background = if (i == index) f.text.copy(alpha = 0.14f) else null,
+                focusRequester = if (i == index) focusRequester else null,
+            ) {
+                Label(o, Modifier.align(Alignment.Center).padding(horizontal = 16.dp, vertical = 9.dp), 15, weight = if (i == index) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1)
+            }
+        }
+    }
+}
+
+/**
+ * The heading over the accent colours (the guide, "Colours, type and logos"): it names the one with the focus, else the
+ * chosen one, and for Flare what else it does. While Hearth sets the colour it says that, whichever has the focus.
+ */
+fun accentHeading(
+    focused: Int?,
+    chosen: Int,
+    setInHearth: Boolean = false,
+): String {
+    val name = accentNames.getOrNull(focused ?: chosen)
+    return "Accent colour  \u00B7  " +
+        when {
+            setInHearth || name == null -> "Set in Hearth"
+            name == "Flare" -> "Flare, with grey surfaces"
+            else -> name
+        }
+}
+
+/** Hearth's accent by its name, or -1 for one Cauldron doesn't know. */
+fun accentNamed(name: String?): Int = accentNames.indexOfFirst { it.equals(name, true) }
+
+/**
+ * The accent colours with their heading, the same in Settings and in the setup: round swatches, six to a row, a check mark on
+ * the one in use. [setInHearth]: Hearth sets the colour. Then they are locked as every locked row: at 60 %, the one with the
+ * focus at full strength, A does nothing and leaves the hints; a finger's tap may say why ([onTap]).
+ */
+@Composable
+fun AccentColours(
+    chosen: Int,
+    modifier: Modifier = Modifier,
+    setInHearth: Boolean = false,
+    onTap: () -> Unit = {},
+    onFocus: () -> Unit = {},
+    heading: @Composable (String) -> Unit = { com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingGroup(it, LocalFire.current, lock = setInHearth) },
+    onChoose: (Int) -> Unit,
+) {
+    var at by remember { mutableStateOf<Int?>(null) }
+    val me = remember { List(accentColors.size) { Any() } }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { me.forEach { LockedFocus.set(it, false) } } }
+    heading(accentHeading(at, chosen, setInHearth))
+    accentColors.chunked(6).forEachIndexed { r, row ->
+        Row(modifier.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEachIndexed { c, color ->
+                val i = r * 6 + c
+                FocusBox(
+                    { if (setInHearth) onTap() else onChoose(i) },
+                    Modifier
+                        .onFocusChanged {
+                            if (it.hasFocus) at = i else if (at == i) at = null
+                            LockedFocus.set(me[i], setInHearth && it.hasFocus)
+                        }
+                        .then(if (setInHearth) Modifier.onPreviewKeyEvent { it.key in pressKeys } else Modifier),
+                    CircleShape,
+                    onFocus = onFocus,
+                ) {
+                    Box(
+                        Modifier.alpha(if (setInHearth && !LocalItemFocused.current) FireSpec.LOCKED_ALPHA else 1f).padding(7.dp).size(38.dp).clip(CircleShape).background(color),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (chosen == i) {
+                            com.swordfish.lemuroid.app.flint.ui.firelight.FireIcon(com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.check, LocalPal.current.onAccent, Modifier, 20.dp, stroke = 3f)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The themes in their order (the guide: Light, Dark, AMOLED, Follow system); saved by number, so the order is only for the eye. */
+val themeChoices =
+    listOf(
+        FlintPrefs.THEME_LIGHT to "Light",
+        FlintPrefs.THEME_DARK to "Dark",
+        FlintPrefs.THEME_AMOLED to "AMOLED",
+        FlintPrefs.THEME_SYSTEM to "Follow system",
+    )
+
 /** Match Hearth: the colors. Shown on the Hearth page and in the setup. */
 @Composable
 fun MatchHearthRow(
@@ -867,6 +987,8 @@ fun MatchHearthRow(
     val on = FlintPrefs.followHearth(ctx)
     ToggleRow("Match Hearth", if (on && HearthTheme.answer == HearthTheme.Answer.MISSING) HEARTH_MISSING else "Theme, accent and sound volume come from Hearth", on, focusRequester) {
         FlintPrefs.setFollowHearth(ctx, it)
+        // the player's own press: a backup restored in the setup leaves it as it is
+        FlintPrefs.setMatchByHand(ctx, true)
         // the sound volume follows Hearth's only while this is on
         com.swordfish.lemuroid.app.flint.Sounds.reload(ctx)
         if (it) HearthTheme.refresh(ctx)

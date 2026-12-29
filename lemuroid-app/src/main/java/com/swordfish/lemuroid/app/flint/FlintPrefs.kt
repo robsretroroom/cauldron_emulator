@@ -373,6 +373,34 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("flint_follow_hearth", v).apply()
 
+    /** The player pressed the switch "Match Hearth" itself: then a backup restored in the setup leaves it as it is. */
+    fun matchByHand(ctx: Context) = p(ctx).getBoolean("cauldron_match_by_hand", false)
+
+    fun setMatchByHand(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("cauldron_match_by_hand", v).apply()
+
+    /** Once, at the first start with rc19: before it nobody noted who had set the switch, so one that is saved counts as the player's. */
+    fun settleMatchHearth(ctx: Context) {
+        if (!p(ctx).contains("cauldron_match_by_hand")) setMatchByHand(ctx, p(ctx).contains("flint_follow_hearth"))
+    }
+
+    /**
+     * What the first step of the setup asked stays as it was chosen there when a backup is restored later on in it: the button
+     * layout, and Match Hearth when the player set it by hand. Notes it now; the result puts it back after the backup.
+     */
+    fun keepSetupChoices(ctx: Context): () -> Unit {
+        val p = p(ctx)
+        val keys = listOfNotNull("flint_hearth_buttons", "flint_nintendo_layout", if (matchByHand(ctx)) "flint_follow_hearth" else null)
+        val chosen = keys.associateWith { if (p.contains(it)) p.getBoolean(it, false) else null }
+        return {
+            val e = p.edit()
+            chosen.forEach { (k, v) -> if (v == null) e.remove(k) else e.putBoolean(k, v) }
+            e.apply()
+        }
+    }
+
     /** Favorites and hidden games shared with Hearth (read from Hearth's newest backup). */
     fun shareWithHearth(ctx: Context) = p(ctx).getBoolean("flint_share_hearth", true)
 
