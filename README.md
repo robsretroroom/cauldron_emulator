@@ -5,16 +5,16 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](COPYING)
 ![Android 12+](https://img.shields.io/badge/Android-12%2B-3DDC84)
 
-An emulator for classic game systems, made as the companion of the [Hearth](https://github.com/robsretroroom/hearth_frontend) launcher and just as usable on its own.
+A controller-first emulator for classic game systems on Android handhelds, made to go with [Hearth](https://github.com/robsretroroom/hearth_frontend) and just as usable on its own.
 Cauldron is based on [Lemuroid](https://github.com/Swordfish90/Lemuroid) and the libretro cores. It contains no games or BIOS files.
 
-> **Early release.** Cauldron is under active development. Please report what works and what does not.
+> **Test versions.** 0.3.0 "Firelight" is out as test versions, and this page describes them. They install over 0.2.1, the last full version, and keep your games, saves and settings. Going back means uninstalling Cauldron, which deletes the saves kept inside the app. Please report what works and what does not.
 
-## Features
+## What it does
 
 - **Made for Hearth.** Hearth starts a game in Cauldron without a break: Hearth's Starting screen turns into Cauldron's, in Hearth's colours.
 - **One look.** With Match Hearth on, Cauldron follows Hearth's theme and accent live.
-- **Shared favorites and hidden games.** Mark a game in either app and the other one follows, through small files in `Documents/Hearth`.
+- **Shared favorites and hidden games.** Mark a game in either app and the other one follows, through small files in the Hearth folder (`Hearth/Shared`).
 - **Hearth's design.** A controller-first library with system tabs, grid, list and a Showcase view with background art, Hearth's search keyboard, sounds and themes, a game page with logo and details.
 - **Artwork.** Covers, backgrounds, logos and wide capsules from SteamGridDB, TheGamesDB, IGDB, ScreenScraper and libretro, or your own pictures.
 - **Playing.** Auto save and four save slots with pictures, undo a load, fast forward, shaders, a core per system or per game.
@@ -53,17 +53,17 @@ Cores are downloaded when a system needs one. Cauldron runs on arm64 devices onl
 3. Allow installs from your browser or file manager when Android asks, then install.
 4. Follow the setup: pick your games folder (one folder per system inside it, like `Hearth/Roms/snes`) or let Cauldron create Hearth's layout.
 
-With Hearth installed, Hearth can install and update Cauldron for you. Coming from a build older than 0.0.3? Uninstall it once first; see the [changelog](CHANGELOG.md).
+Cauldron needs **Android 12 or newer** (0.2.1: Android 6) on a 64-bit ARM device (arm64). With Hearth installed, Hearth can install and update Cauldron for you. Coming from a build older than 0.0.3? Uninstall it once first; see the [changelog](CHANGELOG.md).
 
 ## First steps
 
 1. Pick your games folder, or let Cauldron create Hearth's layout (`Hearth/Roms` with one folder per system).
-2. Settings, Library: add a free API key for SteamGridDB or TheGamesDB for covers, backgrounds and logos.
-3. Using Hearth? Settings, Hearth: Match Hearth takes over its theme and accent, and Use Hearth's button layout its confirm button (both live, with Hearth 0.2.0 or newer). Connect the `Documents/Hearth` folder to share favorites and hidden games too.
+2. Settings, Artwork: add a free API key for SteamGridDB or TheGamesDB for covers, backgrounds and logos.
+3. Using Hearth? Settings, Hearth: Match Hearth takes over its theme and accent, and Use Hearth's button layout its confirm button (both live, with Hearth 0.2.0 or newer). Connect the Hearth folder to share favorites and hidden games too.
 
 ## BIOS files
 
-A few systems need BIOS files from the original console. Copy them into `Roms/bios` inside your games folder and look for games again (Settings, Library). Cauldron recognises each file by its content and lists the ones it found under Settings, Playing, Cores and BIOS. Cauldron contains no BIOS files.
+A few systems need BIOS files from the original console. Copy them into `Roms/bios` inside your games folder and look for games again (Settings, Library). Cauldron recognises each file by its content and lists the ones it found under Settings, Cores and BIOS. Cauldron contains no BIOS files.
 
 | System | Files | Needed? |
 | --- | --- | --- |
@@ -83,26 +83,34 @@ When a game's file name has no region in brackets, like `(USA)`, Cauldron asks f
 - Cauldron only reads the folders you choose in Android's folder picker. It does not ask for all-files access.
 - Permissions: internet and network state (downloads), notifications and a foreground service (scans and downloads in the background), vibration (on-screen controls), and the microphone only when a core asks for it (for example the Nintendo DS microphone).
 
+## The Firelight family
+
+Cauldron is one of six Android apps that share one design, Firelight, and all work with a controller. Each one also works without the others.
+
+| App | What it is |
+| --- | --- |
+| [Hearth](https://github.com/robsretroroom/hearth_frontend) | Launcher and library for retro games |
+| **Cauldron** | Emulator for classic systems |
+| [Skewer](https://github.com/robsretroroom/skewer_native) | Runs Switch games you dumped yourself, a fork of Peanuts Native |
+| [Ember](https://github.com/robsretroroom/ember_keyboard) | On-screen keyboard |
+| [Wildfire](https://github.com/robsretroroom/wildfire_browser) | Web browser |
+| [Woodpile](https://github.com/robsretroroom/woodpile_files) | File app |
+
+The design guide and the shared building blocks have their own repository, [firelight_kit](https://github.com/robsretroroom/firelight_kit).
+
+## Build
+
+`master` still holds the last full version. The code of 0.3.0 is on the branch [`release-0.3.0`](../../tree/release-0.3.0). After cloning that branch, fetch the Firelight kit with `git submodule update --init firelight_kit`: the build needs it, and GitHub's ZIP files don't contain it. Then run `./gradlew assembleFreeDynamicDebug` with JDK 17 and Android SDK 35.
+
 ## Credits
 
 Cauldron is a fork of [Lemuroid](https://github.com/Swordfish90/Lemuroid) by Filippo Scognamiglio and its contributors, built on [LibretroDroid](https://github.com/Swordfish90/LibretroDroid) and the [libretro](https://www.libretro.com/) cores. Thank you to everyone who made them.
-
-## Firelight
-
-This app uses Firelight, the design shared by Hearth, Cauldron, Ember and Wildfire. How every screen should look and
-behave, and the shared building blocks (sizes, colours, focus, surfaces, hints and logos), live in a repository of their
-own, [firelight_kit](https://github.com/robsretroroom/firelight_kit), and are changed only there. Cauldron links to one
-version of it, the submodule `firelight_kit`.
 
 ## Contributing
 
 Bug reports, compatibility reports and feature requests are welcome; please use the [issue templates](../../issues/new/choose). See [CONTRIBUTING.md](CONTRIBUTING.md) before sending code, and [SECURITY.md](SECURITY.md) for security problems.
 
-## Build
-
-Fetch the Firelight kit once with `git submodule update --init firelight_kit`, then run `./gradlew assembleFreeDynamicDebug` with JDK 17 and Android SDK 35.
-
-## License
+## Licence
 
 Cauldron is free software under the [GNU General Public License v3](COPYING), like Lemuroid. See [NOTICE.md](NOTICE.md) for copyright notices.
 Emulator cores are not part of Cauldron and keep their own licenses; some allow non-commercial use only.
