@@ -617,7 +617,7 @@ private fun SlotCard(
             Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 picture(Modifier.fillMaxWidth())
                 if (onMore != null) {
-                    Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.padding(start = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Label(title, size = FireType.HINT, weight = FontWeight.SemiBold)
                             SlotDate(savedAt, inside.sub)
