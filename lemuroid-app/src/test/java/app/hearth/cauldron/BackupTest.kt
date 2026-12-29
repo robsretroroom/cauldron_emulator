@@ -404,7 +404,8 @@ class BackupTest {
     @Test fun onlyWhenSomethingChanged() =
         runBlocking {
             val a = add("snes", "A.sfc")
-            suspend fun print() = Backup.print(app, db.gameDao().flintAll())
+            val folder = Folder()
+            suspend fun print() = db.gameDao().flintAll().let { games -> Backup.print(Backup.write(app, games, Backup.copyPictures(app, games, folder).games)) }
             FlintPrefs.p(app).edit().putStringSet("flint_hidden", setOf("a", "b", "c")).commit()
             var last = print()
             FlintPrefs.setLastBackup(app, 5L, last)
@@ -424,6 +425,93 @@ class BackupTest {
             changes("a favorite")
             choose(a, Pictures.COVER, 1)
             changes("a picture")
+        }
+
+    // ---- the whole way into a Hearth folder, a plain one here ----
+
+    private val hearth get() = File(app.filesDir, "card/Hearth")
+    private val old get() = File(app.filesDir, "Documents/Hearth")
+
+    /** The backups in Hearth/Backups or the old place, the oldest name first. */
+    private fun backups(d: File = File(hearth, "Backups")) = d.listFiles().orEmpty().map { it.name }.filter { it.endsWith(".json") }.sorted()
+
+    private fun connect(withOld: Boolean = true) {
+        hearth.mkdirs()
+        old.mkdirs()
+        FlintPrefs.setSuiteFolder(app, android.net.Uri.fromFile(hearth).toString())
+        if (withOld) FlintPrefs.p(app).edit().putString("flint_hearth_folder", android.net.Uri.fromFile(old).toString()).commit()
+        FlintPrefs.p(app).edit().putBoolean("flint_setup_done", true).commit()
+    }
+
+    private val day = 24L * 3600 * 1000
+
+    /** The start of Cauldron [days] after the last backup: whether it made one. */
+    private suspend fun start(days: Int = 8) = Backup.weekly(app, db, System.currentTimeMillis() + days * day) != null
+
+    @Test fun theWeeklyBackup() =
+        runBlocking {
+            connect()
+            add("snes", "A.sfc")
+            assertTrue("the first one", start(0))
+            assertEquals(1, backups().size)
+            assertEquals("both places", backups(), backups(old))
+            FlintPrefs.setTheme(app, 2)
+            assertFalse("not before a week is over", start(6))
+            assertTrue("a week, and a change", start(7))
+            assertFalse("a week, and nothing new", start(8))
+            assertEquals(2, backups().size)
+            FlintPrefs.setLastBackup(app, System.currentTimeMillis() + 400 * day, FlintPrefs.backupPrint(app))
+            assertFalse("the last one in the future counts as due, but nothing changed", start(0))
+            FlintPrefs.setTheme(app, 1)
+            assertTrue("in the future, and a change", start(9))
+            assertEquals(3, backups().size)
+            assertTrue("by hand always, also without a change", Backup.toHearth(app, db, Backup.stamp(System.currentTimeMillis() + 10 * day)).written)
+            assertEquals(4, backups().size)
+        }
+
+    /** Deleted, or another Hearth folder: there has to be one again, also when nothing changed. A copy in the old place is none. */
+    @Test fun noneInTheHearthFolderCountsAsChanged() =
+        runBlocking {
+            connect()
+            assertTrue(start(0))
+            assertFalse(start(8))
+            File(hearth, "Backups").listFiles()!!.filter { it.isFile }.forEach { it.delete() }
+            assertEquals(1, backups(old).size)
+            assertTrue(start(8))
+            assertEquals(1, backups().size)
+        }
+
+    /** With ten there and the clock set back: the new one stays, with the picture only it names. */
+    @Test fun theClockWasSetBack() =
+        runBlocking {
+            connect()
+            val b = File(hearth, "Backups").apply { mkdirs() }
+            (1..10).forEach { File(b, "cauldron-backup-202612%02d-0900.json".format(it)).writeText("""{"flint":1,"settings":{},"games":[]}""") }
+            val a = add("snes", "A.sfc")
+            choose(a, Pictures.COVER, 1)
+            assertTrue(Backup.toHearth(app, db, "20250101-0003").written)
+            assertEquals(10, backups().size)
+            assertEquals("cauldron-backup-20250101-0003.json", backups().first())
+            assertEquals("its picture is still there", 1, File(b, "Artwork/cauldron").listFiles()!!.count { it.name.endsWith(".png") })
+        }
+
+    /** A picture that can't be copied is no reason for a backup; once it can be, it is one. */
+    @Test fun aPictureThatCannotBeCopied() =
+        runBlocking {
+            connect()
+            val a = add("snes", "A.sfc")
+            choose(a, Pictures.COVER, 1)
+            // a file where the folder for the pictures should be
+            val artwork = File(hearth, "Backups/Artwork").apply { parentFile!!.mkdirs(); writeText("x") }
+            assertTrue(start(0))
+            assertFalse("it failed again, and nothing else changed", start(8))
+            assertFalse(start(30))
+            assertEquals(1, backups().size)
+            artwork.delete()
+            assertTrue("now it could be copied", start(30))
+            assertEquals(2, backups().size)
+            assertEquals(1, File(hearth, "Backups/Artwork/cauldron").listFiles()!!.count { it.name.endsWith(".png") })
+            assertFalse(start(60))
         }
 
     /** Keys and the ScreenScraper login only when the player allows it; the device's own stay when the file has none. */

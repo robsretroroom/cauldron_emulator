@@ -25,13 +25,20 @@ import java.io.File
 object SuiteFolder {
     private const val DOCS = "com.android.externalstorage.documents"
 
+    /** A folder Android gave access to. Only the tests have a plain one ("file:"): Android's picker never gives that. */
+    private fun open(
+        ctx: Context,
+        uri: String?,
+    ): DocumentFile? =
+        runCatching {
+            uri?.let { Uri.parse(it) }?.let { if (it.scheme == "file") DocumentFile.fromFile(File(it.path!!)) else DocumentFile.fromTreeUri(ctx, it) }?.takeIf { it.isDirectory }
+        }.getOrNull()
+
     /** The Hearth folder Cauldron may use, or null. */
-    fun dir(ctx: Context): DocumentFile? =
-        runCatching { FlintPrefs.suiteFolder(ctx)?.let { DocumentFile.fromTreeUri(ctx, Uri.parse(it)) }?.takeIf { it.isDirectory } }.getOrNull()
+    fun dir(ctx: Context): DocumentFile? = open(ctx, FlintPrefs.suiteFolder(ctx))
 
     /** The old place, Documents/Hearth, where Cauldron was allowed to it. */
-    fun oldDir(ctx: Context): DocumentFile? =
-        runCatching { FlintPrefs.hearthFolder(ctx)?.let { DocumentFile.fromTreeUri(ctx, Uri.parse(it)) }?.takeIf { it.isDirectory } }.getOrNull()
+    fun oldDir(ctx: Context): DocumentFile? = open(ctx, FlintPrefs.hearthFolder(ctx))
 
     /** Cauldron can share with Hearth: the Hearth folder or the old place is there. */
     fun connected(ctx: Context): Boolean = FlintPrefs.suiteFolder(ctx) != null || FlintPrefs.hearthFolder(ctx) != null

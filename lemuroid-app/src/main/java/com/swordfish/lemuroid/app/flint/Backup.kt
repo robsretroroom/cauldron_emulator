@@ -493,21 +493,12 @@ object Backup {
             else -> v.toString()
         }
 
-    /** A short print of everything a backup would hold now: another one means something has changed since. Copies nothing. */
-    fun print(
-        ctx: Context,
-        games: List<Game>,
-    ): String {
-        val o = write(ctx, games)
+    /** A short print of what [backup] holds, with the pictures it names: another one means something has changed since. */
+    fun print(backup: JSONObject): String {
+        val o = JSONObject(backup.toString())
         // only where the player was last: no reason for a backup
         o.getJSONObject("settings").remove("flint_last_tab")
-        val pictures =
-            games.flatMap { g ->
-                KINDS.filter { Meta.chosen(ctx, g, it) }.mapNotNull { k ->
-                    Meta.pictureFile(ctx, g, k)?.let { f -> listOf(g.fileUri, k, Meta.pickedCode(ctx, g, k), f.length(), f.lastModified()).joinToString("|") }
-                }
-            }.sorted()
-        return sha1((plain(o) + pictures).toByteArray())
+        return sha1(plain(o).toByteArray())
     }
 
     /** A week since the last backup, by hand or by itself. A clock that was set back counts as due. */
@@ -516,41 +507,48 @@ object Backup {
         now: Long = System.currentTimeMillis(),
     ): Boolean = FlintPrefs.weeklyBackup(ctx) && FlintPrefs.setupDone(ctx) && now - FlintPrefs.lastBackup(ctx) !in 0 until WEEK
 
-    /** At the start, as in Hearth: a backup by itself, only with the Hearth folder within reach and only when something changed since the last. */
+    /**
+     * At the start, as in Hearth: a backup by itself, only with the Hearth folder within reach and only when something changed
+     * since the last one. Pictures that couldn't be copied are tried again first: one that works now is a change, one that
+     * fails again is none, so a picture that can never be copied doesn't push out older backups.
+     */
     suspend fun weekly(
         ctx: Context,
         db: RetrogradeDatabase,
-    ): Done? =
-        withContext(Dispatchers.IO) {
-            if (!due(ctx) || SuiteFolder.dir(ctx) == null) return@withContext null
-            if (print(ctx, db.gameDao().flintAll()) == FlintPrefs.backupPrint(ctx)) return@withContext null
-            toHearth(ctx, db, stamp()).takeIf { it.written }
-        }
+        now: Long = System.currentTimeMillis(),
+    ): Done? = if (due(ctx, now)) toHearth(ctx, db, stamp(now), onlyWhenChanged = true).takeIf { it.written } else null
 
     /** What a backup into the Hearth folder did. */
     class Done(val written: Boolean, val pictures: Int, val failed: Int)
 
-    /** A whole backup into the Hearth folder (and, for a few versions, the old place): the pictures first, then the file that names them. */
+    /** Whether a backup of Cauldron's own is in Hearth/Backups; a copy in the old place doesn't count. */
+    private fun anyInHearth(ctx: Context) = SuiteFolder.sub(SuiteFolder.dir(ctx), HearthFolder.BACKUPS, false)?.listFiles().orEmpty().any { it.isFile && isOwn(it.name) }
+
+    /**
+     * A whole backup into the Hearth folder (and, for a few versions, the old place): the pictures first, then the file that
+     * names them. [onlyWhenChanged]: none when it would hold what the last one held, as long as there still is one.
+     */
     suspend fun toHearth(
         ctx: Context,
         db: RetrogradeDatabase,
         stamp: String,
+        onlyWhenChanged: Boolean = false,
     ): Done =
         withContext(Dispatchers.IO) {
             lock.withLock {
+                if (SuiteFolder.dir(ctx) == null) return@withLock Done(false, 0, 0)
                 val games = db.gameDao().flintAll()
-                // taken first: what changes while the backup is written counts for the next one
-                val print = print(ctx, games)
                 val place = place(ctx, create = true)
                 // the backup is written also when the folder for the pictures can't be: then all of them count as not copied
                 val copied =
                     place?.let { runCatching { copyPictures(ctx, games, it) }.getOrNull() }
                         ?: Copied(emptyMap(), 0, games.sumOf { g -> KINDS.count { Meta.chosen(ctx, g, it) && Meta.pictureFile(ctx, g, it) != null } })
-                val text = write(ctx, games, copied.games).toString(2)
+                val backup = write(ctx, games, copied.games)
+                val print = print(backup)
+                if (onlyWhenChanged && print == FlintPrefs.backupPrint(ctx) && anyInHearth(ctx)) return@withLock Done(false, copied.count, copied.failed)
                 val places = SuiteFolder.backupPlaces(ctx, create = true)
                 val name = HearthFolder.backupPrefix("cauldron") + stamp + ".json"
-                val written = places.filter { SuiteFolder.writeFile(ctx, it, name, text) }
-                val n = written.size
+                val written = places.filter { SuiteFolder.writeFile(ctx, it, name, backup.toString(2)) }
                 // the newest ten stay, in each place; only where the new one was written
                 written.forEach { d ->
                     runCatching {
@@ -559,12 +557,11 @@ object Backup {
                         files.filter { it.name in go }.forEach { it.delete() }
                     }
                 }
-                // with a picture that couldn't be copied the next week tries again, also when nothing changed
-                if (n > 0) FlintPrefs.setLastBackup(ctx, System.currentTimeMillis(), if (copied.failed > 0) "" else print)
-                if (n > 0 && place != null) {
+                if (written.isNotEmpty()) FlintPrefs.setLastBackup(ctx, System.currentTimeMillis(), print)
+                if (written.isNotEmpty() && place != null) {
                     runCatching { dropPictures(ctx, places.flatMap { it.listFiles().toList() }.filter { isOwn(it.name) }.map { SuiteFolder.read(ctx, it) }, place) }
                 }
-                Done(n > 0, copied.count, copied.failed)
+                Done(written.isNotEmpty(), copied.count, copied.failed)
             }
         }
 }
