@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0-rc19
+**Firelight**, the nineteenth test version. It installs over rc18 and earlier and keeps your games, saves and settings.
+
+- **A weekly backup** by itself, the newest ten stay
+- **API keys** stay out of backups unless you want them
+- **Theme and colour** are a step of the setup
+- **"Weekly backup"** in Settings, System is on by default. It needs the Hearth folder and only makes one when something changed. The newest ten stay, also counting the ones you make yourself: the first new backup removes older ones beyond that.
+- **"Include API keys"** is off by default, because anyone with the file could use them. That includes your ScreenScraper login. A backup without keys leaves the ones on your device alone. Backups you made before still hold them.
+- **Names you gave a game** are in the backup now.
+- **The setup's new step "Look"** has the theme and the accent colour. It is only there while Hearth doesn't set them.
+- **After restoring a backup in the setup** the next choice is selected. "Match Hearth" comes from the backup, unless you have set it yourself.
+- **The heading over the accent colours** names the one you are on. While Hearth sets the colour, you still see all of them, with a check mark on Hearth's.
+- **When the SD card with the Hearth folder is out,** Cauldron writes nothing anywhere else. The weekly backup waits, and favorites and hidden games you change meanwhile reach Hearth once the card is back.
+- **The icons in the Start menu** and in Settings have the colour of their words, and the accent colour only where you are.
+- **A new backup** is never removed as an old one, even when the clock of your device is wrong.
+
+The Firelight kit, the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/d288ad8
+
 ## 0.3.0-rc18
 **Firelight**, the eighteenth test version. It installs over rc17 and earlier and keeps your games, saves and settings.
 
