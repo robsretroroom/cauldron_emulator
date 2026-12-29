@@ -26,6 +26,8 @@ import java.io.File
  * - Cauldron writes through the folder access Android gave it, straight into its file, emptied first ("wt").
  *
  * The last snapshot is also kept in Cauldron's own storage: comparing with it shows what was changed in Cauldron since.
+ * While the Hearth folder isn't there (its SD card is out) only this one is written, with the time of each change, and nothing
+ * goes to the old place instead. The first round with the folder back writes the shared file.
  */
 object SharedFavorites {
     const val OWN = "cauldron-shared.json"
@@ -96,7 +98,8 @@ object SharedFavorites {
             withContext(Dispatchers.IO) {
                 if (!FlintPrefs.shareWithHearth(ctx)) return@withContext 0
                 val dirs = places(ctx)
-                if (dirs.isEmpty()) return@withContext 0
+                val away = SuiteFolder.away(ctx)
+                if (dirs.isEmpty() && !away) return@withContext 0
                 val now = System.currentTimeMillis()
 
                 // what Cauldron wrote last time: its own copy first, the shared file if that copy is gone
@@ -117,11 +120,13 @@ object SharedFavorites {
                     val fav = g.isFavorite
                     val hid = HearthLink.nameOf(g.fileUri) in hidden
                     if (e == null) {
-                        // never written: only what is set needs an entry. Favorites from before sharing have no time (0).
+                        // never written: only what is set needs an entry. Favorites from before sharing have no time (0); once
+                        // there is a snapshot, a new one was set since then
                         if (fav || hid) {
+                            val at = if (ownText == null) 0L else now
                             val o = JSONObject()
-                            if (fav) o.put("fav", true).put("favAt", 0L)
-                            if (hid) o.put("hidden", true).put("hiddenAt", 0L)
+                            if (fav) o.put("fav", true).put("favAt", at)
+                            if (hid) o.put("hidden", true).put("hiddenAt", at)
                             merged[lk] = Entry(key, o)
                         }
                     } else {
@@ -171,9 +176,14 @@ object SharedFavorites {
                 val text = root.toString(1)
                 // only when something changed (or the shared file is missing), so a round without changes writes nothing
                 val before = ownRoot.optJSONObject("games")?.toString()
-                if (before != gamesJson.toString() || dirs.any { it.findFile(OWN) == null } || !baseline(ctx).exists()) {
-                    runCatching { baseline(ctx).writeText(text) }
-                    dirs.forEach { d -> SuiteFolder.writeFile(ctx, d, OWN, text) }
+                val new = before != gamesJson.toString() || !baseline(ctx).exists()
+                if (new) runCatching { baseline(ctx).writeText(text) }
+                val targets = SuiteFolder.sharedTargets(ctx)
+                if (away) {
+                    if (new) FlintPrefs.setSharedWaiting(ctx, true)
+                } else if (new || FlintPrefs.sharedWaiting(ctx) || targets.any { it.findFile(OWN) == null }) {
+                    val written = targets.map { d -> SuiteFolder.writeFile(ctx, d, OWN, text) }
+                    FlintPrefs.setSharedWaiting(ctx, written.any { !it })
                 }
                 changed
             }

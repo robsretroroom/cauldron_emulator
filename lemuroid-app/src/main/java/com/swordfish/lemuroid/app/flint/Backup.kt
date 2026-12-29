@@ -44,6 +44,8 @@ object Backup {
             "flint_update_last", "cauldron_update_found", "cauldron_update_told",
             // the last look for saves elsewhere
             "last_save_sync",
+            // favorites or hidden games changed while the Hearth folder wasn't there: still to be written into it
+            "cauldron_shared_waiting",
             // another screen's size, for testing
             "cauldron_sim_screen",
         )
@@ -518,8 +520,8 @@ object Backup {
         now: Long = System.currentTimeMillis(),
     ): Done? = if (due(ctx, now)) toHearth(ctx, db, stamp(now), onlyWhenChanged = true).takeIf { it.written } else null
 
-    /** What a backup into the Hearth folder did. */
-    class Done(val written: Boolean, val pictures: Int, val failed: Int)
+    /** What a backup into the Hearth folder did. [notFound]: the folder isn't there now (its SD card is out), so nothing was written. */
+    class Done(val written: Boolean, val pictures: Int, val failed: Int, val notFound: Boolean = false)
 
     /** Whether a backup of Cauldron's own is in Hearth/Backups; a copy in the old place doesn't count. */
     private fun anyInHearth(ctx: Context) = SuiteFolder.sub(SuiteFolder.dir(ctx), HearthFolder.BACKUPS, false)?.listFiles().orEmpty().any { it.isFile && isOwn(it.name) }
@@ -536,7 +538,7 @@ object Backup {
     ): Done =
         withContext(Dispatchers.IO) {
             lock.withLock {
-                if (SuiteFolder.dir(ctx) == null) return@withLock Done(false, 0, 0)
+                if (SuiteFolder.dir(ctx) == null) return@withLock Done(false, 0, 0, notFound = true)
                 val games = db.gameDao().flintAll()
                 val place = place(ctx, create = true)
                 // the backup is written also when the folder for the pictures can't be: then all of them count as not copied
@@ -546,7 +548,7 @@ object Backup {
                 val backup = write(ctx, games, copied.games)
                 val print = print(backup)
                 if (onlyWhenChanged && print == FlintPrefs.backupPrint(ctx) && anyInHearth(ctx)) return@withLock Done(false, copied.count, copied.failed)
-                val places = SuiteFolder.backupPlaces(ctx, create = true)
+                val places = SuiteFolder.backupTargets(ctx)
                 val name = HearthFolder.backupPrefix("cauldron") + stamp + ".json"
                 val written = places.filter { SuiteFolder.writeFile(ctx, it, name, backup.toString(2)) }
                 // the newest ten stay, in each place; only where the new one was written

@@ -37,6 +37,12 @@ object SuiteFolder {
     /** The Hearth folder Cauldron may use, or null. */
     fun dir(ctx: Context): DocumentFile? = open(ctx, FlintPrefs.suiteFolder(ctx))
 
+    /**
+     * A Hearth folder was chosen, but it isn't there now: its SD card is out, or Android took the access back. Nothing is
+     * written anywhere else then, not even in the old place (the guide, "The SD card is out"); reading there stays allowed.
+     */
+    fun away(ctx: Context): Boolean = FlintPrefs.suiteFolder(ctx) != null && dir(ctx) == null
+
     /** The old place, Documents/Hearth, where Cauldron was allowed to it. */
     fun oldDir(ctx: Context): DocumentFile? = open(ctx, FlintPrefs.hearthFolder(ctx))
 
@@ -126,17 +132,23 @@ object SuiteFolder {
             write(ctx, f, text)
         }.getOrDefault(false)
 
-    /** Where a shared file lies: Hearth/Shared, then the old place. */
+    /** Where a shared file is read: Hearth/Shared, then the old place. For writing [sharedTargets]. */
     fun sharedPlaces(
         ctx: Context,
         create: Boolean,
     ): List<DocumentFile> = listOfNotNull(sub(dir(ctx), HearthFolder.SHARED, create), oldDir(ctx))
 
-    /** Where backups lie: Hearth/Backups, then the old place. */
+    /** Where the shared file is written: nowhere while the Hearth folder is [away]. */
+    fun sharedTargets(ctx: Context): List<DocumentFile> = if (away(ctx)) emptyList() else sharedPlaces(ctx, create = true)
+
+    /** Where backups are read: Hearth/Backups, then the old place. For writing [backupTargets]. */
     fun backupPlaces(
         ctx: Context,
         create: Boolean,
     ): List<DocumentFile> = listOfNotNull(sub(dir(ctx), HearthFolder.BACKUPS, create), oldDir(ctx))
+
+    /** Where a backup is written: nowhere while the Hearth folder is [away]. */
+    fun backupTargets(ctx: Context): List<DocumentFile> = if (away(ctx)) emptyList() else backupPlaces(ctx, create = true)
 
     // ------------------------------------------------------------------------------------------------- save backups
 

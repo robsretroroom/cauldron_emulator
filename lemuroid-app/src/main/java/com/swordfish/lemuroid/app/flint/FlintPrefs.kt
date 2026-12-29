@@ -543,6 +543,14 @@ object FlintPrefs {
         print: String,
     ) = p(ctx).edit().putLong("cauldron_backup_last", at).putString("cauldron_backup_print", print).apply()
 
+    /** What was changed while the Hearth folder wasn't there still has to go into the shared file (see [SharedFavorites]). */
+    fun sharedWaiting(ctx: Context) = p(ctx).getBoolean("cauldron_shared_waiting", false)
+
+    fun setSharedWaiting(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("cauldron_shared_waiting", v).apply()
+
     /** Cauldron updates: "Check automatically", on for everyone who never set it: a look on GitHub at most once a day. */
     fun autoUpdateCheck(ctx: Context) = p(ctx).getBoolean("cauldron_update_auto", true)
 

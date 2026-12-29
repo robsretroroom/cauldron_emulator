@@ -514,6 +514,87 @@ class BackupTest {
             assertFalse(start(60))
         }
 
+    // ---- the SD card with the Hearth folder is out ----
+
+    private val drawer get() = File(app.filesDir, "drawer")
+
+    private fun cardOut() = assertTrue(hearth.renameTo(drawer))
+
+    private fun cardIn() = assertTrue(drawer.renameTo(hearth))
+
+    private fun everything(d: File) = d.walkTopDown().filter { it.isFile }.map { it.path + it.readText() }.toList().sorted()
+
+    @Test fun nothingIsWrittenElsewhereWhileTheCardIsOut() =
+        runBlocking {
+            connect()
+            val a = add("snes", "A.sfc")
+            choose(a, Pictures.COVER, 1)
+            assertTrue(start(0))
+            com.swordfish.lemuroid.app.flint.SharedFavorites.sync(app, db)
+            assertEquals("both copies while the folder is there", listOf(true, true), listOf(hearth, old).map { d -> d.walkTopDown().any { it.name == "cauldron-shared.json" } })
+            cardOut()
+            val before = everything(old)
+            FlintPrefs.setTheme(app, 2)
+            db.gameDao().update(now(a).copy(isFavorite = true))
+            assertFalse("the weekly backup waits", start(8))
+            val byHand = Backup.toHearth(app, db, "20270101-0900")
+            assertTrue(byHand.notFound && !byHand.written)
+            com.swordfish.lemuroid.app.flint.SharedFavorites.sync(app, db)
+            assertEquals("nothing in the old place", before, everything(old))
+            assertFalse("and no new Hearth folder", hearth.exists())
+            assertTrue("reading there stays allowed", com.swordfish.lemuroid.app.flint.SuiteFolder.backupPlaces(app, create = false).isNotEmpty())
+            cardIn()
+            assertTrue("the card is back: the weekly backup is due", start(8))
+            assertEquals(2, backups().size)
+            assertEquals(backups(), backups(old))
+        }
+
+    /** Ten in each place, each counted for itself. */
+    @Test fun tenInEachPlace() =
+        runBlocking {
+            connect()
+            (10..21).forEach { assertTrue(Backup.toHearth(app, db, "202612$it-0900").written) }
+            assertEquals(10, backups().size)
+            assertEquals(backups(), backups(old))
+            assertEquals("cauldron-backup-20261212-0900.json", backups().first())
+        }
+
+    /** A star set while the card is out goes into the shared file once it is back, with the time it was set. */
+    @Test fun favoritesWaitForTheCard() =
+        runBlocking {
+            connect()
+            val shared = com.swordfish.lemuroid.app.flint.SharedFavorites
+            val a = add("snes", "A.sfc")
+            val b = add("snes", "B.sfc")
+            db.gameDao().update(now(a).copy(isFavorite = true))
+            shared.sync(app, db)
+            fun file(d: File) = JSONObject(d.walkTopDown().first { it.name == "cauldron-shared.json" }.readText()).getJSONObject("games")
+            cardOut()
+            val from = System.currentTimeMillis()
+            db.gameDao().update(now(a).copy(isFavorite = false))
+            db.gameDao().update(now(b).copy(isFavorite = true))
+            FlintPrefs.setHidden(app, setOf("a.sfc"))
+            shared.sync(app, db)
+            val to = System.currentTimeMillis()
+            shared.sync(app, db)
+            assertFalse("the old place doesn't get it", file(old).has("snes/B.sfc"))
+            Thread.sleep(30)
+            cardIn()
+            shared.sync(app, db)
+            listOf(File(hearth, "Shared"), old).forEach { d ->
+                val g = file(d)
+                assertFalse(g.getJSONObject("snes/A.sfc").getBoolean("fav"))
+                assertTrue(g.getJSONObject("snes/A.sfc").getBoolean("hidden"))
+                assertTrue(g.getJSONObject("snes/B.sfc").getBoolean("fav"))
+                assertTrue("the time of the change", g.getJSONObject("snes/A.sfc").getLong("favAt") in from..to)
+                assertTrue(g.getJSONObject("snes/A.sfc").getLong("hiddenAt") in from..to)
+                assertTrue("also of a game that had no entry", g.getJSONObject("snes/B.sfc").getLong("favAt") in from..to)
+            }
+            val written = File(hearth, "Shared/cauldron-shared.json").readText()
+            shared.sync(app, db)
+            assertEquals("once is enough", written, File(hearth, "Shared/cauldron-shared.json").readText())
+        }
+
     /** Keys and the ScreenScraper login only when the player allows it; the device's own stay when the file has none. */
     @Test fun keysOnlyWhenAllowed() {
         FlintPrefs.setKey(app, "SteamGridDB", "secret-1")

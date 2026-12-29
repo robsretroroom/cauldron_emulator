@@ -245,6 +245,7 @@ class FlintState(
                 val pictures = r?.pictures?.takeIf { it > 0 }?.let { picturesOf(it) }
                 val what = if (keys && pictures != null) "settings, keys and $pictures" else listOfNotNull("settings", if (keys) "keys" else null, pictures).joinToString(" and ")
                 when {
+                    r?.notFound == true -> say("Hearth folder not found")
                     r == null || !r.written -> say("Could not write the backup")
                     r.failed > 0 -> say("Backed up $what. " + picturesOf(r.failed) + " could not be copied", 5000)
                     else -> say("Backed up $what to the Hearth folder")
