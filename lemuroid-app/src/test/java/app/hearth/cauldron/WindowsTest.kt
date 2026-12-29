@@ -63,6 +63,21 @@ class WindowsTest : FirelightShots() {
     /** Whether anything has the focus; a cover has no words of its own. */
     private fun hasFocus(a: Activity) = nodes(a, true).any { it.config.getOrNull(SemanticsProperties.Focused) == true }
 
+    /**
+     * Whether Showcase's row of covers has the focus. The row doesn't say so itself, so by what counts: right goes to the next game
+     * (the first press on a screen without the focus would only look for one), and left goes back.
+     */
+    private fun rowHasFocus(a: Activity): Boolean {
+        fun first() = onScreen(a).any { it.startsWith("1 / ") }
+        if (!first()) return false
+        key(a, android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+        frames(12)
+        val moved = onScreen(a).any { it.startsWith("2 / ") }
+        key(a, android.view.KeyEvent.KEYCODE_DPAD_LEFT)
+        frames(12)
+        return moved && first()
+    }
+
     private fun flint(a: Activity) = a.javaClass.getDeclaredField("flint").apply { isAccessible = true }.get(a) as FlintState
 
     /** What is wrong with the button [name], or null. */
@@ -262,7 +277,7 @@ class WindowsTest : FirelightShots() {
                 { a ->
                     assertEquals(null, flint(a).dialog)
                     assertEquals(v, LibraryView.of(app).title)
-                    assertTrue("$v: nothing has the focus", hasFocus(a))
+                    assertTrue("$v: nothing has the focus", if (v == "Showcase") rowHasFocus(a) else hasFocus(a))
                     flint(a).open(Screen.Settings(SettingsPage.LIBRARY))
                 },
                 { a ->
@@ -275,7 +290,7 @@ class WindowsTest : FirelightShots() {
 
     /** In Showcase the row of covers has the focus, and gets it back when the Start menu closes or the view is chosen there. */
     @Test fun showcaseKeepsTheFocus() {
-        fun look(how: String): (Activity) -> Unit = { a -> println("SHOWCASE $how: " + hasFocus(a)); assertTrue("$how: nothing has the focus", hasFocus(a)) }
+        fun look(how: String, row: Boolean = true): (Activity) -> Unit = { a -> assertTrue("$how: nothing has the focus", if (row) rowHasFocus(a) else hasFocus(a)) }
         real("", MainActivity::class.java, prepare = { seedLibrary(showcase = true) }, after = listOf(
             look("at the start"),
             { a -> key(a, android.view.KeyEvent.KEYCODE_BUTTON_START) },
@@ -283,7 +298,7 @@ class WindowsTest : FirelightShots() {
             look("the menu closed"),
             { a -> flint(a).dialog = LibraryView.window(app) },
             { a -> press(a, "Grid") },
-            look("changed to Grid"),
+            look("changed to Grid", row = false),
             { a -> flint(a).dialog = LibraryView.window(app) },
             { a -> press(a, "Showcase") },
             look("and back"),
