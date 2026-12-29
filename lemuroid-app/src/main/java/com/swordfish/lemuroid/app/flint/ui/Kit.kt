@@ -739,7 +739,8 @@ fun SettingRow(
             if (ember != null) {
                 if (ember || coal) FireEmberDot(ember, f) else Spacer(Modifier.size(8.dp))
             }
-            val iconInk = if (on) p.accent else f.accent
+            // as in the other apps: the colour of the row's words, the accent only with the focus
+            val iconInk = com.swordfish.lemuroid.app.flint.ui.firelight.fireInk(on, f.onFocusAccent, f.text, com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current)
             if (mark != null) {
                 com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(mark, f.markAsIcon(iconInk), 24.dp, label = null)
             } else if (icon != null) {
