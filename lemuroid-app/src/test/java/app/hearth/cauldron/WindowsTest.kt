@@ -60,6 +60,9 @@ class WindowsTest : FirelightShots() {
 
     private fun SemanticsNode.words() = config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
 
+    /** Whether anything has the focus; a cover has no words of its own. */
+    private fun hasFocus(a: Activity) = nodes(a, true).any { it.config.getOrNull(SemanticsProperties.Focused) == true }
+
     private fun flint(a: Activity) = a.javaClass.getDeclaredField("flint").apply { isAccessible = true }.get(a) as FlintState
 
     /** What is wrong with the button [name], or null. */
@@ -68,7 +71,7 @@ class WindowsTest : FirelightShots() {
         name: String,
     ): String? {
         // the key in the hint bar has its letter beside the word; a button has only its name
-        val n = nodes(a, true).lastOrNull { it.config.getOrNull(SemanticsActions.OnClick) != null && (it.words() == listOf(name) || it.config.getOrNull(SemanticsActions.OnClick)?.label == name) } ?: return "is not there"
+        val n = nodes(a, true).lastOrNull { it.config.getOrNull(SemanticsActions.OnClick) != null && ((it.words().size == 1 && if (name.endsWith("(")) it.words()[0].startsWith(name) else it.words() == listOf(name)) || it.config.getOrNull(SemanticsActions.OnClick)?.label == name) } ?: return "is not there"
         val seen = n.boundsInWindow
         val high = n.size.height / unit
         return when {
@@ -95,9 +98,9 @@ class WindowsTest : FirelightShots() {
         ) = Win(name, d.javaClass, buttons.toList()) { it.dialog = d }
         return listOf(
             win("a game's sheet", Dlg.Options(game)),
-            win("artwork", Dlg.Covers(game), "Cancel"),
+            win("artwork", Dlg.Covers(game), "Upload my own", "Remove", "Done"),
             // sideways the text has a page of its own
-            win("a text", Dlg.Text("SteamGridDB key", "0123456789abcdef".repeat(4), long.take(200), key = true) {}, *(if (sideways) arrayOf("Done", "Paste", "Clear") else arrayOf("Cancel", "Save"))),
+            win("a text", Dlg.Text("SteamGridDB key", "0123456789abcdef".repeat(4), long.take(200), key = true) {}, *(if (sideways) arrayOf("Done", "Paste") else arrayOf("Cancel", "Save"))),
             win("a choice", Dlg.Pick("Which core plays these games?", rows, 0, subs = rows.map { "What this choice means, in a line of its own" }) {}),
             win("a question", Dlg.Confirm("Get artwork and details again?", long, "Start", second = "Only for some" to {}) {}, "Cancel", "Only for some", "Start"),
             win("a message", Dlg.Info("Nothing found for this game", long), "Close"),
@@ -108,8 +111,8 @@ class WindowsTest : FirelightShots() {
             win("the notification", Dlg.Notifications {}, "Not now", "Continue"),
             win("an update", Dlg.Update(Updates.Release("9.9.9", "https://example.org/a.apk", null, "https://example.org", true, "- $long\n- $long\n- $long")), "Later", "Update"),
             win("what changed", Dlg.Changes, "Close"),
-            win("replace artwork", Dlg.Replace(), "Cancel", "Next"),
-            win("for which platforms", Dlg.ReplacePlatforms(2, false), "Cancel", "Start"),
+            win("replace artwork", Dlg.Replace(), "Cancel", "Choose platforms"),
+            win("for which platforms", Dlg.ReplacePlatforms(2, false), "Back", "Replace ("),
             Win("another game is open", LibrarySwitch.javaClass, listOf("Cancel", "Start")) { LibrarySwitch.ask("Donkey Kong Country 2: Diddy's Kong Quest", "The Legend of Zelda: A Link to the Past") {} },
             Win("the open game wasn't saved", LibrarySwitch.javaClass, listOf("OK")) { LibrarySwitch.state.value = StillRunning.Failed("Donkey Kong Country 2: Diddy's Kong Quest") },
         )
@@ -132,7 +135,7 @@ class WindowsTest : FirelightShots() {
                 frames(4)
                 w.buttons.forEach { b -> wrong(a, b)?.let { bad += "${w.name}: \"$b\" $it" } }
                 if (w.name == "a choice" && "Choice number 1" !in onScreen(a)) bad += "a choice: its rows are not there"
-                if (focused(a).isEmpty()) bad += "${w.name}: nothing has the focus"
+                if (!hasFocus(a)) bad += "${w.name}: nothing has the focus"
                 st.dialog = null
                 LibrarySwitch.state.value = null
                 frames(6)
@@ -236,9 +239,10 @@ class WindowsTest : FirelightShots() {
     @Test fun realViewWindow() =
         real("real_view_window", MainActivity::class.java, prepare = { seedLibrary(showcase = true) }, then = { it.dialog = Dlg.StartMenu }, after = listOf(
             { a ->
-                val w = onScreen(a)
                 val menu = listOf("Settings", "View", "Sort", "Look for new games", "Platform settings")
-                assertEquals("the order of the Start menu", menu, w.subList(w.indexOf("Look for new games") - 5, w.size).filter { it in menu })
+                assertEquals("the order of the Start menu", menu,
+                    // from top to bottom: the row with the focus is drawn last
+                    nodes(a, true).filter { it.config.getOrNull(SemanticsActions.OnClick) != null }.sortedBy { it.positionInWindow.y }.flatMap { it.words() }.filter { it in menu })
                 assertTrue("" + focused(a), "Settings" in focused(a))
                 key(a, android.view.KeyEvent.KEYCODE_DPAD_DOWN)
             },
@@ -256,7 +260,7 @@ class WindowsTest : FirelightShots() {
                 { a ->
                     assertEquals(null, flint(a).dialog)
                     assertEquals(v, LibraryView.of(app).title)
-                    assertTrue("the games are there: " + focused(a), focused(a).isNotEmpty())
+                    assertTrue("$v: nothing has the focus", hasFocus(a))
                     flint(a).open(Screen.Settings(SettingsPage.LIBRARY))
                 },
                 { a ->
@@ -286,7 +290,15 @@ class WindowsTest : FirelightShots() {
         ))
 
     @Config(qualifiers = "w360dp-h740dp-port-xhdpi")
-    @Test fun realLibraryByTouchUpright() = menuByTouch("real_library_touch_upright")
+    @Test fun menuByTouchUpright() = menuByTouch("")
+
+    /** The bar of a phone held upright: Search and Menu, nothing else. */
+    @Config(qualifiers = "w360dp-h740dp-port-xhdpi")
+    @Test fun realLibraryByTouchUpright() =
+        real("real_library_touch_upright", MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            com.swordfish.lemuroid.app.flint.LastInput.finger = true
+            controllerInUse(false)
+        })
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun menuByTouchSideways() = menuByTouch("")
@@ -328,11 +340,14 @@ class WindowsTest : FirelightShots() {
         fun cut(n: SemanticsNode): Boolean {
             val r = ArrayList<TextLayoutResult>()
             n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(r)
-            return r.isEmpty() || r.first().hasVisualOverflow
+            // too high for the room it has, or a word wider than the panel; not a hair of rounding
+            return r.isEmpty() || r.first().let { l -> l.didOverflowHeight || (0 until l.lineCount).any { l.getLineRight(it) > n.size.width + 2 * unit } }
         }
-        val title = all[at + 1]
-        val text = all[at + 2]
-        if (t.title !in title.words()) return "$where: the panel shows ${title.words()} for ${t.title}"
+        // under the heading of the panel, in line with it: the title, then the text
+        val below = all.filter { n -> n.words().isNotEmpty() && kotlin.math.abs(n.positionInWindow.x - all[at].positionInWindow.x) < 2 && n.positionInWindow.y > all[at].positionInWindow.y }.sortedBy { it.positionInWindow.y }
+        if (below.size < 2) return "$where: \"${t.title}\" has no room at all"
+        val (title, text) = below
+        if (t.title !in title.words() || (t.text.isNotBlank() && t.text !in text.words())) return "$where: the panel shows ${title.words()} ${text.words()} for ${t.title}: ${t.text}"
         if (cut(title) || cut(text)) return "$where: \"${t.title}\" doesn't fit (${t.text.length}): ${t.text}"
         if (picture) {
             val p = all.firstOrNull { "The paused game" in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() } ?: return "$where: no picture under \"${t.title}\""
@@ -449,7 +464,8 @@ class WindowsTest : FirelightShots() {
                 val m = lists.find(line) ?: return@forEachIndexed
                 seen++
                 // the fade stands in the same chain of modifiers: in the line itself, a line above it, or the lines of the call
-                val around = lines.subList((i - 2).coerceAtLeast(0), (i + 4).coerceAtMost(lines.size)).joinToString("\n")
+                val end = (i until minOf(i + 20, lines.size)).firstOrNull { lines[it].trimEnd().endsWith(") {") } ?: (i + 2)
+                val around = lines.subList((i - 2).coerceAtLeast(0), (end + 1).coerceAtMost(lines.size)).joinToString("\n")
                 if (Regex("""\bfire(List|Side|Bar|Edge)Fade\(""").containsMatchIn(around)) return@forEachIndexed
                 val name = f.name + ": " + m.value
                 if (name in withoutFade) used += name else bad += "${f.name}:${i + 1} scrolls without a fade: ${line.trim()}"
