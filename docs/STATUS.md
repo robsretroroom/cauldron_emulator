@@ -6,7 +6,7 @@ Up to date on 30 December 2026. How we work is in `CLAUDE.md`.
 
 ## List for the next version
 
-Nothing yet.
+- **One rule for "Match Hearth" and the button layout when a backup is restored in the setup,** the one the button layout has now: what the player set by hand in the running setup stays, everything else comes from the backup. Today "Match Hearth" set by hand counts for good, also from an earlier setup. With tests. **This changes restoring: stop before the release and report first.**
 
 ## Open faults
 
@@ -27,8 +27,6 @@ Nothing yet.
 
 ## Questions for Paul
 
-- "Match Hearth" set by hand counts for good; the button layout only for the setup that is running. One rule for both?
-- The text of a selected locked row ("Set in Hearth") is greyed. You wanted to look at a version at full strength later. Still?
 - The branch `readme-0.3.0` is merged into `master`. May it go?
 
 ## Decisions that stand neither in the guide nor in the code
@@ -42,7 +40,7 @@ Nothing yet.
 - **Library by touch:** the first tap selects, the second starts. Showcase starts with one tap on the cover in the middle.
 - **Words:** "Touch controls", never "On-screen"; "Platform settings", never "System settings"; "Set in Hearth" on every locked row.
 - **Fastest and New** beside a core keep their yellow and green in every accent.
-- **Roost is also told** when a question or a game that is already open shows instead of the card, so its card never hides them. Built in rc23 without asking; Paul can still say no.
+- **Roost is also told** when a question or a game that is already open shows instead of the card, so its card never hides them. Paul has confirmed it.
 - **"What changed"** comes from the changelog inside the app, without the internet.
 
 ## Decided against
@@ -53,7 +51,8 @@ Nothing yet.
 
 ## Later, only on Paul's word
 
-- **The full 0.3.0:** after Hearth's. `CLAUDE.md` and this file reach `master` with it, and the README's section on building changes then.
+- **The full 0.3.0,** in this order: Ember, Wildfire and Woodpile, then Cauldron and Skewer, then Hearth, Roost last. Each only when Paul says so. `CLAUDE.md` and this file reach `master` with it, and the README's section on building changes then.
+- **Google's check of developers from 2027 on** concerns all seven apps. The guide chat takes care of it; nothing to do here.
 - **The second copy of backups and shared files in Documents/Hearth** stops, in the same round as in Hearth.
 - **0.3.5 "Bellows", all undecided:** more shaders (a fork of LibretroDroid), touch controls shaped like each console's pad, rewind, RetroAchievements, cheats, a second screen. Hearth shows which games are still running.
 - **Ideas:** Showcase's covers tell a screen reader the game's name and the focus; API keys as dots while typing, as in Hearth.

@@ -6,8 +6,8 @@
 #   ANDROID_HOME=<sdk> tools/chat-compile.sh                                 compiles
 #   ANDROID_HOME=<sdk> tools/chat-compile.sh 'WindowsTest.setupLineLook411'  runs that test (WindowsTest: the whole class)
 #
-# Needs Java 17 and an Android SDK outside the repo (platforms;android-35 and build-tools;34.0.0). Paul has to agree to
-# Google's licence for the SDK first. Maven sometimes answers 429 (too many requests): the same again a little later. The tests
+# Needs Java 17 and an Android SDK outside the repo (platforms;android-35 and build-tools;34.0.0). Paul has
+# accepted Google's licence for the SDK (see CLAUDE.md). Maven sometimes answers 429 (too many requests): the same again a little later. The tests
 # also need org.robolectric:android-all-instrumented:14-robolectric-10818077-i6 (jar, pom and their .sha512) in ~/.m2/repository:
 # fetch it with curl from repo.maven.apache.org, the test run itself doesn't get through the proxy.
 set -eu
