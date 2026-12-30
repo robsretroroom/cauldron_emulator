@@ -28,6 +28,8 @@
     <queries>
         <package android:name="app.hearth.home" />
         <package android:name="app.hearth.home.firelight" />
+        <!-- Roost, the lockscreen: told when its card may go -->
+        <package android:name="app.hearth.roost" />
         <provider android:authorities="app.hearth.home.flint" />
     </queries>
 

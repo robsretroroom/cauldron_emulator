@@ -792,4 +792,88 @@ class WindowsTest : FirelightShots() {
             P.p(app).edit().remove("cauldron_showcase_blur").commit()
         }
     }
+
+    // ---- kit 39: the setup's last line on a phone held upright ----
+
+    private fun setupLine(step: Int) {
+        val names = listOf("Back", "Skip", "Next", "Start playing", "Open the library")
+        fun buttons(a: Activity) = nodes(a, true).filter { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && n.words().any { it in names } }
+        fun insets(
+            a: Activity,
+            type: Int,
+            high: Int,
+        ) {
+            val i = androidx.core.view.WindowInsetsCompat.Builder().setInsets(type, androidx.core.graphics.Insets.of(0, 0, 0, high)).build()
+            roots(a.window.decorView).forEach { androidx.core.view.ViewCompat.dispatchApplyWindowInsets(it as android.view.View, i) }
+        }
+        fun whole(
+            a: Activity,
+            free: Int,
+            where: String,
+        ) {
+            val high = a.window.decorView.height
+            val wide = a.window.decorView.width
+            val all = buttons(a)
+            assertTrue("$where, step $step: " + onScreen(a), all.isNotEmpty())
+            all.forEach { n ->
+                val b = n.boundsInWindow
+                assertTrue("$where, step $step, ${n.words()} in sight: $b of $wide x $high", b.left >= 0 && b.right <= wide && b.width >= n.size.width - 1.5f && b.height >= n.size.height - 1.5f)
+                assertTrue("$where, step $step, ${n.words()} above $free: $b of $high", b.bottom <= high - free)
+            }
+            nodes(a, false).filter { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text in names } }.forEach { n ->
+                val r = ArrayList<TextLayoutResult>()
+                n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(r)
+                assertTrue("$where, step $step, ${n.words()} is cut", r.isNotEmpty() && !r.first().hasVisualOverflow && r.first().lineCount == 1)
+            }
+        }
+        var before = emptyList<String>()
+        val down = List(16) { { a: Activity -> if (focused(a).none { it in names }) key(a, android.view.KeyEvent.KEYCODE_DPAD_DOWN) } }
+        setupShot("", step, after = down + listOf<(Activity) -> Unit>(
+            { a ->
+                before = focused(a)
+                assertTrue("a button has the focus, step $step: $before", before.any { it in names })
+                whole(a, 0, "plain")
+                insets(a, androidx.core.view.WindowInsetsCompat.Type.navigationBars(), 96)
+            },
+            { a ->
+                whole(a, 96, "Android's bar")
+                assertEquals(before, focused(a))
+                insets(a, androidx.core.view.WindowInsetsCompat.Type.ime(), a.window.decorView.height * 2 / 5)
+            },
+            { a ->
+                whole(a, a.window.decorView.height * 2 / 5, "the keyboard")
+                assertEquals(before, focused(a))
+                insets(a, androidx.core.view.WindowInsetsCompat.Type.ime(), 0)
+                controllerInUse(true)
+            },
+            { a ->
+                whole(a, 0, "with hints")
+                assertEquals(before, focused(a))
+            },
+        ))
+    }
+
+    @Config(qualifiers = "w360dp-h740dp-port-xhdpi")
+    @Test fun setupLineGames360() = setupLine(1)
+
+    @Config(qualifiers = "w360dp-h740dp-port-xhdpi")
+    @Test fun setupLineArtwork360() = setupLine(2)
+
+    @Config(qualifiers = "w360dp-h740dp-port-xhdpi")
+    @Test fun setupLineLook360() = setupLine(4)
+
+    @Config(qualifiers = "w360dp-h740dp-port-xhdpi")
+    @Test fun setupLineDone360() = setupLine(3)
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun setupLineGames411() = setupLine(1)
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun setupLineArtwork411() = setupLine(2)
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun setupLineLook411() = setupLine(4)
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun setupLineDone411() = setupLine(3)
 }

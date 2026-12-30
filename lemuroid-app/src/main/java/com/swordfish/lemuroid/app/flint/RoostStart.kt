@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.ui.graphics.Color
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireGameCardSpec
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireMode
 import com.swordfish.lemuroid.app.flint.ui.firelight.FirePal
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireGlow
@@ -83,6 +84,26 @@ data class RoostStart(
                 fun address(k: String) = word(k).takeIf { Uri.parse(it).scheme == ContentResolver.SCHEME_CONTENT }.orEmpty()
                 if (word("hearthStart") != "roost") null else RoostStart(word("hearthMode"), word("hearthAccentBase"), address("hearthCover"), address("hearthArt"))
             }.getOrNull()
+
+        // Which start has been answered is a file, because the start and the game run in two processes: making it works only once
+        private fun answer(ctx: Context) = java.io.File(ctx.noBackupFilesDir, "roost_told")
+
+        /** A new start from Roost: its answer is still to come. */
+        fun begin(ctx: Context) {
+            runCatching { answer(ctx).delete() }
+        }
+
+        /** Whether this start has had its answer. */
+        fun told(ctx: Context) = answer(ctx).exists()
+
+        /**
+         * Tells Roost, and nobody else, that its card may go (kit 39): Cauldron's own card stands on the game's screen, or there is
+         * something the player has to see instead (the start failed, another game is still open). Once for each start.
+         */
+        fun tell(ctx: Context) {
+            if (!runCatching { answer(ctx).createNewFile() }.getOrDefault(true)) return
+            ctx.sendBroadcast(Intent(FireGameCardSpec.SHOWS).setPackage(FireGameCardSpec.ROOST).addFlags(Intent.FLAG_RECEIVER_FOREGROUND))
+        }
 
         /** The start that runs now, for the game's own process; null when the game wasn't started from Roost. */
         fun last(ctx: Context): RoostStart? {

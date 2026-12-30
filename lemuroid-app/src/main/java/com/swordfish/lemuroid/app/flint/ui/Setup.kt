@@ -4,6 +4,13 @@ import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import kotlinx.coroutines.launch
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -123,7 +130,8 @@ fun SetupScreen(st: FlintState) {
     val buttons = remember { androidx.compose.runtime.mutableStateOf<Pair<Any, @Composable () -> Unit>?>(null) }
     val words = remember { androidx.compose.runtime.mutableStateOf<Pair<String, String>?>(null) }
     androidx.compose.runtime.CompositionLocalProvider(LocalBack provides back, LocalSetupButtons provides buttons, LocalSetupText provides words) {
-        Column(Modifier.fillMaxSize()) {
+        // the last line stands clear of Android's own bar, where that shows, and above an open keyboard
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom))) {
             // held upright the kit's strip beside the camera comes first, as Hearth's setup
             if (upright()) StatusStrip()
             com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupFrame(

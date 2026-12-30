@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0-rc23
+**Firelight**, the twenty-third test version. It installs over rc22 and earlier and keeps your games, saves and settings.
+
+- **A start from Roost** has no gap between the apps any more
+- **The setup's buttons** stand clear of Android's bar and keyboard
+- **For the code:** everything a newcomer needs stands in two short files
+- **A start from Roost, the lockscreen:** Cauldron tells it when the game's own screen shows the card, so nothing flashes in between. It needs the next Roost. A start from Hearth or from Cauldron stays as it was.
+- **If such a start fails,** or another game is still open, you see the message at once.
+- **Setup on a phone held upright:** Back, Skip and Next always stand in the last line.
+
+The Firelight kit (kit 39), the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/243a43c
+
 ## 0.3.0-rc22
 **Firelight**, the twenty-second test version. It installs over rc21 and earlier and keeps your games, saves and settings.
 

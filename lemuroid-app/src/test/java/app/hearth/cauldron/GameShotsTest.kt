@@ -385,6 +385,9 @@ class GameShotsTest : FirelightShots() {
             .putExtra("title", "Lantern Valley").putExtra("hearthMode", "dark").putExtra("hearthAccentBase", "#FFFF8A3C").putExtra("hearthVolume", "70")
             .also { i -> more.forEach { (k, v) -> i.putExtra(k, v) } }
 
+    /** What Roost was told, each time. */
+    private fun told() = org.robolectric.Shadows.shadowOf(app).broadcastIntents.filter { it.action == FireGameCardSpec.SHOWS }
+
     private fun roostStart(
         name: String,
         vararg more: Pair<String, String>,
@@ -406,6 +409,7 @@ class GameShotsTest : FirelightShots() {
                 val kept = com.swordfish.lemuroid.app.flint.RoostStart.last(app)
                 assertEquals("the game's part knows it too", roost, kept != null)
                 look(a)
+                assertEquals("a failed start tells Roost once, one from Hearth never", if (roost) 1 else 0, told().size)
                 assertTrue("the usual message for a game that isn't there", org.robolectric.shadows.ShadowDialog.getLatestDialog()?.isShowing == true)
                 // the pot moves for ever: it must not run on into the next test
                 @Suppress("UNCHECKED_CAST")
@@ -489,4 +493,55 @@ class GameShotsTest : FirelightShots() {
     @Test fun roostCardFades() = fades(true)
 
     @Test fun roostCardGoesAtOnce() = fades(false)
+
+    // ---- a start from Roost without a gap (kit 39) ----
+
+    /** Draws [content] with Cauldron's theme and lets a second pass. */
+    private fun drawn(content: @androidx.compose.runtime.Composable () -> Unit) {
+        rule.setContent { com.swordfish.lemuroid.app.flint.ui.FlintTheme { ProvideFire { content() } } }
+        repeat(10) {
+            Thread.sleep(50)
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100))
+        }
+        rule.waitForIdle()
+    }
+
+    private val start = com.swordfish.lemuroid.app.flint.RoostStart("dark", "#FFFF8A3C", "", "")
+
+    /** The card on the game's own screen tells Roost, alone and with nothing in it, and only once for a start. */
+    @Test fun roostIsToldFromTheGamesScreen() {
+        com.swordfish.lemuroid.app.flint.RoostStart.begin(app)
+        drawn { com.swordfish.lemuroid.app.flint.ui.RoostOverGame(start, "Lantern Valley", null, false) {} }
+        assertEquals(1, told().size)
+        val i = told()[0]
+        assertEquals("app.hearth.roost", i.`package`)
+        assertTrue("in the foreground", i.flags and android.content.Intent.FLAG_RECEIVER_FOREGROUND != 0)
+        assertTrue("nothing in it", i.data == null && (i.extras == null || i.extras!!.isEmpty))
+        com.swordfish.lemuroid.app.flint.RoostStart.tell(app)
+        assertEquals("the game's end says nothing more", 1, told().size)
+        com.swordfish.lemuroid.app.flint.RoostStart.begin(app)
+        com.swordfish.lemuroid.app.flint.RoostStart.tell(app)
+        assertEquals("the next start does", 2, told().size)
+    }
+
+    /** The same card on the small screen before the game's says nothing. */
+    @Test fun roostIsNotToldFromTheScreenBefore() {
+        com.swordfish.lemuroid.app.flint.RoostStart.begin(app)
+        drawn { com.swordfish.lemuroid.app.flint.ui.RoostStartingScreen(start, "Lantern Valley") }
+        assertEquals(0, told().size)
+    }
+
+    /** The game's screen of a start from Hearth or from the library has no card of Roost's, so nothing can say it. */
+    @Test fun noRoostStartWithoutRoost() {
+        val P = com.swordfish.lemuroid.app.flint.FlintPrefs
+        try {
+            P.p(app).edit().putBoolean("flint_from_hearth", true).remove("cauldron_roost_start").commit()
+            assertNull("from Hearth", com.swordfish.lemuroid.app.flint.RoostStart.last(app))
+            // what an earlier start from Roost left behind doesn't count for a game from the library
+            P.p(app).edit().putBoolean("flint_from_hearth", false).putString("cauldron_roost_start", start.text()).commit()
+            assertNull("from the library", com.swordfish.lemuroid.app.flint.RoostStart.last(app))
+        } finally {
+            P.p(app).edit().remove("flint_from_hearth").remove("cauldron_roost_start").commit()
+        }
+    }
 }

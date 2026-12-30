@@ -106,6 +106,11 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         val other = current?.get()
         if (savedInstanceState == null && other != null && !other.isFinishing && !other.gone.value) {
             if (other.launched || other.gameKey == gameKey) {
+                // started from Roost once more: the old screen answers if it still has to, else what it shows is seen at once
+                if (roostOf(intent) != null && (other.roost == null || com.swordfish.lemuroid.app.flint.RoostStart.told(applicationContext))) {
+                    com.swordfish.lemuroid.app.flint.RoostStart.begin(applicationContext)
+                    com.swordfish.lemuroid.app.flint.RoostStart.tell(applicationContext)
+                }
                 finish()
                 overridePendingTransition(0, 0)
                 return
@@ -121,7 +126,8 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         // The screen opens on Hearth's own Starting picture and hands over to Cauldron's.
         val hearthPath = if (intent.action == HEARTH_PLAY || intent.action == HEARTH_PLAY_OLD) intent.getStringExtra("path") else null
         this.hearthPath = hearthPath
-        roost = if (hearthPath == null) null else com.swordfish.lemuroid.app.flint.RoostStart.of(intent)
+        roost = roostOf(intent)
+        if (roost != null && savedInstanceState == null) com.swordfish.lemuroid.app.flint.RoostStart.begin(applicationContext)
         // Hearth sends every value as text; a number is understood too
         @Suppress("DEPRECATION")
         hearthVolume = if (hearthPath == null) null else intent.extras?.get("hearthVolume")?.toString()?.trim()?.toIntOrNull()?.coerceIn(0, 100)
@@ -148,6 +154,8 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         val open = if (savedInstanceState == null) com.swordfish.lemuroid.app.flint.RunningGame.open(applicationContext) else null
         if (open != null && com.swordfish.lemuroid.app.flint.RunningGame.isSame(open, hearthPath, gameId)) {
             if (open.taskId != taskId) com.swordfish.lemuroid.app.flint.RunningGame.bringToFront(this, open.taskId)
+            // no card this time: Roost's goes once the game has had a moment to come to the front
+            android.os.Handler(mainLooper).postDelayed({ tellRoost() }, 300)
             finish()
             overridePendingTransition(0, 0)
             return
@@ -177,7 +185,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
                 }
             } else if (!gone.value) {
                 com.swordfish.lemuroid.app.flint.ui.FlintTheme(hearth = true) {
-                    com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire { 
+                    com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire {
                         com.swordfish.lemuroid.app.flint.ui.HearthScale {
                             val r = roost
                             if (r != null) {
@@ -193,6 +201,16 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         // Cauldron's answer to Hearth's launch plays as the handover animation starts; it only starts loading here
         com.swordfish.lemuroid.app.flint.Sounds.init(applicationContext)
         if (savedInstanceState == null && open == null) beginLoading(gameId, colors)
+        // the question has to be seen: Roost's card would hide it
+        if (open != null) window.decorView.postOnAnimation { window.decorView.postOnAnimation { tellRoost() } }
+    }
+
+    private fun roostOf(intent: Intent) =
+        if ((intent.action == HEARTH_PLAY || intent.action == HEARTH_PLAY_OLD) && intent.getStringExtra("path") != null) com.swordfish.lemuroid.app.flint.RoostStart.of(intent) else null
+
+    /** Roost's card may go, when the game's screen hasn't said so already: there is something else to see. */
+    private fun tellRoost() {
+        if (roost != null) com.swordfish.lemuroid.app.flint.RoostStart.tell(applicationContext)
     }
 
     private fun beginLoading(
@@ -289,7 +307,12 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
 
     /** The game takes the screen from here: see [gone]. */
     private fun started(ok: Boolean) {
-        if (ok) launched = true else finish()
+        if (ok) {
+            launched = true
+        } else {
+            tellRoost()
+            finish()
+        }
     }
 
     override fun onStop() {
@@ -341,6 +364,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
                 "Cauldron has not found this game. Open Cauldron once, choose Hearth/roms as the ROM folder and let it scan.",
                 getString(R.string.ok),
             ) { finish() }
+            tellRoost()
             return
         }
         val wait = 1300L - (System.currentTimeMillis() - startedAt)
@@ -374,6 +398,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
 
     private fun displayErrorMessage() {
         displayErrorDialog(R.string.game_loader_error_load_game, R.string.ok) { finish() }
+        tellRoost()
     }
 
     private fun getLoadingLiveData(): Flow<Boolean> {
@@ -394,6 +419,8 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
                     startAgain(again, resultCode, data)
                     return
                 }
+                // it ended before its card stood on the screen: the crash screen has to be seen
+                tellRoost()
                 // the game has ended: Hearth shows at once (the crash screen still comes, as its own screen)
                 gone.value = true
                 com.swordfish.lemuroid.app.flint.GameStarting.gameEnded()

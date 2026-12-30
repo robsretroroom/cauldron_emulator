@@ -813,7 +813,7 @@ abstract class FirelightShots {
 
     // ---- kit 31 ----
 
-    private fun roots(v: android.view.View): List<androidx.compose.ui.node.RootForTest> =
+    protected fun roots(v: android.view.View): List<androidx.compose.ui.node.RootForTest> =
         (if (v is androidx.compose.ui.node.RootForTest) listOf(v) else emptyList()) +
             (if (v is android.view.ViewGroup) (0 until v.childCount).flatMap { roots(v.getChildAt(it)) } else emptyList())
 

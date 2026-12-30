@@ -55,10 +55,9 @@ fun BaseGameScreen(
                 if (roost == null) {
                     com.swordfish.lemuroid.app.flint.ui.HearthScale { com.swordfish.lemuroid.app.flint.ui.StartingScreen(shown, message, fromHearth = false, showBar = true) }
                 } else {
-                    com.swordfish.lemuroid.app.flint.ui.FadeOverGame(
-                        isGameReady,
-                        { viewModel.retroGameView.waitGLEvent<com.swordfish.libretrodroid.GLRetroView.GLRetroEvents.FrameRendered>() },
-                    ) { com.swordfish.lemuroid.app.flint.ui.HearthScale { com.swordfish.lemuroid.app.flint.ui.RoostStartingScreen(roost, shown, message) } }
+                    com.swordfish.lemuroid.app.flint.ui.RoostOverGame(roost, shown, message, isGameReady) {
+                        viewModel.retroGameView.waitGLEvent<com.swordfish.libretrodroid.GLRetroView.GLRetroEvents.FrameRendered>()
+                    }
                 }
             }
         }

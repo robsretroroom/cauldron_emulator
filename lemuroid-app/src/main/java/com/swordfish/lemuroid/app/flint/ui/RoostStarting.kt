@@ -33,19 +33,18 @@ private const val HOLD_MS = 300L
 /** How long the card waits for the game's first picture once the game is there. */
 private const val GAME_MS = 3000L
 
-/** What is still to do is said under the card only when it takes this long. */
-private const val NOTE_MS = 1500L
-
 /**
  * The Starting screen of a game started from Roost, in place of Hearth's picture and the pot: the kit's card, exactly where
  * Roost left it, in Hearth's colours and without a sound. Only the drawing waits a moment for the pictures, so the card doesn't
- * change after its first frame; the game's start never does.
+ * change after its first frame; the game's start never does. [onShown] is called once, when the card is really on the screen (its
+ * second frame).
  */
 @Composable
 fun RoostStartingScreen(
     start: RoostStart,
     title: String,
     message: String? = null,
+    onShown: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val view = LocalView.current
@@ -55,16 +54,39 @@ fun RoostStartingScreen(
     LaunchedEffect(start) { pictures = withContext(Dispatchers.IO) { start.pictures(ctx.applicationContext, pal.isDark) } }
     DisposableEffect(start) {
         val from = SystemClock.uptimeMillis()
-        val hold = ViewTreeObserver.OnPreDrawListener { pictures != null || SystemClock.uptimeMillis() - from > HOLD_MS }
+        var drawn = false
+        val hold =
+            ViewTreeObserver.OnPreDrawListener {
+                val go = pictures != null || SystemClock.uptimeMillis() - from > HOLD_MS
+                if (go && !drawn) {
+                    drawn = true
+                    // this frame is drawn now, the next one after the first callback
+                    view.postOnAnimation { view.postOnAnimation { onShown() } }
+                }
+                go
+            }
         view.viewTreeObserver.addOnPreDrawListener(hold)
         onDispose { view.viewTreeObserver.removeOnPreDrawListener(hold) }
     }
     var long by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        delay(NOTE_MS)
+        delay(FireGameCardSpec.NOTE_MS)
         long = true
     }
     FireStartingCard(title, pictures?.cover, pictures?.glow, pal, Modifier.fillMaxSize(), note = message?.takeIf { long }, animate = LocalFireAnimate.current)
+}
+
+/** The card on the game's own screen, over the game until it shows: only this one tells Roost that its own card may go. */
+@Composable
+fun RoostOverGame(
+    start: RoostStart,
+    title: String,
+    message: String?,
+    ready: Boolean,
+    gameShows: suspend () -> Unit,
+) {
+    val ctx = LocalContext.current.applicationContext
+    FadeOverGame(ready, gameShows) { HearthScale { RoostStartingScreen(start, title, message) { RoostStart.tell(ctx) } } }
 }
 
 /**
