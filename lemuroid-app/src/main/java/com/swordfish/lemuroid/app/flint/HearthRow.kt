@@ -24,6 +24,9 @@ class HearthRow private constructor(private val values: Map<String, String>) {
     /** How loud the menu sounds are, 0 to 100, as Hearth's "Sound volume" sets it; null from a Hearth without the column. */
     val soundVolume: Int? = values["soundVolume"]?.toIntOrNull()?.coerceIn(0, 100)
 
+    /** Hearth's Background blur, 0 (off) to 30 (kit 38); null from a Hearth without the column. */
+    val backgroundBlur: Int? = values["backgroundBlur"]?.toIntOrNull()?.coerceIn(0, 30)
+
     /**
      * The cover shapes Hearth uses (column coverShapes, "snes=4:3,nes=2:3,favorites=2:3"): Hearth's system ids, and
      * "favorites" for Favorites and Recent, each with one of the five shapes. Empty from a Hearth without the column.
@@ -43,7 +46,7 @@ class HearthRow private constructor(private val values: Map<String, String>) {
 
     companion object {
         val COLORS = listOf("bg", "surface", "surface2", "text", "sub", "line", "accent", "onAccent", "btn")
-        private val KNOWN = listOf("format", "mode", "isDark", "accentName", "confirm", "confirmLetter", "soundVolume", "coverShapes", "folder") + COLORS
+        private val KNOWN = listOf("format", "mode", "isDark", "accentName", "confirm", "confirmLetter", "soundVolume", "backgroundBlur", "coverShapes", "folder") + COLORS
         private val HEX = Regex("#[0-9A-Fa-f]{8}")
 
         private fun argb(s: String?): Int? = s?.takeIf { HEX.matches(it) }?.drop(1)?.toLong(16)?.toInt()

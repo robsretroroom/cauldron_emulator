@@ -347,4 +347,137 @@ class GameShotsTest : FirelightShots() {
         assertFalse(letters == all())
         freshInstall()
     }
+
+    // ---- a start from Roost (kit 38) ----
+
+    private val app get() = org.robolectric.RuntimeEnvironment.getApplication()
+
+    /** A picture Hearth hands out: bands of colour, [w] x [h]. */
+    private fun picture(
+        address: String,
+        w: Int,
+        h: Int,
+        vararg colors: Int,
+    ) {
+        val b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        val p = android.graphics.Paint()
+        colors.forEachIndexed { i, color -> p.color = color; c.drawRect(0f, h * i / colors.size.toFloat(), w.toFloat(), h * (i + 1) / colors.size.toFloat(), p) }
+        val bytes = java.io.ByteArrayOutputStream().also { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        org.robolectric.Shadows.shadowOf(app.contentResolver).registerInputStreamSupplier(android.net.Uri.parse(address)) { java.io.ByteArrayInputStream(bytes) }
+    }
+
+    private val coverAt = "content://app.hearth.home.start/cover"
+    private val artAt = "content://app.hearth.home.start/art"
+    private val shutAt = "content://app.hearth.home.start/shut"
+
+    private fun pictures() {
+        picture(coverAt, 600, 900, 0xFF2B4A5E.toInt(), 0xFFC98852.toInt(), 0xFF5C4A5E.toInt(), 0xFF1B2A2A.toInt())
+        picture(artAt, 1600, 900, 0xFF402530.toInt(), 0xFF5C3A4A.toInt(), 0xFF2E5A44.toInt(), 0xFF1F4A34.toInt())
+        org.robolectric.Shadows.shadowOf(app.contentResolver).registerInputStreamSupplier(android.net.Uri.parse(shutAt)) { throw SecurityException("no right to read it") }
+    }
+
+    /** Hearth's start of a game Cauldron doesn't have, so the usual message comes and nothing else opens. */
+    private fun startIntent(vararg more: Pair<String, String>) =
+        android.content.Intent(app, com.swordfish.lemuroid.app.shared.game.ExternalGameLauncherActivity::class.java)
+            .setAction(com.swordfish.lemuroid.app.shared.game.ExternalGameLauncherActivity.HEARTH_PLAY)
+            .putExtra("path", "/storage/emulated/0/Hearth/Roms/snes/Lantern Valley.sfc")
+            .putExtra("title", "Lantern Valley").putExtra("hearthMode", "dark").putExtra("hearthAccentBase", "#FFFF8A3C").putExtra("hearthVolume", "70")
+            .also { i -> more.forEach { (k, v) -> i.putExtra(k, v) } }
+
+    private fun roostStart(
+        name: String,
+        vararg more: Pair<String, String>,
+        roost: Boolean = true,
+        look: (android.app.Activity) -> Unit = {},
+    ) {
+        val heard = mutableListOf<FireSound>()
+        com.swordfish.lemuroid.app.flint.Sounds.heard = { synchronized(heard) { heard += it } }
+        try {
+            real(name, com.swordfish.lemuroid.app.shared.game.ExternalGameLauncherActivity::class.java, prepare = { seedLibrary(); pictures() }, intent = { startIntent(*(if (roost) more.toList() + ("hearthStart" to "roost") else more.toList()).toTypedArray()) }, after = listOf({ a ->
+                assertTrue("" + onScreen(a), "Lantern Valley" in onScreen(a))
+                assertEquals("the lockscreen's card: " + onScreen(a), roost, "STARTING" in onScreen(a))
+                assertEquals("the pot answers Hearth, never Roost: $heard", !roost, FireSound.AnswerCauldron in heard)
+                val kept = com.swordfish.lemuroid.app.flint.RoostStart.last(app)
+                assertEquals("the game's part knows it too", roost, kept != null)
+                look(a)
+            }))
+        } finally {
+            com.swordfish.lemuroid.app.flint.Sounds.heard = null
+            com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().remove("flint_from_hearth").remove("cauldron_roost_start").remove("cauldron_hearth_title").commit()
+        }
+    }
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realRoostStart() = roostStart("real_roost_start", "hearthCover" to coverAt, "hearthArt" to artAt)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realRoostStartCover() = roostStart("real_roost_start_cover", "hearthCover" to coverAt)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realRoostStartPlain() = roostStart("real_roost_start_plain")
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun roostStartUnreadable() = roostStart("", "hearthCover" to shutAt, "hearthArt" to shutAt)
+
+    /** From Hearth itself, and from an older Hearth: its Starting picture and the pot, whatever else is sent. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun hearthStartAsBefore() = roostStart("", "hearthCover" to coverAt, roost = false) { a -> assertTrue("" + onScreen(a), "Starting" in onScreen(a)) }
+
+    /** Which pictures the card gets. */
+    @Test fun roostPictures() {
+        pictures()
+        fun read(
+            cover: String,
+            art: String,
+        ) = com.swordfish.lemuroid.app.flint.RoostStart("dark", "#FFFF8A3C", cover, art).pictures(app, true)
+        fun same(
+            a: android.graphics.Bitmap?,
+            b: android.graphics.Bitmap?,
+        ) = a != null && b != null && a.sameAs(b)
+        val both = read(coverAt, artAt)
+        assertTrue("the cover is read small: ${both.cover?.width}", both.cover!!.width in 200..400)
+        val cover = read(coverAt, "")
+        assertFalse("the artwork's glow", same(both.glow, cover.glow))
+        assertTrue("the cover's glow without artwork", cover.glow != null)
+        assertTrue("and where the artwork can't be read", same(cover.glow, read(coverAt, shutAt).glow))
+        val none = read(shutAt, "")
+        assertNull(none.cover)
+        assertNull(none.glow)
+        // only what another app hands out to read
+        val i = startIntent("hearthStart" to "roost", "hearthCover" to "file:///sdcard/a.png", "hearthArt" to "https://example.invalid/a.png")
+        val s = com.swordfish.lemuroid.app.flint.RoostStart.of(i)!!
+        assertEquals("", s.cover + s.art)
+        assertNull("an older Hearth", com.swordfish.lemuroid.app.flint.RoostStart.of(startIntent()))
+        // Hearth's colours, also with Match Hearth off; what can't be read leaves the others
+        assertEquals(firePal(FireMode.Amoled, Color(0xFF4C8DFF)), s.copy(mode = "amoled", accent = "#FF4C8DFF").pal(firePal(FireMode.Light)))
+        assertEquals(firePal(FireMode.Light), s.copy(accent = "blue").pal(firePal(FireMode.Light)))
+    }
+
+    /** The card stays until the game shows, then fades over it in a quarter of a second; at once without animations. */
+    private fun fades(moves: Boolean) {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val ready = androidx.compose.runtime.mutableStateOf(false)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(LocalFireAnimate provides moves) {
+                com.swordfish.lemuroid.app.flint.ui.FadeOverGame(ready.value, { gate.await() }) { androidx.compose.foundation.text.BasicText("the card") }
+            }
+        }
+        fun there() = rule.onAllNodes(androidx.compose.ui.test.hasText("the card")).fetchSemanticsNodes().isNotEmpty()
+        rule.mainClock.advanceTimeBy(5000)
+        assertTrue("while the game loads", there())
+        ready.value = true
+        rule.mainClock.advanceTimeBy(500)
+        assertTrue("until its first picture", there())
+        gate.complete(Unit)
+        rule.mainClock.advanceTimeBy(100)
+        assertEquals("then it fades, or is gone at once", moves, there())
+        rule.mainClock.advanceTimeBy(300)
+        assertFalse(there())
+    }
+
+    @Test fun roostCardFades() = fades(true)
+
+    @Test fun roostCardGoesAtOnce() = fades(false)
 }

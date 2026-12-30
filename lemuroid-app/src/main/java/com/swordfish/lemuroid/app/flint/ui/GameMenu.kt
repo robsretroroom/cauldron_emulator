@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.flint.FlintPrefs
@@ -628,7 +629,8 @@ private fun SlotCard(
                             "More for $title",
                             f,
                             focused = false,
-                            modifier = Modifier.onGloballyPositioned { at[0] = it.boundsInWindow() },
+                            // an element of its own for screen readers: else it is read as a part of the card, whose press loads the slot
+                            modifier = Modifier.onGloballyPositioned { at[0] = it.boundsInWindow() }.semantics(mergeDescendants = true) {},
                             style = com.swordfish.lemuroid.app.flint.ui.firelight.FireButtonStyle.Solid,
                             animate = LocalFireAnimate.current,
                         ) { onMore(at[0]) }
@@ -1307,7 +1309,7 @@ private fun ShortcutsRow() {
     val set = all[device].orEmpty().associateBy { it.type }
     val types = device.getLemuroidInputDevice().getSupportedShortcuts()
     val menu = set[com.swordfish.lemuroid.app.shared.settings.GameShortcutType.MENU]
-    SettingRow("Shortcuts", menu?.let { "Pause menu: " + it.name } ?: "Button combinations for this controller", trailing = { Label("\u203A", size = 18.sp, color = LocalPal.current.sub) }) {
+    SettingRow("Shortcuts", menu?.let { "Pause menu: " + it.name } ?: "Button combinations for this controller", trailing = { Label("\u203A", size = FireType.ARROW, color = LocalPal.current.sub) }) {
         picker?.invoke(
             com.swordfish.lemuroid.app.flint.Dlg.Pick("Shortcuts", types.map { it.displayName() }, -1, subs = types.map { set[it]?.name ?: "Not set" }) { i ->
                 ctx.startActivity(
@@ -1365,7 +1367,7 @@ private fun OnScreenSection(
     }
     FadeRow { MenuVersion.value++ }
     val inUse = remember(MenuVersion.value) { layoutInUse(ctx, req) }
-    SettingRow("Edit touch layout", inUse?.let { "In use: $it" } ?: "Move and resize the buttons", trailing = { Label("\u203A", size = 18.sp, color = LocalPal.current.sub) }) {
+    SettingRow("Edit touch layout", inUse?.let { "In use: $it" } ?: "Move and resize the buttons", trailing = { Label("\u203A", size = FireType.ARROW, color = LocalPal.current.sub) }) {
         onResult { putExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, true) }
     }
 }

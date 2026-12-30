@@ -118,7 +118,7 @@ fun HearthKeyboard(
     onShift: () -> Unit = {},
     first: FocusRequester? = null,
     /** The key that gets [first], where the focus starts. */
-    start: String = "1",
+    start: String = "q",
     /** Told the key with the focus, so the focus can go back to it. */
     onKey: (FocusRequester) -> Unit = {},
 ) {

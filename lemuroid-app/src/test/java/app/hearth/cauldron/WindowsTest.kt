@@ -210,7 +210,7 @@ class WindowsTest : FirelightShots() {
             app.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("a", "\uFEFF new-key\n"))
             it.dialog = Dlg.Text("Name of the new collection", "", "A list of your own") { t -> got = t }
         }, after = listOf(
-            { a -> assertTrue("the first key has the focus: " + focused(a), "1" in focused(a)); press(a, "Shift") },
+            { a -> assertTrue("the focus starts on Q: " + focused(a), "q" in focused(a)); press(a, "Shift") },
             { a -> press(a, "Q") },
             { a -> assertTrue("Shift is for one key", "q" in onScreen(a)); press(a, "w") },
             { a -> key(a, android.view.KeyEvent.KEYCODE_BUTTON_Y) },
@@ -689,6 +689,102 @@ class WindowsTest : FirelightShots() {
         // and really nobody opens Lemuroid's own
         listOf("mobile/feature/main/MainActivity.kt" to "MainScreen(", "mobile/feature/gamemenu/GameMenuActivity.kt" to "GameMenuScreen(").forEach { (file, call) ->
             assertEquals("$call is opened", 1, File(root, file).readText().split(call).size - 1)
+        }
+    }
+
+    // ---- kit 38 ----
+
+    /** "Run the setup again" and its last step: the splash plays, the tour stays away. Left early: neither. */
+    private fun setupAgain(
+        moves: Boolean,
+        finish: Boolean,
+    ) = real("", MainActivity::class.java, prepare = {
+        seedLibrary()
+        com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putBoolean("flint_animations", moves).putBoolean("cauldron_tour_done", true).putInt("flint_setup_step", if (finish) 3 else 0).commit()
+    }, then = { it.open(Screen.Setup) }, after = listOf(
+        { a ->
+            val st = flint(a)
+            assertTrue("" + onScreen(a), st.current == Screen.Setup)
+            if (finish) press(a, if ("Start playing" in onScreen(a)) "Start playing" else "Open the library") else key(a, android.view.KeyEvent.KEYCODE_BUTTON_B)
+            frames(4)
+            assertEquals("the splash, animations $moves, finished $finish", moves && finish, st.setupAnimation)
+            assertTrue(st.current != Screen.Setup)
+        },
+        { a -> assertEquals("the tour doesn't start again by itself", null, flint(a).tour) },
+    ))
+
+    @Test fun splashAfterTheSetupAgain() = setupAgain(moves = true, finish = true)
+
+    @Test fun noSplashWithoutAnimations() = setupAgain(moves = false, finish = true)
+
+    @Test fun noSplashWhenTheSetupIsLeft() = setupAgain(moves = true, finish = false)
+
+    /** The setup on 4:3 without hints: the first press on a controller brings them, and Next stays where it is, with the focus. */
+    @Config(qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun setupNextStaysOnTheClassic() {
+        fun next(a: Activity) = nodes(a, false).first { "Next" in it.words() }.positionInWindow
+        var before = androidx.compose.ui.geometry.Offset.Zero
+        val down = List(14) { { a: Activity -> if ("Next" !in focused(a)) key(a, if (focused(a).any { it == "Back" || it == "Skip" }) android.view.KeyEvent.KEYCODE_DPAD_RIGHT else android.view.KeyEvent.KEYCODE_DPAD_DOWN) } }
+        setupShot("", 2, after = down + listOf<(Activity) -> Unit>(
+            { a ->
+                assertTrue("Next has the focus: " + focused(a), "Next" in focused(a))
+                assertTrue("no hints yet: " + onScreen(a), "Select" !in onScreen(a))
+                before = next(a)
+                controllerInUse(true)
+            },
+            { a ->
+                assertTrue("the hints are there: " + onScreen(a), "Select" in onScreen(a))
+                assertEquals("Next stands where it stood", before, next(a))
+                assertTrue("and keeps the focus: " + focused(a), "Next" in focused(a))
+            },
+        ))
+    }
+
+    @Config(qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun realSetupClassicFinger() = setupShot("real_setup_classic_finger", 2)
+
+    /** A slot's "…" is an element of its own for screen readers: its press opens the small menu, the card's own loads. */
+    @Config(qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun moreOfASlotForScreenReaders() =
+        real("", GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() }, onActivity = { a ->
+            await(a, "More for Slot 1")
+            // merged: the elements as a screen reader steps through them
+            val all = nodes(a, true).filter { it.config.getOrNull(SemanticsActions.OnClick) != null }
+            val more = all.filter { "More for Slot 1" in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }
+            assertEquals("one element says it", 1, more.size)
+            assertTrue("and it is not the card: " + more[0].words(), "Slot 1" !in more[0].words())
+            assertTrue("the card is still there", all.any { "Slot 1" in it.words() })
+            assertEquals(androidx.compose.ui.semantics.Role.Button, more[0].config.getOrNull(SemanticsProperties.Role))
+            more[0].config[SemanticsActions.OnClick].action!!.invoke()
+        }, after = listOf({ a -> await(a, "Save here"); assertTrue("" + onScreen(a), onScreen(a).any { it.startsWith("Delete") }) }))
+
+    /** Background blur: Hearth's value while Match Hearth is on, with the lock; the own one stays saved. */
+    @Test fun realSettingsBlurHearth() {
+        val P = com.swordfish.lemuroid.app.flint.FlintPrefs
+        fun theme(more: String) {
+            hearthShapes(app, "snes=2:3$more")
+            com.swordfish.lemuroid.app.flint.HearthTheme::class.java.getDeclaredField("loaded").apply { isAccessible = true }.setBoolean(null, false)
+        }
+        try {
+            real("real_settings_blur_hearth", MainActivity::class.java, prepare = {
+                seedLibrary()
+                P.p(app).edit().putInt("cauldron_library_style", 1).putInt("cauldron_showcase_blur", 7).commit()
+                theme("\nbackgroundBlur=20")
+            }, then = { hearthFound(); it.open(Screen.Settings(SettingsPage.LIBRARY)) }, after = listOf({ a ->
+                assertEquals(20, P.showcaseBlur(app))
+                assertTrue("" + onScreen(a), onScreen(a).any { it.startsWith("20") })
+            }))
+            assertEquals("the own value stays", 7, P.ownBlur(app))
+            hearthFound()
+            P.setFollowHearth(app, false)
+            assertEquals("without Match Hearth", 7, P.showcaseBlur(app))
+            theme("")
+            hearthFound()
+            assertEquals("an older Hearth", 7, P.showcaseBlur(app))
+            theme("\nbackgroundBlur=99")
+            assertEquals("never more than 30", 30, P.showcaseBlur(app))
+        } finally {
+            P.p(app).edit().remove("cauldron_showcase_blur").commit()
         }
     }
 }

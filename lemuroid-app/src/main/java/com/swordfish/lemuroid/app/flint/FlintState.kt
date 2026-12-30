@@ -962,7 +962,7 @@ class FlintState(
                 return@launch
             }
             FlintPrefs.setLastUpdateCheck(context, System.currentTimeMillis())
-            val new = r.takeIf { Updates.isNewer(it.version, com.swordfish.lemuroid.BuildConfig.VERSION_NAME) }
+            val new = Updates.offered(r)
             // a download that runs keeps its version
             if (!updating) {
                 update = new

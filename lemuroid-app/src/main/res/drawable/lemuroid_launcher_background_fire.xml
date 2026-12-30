@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Firelight launcher icon background (kit 32): one flat colour, Cauldron's black iron, whatever accent is chosen. -->
+<!-- Firelight launcher icon background (kit 38): one flat colour, Cauldron's teal, whatever accent is chosen. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M0,0h108v108h-108z" android:fillColor="#FF2B2523"/>
+    <path android:pathData="M0,0h108v108h-108z" android:fillColor="#FF007974"/>
 </vector>

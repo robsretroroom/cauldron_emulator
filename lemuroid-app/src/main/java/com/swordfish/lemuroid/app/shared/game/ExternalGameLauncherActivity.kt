@@ -80,6 +80,9 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
     /** How loud Hearth's sounds are (its "hearthVolume", 0 to 100, 0 silent), or null when it sent none. */
     private var hearthVolume: Int? = null
 
+    /** The start comes from Roost, the lockscreen: its card in place of Hearth's Starting picture and the pot. */
+    private var roost: com.swordfish.lemuroid.app.flint.RoostStart? = null
+
     /** A game is still open and another one is asked for: the question, then saving (board "Game still running"). */
     private val still = androidx.compose.runtime.mutableStateOf<com.swordfish.lemuroid.app.flint.ui.StillRunning?>(null)
 
@@ -118,6 +121,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         // The screen opens on Hearth's own Starting picture and hands over to Cauldron's.
         val hearthPath = if (intent.action == HEARTH_PLAY || intent.action == HEARTH_PLAY_OLD) intent.getStringExtra("path") else null
         this.hearthPath = hearthPath
+        roost = if (hearthPath == null) null else com.swordfish.lemuroid.app.flint.RoostStart.of(intent)
         // Hearth sends every value as text; a number is understood too
         @Suppress("DEPRECATION")
         hearthVolume = if (hearthPath == null) null else intent.extras?.get("hearthVolume")?.toString()?.trim()?.toIntOrNull()?.coerceIn(0, 100)
@@ -173,7 +177,16 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
                 }
             } else if (!gone.value) {
                 com.swordfish.lemuroid.app.flint.ui.FlintTheme(hearth = true) {
-                    com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire { com.swordfish.lemuroid.app.flint.ui.HearthScale { com.swordfish.lemuroid.app.flint.ui.StartingScreen(startTitle.value, null, fromHearth = hearthPath != null, showBar = true) } }
+                    com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire { 
+                        com.swordfish.lemuroid.app.flint.ui.HearthScale {
+                            val r = roost
+                            if (r != null) {
+                                com.swordfish.lemuroid.app.flint.ui.RoostStartingScreen(r, startTitle.value)
+                            } else {
+                                com.swordfish.lemuroid.app.flint.ui.StartingScreen(startTitle.value, null, fromHearth = hearthPath != null, showBar = true)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -241,6 +254,7 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
             if (fromHearth) putString("cauldron_hearth_title", startTitle.value)
             // for the pause menu, in the game's own process
             if (fromHearth) putInt("cauldron_hearth_volume", hearthVolume ?: -1)
+            putString(com.swordfish.lemuroid.app.flint.RoostStart.KEY, roost?.text())
             // always a change, so the write to disk really happens before the game part reads it
             putLong("cauldron_handover_at", System.currentTimeMillis())
         }
@@ -330,7 +344,8 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
             return
         }
         val wait = 1300L - (System.currentTimeMillis() - startedAt)
-        if (wait > 0) delay(wait)
+        // the time is for the animation from Hearth's picture to the pot, which a start from Roost doesn't have
+        if (wait > 0 && roost == null) delay(wait)
         nameTask()
         com.swordfish.lemuroid.app.flint.GameStarting.waitForEndingGame(applicationContext)
         if (!isFinishing) started(gameLauncher.launchGameAsync(this, game, true))

@@ -108,11 +108,11 @@ fun SetupScreen(st: FlintState) {
     }
 
     fun finish() {
-        val firstTime = !FlintPrefs.setupDone(ctx)
         FlintPrefs.setSetupDone(ctx, true)
         FlintPrefs.setSetupStep(ctx, 0)
-        // the setup animation picks up the stone where the Done step leaves it, then fades into the library
-        if (firstTime && FlintPrefs.moves(ctx)) st.setupAnimation = true
+        // the setup animation picks up the stone where the Done step leaves it, then fades into the library: each time the setup
+        // is finished, also after "Run the setup again" (kit 38)
+        if (FlintPrefs.moves(ctx)) st.setupAnimation = true
         st.replace(Screen.Library)
         st.setupFinished()
     }
@@ -447,7 +447,7 @@ private fun KeyRows(
     val others = Scrapers.all.filter { it.needsKey() && it.name != main }.map { it.name }
     if (!more) {
         val ready = version >= 0 && others.any { FlintPrefs.key(ctx, it).isNotBlank() }
-        SettingRow("More sources", others.dropLast(1).joinToString(", ") + " and " + others.last(), trailing = { if (ready) EmberValue("Set", true) else Label("\u203A", size = 18.sp, color = LocalPal.current.sub) }) { more = true }
+        SettingRow("More sources", others.dropLast(1).joinToString(", ") + " and " + others.last(), trailing = { if (ready) EmberValue("Set", true) else Label("\u203A", size = FireType.ARROW, color = LocalPal.current.sub) }) { more = true }
     } else {
         others.forEachIndexed { i, n -> row(n, if (i == 0) moreFr else null) }
         // the row that opened them is gone: the focus goes on to the first of them

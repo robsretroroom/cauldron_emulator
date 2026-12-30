@@ -40,29 +40,45 @@ object Updates {
     ): Release? =
         // the Firelight alpha is its own app: the normal releases are not updates of it
         if (com.swordfish.lemuroid.BuildConfig.FIRELIGHT || !Regex("[\\w.-]+/[\\w.-]+").matches(repo)) null else runCatching {
-            val arr = org.json.JSONArray(Net.get("https://api.github.com/repos/$repo/releases?per_page=20", mapOf("Accept" to "application/vnd.github+json")))
-            var best: Release? = null
-            for (i in 0 until arr.length()) {
-                val r = arr.getJSONObject(i)
-                val tag = r.optString("tag_name")
-                if (!tag.startsWith("v")) continue
-                val version = tag.removePrefix("v")
-                // pre-releases (rc, beta, alpha) are offered with "Include pre-releases" on, or to someone already on one
-                if (r.optBoolean("prerelease") && !prereleases && !isPre(com.swordfish.lemuroid.BuildConfig.VERSION_NAME)) continue
-                val assets = r.optJSONArray("assets") ?: continue
-                var apk: String? = null
-                var sha: String? = null
-                for (j in 0 until assets.length()) {
-                    val a = assets.getJSONObject(j)
-                    val n = a.optString("name")
-                    if (n.startsWith("Cauldron") && n.endsWith(".apk")) apk = a.optString("browser_download_url")
-                    if (n.startsWith("Cauldron") && n.endsWith(".apk.sha256")) sha = a.optString("browser_download_url")
-                }
-                if (apk == null) continue
-                if (best == null || isNewer(version, best.version)) best = Release(version, apk, sha, r.optString("html_url"), r.optBoolean("prerelease"), r.optString("body"))
-            }
-            best
+            newest(Net.get("https://api.github.com/repos/$repo/releases?per_page=20", mapOf("Accept" to "application/vnd.github+json")), prereleases)
         }.getOrNull()
+
+    /**
+     * The highest version in GitHub's answer [list], never simply its first: GitHub puts rc9 before rc10 when both are from one
+     * day. A release without a Cauldron APK is passed over, and pre-releases (rc, beta, alpha) count only with [prereleases].
+     */
+    fun newest(
+        list: String,
+        prereleases: Boolean,
+    ): Release? {
+        val arr = org.json.JSONArray(list)
+        var best: Release? = null
+        for (i in 0 until arr.length()) {
+            val r = arr.getJSONObject(i)
+            val tag = r.optString("tag_name")
+            if (!tag.startsWith("v")) continue
+            val version = tag.removePrefix("v")
+            if (r.optBoolean("prerelease") && !prereleases) continue
+            val assets = r.optJSONArray("assets") ?: continue
+            var apk: String? = null
+            var sha: String? = null
+            for (j in 0 until assets.length()) {
+                val a = assets.getJSONObject(j)
+                val n = a.optString("name")
+                if (n.startsWith("Cauldron") && n.endsWith(".apk")) apk = a.optString("browser_download_url")
+                if (n.startsWith("Cauldron") && n.endsWith(".apk.sha256")) sha = a.optString("browser_download_url")
+            }
+            if (apk == null) continue
+            if (best == null || isNewer(version, best.version)) best = Release(version, apk, sha, r.optString("html_url"), r.optBoolean("prerelease"), r.optString("body"))
+        }
+        return best
+    }
+
+    /** [r] when it is an update of the version that runs, never the same or an older one. */
+    fun offered(
+        r: Release,
+        installed: String = com.swordfish.lemuroid.BuildConfig.VERSION_NAME,
+    ): Release? = r.takeIf { isNewer(it.version, installed) }
 
     /**
      * The new version found last, kept between two looks: with one look a day the row and the badge would otherwise be gone
@@ -72,8 +88,8 @@ object Updates {
         runCatching {
             val o = org.json.JSONObject(FlintPrefs.updateFound(ctx).ifBlank { return null })
             val r = Release(o.getString("version"), o.getString("apk"), o.optString("sha").ifBlank { null }, o.optString("page"), o.optBoolean("pre"), o.optString("notes"))
-            val wanted = o.optString("repo") == repo(ctx) && (!r.prerelease || FlintPrefs.includePrereleases(ctx) || isPre(com.swordfish.lemuroid.BuildConfig.VERSION_NAME))
-            r.takeIf { wanted && isNewer(it.version, com.swordfish.lemuroid.BuildConfig.VERSION_NAME) }
+            val wanted = o.optString("repo") == repo(ctx) && (!r.prerelease || FlintPrefs.includePrereleases(ctx))
+            if (wanted) offered(r) else null
         }.getOrNull()
 
     fun keep(
@@ -101,7 +117,8 @@ object Updates {
             all.substringAfter("## $v\n", "").substringBefore("\n## ").ifBlank { null }?.let { com.swordfish.lemuroid.app.flint.ui.firelight.fireUpdateNotes(it, most = 20) }
         }.getOrNull()
 
-    private fun isPre(v: String) = Regex("(?i)rc|beta|alpha").containsMatchIn(v)
+    /** True for a test version: rc, beta, alpha. */
+    fun isPre(v: String) = Regex("(?i)rc|beta|alpha").containsMatchIn(v)
 
     /**
      * True when [a] is a higher version than [b] (0.3.0 > 0.2.10 > 0.2.9). A pre-release comes before its release and after

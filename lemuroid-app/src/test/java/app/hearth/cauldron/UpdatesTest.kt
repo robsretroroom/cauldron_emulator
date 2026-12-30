@@ -157,4 +157,60 @@ class UpdatesTest {
         assertTrue(Updates.isNewer("0.3.0", "0.3.0-rc2"))
         assertFalse(Updates.isNewer("0.3.0-rc1", "0.3.0-rc1"))
     }
+
+    // ---- which version is offered (kit 38) ----
+
+    /** A release as GitHub lists it. */
+    private fun entry(
+        version: String,
+        apk: Boolean = true,
+    ) = """{"tag_name":"v$version","prerelease":${"rc" in version},"html_url":"page","body":"","assets":[""" +
+        (if (apk) """{"name":"Cauldron-$version.apk","browser_download_url":"https://example.invalid/$version.apk"},""" else "") +
+        """{"name":"Cauldron-$version.apk.sha256","browser_download_url":"https://example.invalid/$version.sha"}]}"""
+
+    /** What [installed] is offered from GitHub's [list]; [pre] is "Include pre-releases". */
+    private fun offered(
+        installed: String,
+        pre: Boolean,
+        vararg list: String,
+    ) = Updates.newest(list.joinToString(",", "[", "]"), pre)?.let { Updates.offered(it, installed) }?.version
+
+    // GitHub's own order for four test versions of one day
+    private val oneDay = arrayOf(entry("0.3.0-rc9"), entry("0.3.0-rc8"), entry("0.3.0-rc7"), entry("0.3.0-rc10"))
+
+    @Test fun rc9FindsRc10() {
+        assertEquals("0.3.0-rc10", offered("0.3.0-rc9", true, *oneDay))
+        assertEquals("nothing newer", null, offered("0.3.0-rc10", true, *oneDay))
+        assertEquals("the switch is off", null, offered("0.3.0-rc9", false, *oneDay))
+        assertEquals("a full version, the switch off", null, offered("0.2.0", false, *oneDay))
+    }
+
+    @Test fun aTestVersionFindsTheFullOne() {
+        assertEquals("0.3.0", offered("0.3.0-rc10", true, *oneDay, entry("0.3.0"), entry("0.2.0")))
+        assertEquals("0.3.0", offered("0.3.0-rc10", false, *oneDay, entry("0.3.0"), entry("0.2.0")))
+    }
+
+    @Test fun anOlderOneIsNeverOffered() {
+        assertEquals(null, offered("0.3.0-rc10", false, *oneDay, entry("0.2.0")))
+        assertEquals(null, offered("0.3.0", true, *oneDay, entry("0.2.0")))
+    }
+
+    @Test fun withoutAnApkPassedOver() {
+        assertEquals("0.3.0-rc10", offered("0.3.0-rc9", true, entry("0.3.0-rc11", apk = false), *oneDay))
+        assertEquals(null, offered("0.3.0-rc10", true, entry("0.3.0", apk = false), *oneDay))
+    }
+
+    /** "Include pre-releases": on at first while a test version is installed; once set, the player's choice counts. */
+    @Test fun preReleasesFollowTheInstalledVersion() {
+        val ctx = org.robolectric.RuntimeEnvironment.getApplication()
+        val P = com.swordfish.lemuroid.app.flint.FlintPrefs
+        P.p(ctx).edit().remove("flint_update_prereleases").commit()
+        assertTrue(P.includePrereleases(ctx, "0.3.0-rc22"))
+        assertFalse(P.includePrereleases(ctx, "0.3.0"))
+        P.setIncludePrereleases(ctx, false)
+        assertFalse(P.includePrereleases(ctx, "0.3.0-rc22"))
+        P.setIncludePrereleases(ctx, true)
+        assertTrue(P.includePrereleases(ctx, "0.3.0"))
+        P.p(ctx).edit().remove("flint_update_prereleases").commit()
+    }
 }

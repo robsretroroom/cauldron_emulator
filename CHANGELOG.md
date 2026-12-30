@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0-rc22
+**Firelight**, the twenty-second test version. It installs over rc21 and earlier and keeps your games, saves and settings.
+
+- **Roost**, the lockscreen, can start a game: Cauldron goes on with its card
+- **The app icon** is teal
+- **The splash** plays each time you finish the setup
+- **A start from Roost** shows the game's card until the game is there, without a sound or a jump between the apps. It needs the next Hearth and Roost. A start from Hearth itself stays as it was.
+- **Background blur** comes from Hearth while Match Hearth is on, as soon as Hearth sends it. Your own value stays saved.
+- **"Include pre-releases"** is on at first while you have a test version. Once you have set it, your choice counts.
+- **Typing a name or a key** starts on Q, as in the search.
+- **Setup on 4:3:** Back, Skip and Next always stand in the last line, so nothing moves when the button hints come.
+- **Screen readers** reach the "…" button of a save slot.
+
+The Firelight kit (kit 38), the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/86fb70b
+
 ## 0.3.0-rc21
 **Firelight**, the twenty-first test version. It installs over rc20 and earlier and keeps your games, saves and settings.
 

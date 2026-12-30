@@ -249,8 +249,15 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("cauldron_game_page_first", v).apply()
 
-    /** Blur behind the Showcase row, 0 (off) to 30, as Hearth's Background blur. */
-    fun showcaseBlur(ctx: Context) = p(ctx).getInt("cauldron_showcase_blur", 12)
+    /** Blur behind the Showcase row, 0 (off) to 30: Hearth's Background blur while it sets it ([hearthBlur]), else Cauldron's own. */
+    fun showcaseBlur(ctx: Context): Int = hearthBlur(ctx) ?: ownBlur(ctx)
+
+    /** Cauldron's own value, which stays saved while Hearth's counts. */
+    fun ownBlur(ctx: Context) = p(ctx).getInt("cauldron_showcase_blur", 12)
+
+    /** Hearth's Background blur while Match Hearth is on; null without it, or from an older Hearth that doesn't send it. */
+    fun hearthBlur(ctx: Context): Int? =
+        if (!followHearth(ctx) || HearthTheme.answer == HearthTheme.Answer.MISSING) null else HearthTheme.last(ctx)?.backgroundBlur
 
     fun setShowcaseBlur(
         ctx: Context,
@@ -555,8 +562,14 @@ object FlintPrefs {
         android.os.Build.VERSION.SDK_INT < 33 ||
             androidx.core.content.ContextCompat.checkSelfPermission(ctx, "android.permission.POST_NOTIFICATIONS") == android.content.pm.PackageManager.PERMISSION_GRANTED
 
-    /** Cauldron updates: true offers pre-releases (rc, beta) too, as Hearth's "Include pre-releases". */
-    fun includePrereleases(ctx: Context) = p(ctx).getBoolean("flint_update_prereleases", false)
+    /**
+     * Cauldron updates: true offers pre-releases (rc, beta) too, as Hearth's "Include pre-releases". Until the player has set
+     * the switch it is on while a test version is installed; after that the player's choice counts.
+     */
+    fun includePrereleases(
+        ctx: Context,
+        installed: String = com.swordfish.lemuroid.BuildConfig.VERSION_NAME,
+    ) = p(ctx).getBoolean("flint_update_prereleases", Updates.isPre(installed))
 
     fun setIncludePrereleases(
         ctx: Context,

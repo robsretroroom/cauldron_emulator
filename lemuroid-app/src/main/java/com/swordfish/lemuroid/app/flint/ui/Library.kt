@@ -814,7 +814,7 @@ private fun ContinueCard(
                 }
                 Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.Center) {
                     androidx.compose.foundation.text.BasicText(caps.uppercase(), style = com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps(fireInk(on, f.onFocusAccent, f.accent, anim)), maxLines = 1)
-                    androidx.compose.foundation.text.BasicText(g.displayName(), Modifier.padding(vertical = 2.dp), style = fireTitle(if (pictureH == 0.dp) 22.sp else 20.sp, fireInk(on, f.onFocus, f.text, anim)), maxLines = if (pictureH == 0.dp) 2 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    androidx.compose.foundation.text.BasicText(g.displayName(), Modifier.padding(vertical = 2.dp), style = fireTitle(if (pictureH == 0.dp) FireType.TILE_NAME else 20.sp, fireInk(on, f.onFocus, f.text, anim)), maxLines = if (pictureH == 0.dp) 2 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     androidx.compose.foundation.text.BasicText(playedLine(ctx, g), style = fireText(FireType.SMALL, fireInk(on, f.onFocusSub, f.sub, anim)), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }

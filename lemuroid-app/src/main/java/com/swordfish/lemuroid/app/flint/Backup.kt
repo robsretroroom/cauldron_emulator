@@ -40,7 +40,7 @@ object Backup {
             "cauldron_setup_layout_by_hand", "cauldron_setup_confirm_by_hand",
             // what runs right now, and what Hearth said last
             "flint_from_hearth", "cauldron_running_game", "cauldron_switch_result", "cauldron_handover_at",
-            "cauldron_hearth_theme", "cauldron_hearth_colors", "cauldron_hearth_title", "cauldron_hearth_volume",
+            "cauldron_hearth_theme", "cauldron_hearth_colors", "cauldron_hearth_title", "cauldron_hearth_volume", "cauldron_roost_start",
             // the last look for an update
             "flint_update_last", "cauldron_update_found", "cauldron_update_told",
             // the last look for saves elsewhere

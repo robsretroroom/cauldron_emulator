@@ -90,7 +90,7 @@ fun LaunchSplash(onDone: () -> Unit) {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { Sounds.stopSplash() } }
     val flame = lerp(0.32f, 1f, ease(seg(t, 0f, 0.35f)))
     val fade = 1f - seg(t, 0.9f, 1.15f)
-    // the board "Splash": the warm room, the pot 150 high and "Cauldron" in the serif (44) under it, 18 apart
+    // the board "Splash": the warm room, the pot 150 high and "Cauldron" in the serif (32) under it, 18 apart
     val f = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current
     Box(Modifier.fillMaxSize().alpha(fade).pointerInput(Unit) { detectTapGestures { onDone() } }, contentAlignment = Alignment.Center) {
         com.swordfish.lemuroid.app.flint.ui.firelight.FireBackdrop(f)
@@ -99,7 +99,7 @@ fun LaunchSplash(onDone: () -> Unit) {
             androidx.compose.foundation.text.BasicText(
                 "Cauldron",
                 Modifier.alpha(seg(t, 0f, 0.2f)),
-                style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(44.sp, p.text),
+                style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(FireType.SPLASH_NAME, p.text),
                 maxLines = 1,
             )
         }
@@ -109,7 +109,7 @@ fun LaunchSplash(onDone: () -> Unit) {
 private const val SETUP_S = 5.2f
 
 /**
- * Plays once after the setup, in the kit's splash frame (FireSplashFrame: Hearth's 5.2 seconds, the logo 210 wide, the name
+ * Plays each time the setup is finished, in the kit's splash frame (FireSplashFrame: Hearth's 5.2 seconds, the logo 210 wide, the name
  * 32 in the serif, "by Rob's Retro Room" 12, the same glow and fade). Cauldron's own animation goes inside: the pot with
  * its full flame glides from where the Done step left it into the frame's logo place, three bubbles rise and pop, the
  * flame flares and the rim glows. Any button or a tap skips it.

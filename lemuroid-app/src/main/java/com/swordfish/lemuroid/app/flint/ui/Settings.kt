@@ -729,14 +729,20 @@ private fun LookPage(st: FlintState) {
         }
         Group("Library")
         if (LibraryView.of(ctx) == com.swordfish.lemuroid.app.flint.ui.firelight.FireView.Showcase) {
-            // the same 0 to 30 slider as Hearth's Background blur
-            val blur = FlintPrefs.showcaseBlur(ctx).coerceIn(0, 30)
-            SettingRow("Background blur", "Only behind the Showcase row; the game page stays sharp", if (blur == 0) "Off" else blur.toString()) {
-                st.dialog =
-                    Dlg.Slider("Background blur", 0, 30, blur, "") {
-                        FlintPrefs.setShowcaseBlur(ctx, it)
-                        changed()
-                    }
+            fun said(b: Int) = if (b == 0) "Off" else b.toString()
+            val hearths = FlintPrefs.hearthBlur(ctx)
+            if (hearths != null) {
+                SetInHearthRow("Background blur", said(hearths), "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's background blur. Turn Match Hearth off in Settings, Hearth, to choose here.", onTap = locked)
+            } else {
+                // the same 0 to 30 slider as Hearth's Background blur
+                val blur = FlintPrefs.ownBlur(ctx).coerceIn(0, 30)
+                SettingRow("Background blur", "Only behind the Showcase row; the game page stays sharp", said(blur)) {
+                    st.dialog =
+                        Dlg.Slider("Background blur", 0, 30, blur, "") {
+                            FlintPrefs.setShowcaseBlur(ctx, it)
+                            changed()
+                        }
+                }
             }
         }
         val shapes = FlintPrefs.coverRatios
