@@ -2,15 +2,11 @@
 
 Up to date on 30 December 2026. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc23** (version code 30, commit `3efbc3e5`, kit 39 `243a43c`), a pre-release. Before it: rc22 (`252f92dd`, kit 38). Last full version: 0.2.1 on `master`.
-
-## Built, not released: 0.3.0-rc24
-
-Version code 31, commit `95675631`, kit 40 (`56e4fca`). All 328 tests passed, only the expected pictures changed. **It changes backups and restoring, so it waits for Paul's word.** Then: steps 4 to 6 in `CLAUDE.md`, with exactly this commit. Two things it does that Paul has not decided himself: the backup before an update is made also with "Weekly backup" off, and Notifications moved from Playing to System, Access.
+**Newest test version: 0.3.0-rc24** (version code 31, commit `95675631`, kit 40 `56e4fca`), a pre-release. Before it: rc23 (`3efbc3e5`, kit 39). Last full version: 0.2.1 on `master`.
 
 ## List for the next version
 
-Empty.
+- **A test picture of the window "Update without a backup?"** with the focus on "Not now" (Paul, 30 December).
 
 ## Open faults
 
@@ -36,6 +32,7 @@ None open.
 
 ## Decisions that stand neither in the guide nor in the code
 
+- **The backup before an update** is also made when "Weekly backup" is off. **Notifications** stand under System, Access.
 - **Restoring:** the backup's picture and name replace a newer choice right after a restore. For a game found later, what was chosen meanwhile stays.
 - **Weekly backup:** only with the Hearth folder and only when something changed; the newest ten stay, also counting those made by hand. While the card with the folder is out, nothing is written anywhere else.
 - **API keys** are in a backup only when the player switches it on.
