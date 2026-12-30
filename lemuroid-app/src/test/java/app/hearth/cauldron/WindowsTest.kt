@@ -775,10 +775,10 @@ class WindowsTest : FirelightShots() {
                 seedLibrary()
                 P.p(app).edit().putInt("cauldron_library_style", 1).putInt("cauldron_showcase_blur", 7).commit()
                 theme("\nbackgroundBlur=20")
-            }, then = { hearthFound(); it.open(Screen.Settings(SettingsPage.LIBRARY)) }, after = listOf({ a ->
+            }, then = { hearthFound(); it.open(Screen.Settings(SettingsPage.LOOK)) }, after = listOf({ a ->
                 assertEquals(20, P.showcaseBlur(app))
-                assertTrue("" + onScreen(a), onScreen(a).any { it.startsWith("20") })
-            }))
+                assertTrue("" + onScreen(a), onScreen(a).any { it.startsWith("20") && "Set in Hearth" in it })
+            }), keys = List(12) { android.view.KeyEvent.KEYCODE_DPAD_DOWN })
             assertEquals("the own value stays", 7, P.ownBlur(app))
             hearthFound()
             P.setFollowHearth(app, false)

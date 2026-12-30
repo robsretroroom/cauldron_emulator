@@ -460,7 +460,7 @@ class GameShotsTest : FirelightShots() {
         assertNull("an older Hearth", com.swordfish.lemuroid.app.flint.RoostStart.of(startIntent()))
         // Hearth's colours, also with Match Hearth off; what can't be read leaves the others
         assertEquals(firePal(FireMode.Amoled, Color(0xFF4C8DFF)), s.copy(mode = "amoled", accent = "#FF4C8DFF").pal(firePal(FireMode.Light)))
-        assertEquals(firePal(FireMode.Light), s.copy(accent = "blue").pal(firePal(FireMode.Light)))
+        assertEquals(firePal(FireMode.Light), s.copy(accent = "no colour").pal(firePal(FireMode.Light)))
     }
 
     /** The card stays until the game shows, then fades over it in a quarter of a second; at once without animations. */
