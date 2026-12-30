@@ -372,7 +372,7 @@ class GameShotsTest : FirelightShots() {
     private val shutAt = "content://app.hearth.home.start/shut"
 
     private fun pictures() {
-        picture(coverAt, 600, 900, 0xFF2B4A5E.toInt(), 0xFFC98852.toInt(), 0xFF5C4A5E.toInt(), 0xFF1B2A2A.toInt())
+        picture(coverAt, 1280, 1920, 0xFF2B4A5E.toInt(), 0xFFC98852.toInt(), 0xFF5C4A5E.toInt(), 0xFF1B2A2A.toInt())
         picture(artAt, 1600, 900, 0xFF402530.toInt(), 0xFF5C3A4A.toInt(), 0xFF2E5A44.toInt(), 0xFF1F4A34.toInt())
         org.robolectric.Shadows.shadowOf(app.contentResolver).registerInputStreamSupplier(android.net.Uri.parse(shutAt)) { throw SecurityException("no right to read it") }
     }
@@ -394,13 +394,22 @@ class GameShotsTest : FirelightShots() {
         val heard = mutableListOf<FireSound>()
         com.swordfish.lemuroid.app.flint.Sounds.heard = { synchronized(heard) { heard += it } }
         try {
-            real(name, com.swordfish.lemuroid.app.shared.game.ExternalGameLauncherActivity::class.java, prepare = { seedLibrary(); pictures() }, intent = { startIntent(*(if (roost) more.toList() + ("hearthStart" to "roost") else more.toList()).toTypedArray()) }, after = listOf({ a ->
+            real(name, com.swordfish.lemuroid.app.shared.game.ExternalGameLauncherActivity::class.java, prepare = {
+                seedLibrary()
+                pictures()
+                // the test before left its screen open, and the same game started twice starts nothing more
+                com.swordfish.lemuroid.app.shared.game.ExternalGameLauncherActivity::class.java.getDeclaredField("current").apply { isAccessible = true }.set(null, null)
+            }, intent = { startIntent(*(if (roost) more.toList() + ("hearthStart" to "roost") else more.toList()).toTypedArray()) }, after = listOf({ a ->
                 assertTrue("" + onScreen(a), "Lantern Valley" in onScreen(a))
                 assertEquals("the lockscreen's card: " + onScreen(a), roost, "STARTING" in onScreen(a))
                 assertEquals("the pot answers Hearth, never Roost: $heard", !roost, FireSound.AnswerCauldron in heard)
                 val kept = com.swordfish.lemuroid.app.flint.RoostStart.last(app)
                 assertEquals("the game's part knows it too", roost, kept != null)
                 look(a)
+                assertTrue("the usual message for a game that isn't there", org.robolectric.shadows.ShadowDialog.getLatestDialog()?.isShowing == true)
+                // the pot moves for ever: it must not run on into the next test
+                @Suppress("UNCHECKED_CAST")
+                (a.javaClass.getDeclaredField("gone").apply { isAccessible = true }.get(a) as androidx.compose.runtime.MutableState<Boolean>).value = name.isEmpty()
             }))
         } finally {
             com.swordfish.lemuroid.app.flint.Sounds.heard = null

@@ -700,14 +700,19 @@ class WindowsTest : FirelightShots() {
         finish: Boolean,
     ) = real("", MainActivity::class.java, prepare = {
         seedLibrary()
+        // else the question about notifications comes first
+        org.robolectric.Shadows.shadowOf(app).grantPermissions("android.permission.POST_NOTIFICATIONS")
         com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putBoolean("flint_animations", moves).putBoolean("cauldron_tour_done", true).putInt("flint_setup_step", if (finish) 3 else 0).commit()
     }, then = { it.open(Screen.Setup) }, after = listOf(
         { a ->
             val st = flint(a)
             assertTrue("" + onScreen(a), st.current == Screen.Setup)
             if (finish) press(a, if ("Start playing" in onScreen(a)) "Start playing" else "Open the library") else key(a, android.view.KeyEvent.KEYCODE_BUTTON_B)
-            frames(4)
-            assertEquals("the splash, animations $moves, finished $finish", moves && finish, st.setupAnimation)
+            val splash = st.setupAnimation
+            // an animation must not run on into the next test
+            st.setupAnimation = false
+            com.swordfish.lemuroid.app.flint.FlintPrefs.setAnimations(app, false)
+            assertEquals("the splash, animations $moves, finished $finish", moves && finish, splash)
             assertTrue(st.current != Screen.Setup)
         },
         { a -> assertEquals("the tour doesn't start again by itself", null, flint(a).tour) },
@@ -725,7 +730,7 @@ class WindowsTest : FirelightShots() {
         fun next(a: Activity) = nodes(a, false).first { "Next" in it.words() }.positionInWindow
         var before = androidx.compose.ui.geometry.Offset.Zero
         val down = List(14) { { a: Activity -> if ("Next" !in focused(a)) key(a, if (focused(a).any { it == "Back" || it == "Skip" }) android.view.KeyEvent.KEYCODE_DPAD_RIGHT else android.view.KeyEvent.KEYCODE_DPAD_DOWN) } }
-        setupShot("", 2, after = down + listOf<(Activity) -> Unit>(
+        setupShot("", 4, after = down + listOf<(Activity) -> Unit>(
             { a ->
                 assertTrue("Next has the focus: " + focused(a), "Next" in focused(a))
                 assertTrue("no hints yet: " + onScreen(a), "Select" !in onScreen(a))
