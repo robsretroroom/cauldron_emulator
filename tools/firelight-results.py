@@ -30,6 +30,10 @@ for name in wanted:
         # where in Cauldron's own code
         for line in [t for t in text if 'app.hearth.cauldron' in t or 'app.flint' in t][:4]:
             print('FIRETEST     ' + line.strip())
+        # an error, not a check that said no: also where it broke, which is often not in Cauldron's code
+        if 'AssertionError' not in text[0]:
+            for line in [t for t in text if t.strip().startswith(('at ', 'Caused by'))][:12]:
+                print('FIRETEST     broke ' + line.strip())
 print(f'FIRETEST all: {total} run in {len(wanted)} classes, ' + ('everything passed' if not bad else f'{bad} NOT PASSED'))
 summary = os.environ.get('GITHUB_STEP_SUMMARY')
 if summary:

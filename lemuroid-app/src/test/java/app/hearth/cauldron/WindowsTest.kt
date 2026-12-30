@@ -808,6 +808,8 @@ class WindowsTest : FirelightShots() {
             val content = a.findViewById<android.view.View>(android.R.id.content)
             androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content) { _, _ -> i }
             androidx.core.view.ViewCompat.dispatchApplyWindowInsets(content, i)
+            // a device lays out again when it draws; the test machine doesn't draw between two steps
+            roots(a.window.decorView).forEach { (it as android.view.View).requestLayout() }
         }
         fun whole(
             a: Activity,
@@ -832,7 +834,7 @@ class WindowsTest : FirelightShots() {
             }
         }
         var before = emptyList<String>()
-        val down = List(16) { { a: Activity -> if (focused(a).none { it in names }) key(a, android.view.KeyEvent.KEYCODE_DPAD_DOWN) } }
+        val down = List(8) { { a: Activity -> if (focused(a).none { it in names }) key(a, android.view.KeyEvent.KEYCODE_DPAD_DOWN) } }
         setupShot("", step, after = down + listOf<(Activity) -> Unit>(
             { a ->
                 before = focused(a)
