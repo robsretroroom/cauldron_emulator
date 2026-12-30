@@ -804,7 +804,10 @@ class WindowsTest : FirelightShots() {
             high: Int,
         ) {
             val i = androidx.core.view.WindowInsetsCompat.Builder().setInsets(type, androidx.core.graphics.Insets.of(0, 0, 0, high)).build()
-            roots(a.window.decorView).forEach { androidx.core.view.ViewCompat.dispatchApplyWindowInsets(it as android.view.View, i) }
+            // whatever the test machine's window says itself, Cauldron's content always hears this
+            val content = a.findViewById<android.view.View>(android.R.id.content)
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(content) { _, _ -> i }
+            androidx.core.view.ViewCompat.dispatchApplyWindowInsets(content, i)
         }
         fun whole(
             a: Activity,
