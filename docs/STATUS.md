@@ -7,6 +7,7 @@ Up to date on 30 December 2026. How we work is in `CLAUDE.md`.
 ## List for the next version
 
 - **One rule for "Match Hearth" and the button layout when a backup is restored in the setup,** the one the button layout has now: what the player set by hand in the running setup stays, everything else comes from the backup. Today "Match Hearth" set by hand counts for good, also from an earlier setup. With tests. **This changes restoring: stop before the release and report first.**
+- **The branch `readme-0.3.0` may go** (Paul, 30 December; all of it is in `master`). GitHub refused the deletion from the chat (403), so Paul deletes it himself on GitHub. No other branch.
 
 ## Open faults
 
@@ -27,7 +28,7 @@ Up to date on 30 December 2026. How we work is in `CLAUDE.md`.
 
 ## Questions for Paul
 
-- The branch `readme-0.3.0` is merged into `master`. May it go?
+None open.
 
 ## Decisions that stand neither in the guide nor in the code
 
