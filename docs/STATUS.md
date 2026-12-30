@@ -13,7 +13,7 @@ Nothing yet.
 - **Grey screen (#4E515A) for a moment on the way back to Hearth.** Probably Android's own. Leave it alone unless Paul asks.
 - **Backups from before rc18** know games only by numbers of that install, so playtime and the like can land on the wrong game on another one. Backups up to rc18 also hold the API keys. Paul knows both.
 - **A lost picture** comes back only when the Hearth folder is within reach at that start.
-- **One test failed once and not again:** `GameShotsTest.realPauseSlotsFinger`, "Index 0, size 0" while the pause menu opened, in one of five full
+- **One test failed once and not again:** `GameShotsTest.realPauseSlotsFinger`, "Index 0, size 0" while the pause menu opened, in one of three full
   checks of rc23; six runs in the workspace were fine. The cause isn't known. If it comes back, the log now says where it broke.
 - **The first start after an update from a version before rc12** is dark brown in every theme. That is expected.
 
