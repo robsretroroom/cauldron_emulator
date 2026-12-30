@@ -1,5 +1,6 @@
 package app.hearth.cauldron
 
+import androidx.compose.ui.semantics.getOrNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
@@ -163,19 +164,28 @@ class SettingsShotsTest : FirelightShots() {
             it.open(com.swordfish.lemuroid.app.flint.Screen.Licences)
         }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_UP))
 
+    /** The [names] that are on the page, from top to bottom: by where they stand, as the item with the focus is drawn last. */
+    private fun fromTheTop(
+        a: android.app.Activity,
+        names: List<String>,
+    ): List<String> {
+        val all = nodes(a, false).flatMap { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { it.text to n.positionInWindow } }
+        // the leftmost: "About this setting" says the name of the row with the focus once more
+        return names.mapNotNull { name -> all.filter { it.first == name }.minByOrNull { it.second.x } }.sortedBy { it.second.y }.map { it.first }
+    }
+
     private val licencesHere: (com.swordfish.lemuroid.app.flint.FlintState) -> Unit = { it.open(com.swordfish.lemuroid.app.flint.Screen.Licences) }
 
     /** Every part with its own row, name, owner and whole licence, Fraunces too; the app first, then what it is based on. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun everyLicence() {
         fun of(l: String) = com.swordfish.lemuroid.app.flint.ui.noticeOf(l)
-        assertEquals("OkHttp, Okio and Retrofit" to "Square, Inc.", of("OkHttp, Okio and Retrofit, Square, Inc."))
+        assertEquals("OkHttp" to "Square, Inc.", of("OkHttp, Square, Inc."))
         assertEquals("Coil" to "Coil Contributors", of("Coil, Coil Contributors"))
         real("", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = licencesHere, after = listOf(
             { a ->
-                val all = onScreen(a)
                 val rows = listOf("Cauldron", "Lemuroid", "Retrograde", "LibretroDroid", "Fraunces", "PadKit", "Coil", "Compose Settings", "Public Suffix List", "Game database", "Stella")
-                assertEquals("" + all, rows, all.filter { it in rows }.distinct())
+                assertEquals(rows, fromTheTop(a, rows))
                 press(a, "Fraunces")
             },
             { a ->
@@ -246,8 +256,7 @@ class SettingsShotsTest : FirelightShots() {
             page: Int,
             vararg rows: String,
         ): (android.app.Activity) -> Unit = { a ->
-            val all = onScreen(a)
-            assertEquals("page $page: $all", rows.toList(), all.filter { it in rows }.distinct())
+            assertEquals("page $page: " + onScreen(a), rows.toList(), fromTheTop(a, rows.toList()))
         }
         lateinit var st: com.swordfish.lemuroid.app.flint.FlintState
         fun go(page: Int): (android.app.Activity) -> Unit = { st.replaceTop(com.swordfish.lemuroid.app.flint.Screen.Settings(page)) }

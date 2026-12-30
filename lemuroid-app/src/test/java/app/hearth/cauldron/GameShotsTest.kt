@@ -529,7 +529,11 @@ class GameShotsTest : FirelightShots() {
         val over = kotlinx.coroutines.CompletableDeferred<Unit>()
         val shows = kotlinx.coroutines.CompletableDeferred<Unit>()
         com.swordfish.lemuroid.app.flint.RoostStart.begin(app)
-        drawn { com.swordfish.lemuroid.app.flint.ui.RoostOverGame(start, "Lantern Valley", null, true, { over.await() }) { shows.await() } }
+        drawn {
+            androidx.compose.runtime.CompositionLocalProvider(LocalFireAnimate provides true) {
+                com.swordfish.lemuroid.app.flint.ui.RoostOverGame(start, "Lantern Valley", null, true, { over.await() }) { shows.await() }
+            }
+        }
         assertEquals("the card is there, the change still runs", 0, told().size)
         look({ over.complete(Unit) }, { shows.complete(Unit) })
         rule.mainClock.advanceTimeBy(2000)
@@ -551,6 +555,8 @@ class GameShotsTest : FirelightShots() {
 
     @Test fun roostIsToldBeforeTheCardFades() =
         toldWhen { _, shows ->
+            // else looking at the screen would let the fade run to its end
+            rule.mainClock.autoAdvance = false
             shows()
             rule.mainClock.advanceTimeBy(50)
             assertEquals(1, told().size)

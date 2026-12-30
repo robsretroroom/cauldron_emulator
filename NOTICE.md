@@ -32,11 +32,20 @@ Under the SIL Open Font License 1.1:
 
 Under the Apache License 2.0:
 - PadKit, Filippo Scognamiglio
-- AndroidX, Jetpack Compose and Material icons, The Android Open Source Project
-- Material Components for Android, Accompanist, Dagger and Oboe, Google
+- AndroidX and Jetpack Compose, The Android Open Source Project
+- Material icons, The Android Open Source Project
+- Material Components, Google
+- Accompanist, Google
+- Dagger, Google
+- Oboe, Google
 - Guava, The Guava Authors
-- Kotlin, kotlinx.coroutines, kotlinx.serialization and kotlinx.collections.immutable, JetBrains s.r.o. and contributors
-- OkHttp, Okio and Retrofit, Square, Inc.
+- Kotlin, JetBrains s.r.o. and contributors
+- kotlinx.coroutines, JetBrains s.r.o. and contributors
+- kotlinx.serialization, JetBrains s.r.o. and contributors
+- kotlinx.collections.immutable, JetBrains s.r.o. and contributors
+- OkHttp, Square, Inc.
+- Okio, Square, Inc.
+- Retrofit, Square, Inc.
 - Coil, Coil Contributors
 - Timber, Jake Wharton
 - Harmony, Pablo Baxter
