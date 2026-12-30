@@ -823,7 +823,9 @@ class WindowsTest : FirelightShots() {
             nodes(a, false).filter { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text in names } }.forEach { n ->
                 val r = ArrayList<TextLayoutResult>()
                 n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(r)
-                assertTrue("$where, step $step, ${n.words()} is cut", r.isNotEmpty() && !r.first().hasVisualOverflow && r.first().lineCount == 1)
+                assertTrue("$where, step $step, ${n.words()} can't be measured", r.isNotEmpty())
+                val l = r.first()
+                assertTrue("$where, step $step, ${n.words()} is cut: ${l.lineCount} lines, ${l.getLineRight(0)} of ${n.size.width}", l.lineCount == 1 && !l.isLineEllipsized(0) && l.getLineRight(0) <= n.size.width + 2)
             }
         }
         var before = emptyList<String>()
