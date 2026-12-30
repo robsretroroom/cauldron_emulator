@@ -201,8 +201,17 @@ class ExternalGameLauncherActivity : ImmersiveActivity() {
         // Cauldron's answer to Hearth's launch plays as the handover animation starts; it only starts loading here
         com.swordfish.lemuroid.app.flint.Sounds.init(applicationContext)
         if (savedInstanceState == null && open == null) beginLoading(gameId, colors)
-        // the question has to be seen: Roost's card would hide it
-        if (open != null) window.decorView.postOnAnimation { window.decorView.postOnAnimation { tellRoost() } }
+        // the question has to be seen: Roost's card would hide it. As the game's card: told once Android's change to this window is over
+        if (open != null) {
+            window.decorView.postOnAnimation {
+                window.decorView.postOnAnimation {
+                    lifecycleScope.launch {
+                        kotlinx.coroutines.withTimeoutOrNull(com.swordfish.lemuroid.app.flint.ui.ENTER_MS) { entered.await() }
+                        tellRoost()
+                    }
+                }
+            }
+        }
     }
 
     private fun roostOf(intent: Intent) =

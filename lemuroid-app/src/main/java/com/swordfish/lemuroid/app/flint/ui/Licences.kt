@@ -66,40 +66,58 @@ import kotlinx.coroutines.withContext
 /** The notices are Markdown: links show as their words. */
 private val markdownLink = Regex("""\[([^\]]+)]\([^)]+\)""")
 
-/** One entry of the Licences screen: its name, its licence in short and in full (caps), who holds it, and the text. */
-private class LicenceEntry(val name: String, val short: String, val full: String, val owner: String, val text: List<String>)
+/** One entry of the Licences screen: its name, its licence in short and in full, who holds it, and the text. */
+private class LicenceEntry(val name: String, val short: String, val full: String, val owner: String, val text: String)
 
-/** The entries from the repository's NOTICE.md and licence texts, in the order of the notices. */
+/** A line of the notices, "Coil, Coil Contributors": the part's name and its owner. "Square, Inc." is one name. */
+internal fun noticeOf(line: String): Pair<String, String> {
+    val at = Regex(", (?!Inc\\.)").findAll(line).lastOrNull()?.range?.first ?: return line to ""
+    return line.substring(0, at) to line.substring(at + 2)
+}
+
+/**
+ * The entries from the repository's NOTICE.md and licence texts, in the guide's order: Cauldron, what it is based on, then every other
+ * part the app contains, each with its whole licence.
+ */
 private fun licenceEntries(ctx: Context): List<LicenceEntry> {
     fun read(name: String) = ctx.assets.open("licences/$name").bufferedReader().use { it.readText() }
     fun md(t: String) = t.replace(markdownLink, "$1").replace("`", "")
-    val gpl = licenceParagraphs(read("COPYING"))
-    val apache = licenceParagraphs(read("Apache-2.0.txt"))
-    val mit = licenceParagraphs(read("MIT.txt"))
+    val gpl = joined(read("COPYING"))
     val notice = md(read("NOTICE.md"))
-    // the lines of a section of the notices (between its heading and the next), and the names listed under a licence
-    fun section(head: String) = notice.substringAfter("## $head", "").substringBefore("\n## ").trim()
-    fun listed(after: String) = section("Third-party software").substringAfter(after, "").substringBefore("\n\n").lines().filter { it.startsWith("- ") }.map { it.removePrefix("- ") }
+    // the parts listed under a licence in the notices
+    fun listed(
+        under: String,
+        short: String,
+        text: String,
+    ): List<LicenceEntry> {
+        val lines = notice.substringAfter("Under the $under:", "").substringBefore("\n\n").lines()
+        // where the part comes from, for the ones the notices link
+        val source = lines.firstOrNull { it.startsWith("https://") }?.let { "\n" + it }.orEmpty()
+        return lines.filter { it.startsWith("- ") }.map { l ->
+            val (name, owner) = noticeOf(l.removePrefix("- "))
+            LicenceEntry(name, short, under, owner.replaceFirstChar { it.uppercase() } + source, text)
+        }
+    }
     val gplName = "GNU General Public License v3"
     return listOf(
         LicenceEntry(
-            "Cauldron", "GPL-3.0", gplName, "Copyright (C) 2026 Paul Ghimboasa (Rob's Retro Room). Based on Lemuroid by Filippo Scognamiglio and contributors.",
-            licenceParagraphs(notice.substringBefore("## ").substringAfter("# Notices").trim()) + gpl,
+            "Cauldron", "GPL 3.0", gplName, "Copyright (C) 2026 Paul Ghimboasa (Rob's Retro Room). Based on Lemuroid by Filippo Scognamiglio and contributors.",
+            joined(notice.substringBefore("## ").substringAfter("# Notices").trim()) + "\n\n" + gpl,
         ),
-        LicenceEntry("Lemuroid", "GPL-3.0", gplName, "Copyright (C) Filippo Scognamiglio and the Lemuroid contributors. Parts come from Retrograde, copyright (C) 2017 Retrograde Project.", gpl),
-        LicenceEntry("LibretroDroid", "GPL-3.0", gplName, "Copyright (C) Filippo Scognamiglio", gpl),
-        LicenceEntry("Apache-licensed parts", "Apache-2.0", "Apache License 2.0", listed("Under the Apache License 2.0:").joinToString("\n"), apache),
-        LicenceEntry("MIT-licensed parts", "MIT", "MIT License", listed("Under the MIT License:").joinToString("\n"), mit),
-        LicenceEntry(
-            "Public Suffix List", "MPL-2.0", "Mozilla Public License 2.0", "Included in OkHttp",
-            listOf("https://publicsuffix.org/list/public_suffix_list.dat", "The licence: https://mozilla.org/MPL/2.0/"),
-        ),
-        LicenceEntry(
-            "Game database", "CC BY-SA 4.0", "Creative Commons Attribution-ShareAlike 4.0", "Made from the libretro database by the libretro contributors and converted to SQLite for Lemuroid",
-            listOf("https://github.com/libretro/libretro-database", "The licence: https://creativecommons.org/licenses/by-sa/4.0/"),
-        ),
-    ) + coreEntries(ctx)
+        LicenceEntry("Lemuroid", "GPL 3.0", gplName, "Copyright (C) Filippo Scognamiglio and the Lemuroid contributors", gpl),
+        LicenceEntry("Retrograde", "GPL 3.0", gplName, "Copyright (C) 2017 Retrograde Project. Parts of Lemuroid come from it.", gpl),
+        LicenceEntry("LibretroDroid", "GPL 3.0", gplName, "Copyright (C) Filippo Scognamiglio", gpl),
+    ) +
+        listed("SIL Open Font License 1.1", "SIL Open Font License 1.1", joined(read("FRAUNCES-OFL.txt"))) +
+        listed("Apache License 2.0", "Apache License 2.0", joined(read("Apache-2.0.txt"))) +
+        listed("MIT License", "MIT License", joined(read("MIT.txt"))) +
+        listed("Mozilla Public License 2.0", "Mozilla Public License 2.0", joined(read("MPL-2.0.txt"))) +
+        listed("Creative Commons Attribution-ShareAlike 4.0 International License", "CC BY-SA 4.0", joined(read("CC-BY-SA-4.0.txt"))) +
+        coreEntries(ctx)
 }
+
+/** A licence file as one text, its paragraphs apart. */
+private fun joined(text: String) = licenceParagraphs(text).joinToString("\n\n") { it.trimStart('#', ' ') }
 
 /**
  * One entry for each core Cauldron can download, with the licence its own repository has (licences/cores, listed in
@@ -115,10 +133,10 @@ private fun coreEntries(ctx: Context): List<LicenceEntry> =
             val text = runCatching { ctx.assets.open("licences/cores/" + o.getString("core") + ".txt").bufferedReader().use { it.readText() } }.getOrDefault("")
             LicenceEntry(
                 o.getString("name"),
-                if (nonCommercial) "Non-commercial" else licence.substringBefore(" ("),
+                if (nonCommercial) "Non-commercial" else licence.substringBefore(" (").replace("GPL-", "GPL "),
                 licence,
                 "Emulator core, downloaded when needed. Source: github.com/" + o.getString("repo"),
-                licenceParagraphs(text.replace(markdownLink, "$1")),
+                joined(text.replace(markdownLink, "$1")),
             )
         }.sortedBy { it.name.lowercase() }
     }.getOrDefault(emptyList())
@@ -126,7 +144,7 @@ private fun coreEntries(ctx: Context): List<LicenceEntry> =
 /**
  * Settings, System, Licences: the kit's FireLicences, as in every app. The list at the left (Cauldron's own focus on its
  * rows), the focused one's text at the right; L1 and R1 scroll the text, B goes back. The back button is a focus stop, as on
- * the settings pages.
+ * the settings pages. On a narrow screen only the list stands here, and a row opens its text on a page of its own.
  */
 @Composable
 fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
@@ -136,15 +154,29 @@ fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
     val entries by produceState(emptyList<LicenceEntry>()) { value = withContext(Dispatchers.IO) { runCatching { licenceEntries(ctx) }.getOrDefault(emptyList()) } }
     val licences =
         remember(entries) {
-            entries.map { e -> com.swordfish.lemuroid.app.flint.ui.firelight.FireLicence(e.name, e.short, e.full + "\n" + e.owner, e.text.joinToString("\n\n") { it.trimStart('#', ' ') }) }
+            entries.map { e -> com.swordfish.lemuroid.app.flint.ui.firelight.FireLicence(e.name, e.short, e.full + "\n" + e.owner, e.text) }
         }
     var at by remember { mutableIntStateOf(0) }
+    // on a narrow screen: the text of the row [at] is open
+    var reading by remember { mutableStateOf(false) }
+    val narrow = com.swordfish.lemuroid.app.flint.ui.firelight.fireScreenWidth() < com.swordfish.lemuroid.app.flint.ui.firelight.FIRE_LICENCES_WIDE
     val text = rememberScrollState()
     val scope = rememberCoroutineScope()
     val page = with(LocalDensity.current) { 220.dp.toPx() }
+    LaunchedEffect(at, reading) { text.scrollTo(0) }
+    // B on the text goes back to the list
+    androidx.compose.runtime.DisposableEffect(narrow && reading) {
+        st.backHandler = if (narrow && reading) ({ reading = false; true }) else null
+        onDispose { st.backHandler = null }
+    }
+    if (narrow && reading && at in licences.indices) {
+        LicenceText(licences[at], text) { reading = false }
+        return
+    }
+    // back from a text the focus is on its row again
+    val start = remember { at }
     val first = rememberAutoFocus(licences.isNotEmpty())
     val rows = remember { HashMap<Int, FocusRequester>() }
-    LaunchedEffect(at) { text.scrollTo(0) }
     PadEffect {
         when (it) {
             com.swordfish.lemuroid.app.flint.Pad.L1 -> scope.launch { text.animateScrollBy(-page) }
@@ -174,7 +206,7 @@ fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
             headerRight = { if (!upright()) StatusBar() },
             rowModifier = { i ->
                 Modifier
-                    .focusRequester(if (i == 0) first else rows.getOrPut(i) { FocusRequester() })
+                    .focusRequester(if (i == start) first else rows.getOrPut(i) { FocusRequester() })
                     .onFocusChanged { s ->
                         if (s.isFocused && at != i) {
                             at = i
@@ -182,9 +214,13 @@ fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
                         }
                     }
                     .focusable()
-                    .clickable(interactionSource = MutableInteractionSource(), indication = null) { at = i }
+                    .clickable(interactionSource = MutableInteractionSource(), indication = null) {
+                        at = i
+                        if (narrow) com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select) { reading = true }
+                    }
             },
-            hints = kitHints(listOf("L1/R1" to "Scroll", "B" to "Back")),
+            hints = kitHints(if (narrow) listOf("A" to "Open", "B" to "Back") else listOf("L1/R1" to "Scroll", "B" to "Back")),
+            narrow = narrow,
             bar = showHints(),
             // "Settings" beside the title, as on the settings pages
             sub = "Settings",
@@ -194,5 +230,52 @@ fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
             backModifier = backMod,
         )
     }
+    }
+}
+
+/** One licence on a page of its own, on a narrow screen: the kit's. The D-pad, L1 and R1 scroll; the back button is the only focus stop. */
+@Composable
+private fun LicenceText(
+    licence: com.swordfish.lemuroid.app.flint.ui.firelight.FireLicence,
+    text: androidx.compose.foundation.ScrollState,
+    back: () -> Unit,
+) {
+    val f = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val step = with(density) { 96.dp.toPx() }
+    val page = with(density) { 220.dp.toPx() }
+    val fr = rememberAutoFocus()
+    var backFocused by remember { mutableStateOf(false) }
+    PadEffect {
+        when (it) {
+            com.swordfish.lemuroid.app.flint.Pad.L1 -> scope.launch { text.animateScrollBy(-page) }
+            com.swordfish.lemuroid.app.flint.Pad.R1 -> scope.launch { text.animateScrollBy(page) }
+            else -> {}
+        }
+    }
+    val sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back
+    Column(
+        Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+            val by = if (e.key == Key.DirectionDown) step else if (e.key == Key.DirectionUp) -step else return@onPreviewKeyEvent false
+            if (e.type == KeyEventType.KeyDown) scope.launch { text.animateScrollBy(by) }
+            true
+        },
+    ) {
+        if (upright()) StatusStrip()
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireLicencePage(
+            licence,
+            f,
+            Modifier.weight(1f),
+            side = sidePad(),
+            animate = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current,
+            headerRight = { if (!upright()) StatusBar() },
+            hints = kitHints(listOf("L1/R1" to "Scroll", "B" to "Back")),
+            textScroll = text,
+            onBack = { com.swordfish.lemuroid.app.flint.Sounds.tap(sound) { back() } },
+            backFocused = backFocused,
+            backModifier = focusStop(back, { backFocused = it }, fr, sound = sound),
+            bar = showHints(),
+        )
     }
 }

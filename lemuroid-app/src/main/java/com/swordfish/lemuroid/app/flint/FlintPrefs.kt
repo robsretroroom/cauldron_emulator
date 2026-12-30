@@ -380,18 +380,13 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("flint_follow_hearth", v).apply()
 
-    /** The player pressed the switch "Match Hearth" itself: then a backup restored in the setup leaves it as it is. */
+    /** In the setup that runs the player pressed the switch "Match Hearth" itself: a backup restored in it leaves the switch as it is. */
     fun matchByHand(ctx: Context) = p(ctx).getBoolean("cauldron_match_by_hand", false)
 
     fun setMatchByHand(
         ctx: Context,
         v: Boolean,
     ) = p(ctx).edit().putBoolean("cauldron_match_by_hand", v).apply()
-
-    /** Once, at the first start with rc19: before it nobody noted who had set the switch, so one that is saved counts as the player's. */
-    fun settleMatchHearth(ctx: Context) {
-        if (!p(ctx).contains("cauldron_match_by_hand")) setMatchByHand(ctx, p(ctx).contains("flint_follow_hearth"))
-    }
 
     /** In this setup the player pressed the switch "Use Hearth's button layout", or learned the confirm button. */
     private const val LAYOUT_BY_HAND = "cauldron_setup_layout_by_hand"
@@ -402,10 +397,10 @@ object FlintPrefs {
     fun markConfirmByHand(ctx: Context) = p(ctx).edit().putBoolean(CONFIRM_BY_HAND, true).apply()
 
     /** The setup is run again from its beginning: nothing in it has been set by hand yet. */
-    fun newSetup(ctx: Context) = p(ctx).edit().remove(LAYOUT_BY_HAND).remove(CONFIRM_BY_HAND).apply()
+    fun newSetup(ctx: Context) = p(ctx).edit().remove(LAYOUT_BY_HAND).remove(CONFIRM_BY_HAND).remove("cauldron_match_by_hand").apply()
 
     /**
-     * What the player set by hand stays when a backup is restored in the setup: Match Hearth, "Use Hearth's button layout" and the
+     * What the player set by hand in the setup that runs stays when a backup is restored in the setup: Match Hearth, "Use Hearth's button layout" and the
      * confirm button. Whoever learned the confirm button also keeps Hearth's layout off. Whatever nobody touched comes from the
      * backup. Notes it now; the result puts it back after the backup.
      */

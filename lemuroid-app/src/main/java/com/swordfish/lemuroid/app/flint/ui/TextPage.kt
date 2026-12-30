@@ -168,7 +168,7 @@ internal fun TextPage(
                             HearthKeyboard(onType = ::type, onDelete = ::delete, onClear = { value = "" }, shift = shift, onShift = { shift = !shift }, first = first)
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            FireField(value, "", f, focused = false, modifier = Modifier.fillMaxWidth(), icon = null, height = 42.dp, animate = LocalFireAnimate.current, typing = true)
+                            FireField(d.seen(value), "", f, focused = false, modifier = Modifier.fillMaxWidth(), icon = null, height = 42.dp, animate = LocalFireAnimate.current, typing = true)
                             // the words take what the buttons leave
                             if (d.hint != null) {
                                 Column(Modifier.weight(1f, fill = false).panelScroll().padding(horizontal = 18.dp)) { SubLabel(d.hint, size = FireType.BODY, maxLines = 12) }

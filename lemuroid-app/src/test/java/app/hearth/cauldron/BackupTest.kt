@@ -496,38 +496,46 @@ class BackupTest {
             assertTrue(now(a).isFavorite)
         }
 
-    /** A backup restored in the setup: Match Hearth set by hand stays, never touched the backup decides. */
+    /** A backup restored in the setup: Match Hearth set by hand in this setup stays; else the backup decides, as for the button layout. */
     @Test fun matchHearthInTheSetup() {
         fun after(
-            hand: Boolean?,
             backup: Boolean,
+            before: () -> Unit,
         ): Boolean {
             FlintPrefs.p(app).let { p -> p.edit().also { e -> p.all.keys.forEach { e.remove(it) } }.commit() }
-            FlintPrefs.settleMatchHearth(app)
-            if (hand != null) {
-                FlintPrefs.setFollowHearth(app, hand)
-                FlintPrefs.setMatchByHand(app, true)
-            }
+            before()
+            val hand = FlintPrefs.matchByHand(app)
             val back = FlintPrefs.keepSetupChoices(app)
             Backup.readSettings(app, JSONObject("""{"settings":{"flint_follow_hearth":$backup,"cauldron_match_by_hand":true}}"""))
             back()
-            assertEquals("what comes from a backup is not set by hand", hand != null, FlintPrefs.matchByHand(app))
+            assertEquals("what comes from a backup is not set by hand", hand, FlintPrefs.matchByHand(app))
             return FlintPrefs.followHearth(app)
         }
-        assertFalse("set by hand to off", after(false, backup = true))
-        assertTrue("set by hand to on", after(true, backup = false))
-        assertTrue("never touched", after(null, backup = true))
-        assertFalse("never touched", after(null, backup = false))
+
+        // the switch itself, pressed
+        fun press(on: Boolean) {
+            FlintPrefs.setFollowHearth(app, on)
+            FlintPrefs.setMatchByHand(app, true)
+        }
+        assertFalse("set by hand to off", after(true) { press(false) })
+        assertTrue("set by hand to on", after(false) { press(true) })
+        assertTrue("never touched", after(true) {})
+        assertFalse("never touched", after(false) {})
         // a second backup right after: still nobody pressed the switch
-        after(null, backup = true)
+        after(true) {}
         val again = FlintPrefs.keepSetupChoices(app)
         Backup.readSettings(app, JSONObject("""{"settings":{"flint_follow_hearth":false}}"""))
         again()
         assertFalse(FlintPrefs.followHearth(app))
-        // saved before rc19: nobody noted who had set it, so it counts as set by hand
-        FlintPrefs.p(app).edit().remove("cauldron_match_by_hand").putBoolean("flint_follow_hearth", false).commit()
-        FlintPrefs.settleMatchHearth(app)
-        assertTrue(FlintPrefs.matchByHand(app))
+        // pressed in an earlier setup, in Settings, or before anybody noted it: the setup that is run again starts afresh
+        assertTrue("an earlier setup", after(true) { press(false); FlintPrefs.newSetup(app) })
+        assertFalse("an earlier setup", after(false) { press(true); FlintPrefs.newSetup(app) })
+        assertTrue("saved long ago", after(true) { FlintPrefs.setFollowHearth(app, false) })
+        assertFalse("pressed again in this one", after(true) { press(true); FlintPrefs.newSetup(app); press(false) })
+        // running the setup again changes nothing by itself
+        press(true)
+        FlintPrefs.newSetup(app)
+        assertTrue(FlintPrefs.followHearth(app))
     }
 
     /** The button layout in the setup: whatever nobody touched in this setup comes from the backup, what was set by hand stays. */
@@ -717,6 +725,55 @@ class BackupTest {
             assertTrue("the card is back: the weekly backup is due", start(8))
             assertEquals(2, backups().size)
             assertEquals(backups(), backups(old))
+        }
+
+    // ---- the backup before an update ----
+
+    private suspend fun beforeUpdate(days: Int = 0) = Backup.beforeUpdate(app, db, System.currentTimeMillis() + days * day)
+
+    @Test fun beforeAnUpdate() =
+        runBlocking {
+            add("snes", "A.sfc")
+            assertEquals("without a Hearth folder nothing is asked", null, beforeUpdate().question)
+            assertFalse("and nothing is written", hearth.exists())
+            connect()
+            // it doesn't wait for a week, and doesn't need the weekly backup
+            FlintPrefs.setWeeklyBackup(app, false)
+            assertEquals(null, beforeUpdate().question)
+            assertEquals(1, backups().size)
+            assertEquals("nothing new: none, and nothing is asked", null, beforeUpdate(1).question)
+            assertEquals(1, backups().size)
+            FlintPrefs.setTheme(app, 2)
+            assertEquals(null, beforeUpdate(2).question)
+            assertEquals(2, backups().size)
+            // it is among the ten
+            (3..14).forEach {
+                FlintPrefs.setTheme(app, it % 2)
+                assertEquals(null, beforeUpdate(it).question)
+            }
+            assertEquals(10, backups().size)
+        }
+
+    @Test fun beforeAnUpdateWithoutTheCard() =
+        runBlocking {
+            connect()
+            add("snes", "A.sfc")
+            assertEquals(null, beforeUpdate().question)
+            cardOut()
+            assertTrue("asked also when nothing changed", beforeUpdate(1).question!!.contains("can't be reached"))
+            assertFalse("no new Hearth folder", hearth.exists())
+            assertEquals("nothing in the old place", 1, backups(old).size)
+            cardIn()
+            assertEquals(null, beforeUpdate(2).question)
+        }
+
+    @Test fun beforeAnUpdateThatCannotBeWritten() =
+        runBlocking {
+            connect(withOld = false)
+            add("snes", "A.sfc")
+            // a file where the folder for the backups should be
+            File(hearth, "Backups").writeText("x")
+            assertTrue(beforeUpdate().question!!.contains("could not write"))
         }
 
     /** Ten in each place, each counted for itself. */

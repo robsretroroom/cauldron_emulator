@@ -531,8 +531,37 @@ object Backup {
         now: Long = System.currentTimeMillis(),
     ): Done? = if (due(ctx, now)) toHearth(ctx, db, stamp(now), onlyWhenChanged = true).takeIf { it.written } else null
 
-    /** What a backup into the Hearth folder did. [notFound]: the folder isn't there now (its SD card is out), so nothing was written. */
-    class Done(val written: Boolean, val pictures: Int, val failed: Int, val notFound: Boolean = false)
+    /** What a backup into the Hearth folder did. [notFound]: the folder isn't there now (its SD card is out), so nothing was written. [unchanged]: the last one holds it all. */
+    class Done(val written: Boolean, val pictures: Int, val failed: Int, val notFound: Boolean = false, val unchanged: Boolean = false)
+
+    /** What came of the backup before an update. [question]: why there is none, to ask whether to go on; null when nothing has to be asked. */
+    class BeforeUpdate(val question: String? = null, val failed: Int = 0)
+
+    /**
+     * Right before Android installs an update (the guide, "A backup before every update"): a backup by the rules of the weekly one, also
+     * with "Weekly backup" off. Without a Hearth folder there is none, and nothing is asked. Never throws, so the update always goes on
+     * or asks.
+     */
+    suspend fun beforeUpdate(
+        ctx: Context,
+        db: RetrogradeDatabase,
+        now: Long = System.currentTimeMillis(),
+    ): BeforeUpdate {
+        if (FlintPrefs.suiteFolder(ctx) == null) return BeforeUpdate()
+        val r =
+            try {
+                toHearth(ctx, db, stamp(now), onlyWhenChanged = true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+        return when {
+            r?.notFound == true -> BeforeUpdate("The Hearth folder can't be reached, so Cauldron could not make a backup first. Is its SD card out?")
+            r == null || !(r.written || r.unchanged) -> BeforeUpdate("Cauldron could not write a backup into the Hearth folder first. Is there room for it?")
+            else -> BeforeUpdate(failed = if (r.written) r.failed else 0)
+        }
+    }
 
     /** Whether a backup of Cauldron's own is in Hearth/Backups; a copy in the old place doesn't count. */
     private fun anyInHearth(ctx: Context) = SuiteFolder.sub(SuiteFolder.dir(ctx), HearthFolder.BACKUPS, false)?.listFiles().orEmpty().any { it.isFile && isOwn(it.name) }
@@ -558,7 +587,7 @@ object Backup {
                         ?: Copied(emptyMap(), 0, games.sumOf { g -> KINDS.count { Meta.chosen(ctx, g, it) && Meta.pictureFile(ctx, g, it) != null } })
                 val backup = write(ctx, games, copied.games)
                 val print = print(backup)
-                if (onlyWhenChanged && print == FlintPrefs.backupPrint(ctx) && anyInHearth(ctx)) return@withLock Done(false, copied.count, copied.failed)
+                if (onlyWhenChanged && print == FlintPrefs.backupPrint(ctx) && anyInHearth(ctx)) return@withLock Done(false, copied.count, copied.failed, unchanged = true)
                 val places = SuiteFolder.backupTargets(ctx)
                 val name = HearthFolder.backupPrefix("cauldron") + stamp + ".json"
                 val written = places.filter { SuiteFolder.writeFile(ctx, it, name, backup.toString(2)) }

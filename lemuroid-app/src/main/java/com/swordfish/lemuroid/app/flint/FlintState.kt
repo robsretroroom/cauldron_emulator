@@ -52,7 +52,11 @@ sealed class Dlg {
     data object View : Dlg()
 
     /** One text. [key]: an API key or login, which a pasted one replaces as a whole. */
-    data class Text(val title: String, val value: String, val hint: String? = null, val key: Boolean = false, val onDone: (String) -> Unit) : Dlg()
+    /** [key]: an artwork source's key. It shows as dots, as in Hearth, and Paste replaces the old one as a whole. */
+    data class Text(val title: String, val value: String, val hint: String? = null, val key: Boolean = false, val onDone: (String) -> Unit) : Dlg() {
+        /** What the field shows of [typed]. */
+        fun seen(typed: String) = if (key) "\u2022".repeat(typed.length) else typed
+    }
 
     /** A choice from a list. [subs] adds a line under each option, [tags] small labels beside it (such as Fastest). */
     data class Pick(
@@ -104,6 +108,9 @@ sealed class Dlg {
     /** "What changed": every point of the installed version, in the kit's dialog, without the internet. */
     data object Changes : Dlg()
 
+    /** "About Cauldron": the version, what it is based on and its licence. */
+    data object About : Dlg()
+
     /** "Replace artwork and details": what, and whether the player's own pictures too; then for which platforms. */
     data class Replace(val what: Int = 2, val mine: Boolean = false) : Dlg()
 
@@ -126,7 +133,6 @@ class FlintState(
 
     init {
         FlintPrefs.settleHearthButtons(context)
-        FlintPrefs.settleMatchHearth(context)
         // starting a game without the notification allowed asks once, in Cauldron's own dialog
         games.askNotifications = { start -> dialog = Dlg.Notifications(start) }
         // pictures are never lost: what is noted is compared with the files at every start (Pictures.kt)
@@ -1041,9 +1047,21 @@ class FlintState(
                         })
                     }
                 }
+            // the row stays as it is while the backup is made, so Update can't be pressed twice
+            val backup = if (r.isSuccess) Backup.beforeUpdate(context, db) else null
             updating = false
             updateProgress = null
-            r.onSuccess { runCatching { Updates.install(context, it) }.onFailure { e -> say("Android's installer could not be opened: " + (e.message ?: "error")) } }
+            r.onSuccess { apk ->
+                val install = { runCatching { Updates.install(context, apk) }.onFailure { e -> say("Android's installer could not be opened: " + (e.message ?: "error")) } }
+                val question = backup?.question
+                if (question == null) {
+                    if (backup != null && backup.failed > 0) say("Backup saved. " + picturesOf(backup.failed) + " could not be copied", 5000)
+                    install()
+                } else {
+                    // the focus is on "Not now"
+                    dialog = Dlg.Confirm("Update without a backup?", question, "Update anyway", danger = true, no = "Not now") { install() }
+                }
+            }
                 .onFailure { e ->
                     if (e is Updates.DownloadFailed) {
                         dialog =

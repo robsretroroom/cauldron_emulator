@@ -627,6 +627,9 @@ private fun HearthPage(st: FlintState) {
     val suite = FlintPrefs.suiteFolder(ctx) != null
     TabPage(st, SettingsPage.HEARTH) {
         Group("Hearth")
+        // what Cauldron takes over from Hearth: its look, its volume and the button that confirms
+        MatchHearthRow(first) { changed() }
+        HearthButtonsRow { changed() }
         // the one Hearth folder of the suite: favorites, hidden games, keys, backups and the save backups
         SettingRow(
             "Hearth folder",
@@ -636,13 +639,9 @@ private fun HearthPage(st: FlintState) {
                 "Favorites, hidden games, artwork keys, backups and save backups. Android asks once to open it"
             },
             if (suite) "Connected" else "Connect",
-            focusRequester = first,
         ) {
             st.connectHearth { changed() }
         }
-        // what Cauldron takes over from Hearth: its look, its volume and the button that confirms
-        MatchHearthRow { changed() }
-        HearthButtonsRow { changed() }
         ToggleRow("Share favorites and hidden games", "A star or a hidden game in Hearth shows here too, and the other way round", FlintPrefs.shareWithHearth(ctx)) {
             FlintPrefs.setShareWithHearth(ctx, it)
             if (it && !connected) st.connectHearth { changed() } else if (it) st.applyHearth(announce = true)
@@ -765,7 +764,7 @@ private fun LookPage(st: FlintState) {
             ThemeVersion.value++
             changed()
         }
-        Group("Sound and motion")
+        Group("Sound and feel")
         ToggleRow("Interface sounds", "Small ticks and pops when you move, select or go back", FlintPrefs.uiSounds(ctx)) {
             FlintPrefs.setUiSounds(ctx, it)
             com.swordfish.lemuroid.app.flint.Sounds.reload(ctx)
@@ -804,15 +803,6 @@ private fun PlayingPage(st: FlintState) {
     val ctx = LocalContext.current
     SettingsVersion.value
     val first = rememberAutoFocus()
-    // read again whenever Cauldron comes back to the front (from Android's settings)
-    var resumed by remember { mutableIntStateOf(0) }
-    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-    androidx.compose.runtime.DisposableEffect(owner) {
-        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) resumed++ }
-        owner.lifecycle.addObserver(o)
-        onDispose { owner.lifecycle.removeObserver(o) }
-    }
-
     @Composable
     fun toggle(
         title: String,
@@ -827,32 +817,9 @@ private fun PlayingPage(st: FlintState) {
         }
     }
     TabPage(st, SettingsPage.PLAYING) {
-        resumed
-        Group("Notifications")
-        // as the guide's Permissions rule: a coal and "Allow in Android settings" while it is off, a lit ember and "On" when allowed
-        val allowed = FlintPrefs.notificationsAllowed(ctx)
-        SettingRow(
-            "Notifications",
-            if (allowed) "On. A running game shows a notification, so Android keeps it going when you switch apps" else "Off. A running game shows a notification, so Android keeps it going when you switch apps. A opens Android settings, where you can allow it",
-            focusRequester = first,
-            trailing = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(allowed, LocalFire.current)
-                    Label(if (allowed) "On" else "Allow in Android settings", size = FireType.BODY, color = LocalPal.current.sub, maxLines = 1)
-                }
-            },
-        ) {
-            runCatching {
-                ctx.startActivity(
-                    android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            }
-        }
         Group("Saves")
         val autoKey = ctx.getString(R.string.pref_key_autosave)
-        ToggleRow("Auto save when you leave a game", "Into the auto save, next to the four save slots", FlintPrefs.bool(ctx, autoKey, true)) {
+        ToggleRow("Auto save when you leave a game", "Into the auto save, next to the four save slots", FlintPrefs.bool(ctx, autoKey, true), first) {
             FlintPrefs.setBool(ctx, autoKey, it)
             changed()
         }
@@ -1123,7 +1090,17 @@ private fun SystemPage(st: FlintState) {
     val ctx = LocalContext.current
     SettingsVersion.value
     val first = rememberAutoFocus()
+    // read again whenever Cauldron comes back to the front (from Android's settings)
+    var resumed by remember { mutableIntStateOf(0) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val o = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) resumed++ }
+        owner.lifecycle.addObserver(o)
+        onDispose { owner.lifecycle.removeObserver(o) }
+    }
+
     TabPage(st, SettingsPage.SYSTEM) {
+        resumed
         // the kit's one row: it checks, says what came of it, shows a new version and its download; then how updates are found
         Group("Updates")
         UpdateRow(st, first)
@@ -1137,9 +1114,9 @@ private fun SystemPage(st: FlintState) {
             changed()
         }
         SettingRow("What changed", "The news of the version you have") { st.dialog = Dlg.Changes }
-        SettingRow("GitHub repository", "owner/name that publishes releases", com.swordfish.lemuroid.app.flint.Updates.repo(ctx)) {
+        SettingRow("Updates from", "owner/name that publishes releases", com.swordfish.lemuroid.app.flint.Updates.repo(ctx)) {
             st.dialog =
-                Dlg.Text("GitHub repository", com.swordfish.lemuroid.app.flint.Updates.repo(ctx), "owner/name") { v ->
+                Dlg.Text("Updates from", com.swordfish.lemuroid.app.flint.Updates.repo(ctx), "owner/name") { v ->
                     FlintPrefs.setUpdateRepo(ctx, if (v.trim() == com.swordfish.lemuroid.app.flint.Updates.REPO) "" else v)
                     st.forgetUpdate()
                     changed()
@@ -1167,6 +1144,28 @@ private fun SystemPage(st: FlintState) {
             changed()
         }
         SettingRow("Restore", "From Cauldron's newest backup in the Hearth folder, or a file you pick") { st.restore() }
+        // what Android has to allow
+        Group("Access")
+        // as the guide's Permissions rule: a coal and "Allow in Android settings" while it is off, a lit ember and "On" when allowed
+        val allowed = FlintPrefs.notificationsAllowed(ctx)
+        SettingRow(
+            "Notifications",
+            if (allowed) "On. A running game shows a notification, so Android keeps it going when you switch apps" else "Off. A running game shows a notification, so Android keeps it going when you switch apps. A opens Android settings, where you can allow it",
+            trailing = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(allowed, LocalFire.current)
+                    Label(if (allowed) "On" else "Allow in Android settings", size = FireType.BODY, color = LocalPal.current.sub, maxLines = 1)
+                }
+            },
+        ) {
+            runCatching {
+                ctx.startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }
         Group("Help")
         SettingRow("Show the tour", "The short tour from after the setup: systems, games, playing") {
             st.replace(Screen.Library)
@@ -1183,20 +1182,6 @@ private fun SystemPage(st: FlintState) {
             cm?.setPrimaryClip(android.content.ClipData.newPlainText("Cauldron pictures log", text))
             st.say("Pictures log copied")
         }
-        Group("About")
-        SettingRow("About Cauldron", "Based on Lemuroid · GPLv3 · licenses") {
-            st.dialog =
-                Dlg.Info(
-                    "Cauldron " + com.swordfish.lemuroid.app.flint.Updates.NAMED_VERSION,
-                    "The emulator for Hearth. Copyright (C) 2026 Paul Ghimboasa (Rob's Retro Room). " +
-                        "Based on Lemuroid (github.com/Swordfish90/Lemuroid), copyright Filippo Scognamiglio and contributors, and Retrograde, " +
-                        "with LibretroDroid and the libretro cores.\n\nCauldron is free software under the GNU General Public License v3: you may share and change it under its terms. " +
-                        "It comes with ABSOLUTELY NO WARRANTY. Every core keeps its own license; some are for non-commercial use only.\n\n" +
-                        "Source code: github.com/" + com.swordfish.lemuroid.app.flint.Updates.REPO,
-                )
-        }
-        // the board "Licences": a screen of its own, the list and the text side by side
-        SettingRow("Licences", "The full licence text and notices") { st.open(Screen.Licences) }
         // the same diagnostic line as Hearth's: how this screen is laid out (no icon: it is information, not a setting)
         val scr = LocalScreenSize.current
         val mode = FlintPrefs.controllerMode(ctx)
@@ -1221,6 +1206,15 @@ private fun SystemPage(st: FlintState) {
                     SettingsVersion.value++
                 }
         }
+        // the kit's group, the same in every app
+        Group("About")
+        val words = com.swordfish.lemuroid.app.flint.ui.firelight.FireAboutWords
+        SettingRow(words.about(com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron), words.version(com.swordfish.lemuroid.BuildConfig.VERSION_NAME)) { st.dialog = Dlg.About }
+        SettingRow(words.SOURCE, "github.com/" + com.swordfish.lemuroid.app.flint.Updates.REPO) {
+            runCatching { com.swordfish.lemuroid.app.flint.Updates.openPage(ctx, "https://github.com/" + com.swordfish.lemuroid.app.flint.Updates.REPO) }
+                .onFailure { st.say("The browser could not be opened") }
+        }
+        SettingRow(words.LICENCES, words.LICENCES_SUB) { st.open(Screen.Licences) }
     }
 }
 
@@ -1309,7 +1303,7 @@ private val entries =
         Entry("IGDB key", "Artwork, Accounts and keys", SettingsPage.ARTWORK),
         Entry("ScreenScraper key", "Artwork, Accounts and keys", SettingsPage.ARTWORK),
         Entry("Copy the pictures log", "System, Help", SettingsPage.SYSTEM),
-        Entry("Notifications", "Playing", SettingsPage.PLAYING),
+        Entry("Notifications", "System, Access", SettingsPage.SYSTEM),
         Entry("Auto save", "Playing, Saves", SettingsPage.PLAYING),
         Entry("Starting a saved game", "Playing, Saves", SettingsPage.PLAYING),
         Entry("Save when leaving the app", "Playing, Saves", SettingsPage.PLAYING),
@@ -1360,7 +1354,7 @@ private val entries =
         Entry("What changed", "System, Updates", SettingsPage.SYSTEM),
         Entry("Check automatically", "System, Updates", SettingsPage.SYSTEM),
         Entry("Include pre-releases", "System, Updates", SettingsPage.SYSTEM),
-        Entry("GitHub repository", "System, Updates", SettingsPage.SYSTEM),
+        Entry("Updates from", "System, Updates", SettingsPage.SYSTEM),
         Entry("Back up saves now", "System, Saves", SettingsPage.SYSTEM),
         Entry("Restore saves", "System, Saves", SettingsPage.SYSTEM),
         Entry("Hearth folder", "Hearth", SettingsPage.HEARTH),
@@ -1369,11 +1363,12 @@ private val entries =
         Entry("Include API keys", "System, Backup", SettingsPage.SYSTEM),
         Entry("Restore", "System, Backup", SettingsPage.SYSTEM),
         Entry("About Cauldron", "System, About", SettingsPage.SYSTEM),
+        Entry("Source code", "System, About", SettingsPage.SYSTEM),
         Entry("Licences", "System, About", SettingsPage.SYSTEM),
         Entry("Show the tour", "System, Help", SettingsPage.SYSTEM),
         Entry("Run the setup again", "System, Help", SettingsPage.SYSTEM),
-        Entry("Screen", "System, About", SettingsPage.SYSTEM),
-        Entry("Simulate screen", "System, About", SettingsPage.SYSTEM),
+        Entry("Screen", "System, Help", SettingsPage.SYSTEM),
+        Entry("Simulate screen", "System, Help", SettingsPage.SYSTEM),
     )
 
 @Composable

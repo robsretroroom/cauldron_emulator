@@ -22,10 +22,13 @@ warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 
 ## Third-party software
 
-Cauldron contains these parts, which keep their own licenses. The GPL, Apache and MIT texts are in [COPYING](COPYING), in the [licences](licences) folder and in the app under Settings, System, Licences. The other two are linked below.
+Cauldron contains these parts, which keep their own licenses. The full texts are in [COPYING](COPYING), in the [licences](licences) folder, the font's in [docs/FRAUNCES-OFL.txt](docs/FRAUNCES-OFL.txt), and all of them in the app under Settings, System, Licences.
 
 Under the GNU General Public License 3.0:
 - LibretroDroid, Filippo Scognamiglio
+
+Under the SIL Open Font License 1.1:
+- Fraunces, Copyright 2020 The Fraunces Project Authors (github.com/undercasetype/Fraunces)
 
 Under the Apache License 2.0:
 - PadKit, Filippo Scognamiglio
@@ -52,7 +55,7 @@ https://publicsuffix.org/list/public_suffix_list.dat
 https://mozilla.org/MPL/2.0/
 
 Under the Creative Commons Attribution-ShareAlike 4.0 International License:
-- Game database, made from the libretro database by the libretro contributors and converted to SQLite for Lemuroid
+- Game database, the libretro contributors (made from the libretro database and converted to SQLite for Lemuroid)
 https://github.com/libretro/libretro-database
 https://creativecommons.org/licenses/by-sa/4.0/
 

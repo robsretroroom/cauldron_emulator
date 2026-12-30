@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0-rc24
+**Firelight**, the twenty-fourth test version. It installs over rc23 and earlier and keeps your games, saves and settings.
+
+- **A backup before every update,** when Cauldron has the Hearth folder
+- **The settings** have the same order as in every Firelight app
+- **Licences:** every part has its own row, with the whole text
+- **Before an update** Cauldron makes a backup by itself, only when something changed since the last one. If that doesn't work, it asks whether to go on.
+- **System:** Notifications (from Playing) are under Access. "Screen" and "Simulate screen" are under Help. "GitHub repository" is called "Updates from".
+- **About Cauldron** is a small window. "Source code" opens the page on GitHub.
+- **Licences on a narrow screen:** first the list, then the text on its own page. The font Fraunces is in the list now.
+- **API keys** show as dots while you type.
+- **Restoring a backup in the setup:** "Match Hearth" stays as it is only when you set it in this setup. Otherwise it comes from the backup, as the button layout does.
+- **A start from Roost:** Cauldron tells Roost a moment later that its card is there, so nothing can go dark in between.
+
+The Firelight kit (kit 40), the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/56e4fca
+
 ## 0.3.0-rc23
 **Firelight**, the twenty-third test version. It installs over rc22 and earlier and keeps your games, saves and settings.
 

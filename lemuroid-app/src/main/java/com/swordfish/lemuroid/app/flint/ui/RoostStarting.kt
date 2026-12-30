@@ -33,6 +33,9 @@ private const val HOLD_MS = 300L
 /** How long the card waits for the game's first picture once the game is there. */
 private const val GAME_MS = 3000L
 
+/** Roost hears of the card this long after it is there at the latest, when Android doesn't say that its change is over. */
+internal const val ENTER_MS = 600L
+
 /**
  * The Starting screen of a game started from Roost, in place of Hearth's picture and the pot: the kit's card, exactly where
  * Roost left it, in Hearth's colours and without a sound. Only the drawing waits a moment for the pictures, so the card doesn't
@@ -76,27 +79,39 @@ fun RoostStartingScreen(
     FireStartingCard(title, pictures?.cover, pictures?.glow, pal, Modifier.fillMaxSize(), note = message?.takeIf { long }, animate = LocalFireAnimate.current)
 }
 
-/** The card on the game's own screen, over the game until it shows: only this one tells Roost that its own card may go. */
+/**
+ * The card on the game's own screen, over the game until it shows: only this one tells Roost that its own card may go. It does so once
+ * the card is there and Android's change between the two windows is over ([entered] returns), [ENTER_MS] after the card at the
+ * latest and always before the card fades. Nothing waits for it: neither the game nor the card.
+ */
 @Composable
 fun RoostOverGame(
     start: RoostStart,
     title: String,
     message: String?,
     ready: Boolean,
+    entered: suspend () -> Unit = {},
     gameShows: suspend () -> Unit,
 ) {
     val ctx = LocalContext.current.applicationContext
-    FadeOverGame(ready, gameShows) { HearthScale { RoostStartingScreen(start, title, message) { RoostStart.tell(ctx) } } }
+    var there by remember { mutableStateOf(false) }
+    LaunchedEffect(there) {
+        if (!there) return@LaunchedEffect
+        withTimeoutOrNull(ENTER_MS) { entered() }
+        RoostStart.tell(ctx)
+    }
+    FadeOverGame(ready, gameShows, beforeFade = { RoostStart.tell(ctx) }) { HearthScale { RoostStartingScreen(start, title, message) { there = true } } }
 }
 
 /**
  * [card] over the game: it stays until the game shows its first picture ([gameShows] returns), then fades away over it, at once
- * without animations. It takes no touches, and the game never waits for it.
+ * without animations. It takes no touches, and the game never waits for it. [beforeFade] runs right before the card goes.
  */
 @Composable
 fun FadeOverGame(
     ready: Boolean,
     gameShows: suspend () -> Unit,
+    beforeFade: () -> Unit = {},
     card: @Composable () -> Unit,
 ) {
     val moves = LocalFireAnimate.current
@@ -105,6 +120,7 @@ fun FadeOverGame(
     LaunchedEffect(ready) {
         if (!ready) return@LaunchedEffect
         withTimeoutOrNull(GAME_MS) { gameShows() }
+        beforeFade()
         if (moves) alpha.animateTo(0f, tween(FireGameCardSpec.FADE_MS))
         gone = true
     }

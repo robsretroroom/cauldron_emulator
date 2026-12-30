@@ -399,6 +399,8 @@ fun HearthScale(content: @Composable () -> Unit) {
                     androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(pxPerUnit, 1f),
                     LocalCompact provides (unitsW < ScaleSpec.COMPACT_BELOW),
                     LocalController provides controller,
+                    // the kit's parts ask how wide the screen is: while one is simulated, as wide as its box
+                    com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireWidth provides (if (simSize == null) null else unitsW.dp),
                     LocalScreenSize provides androidx.compose.ui.unit.DpSize(unitsW.dp, unitsH.dp),
                 ) { content() }
             }

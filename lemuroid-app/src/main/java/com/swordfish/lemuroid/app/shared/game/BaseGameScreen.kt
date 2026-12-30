@@ -20,6 +20,8 @@ import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelRetroGameVi
 fun BaseGameScreen(
     viewModel: BaseGameScreenViewModel,
     title: String = "",
+    /** Returns once Android's change to this window is over. */
+    entered: suspend () -> Unit = {},
     gameScreen: @Composable (BaseGameScreenViewModel) -> Unit,
 ) {
     val gameState =
@@ -55,7 +57,7 @@ fun BaseGameScreen(
                 if (roost == null) {
                     com.swordfish.lemuroid.app.flint.ui.HearthScale { com.swordfish.lemuroid.app.flint.ui.StartingScreen(shown, message, fromHearth = false, showBar = true) }
                 } else {
-                    com.swordfish.lemuroid.app.flint.ui.RoostOverGame(roost, shown, message, isGameReady) {
+                    com.swordfish.lemuroid.app.flint.ui.RoostOverGame(roost, shown, message, isGameReady, entered) {
                         viewModel.retroGameView.waitGLEvent<com.swordfish.libretrodroid.GLRetroView.GLRetroEvents.FrameRendered>()
                     }
                 }

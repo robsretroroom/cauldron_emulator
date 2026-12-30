@@ -111,6 +111,10 @@ fun DialogHost(st: FlintState) {
         ChangesHost(st)
         return
     }
+    if (d == Dlg.About) {
+        AboutHost(st)
+        return
+    }
     if (d == Dlg.StartMenu) {
         StartMenuHost(st)
         return
@@ -167,7 +171,7 @@ private fun DialogCard(
             verticalArrangement = Arrangement.spacedBy(if (d is Dlg.Covers && artworkLow()) 8.dp else 12.dp),
         ) {
             when (d) {
-                is Dlg.Options, is Dlg.Update, Dlg.Changes, Dlg.View -> {}
+                is Dlg.Options, is Dlg.Update, Dlg.Changes, Dlg.About, Dlg.View -> {}
                 is Dlg.Replace -> ReplaceDialog(st, d)
                 is Dlg.ReplacePlatforms -> ReplacePlatformsDialog(st, d)
                 is Dlg.Covers -> CoversDialog(st, d.game)
@@ -289,6 +293,51 @@ private fun ChangesHost(st: FlintState) {
                 animate = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current,
                 scroll = scroll,
             )
+        }
+    }
+}
+
+/** "About Cauldron": the kit's window. Up and down scroll it on a low screen, Close has the focus. */
+@Composable
+private fun AboutHost(st: FlintState) {
+    val f = LocalFire.current
+    val fr = rememberAutoFocus()
+    var onClose by remember { mutableStateOf(true) }
+    val close = { st.dialog = null }
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val stepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
+    Box(Modifier.fillMaxSize()) {
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
+        Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireAboutDialog(
+                com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron,
+                com.swordfish.lemuroid.BuildConfig.VERSION_NAME,
+                "The emulator for Hearth.",
+                f,
+                Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .onPreviewKeyEvent { e ->
+                        val by = if (e.key == Key.DirectionDown) stepPx else if (e.key == Key.DirectionUp) -stepPx else return@onPreviewKeyEvent false
+                        if (e.type == KeyEventType.KeyDown) scope.launch { scroll.animateScrollTo((scroll.value + by).toInt().coerceIn(0, scroll.maxValue)) }
+                        true
+                    }
+                    .holdFocus(Dlg.About, fr)
+                    .focusGroup(),
+                basedOn =
+                    listOf(
+                        "Based on Lemuroid by Filippo Scognamiglio and contributors, and on Retrograde.",
+                        "With LibretroDroid and the libretro cores. Every core keeps its own licence; some are for non-commercial use only.",
+                    ),
+                scroll = scroll,
+            ) {
+                com.swordfish.lemuroid.app.flint.ui.firelight.FireButton(
+                    "Close",
+                    f,
+                    onClose,
+                    focusStop(close, { onClose = it }, fr, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back),
+                    animate = LocalFireAnimate.current,
+                )
+            }
         }
     }
 }
@@ -1153,7 +1202,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.TextDialog(
             LaunchedEffect(value, end.maxValue) { end.scrollTo(end.maxValue) }
             val soft = with(androidx.compose.ui.platform.LocalDensity.current) { FireSpec.LIST_FADE.toPx() }
             androidx.compose.foundation.text.BasicText(
-                value,
+                d.seen(value),
                 Modifier.weight(1f, fill = false).fireSideFade({ (end.value / soft).coerceIn(0f, 1f) }, { 0f }).horizontalScroll(end, enabled = false),
                 style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(FireType.ROW, f.text),
                 maxLines = 1,
@@ -1176,6 +1225,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.TextDialog(
         singleLine = true,
         textStyle = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(FireType.ROW, f.text),
         cursorBrush = androidx.compose.ui.graphics.SolidColor(f.accent),
+        visualTransformation = if (d.key) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         modifier = Modifier.fillMaxWidth().focusRequester(fr),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions =

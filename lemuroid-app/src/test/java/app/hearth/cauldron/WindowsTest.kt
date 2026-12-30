@@ -23,6 +23,7 @@ import com.swordfish.lemuroid.app.mobile.feature.main.MainActivity
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.MetaSystemID
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -128,6 +129,7 @@ class WindowsTest : FirelightShots() {
             win("the notification", Dlg.Notifications {}, "Not now", "Continue"),
             win("an update", Dlg.Update(Updates.Release("9.9.9", "https://example.org/a.apk", null, "https://example.org", true, "- $long\n- $long\n- $long")), "Later", "Update"),
             win("what changed", Dlg.Changes, "Close"),
+            win("about", Dlg.About, "Close"),
             win("the view", Dlg.View),
             win("replace artwork", Dlg.Replace(), "Cancel", "Choose platforms"),
             win("for which platforms", Dlg.ReplacePlatforms(2, false), "Back", "Replace ("),
@@ -227,7 +229,11 @@ class WindowsTest : FirelightShots() {
             listOf<(Activity) -> Unit>(
                 // a key replaces the old one as a whole
                 { a -> press(a, "Paste") },
-                { a -> assertTrue("" + onScreen(a), "new-key" in onScreen(a)); key(a, android.view.KeyEvent.KEYCODE_BUTTON_START) },
+                { a ->
+                    assertTrue("as dots: " + onScreen(a), "\u2022".repeat(7) in onScreen(a))
+                    assertFalse("the key itself is nowhere to be seen", onScreen(a).any { "new-key" in it })
+                    key(a, android.view.KeyEvent.KEYCODE_BUTTON_START)
+                },
                 { a ->
                     assertEquals("new-key", got)
                     assertEquals(null, flint(a).dialog)

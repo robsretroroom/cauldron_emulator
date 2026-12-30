@@ -163,6 +163,113 @@ class SettingsShotsTest : FirelightShots() {
             it.open(com.swordfish.lemuroid.app.flint.Screen.Licences)
         }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_UP))
 
+    private val licencesHere: (com.swordfish.lemuroid.app.flint.FlintState) -> Unit = { it.open(com.swordfish.lemuroid.app.flint.Screen.Licences) }
+
+    /** Every part with its own row, name, owner and whole licence, Fraunces too; the app first, then what it is based on. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun everyLicence() {
+        fun of(l: String) = com.swordfish.lemuroid.app.flint.ui.noticeOf(l)
+        assertEquals("OkHttp, Okio and Retrofit" to "Square, Inc.", of("OkHttp, Okio and Retrofit, Square, Inc."))
+        assertEquals("Coil" to "Coil Contributors", of("Coil, Coil Contributors"))
+        real("", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = licencesHere, after = listOf(
+            { a ->
+                val all = onScreen(a)
+                val rows = listOf("Cauldron", "Lemuroid", "Retrograde", "LibretroDroid", "Fraunces", "PadKit", "Coil", "Compose Settings", "Public Suffix List", "Game database", "Stella")
+                assertEquals("" + all, rows, all.filter { it in rows }.distinct())
+                press(a, "Fraunces")
+            },
+            { a ->
+                val all = onScreen(a)
+                assertTrue("" + all.map { it.take(60) }, all.any { "The Fraunces Project Authors" in it && "SIL Open Font License 1.1" in it })
+                val text = all.first { "PERMISSION & CONDITIONS" in it }
+                assertTrue("to its last words", text.trimEnd().endsWith("OTHER DEALINGS IN THE FONT SOFTWARE."))
+            },
+        ))
+    }
+
+    /** A phone held upright: first the list, then the text on a page of its own, and B goes back to the row. */
+    private fun licencesNarrow(
+        name: String,
+        open: Boolean,
+        prepare: () -> Unit = {},
+    ) = real(name, com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary(); prepare() }, then = {
+        controllerInUse(true)
+        licencesHere(it)
+    }, after = listOf<(android.app.Activity) -> Unit>(
+        { a ->
+            assertFalse("only the list", onScreen(a).any { "GNU GENERAL PUBLIC LICENSE" in it })
+            assertTrue("" + onScreen(a), "Open" in onScreen(a))
+            press(a, "Lemuroid")
+        },
+        { a ->
+            assertTrue("the text", onScreen(a).any { "GNU GENERAL PUBLIC LICENSE" in it })
+            assertFalse("without the list", "LibretroDroid" in onScreen(a))
+            if (!open) key(a, android.view.KeyEvent.KEYCODE_BUTTON_B)
+        },
+        { a -> if (!open) assertTrue("back on its row: " + focused(a), "Lemuroid" in focused(a)) },
+    ))
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realLicencesUpright() = licencesNarrow("real_licences_upright", open = false)
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w576dp-h1280dp-port-mdpi")
+    @Test fun realLicencesUprightText() = licencesNarrow("real_licences_upright_text", open = true)
+
+    /** "Simulate screen" on a wide screen: the kit's parts are as narrow as the simulated one. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun licencesOnASimulatedScreen() =
+        try {
+            licencesNarrow("", open = false) {
+                val app = org.robolectric.RuntimeEnvironment.getApplication()
+                val i = com.swordfish.lemuroid.app.flint.ui.SIM_SCREENS.indexOfFirst { (it.second?.first ?: 9999f) < 760f }
+                assertTrue("there is a narrow one", i > 0)
+                com.swordfish.lemuroid.app.flint.FlintPrefs.setSimScreen(app, i)
+            }
+        } finally {
+            com.swordfish.lemuroid.app.flint.FlintPrefs.setSimScreen(org.robolectric.RuntimeEnvironment.getApplication(), 0)
+        }
+
+    /** "About Cauldron", over the group About. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realAbout() =
+        real("real_about", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.SYSTEM))
+        }, after = listOf({ a -> press(a, "About Cauldron") }))
+
+    /** The guide's "Same order everywhere": the groups and rows of the shared pages, from top to bottom. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun sameOrderEverywhere() {
+        val P = com.swordfish.lemuroid.app.flint.ui.SettingsPage
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+
+        fun check(
+            page: Int,
+            vararg rows: String,
+        ): (android.app.Activity) -> Unit = { a ->
+            val all = onScreen(a)
+            assertEquals("page $page: $all", rows.toList(), all.filter { it in rows }.distinct())
+        }
+        lateinit var st: com.swordfish.lemuroid.app.flint.FlintState
+        fun go(page: Int): (android.app.Activity) -> Unit = { st.replaceTop(com.swordfish.lemuroid.app.flint.Screen.Settings(page)) }
+        real("", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
+            seedLibrary()
+            // the weekly backup has its row only with the Hearth folder
+            com.swordfish.lemuroid.app.flint.FlintPrefs.setSuiteFolder(app, android.net.Uri.fromFile(java.io.File(app.filesDir, "order/Hearth").apply { mkdirs() }).toString())
+        }, then = {
+            st = it
+            it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(P.SYSTEM))
+        }, after = listOf(
+            check(
+                P.SYSTEM, "UPDATES", "Check automatically", "Include pre-releases", "What changed", "Updates from", "SAVES", "Back up saves now", "Restore saves",
+                "BACKUP", "Back up now", "Weekly backup", "Include API keys", "Restore", "ACCESS", "Notifications",
+                "HELP", "Show the tour", "Run the setup again", "Copy the pictures log", "Screen", "Simulate screen", "ABOUT", "About Cauldron", "Source code", "Licences",
+            ),
+            go(P.HEARTH), check(P.HEARTH, "Match Hearth", "Use Hearth's button layout", "Hearth folder", "Share favorites and hidden games"),
+            go(P.LOOK), check(P.LOOK, "THEME", "LIBRARY", "SOUND AND FEEL", "Interface sounds", "Sound volume", "Animations"),
+            go(P.CONTROLS), check(P.CONTROLS, "BUTTONS", "Controller", "Button layout", "Learn the confirm button", "Letter on the button", "Game buttons", "CONTROLLERS"),
+        ))
+    }
+
     /** SNES's page while Hearth sets its shape: "Set in Hearth". */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realSystemPageHearth() =

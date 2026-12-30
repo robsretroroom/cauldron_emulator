@@ -24,8 +24,8 @@ val firelight = providers.gradleProperty("firelight").orNull == "true"
 android {
     defaultConfig {
         // Flint keeps its own version numbers. The cores version lives in CoreUpdaterImpl.
-        versionCode = 30
-        versionName = System.getenv("VERSION_NAME") ?: "0.3.0-rc23"
+        versionCode = 31
+        versionName = System.getenv("VERSION_NAME") ?: "0.3.0-rc24"
         buildConfigField("String", "UPDATE_NAME", "\"$updateName\"")
         applicationId = "app.hearth.cauldron"
         if (firelight) {
@@ -182,7 +182,7 @@ androidComponents {
     onVariants { variant ->
         val copy =
             tasks.register<CopyLicences>("copy${variant.name.replaceFirstChar { it.uppercase() }}Licences") {
-                texts.from(rootProject.file("COPYING"), rootProject.file("NOTICE.md"), rootProject.file("licences/Apache-2.0.txt"), rootProject.file("licences/MIT.txt"))
+                texts.from(rootProject.file("COPYING"), rootProject.file("NOTICE.md"), rootProject.file("docs/FRAUNCES-OFL.txt"), rootProject.fileTree("licences") { include("*.txt") })
                 // for "What changed" in Settings, System: it works without internet
                 texts.from(rootProject.file("CHANGELOG.md"))
                 texts.from(rootProject.fileTree("licences/cores"))

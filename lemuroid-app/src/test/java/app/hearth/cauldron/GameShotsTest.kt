@@ -524,6 +524,39 @@ class GameShotsTest : FirelightShots() {
         assertEquals("the next start does", 2, told().size)
     }
 
+    /** Not before Android's change between the two windows is over, 600 ms after the card at the latest, and always before the card goes. */
+    private fun toldWhen(look: (over: () -> Unit, gameShows: () -> Unit) -> Unit) {
+        val over = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val shows = kotlinx.coroutines.CompletableDeferred<Unit>()
+        com.swordfish.lemuroid.app.flint.RoostStart.begin(app)
+        drawn { com.swordfish.lemuroid.app.flint.ui.RoostOverGame(start, "Lantern Valley", null, true, { over.await() }) { shows.await() } }
+        assertEquals("the card is there, the change still runs", 0, told().size)
+        look({ over.complete(Unit) }, { shows.complete(Unit) })
+        rule.mainClock.advanceTimeBy(2000)
+        assertEquals("once for a start", 1, told().size)
+    }
+
+    @Test fun roostIsToldWhenTheChangeIsOver() =
+        toldWhen { over, _ ->
+            over()
+            rule.mainClock.advanceTimeBy(50)
+            assertEquals(1, told().size)
+        }
+
+    @Test fun roostIsToldAfterAWhileAnyway() =
+        toldWhen { _, _ ->
+            rule.mainClock.advanceTimeBy(700)
+            assertEquals(1, told().size)
+        }
+
+    @Test fun roostIsToldBeforeTheCardFades() =
+        toldWhen { _, shows ->
+            shows()
+            rule.mainClock.advanceTimeBy(50)
+            assertEquals(1, told().size)
+            assertTrue("the card is still there", rule.onAllNodes(androidx.compose.ui.test.hasText("Lantern Valley")).fetchSemanticsNodes().isNotEmpty())
+        }
+
     /** The same card on the small screen before the game's says nothing. */
     @Test fun roostIsNotToldFromTheScreenBefore() {
         com.swordfish.lemuroid.app.flint.RoostStart.begin(app)

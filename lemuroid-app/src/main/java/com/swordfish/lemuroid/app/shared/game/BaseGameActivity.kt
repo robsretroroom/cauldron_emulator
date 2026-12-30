@@ -131,7 +131,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
 
         setContent {
             AppTheme {
-                BaseGameScreen(viewModel = baseGameScreenViewModel, title = game.customName ?: game.title) {
+                BaseGameScreen(viewModel = baseGameScreenViewModel, title = game.customName ?: game.title, entered = { entered.await() }) {
                     GameScreen(viewModel)
                 }
             }
