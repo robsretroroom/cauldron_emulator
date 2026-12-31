@@ -58,6 +58,10 @@ class WindowsTest : FirelightShots() {
         }
     }
 
+    // the middle of the two keys of "L1/R1": each is 40 wide, 4 apart
+    private val FIRST = 20
+    private val SECOND = 64
+
     // ---- every window ----
 
     private class Win(val name: String, val kind: Any, val buttons: List<String>, val open: (FlintState) -> Unit)
@@ -75,6 +79,8 @@ class WindowsTest : FirelightShots() {
         ) = Win(name, d.javaClass, buttons.toList()) { it.dialog = d }
         return listOf(
             win("a game's sheet", Dlg.Options(game)),
+            win("how it plays", Dlg.HowItPlays(game)),
+            win("artwork and name", Dlg.ArtworkAndName(game)),
             win("artwork", Dlg.Covers(game), "Done"),
             win("artwork, the covers", Dlg.Covers(game), "Upload my own", "Remove", "Done"),
             // sideways the text has a page of its own
@@ -181,11 +187,10 @@ class WindowsTest : FirelightShots() {
     /** "L1/R1" in a bar the kit draws itself: a finger on the first key does what L1 does (back a page, up in the text), on the second what R1 does. */
     @Test fun tapOnL1R1InSettings() =
         real("", MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(Screen.Settings(SettingsPage.PLAYING)) }, after = listOf { a ->
-            val key = 20 * a.resources.displayMetrics.density
             val seen = mutableListOf(flint(a).current)
-            hint(a, "L1 or R1, Page").let { finger(a, it.left + key, it.center.y) }
+            hint(a, "L1 or R1, Page").let { finger(a, it.left + FIRST * unit, it.center.y) }
             seen += flint(a).current
-            hint(a, "L1 or R1, Page").let { finger(a, it.left + 3 * key, it.center.y) }
+            hint(a, "L1 or R1, Page").let { finger(a, it.left + SECOND * unit, it.center.y) }
             seen += flint(a).current
             assertTrue("L1 goes to another page: $seen", seen[1] != seen[0])
             assertEquals("and R1 back again: $seen", seen[0], seen[2])
@@ -195,13 +200,12 @@ class WindowsTest : FirelightShots() {
         real("", MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(Screen.Licences) }, after = listOf { a ->
             // the text of the licence is the one that scrolls by a multiple of pixels, the list counts otherwise
             fun down() = nodes(a, false).mapNotNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) }.maxOf { it.value() }
-            val key = 20 * a.resources.displayMetrics.density
             assertEquals("at the top", 0f, down())
-            hint(a, "L1 or R1, Scroll").let { finger(a, it.left + 3 * key, it.center.y) }
+            hint(a, "L1 or R1, Scroll").let { finger(a, it.left + SECOND * unit, it.center.y) }
             frames(16)
             val once = down()
             assertTrue("R1 scrolls the text down: $once", once > 0f)
-            hint(a, "L1 or R1, Scroll").let { finger(a, it.left + key, it.center.y) }
+            hint(a, "L1 or R1, Scroll").let { finger(a, it.left + FIRST * unit, it.center.y) }
             frames(16)
             assertTrue("and L1 up again: $once, " + down(), down() < once)
         })
@@ -212,11 +216,10 @@ class WindowsTest : FirelightShots() {
             nav.tab = 0
             nav.page = "settings"
             frames(16)
-            val key = 20 * a.resources.displayMetrics.density
-            hint(a, "L1 or R1, Page").let { finger(a, it.left + 3 * key, it.center.y) }
+            hint(a, "L1 or R1, Page").let { finger(a, it.left + SECOND * unit, it.center.y) }
             assertEquals("R1: the next page", 1, nav.tab)
             frames(16)
-            hint(a, "L1 or R1, Page").let { finger(a, it.left + key, it.center.y) }
+            hint(a, "L1 or R1, Page").let { finger(a, it.left + FIRST * unit, it.center.y) }
             assertEquals("L1: the page before", 0, nav.tab)
         })
 

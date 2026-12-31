@@ -269,7 +269,7 @@ private fun Welcome(
         // without Hearth the button stands alone: a card, not a row. Once it is answered it says the letter, in words, without an ember
         val letter = com.swordfish.lemuroid.app.flint.ButtonLetters.of(ctx)?.value
         StepCards(
-            StepCard("Confirm button", if (letter == null) CONFIRM_ASK else "$letter confirms. Press to change") { st.askConfirmButton(changed) },
+            StepCard("Confirm button", if (letter == null) CONFIRM_ASK else "$letter. Press to change") { st.askConfirmButton(changed) },
             first = fr,
         )
     } else {
@@ -300,7 +300,7 @@ private fun Welcome(
                 if (com.swordfish.lemuroid.app.flint.ButtonLetters.hearth(ctx) == null) ButtonLetterRow({}, null, changed)
             } else {
                 val letter = com.swordfish.lemuroid.app.flint.ButtonLetters.of(ctx)?.value
-                SettingRow("Confirm button", if (letter == null) CONFIRM_ASK else "$letter confirms. Press to change") { st.askConfirmButton(changed) }
+                SettingRow("Confirm button", if (letter == null) CONFIRM_ASK else "$letter. Press to change") { st.askConfirmButton(changed) }
             }
         }
     }

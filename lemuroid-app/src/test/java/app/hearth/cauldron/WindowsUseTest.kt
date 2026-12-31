@@ -43,7 +43,7 @@ class WindowsUseTest : FirelightShots() {
     @Test fun realViewWindow() =
         real("real_view_window", MainActivity::class.java, prepare = { seedLibrary(showcase = true) }, then = { it.dialog = Dlg.StartMenu }, after = listOf(
             { a ->
-                val menu = listOf("Settings", "View", "Sort", "Look for new games", "Platform settings")
+                val menu = listOf("Settings", "View", "Sort by", "Look for new games", "Platform settings")
                 assertEquals("the order of the Start menu", menu,
                     // from top to bottom: the row with the focus is drawn last
                     nodes(a, true).filter { it.config.getOrNull(SemanticsActions.OnClick) != null }.sortedBy { it.positionInWindow.y }.flatMap { it.said() }.filter { it in menu })

@@ -405,9 +405,10 @@ fun ShowcasePortrait(
                     pageSize = androidx.compose.foundation.pager.PageSize.Fixed(coverW),
                     pageSpacing = 14.dp,
                     verticalAlignment = Alignment.CenterVertically,
-                    key = { games[it].id },
+                    // the row can ask for a game a moment before the longer or shorter list is here
+                    key = { games.getOrNull(it)?.id ?: -1 - it },
                 ) { page ->
-                    val x = games[page]
+                    val x = games.getOrNull(page) ?: return@HorizontalPager
                     val off = kotlin.math.abs((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
                     Box(
                         (if (page == 0) Modifier.tourTarget("game") else Modifier).graphicsLayer {

@@ -102,14 +102,18 @@ class WaysTest : FirelightShots() {
     private fun everyResult(part: Int) =
         lib(null, listOf { a ->
             val bad = ArrayList<String>()
-            settingsEntries.filterIndexed { i, _ -> i % 2 == part }.forEach { e ->
+            // (the weekly backup is only there with the Hearth folder, in the search too: a test of its own)
+            settingsEntries.filterIndexed { i, _ -> i % 2 == part }.filter { it.title != "Weekly backup" }.forEach { e ->
                 flint(a).open(Screen.Settings(SettingsPage.SEARCH))
                 frames(8)
                 openSetting(flint(a), e)
+                // the BIOS files are read on another thread, so here the clock goes no faster than the real one
+                if (e.title == "BIOS files") repeat(30) { Thread.sleep(60); frames(1) }
                 frames(40)
                 val f = focusedName(a)
                 val n = nodes(a, true).lastOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true }
-                val known = f.any { w -> e.rows.any { it == w } } || com.swordfish.lemuroid.app.flint.ui.RowFocus.last.let { it in e.rows && n != null }
+                // the first file stands for the group
+                val known = (e.title == "BIOS files" && "Missing" in f) || f.any { w -> e.rows.any { it == w } } || com.swordfish.lemuroid.app.flint.ui.RowFocus.last.let { it in e.rows && n != null }
                 if (!known) bad += "${e.title}: on $f, last ${com.swordfish.lemuroid.app.flint.ui.RowFocus.last}"
                 else if (n!!.boundsInWindow.height < n.size.height - 1.5f) bad += "${e.title}: cut off, ${n.boundsInWindow} of ${n.size}"
                 flint(a).back()
@@ -121,6 +125,17 @@ class WaysTest : FirelightShots() {
         })
 
     @Test fun everyResultOnItsRow() = everyResult(0)
+
+    @Test fun theWeeklyBackupOnItsRow() =
+        real("", MainActivity::class.java, prepare = {
+            seedLibrary()
+            controllerInUse(true)
+            FlintPrefs.setSuiteFolder(app, android.net.Uri.fromFile(java.io.File(app.filesDir, "weekly/Hearth").apply { mkdirs() }).toString())
+        }, after = listOf(
+            { a -> flint(a).open(Screen.Settings(SettingsPage.SEARCH)) },
+            { a -> openSetting(flint(a), settingsEntries.single { it.title == "Weekly backup" }) },
+            { a -> assertEquals("Weekly backup", focused(a).firstOrNull()); inView(a, "Weekly backup") },
+        ))
 
     @Test fun everyOtherResultOnItsRow() = everyResult(1)
 
@@ -269,7 +284,8 @@ class WaysTest : FirelightShots() {
             val button = nodes(a, true).any { it.config.getOrNull(SemanticsActions.OnClick) != null && it.config.getOrNull(SemanticsProperties.Text).orEmpty().any { t -> t.text == "Skip tour" } || (it.config.getOrNull(SemanticsActions.OnClick) != null && "Skip tour" in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()) }
             val last = c == cards - 1 && !demo
             assertFalse("card $c: both", hint && button)
-            assertEquals("card $c, the hint: " + hints(a), pad && !last, hint)
+            // on a wide screen the hints are there by touch too: they are touch buttons
+            if (pad) assertEquals("card $c, the hint: " + hints(a), !last, hint)
             if (!pad) assertEquals("card $c, the button", !hint && !last, button)
             covered(a, c)
         })
@@ -314,6 +330,28 @@ class WaysTest : FirelightShots() {
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun skipSideways() = skip(pad = true, demo = false)
+
+    /** The card about a game, where there is little room beside it. */
+    private fun gameCard(name: String) =
+        real(name, MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            controllerInUse(true)
+            it.tour = 2
+        })
+
+    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Test fun realTour343() = gameCard("real_tour_3_43")
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realTour3Square() = gameCard("real_tour_3_square")
+
+    @Config(qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun realTour3Classic() = gameCard("real_tour_3_classic")
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun realTour3Upright() = gameCard("real_tour_3_upright")
+
+    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun realTour3Sideways() = gameCard("real_tour_3_sideways")
 
     // ---- the setup ----
 

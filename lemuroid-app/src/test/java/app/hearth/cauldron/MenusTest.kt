@@ -36,6 +36,15 @@ class MenusTest : FirelightShots() {
         nodes(a, true).filter { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && texts(n).isNotEmpty() && generateSequence(n.parent) { it.parent }.any { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null } }
             .sortedBy { it.positionInWindow.y }.map { texts(it) }
 
+    /** Presses a row of the open window, never what has the same name behind it (a tab, the star of a cover). */
+    private fun pressRow(
+        a: Activity,
+        name: String,
+    ) {
+        val n = nodes(a, true).last { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && texts(n).firstOrNull() == name && generateSequence(n.parent) { it.parent }.any { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null } }
+        n.config[SemanticsActions.OnClick].action!!.invoke()
+    }
+
     private val gameMenu = listOf("Play", "Start fresh", "Favorite", "Collections", "How it plays", "Artwork and name", "Description", "Delete saves", "Hide this game")
 
     /** "Description" is only there for a game that has one. */
@@ -223,7 +232,7 @@ class MenusTest : FirelightShots() {
     @Test fun collectionsFromTheMenu() =
         real("", MainActivity::class.java, prepare = { seed() }, then = { it.dialog = Dlg.Options(metroid()) }, after = listOf(
             { a -> press(a, "Collections") },
-            { a -> press(a, "Evenings") },
+            { a -> pressRow(a, "Evenings") },
             { a -> if (flint(a).dialog !is Dlg.Options) key(a, b) },
             { a -> assertEquals("Collections", focused(a).firstOrNull()); assertTrue("" + focused(a), "0" in focused(a)) },
         ))
@@ -260,6 +269,22 @@ class MenusTest : FirelightShots() {
         who(d?.game?.title ?: "nobody")
     }
 
+    /** The game that took the place of [title] in the open tab, or the one before it when it was the last. Except in the list, the one played last comes first. */
+    private fun takes(
+        title: String,
+        hidden: Set<String>,
+        list: Boolean,
+    ): String {
+        val az = listOf(
+            "A Link to the Past", "Chrono Trigger", "Donkey Kong Country 2", "EarthBound", "F-Zero", "Final Fantasy VI", "Kirby Super Star", "Mega Man X",
+            "Secret of Mana", "Star Fox", "Super Mario Kart", "Super Mario World", "Super Metroid", "Yoshi's Island",
+        )
+        val shown = (if (list) az else listOf("Super Metroid") + (az - "Super Metroid")) - hidden
+        val at = shown.indexOf(title)
+        assertTrue("$title isn't in the tab", at >= 0)
+        return (shown - title).let { it[at.coerceAtMost(it.lastIndex)] }
+    }
+
     private fun gone(
         what: String,
         list: Boolean = false,
@@ -268,16 +293,16 @@ class MenusTest : FirelightShots() {
         seed(showcase = showcase)
         if (list) FlintPrefs.setGridView(app, false)
     }, after = listOf(
-        // the second one of the tab
+        // the one beside or below the first focus
         { a -> key(a, if (list) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_RIGHT) },
         { a -> key(a, x) },
         { a -> first = (flint(a).dialog as Dlg.Options).game.title; press(a, "Hide this game") },
         { a -> assertEquals("$what: hiding closes the menu", null, flint(a).dialog); assertTrue("$what: nothing has the focus", if (showcase) rowHasFocusAnywhere(a) else hasFocus(a)) },
-        { a -> at(a) { second = it }; assertTrue("$what: $second after $first", second != first && second != "nobody") },
+        { a -> at(a) { second = it }; assertEquals("$what: after $first", takes(first, emptySet(), list), second) },
         // and once more: it goes on down the list
         { a -> key(a, x) },
         { a -> press(a, "Hide this game") },
-        { a -> at(a) { third = it }; assertTrue("$what: $third after $second", third != second && third > second) },
+        { a -> at(a) { third = it }; assertEquals("$what: after $second", takes(second, setOf(first), list), third) },
     ))
 
     private var first = ""
@@ -286,7 +311,7 @@ class MenusTest : FirelightShots() {
 
     /** Showcase, wherever its row is: left or right goes on. */
     private fun rowHasFocusAnywhere(a: Activity): Boolean {
-        fun place() = onScreen(a).firstOrNull { Regex("\\d+ / \\d+").matches(it) }
+        fun place() = onScreen(a).firstNotNullOfOrNull { Regex("^\\d+ / \\d+").find(it)?.value }
         val before = place()
         key(a, KeyEvent.KEYCODE_DPAD_RIGHT)
         frames(12)
@@ -310,13 +335,13 @@ class MenusTest : FirelightShots() {
         }, after = listOf<(Activity) -> Unit>(
             { a -> repeat(4) { key(a, KeyEvent.KEYCODE_DPAD_RIGHT); frames(6) } },
             { a -> key(a, x) },
-            { a -> first = (flint(a).dialog as Dlg.Options).game.title; press(a, "Favorite") },
+            { a -> first = (flint(a).dialog as Dlg.Options).game.title; pressRow(a, "Favorite") },
             { a -> assertTrue("the menu stays open", flint(a).dialog is Dlg.Options); assertEquals(listOf("Favorite", "Off"), focused(a).ifEmpty { rows(a).first { it.first() == "Favorite" } }.let { if (it.first() == "Favorite") it else rows(a).first { r -> r.first() == "Favorite" } }); key(a, b) },
             { a -> assertTrue("nothing has the focus", hasFocus(a)); at(a) { second = it }; assertTrue("$second for $first", second != "nobody" && second != first) },
         ) + List(4) {
             listOf<(Activity) -> Unit>(
                 { a -> key(a, x) },
-                { a -> press(a, "Favorite") },
+                { a -> pressRow(a, "Favorite") },
                 { a -> key(a, b) },
                 { a -> assertTrue("nothing has the focus", hasFocus(a)) },
             )
@@ -371,7 +396,15 @@ class MenusTest : FirelightShots() {
                 },
                 { a ->
                     val h = hints(a).firstOrNull { it.startsWith("A, ") }
-                    if (h != null) {
+                    if (name == "the Start menu") {
+                        // the bar under it is dimmed and still the library's: a finger there closes the menu and presses nothing
+                        T.presses = 0
+                        val here = flint(a).current
+                        hint(a, h!!).let { finger(a, it.center.x, it.center.y) }
+                        assertEquals("$name: nothing behind it is pressed", 0, T.presses)
+                        assertEquals("$name closes", null, flint(a).dialog)
+                        assertEquals("$name: and nothing else opens", here, flint(a).current)
+                    } else if (h != null) {
                         T.presses = 0
                         val inside = com.swordfish.lemuroid.app.flint.ui.LastFocus.focused
                         assertTrue("$name: A would press nothing of its own", inside != null)
@@ -413,7 +446,9 @@ class MenusTest : FirelightShots() {
                 val m = Regex("label = \"(Cancel|Not now|Later|Close|Back|Skip tour|OK)\"").find(line)
                 if (m != null && "HButton(" in line || (m != null && line.trimStart().startsWith("}, label"))) {
                     seen++
-                    if (f.name in listOf("Dialogs.kt", "StillRunning.kt", "Tour.kt") && "BtnKind.Quiet" !in line) bad += "${f.name}:${i + 1} $line"
+                    // (the small card with a tip, TipBar in Tour.kt, is no window: its "Later" stays as it is)
+                    val tip = f.name == "Tour.kt" && m!!.groupValues[1] == "Later"
+                    if (f.name in listOf("Dialogs.kt", "StillRunning.kt", "Tour.kt") && !tip && "BtnKind.Quiet" !in line) bad += "${f.name}:${i + 1} $line"
                 }
                 if (Regex("\"[^\"]*([Rr]escan|[Ss]can again)[^\"]*\"").containsMatchIn(line)) bad += "${f.name}:${i + 1} $line"
             }
@@ -428,7 +463,11 @@ class MenusTest : FirelightShots() {
         listOf(1f, 1.3f).forEach { s ->
             org.robolectric.RuntimeEnvironment.setFontScale(s)
             try {
-                shot("", { Dlg.Options(metroid()) }) { a -> seen += nodes(a, true).filter { texts(it).firstOrNull() in gameMenu }.map { it.boundsInWindow.height } }
+                // the games stay from the first run
+                real("", MainActivity::class.java, prepare = {
+                    if (seen.isEmpty()) seed() else FlintPrefs.p(app).edit().putBoolean("flint_setup_done", true).putBoolean("cauldron_tour_done", true).putBoolean("flint_animations", false).putString("flint_last_tab", "SNES").commit()
+                    controllerInUse(true)
+                }, then = { it.dialog = Dlg.Options(metroid()) }, after = listOf { a -> seen += nodes(a, true).filter { texts(it).firstOrNull() in gameMenu }.map { it.size.height.toFloat() } })
             } finally {
                 org.robolectric.RuntimeEnvironment.setFontScale(1f)
             }

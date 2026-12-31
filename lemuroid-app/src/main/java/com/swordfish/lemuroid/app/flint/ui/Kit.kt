@@ -517,8 +517,14 @@ fun TakesRowFocus(
         delay(90L + at * 150)
         if (name !in RowFocus.wanted) return@LaunchedEffect
         RowFocus.wanted = emptyList()
-        com.swordfish.lemuroid.app.flint.Sounds.quiet()
-        runCatching { fr.requestFocus() }
+        // asked for again while nothing has taken it: the row may not have its place yet
+        val before = LastFocus.focused
+        var left = 6
+        while (left-- > 0 && LastFocus.focused === before) {
+            com.swordfish.lemuroid.app.flint.Sounds.quiet()
+            runCatching { fr.requestFocus() }
+            delay(60)
+        }
     }
 }
 
