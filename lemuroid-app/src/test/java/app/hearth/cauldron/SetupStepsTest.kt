@@ -182,7 +182,7 @@ class SetupStepsTest : FirelightShots() {
             val create = card(a, "Create a Hearth folder")
             assertEquals(choose.size, create.size)
             assertEquals("in one line", choose.positionInWindow.y, create.positionInWindow.y, 0.5f)
-            assertTrue("beside it", create.positionInWindow.x > choose.positionInWindow.x + choose.size.width)
+            assertEquals("24 beside it", 24f, (create.positionInWindow.x - choose.positionInWindow.x - choose.size.width) / unit, 1f)
             assertTrue("" + focused(a), "Choose a folder" in focused(a))
             key(a, android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
             one = choose.size.width
@@ -200,7 +200,7 @@ class SetupStepsTest : FirelightShots() {
             val choose = card(a, "Choose a folder")
             val create = card(a, "Create a Hearth folder")
             assertEquals(choose.size.width, create.size.width)
-            assertTrue("below it", create.positionInWindow.y > choose.positionInWindow.y + choose.size.height)
+            assertEquals("12 below it", 12f, (create.positionInWindow.y - choose.positionInWindow.y - choose.size.height) / unit, 1f)
         }))
 
     /** A folder that is chosen: its card says which, with a lit ember. */

@@ -1777,6 +1777,12 @@ internal object SetupButtonsAt {
         all -= who
         top = all.values.minOrNull()
     }
+
+    /** For the tests: their screens are never closed as on a device. */
+    fun forget() {
+        all.clear()
+        top = null
+    }
 }
 
 /** Asks where the messages' screen ends: in the setup they stand above its buttons, wherever those are. */

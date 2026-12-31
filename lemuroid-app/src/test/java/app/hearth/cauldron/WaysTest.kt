@@ -86,7 +86,7 @@ class WaysTest : FirelightShots() {
             { a -> assertFalse("" + flint(a).current, flint(a).current is Screen.Settings); key(a, b) },
             { a -> assertEquals("Licences", focused(a).firstOrNull()); flint(a).replaceTop(Screen.Settings(SettingsPage.PLAYING)) },
             { a -> var n = 0; while (focused(a).firstOrNull() != "Fast forward speed" && n++ < 20) { key(a, KeyEvent.KEYCODE_DPAD_DOWN); frames(8) }; assertEquals("Fast forward speed", focused(a).firstOrNull()); press(a, "Fast forward speed") },
-            { a -> assertTrue("a window", flint(a).dialog != null || true); if (flint(a).dialog != null) key(a, b) },
+            { a -> assertTrue("its list: " + flint(a).dialog, flint(a).dialog is Dlg.Pick); key(a, b) },
             { a -> assertEquals("Fast forward speed", focused(a).firstOrNull()) },
         ))
 
@@ -317,13 +317,41 @@ class WaysTest : FirelightShots() {
 
     // ---- the setup ----
 
-    /** Before the button is learned the card asks for it; afterwards it says the letter, in words. */
+    /** Before the button is learned the card asks for it; the window that waits says what to do, and Cancel changes nothing. */
     @Test fun theCardOfTheConfirmButton() {
-        setupShot("", 1, controller = true, after = listOf(
+        setupShot("", 0, controller = true, after = listOf(
             { a -> assertTrue("" + onScreen(a), "Press here, then press the button you use to confirm" in onScreen(a)); press(a, "Confirm button") },
-            { a -> val d = flint(a).dialog as Dlg.Info; assertEquals(listOf("Press the button you use to confirm", "Then choose the letter on it.", "Cancel"), listOf(d.title, d.body, d.close)); assertTrue("Cancel" in onScreen(a)); flint(a).dialog = null },
+            { a -> val d = flint(a).dialog as Dlg.Info; assertEquals(listOf("Press the button you use to confirm", "Then choose the letter on it.", "Cancel"), listOf(d.title, d.body, d.close)); assertTrue("Cancel" in onScreen(a)); press(a, "Cancel") },
+            { a -> assertEquals(null, flint(a).dialog); assertTrue("" + onScreen(a), "Press here, then press the button you use to confirm" in onScreen(a)) },
         ))
     }
+
+    /** Learned: the card says the printed letter in words. In the question the letter in use is the chosen one. */
+    private fun learned(
+        name: String,
+        code: Int,
+        now: Int,
+        letter: String,
+    ) = setupShot(name, 0, controller = true, after = listOf(
+        { a -> press(a, "Confirm button") },
+        { _ -> com.swordfish.lemuroid.app.flint.ConfirmLearn.onKey!!.invoke(code) },
+        { a ->
+            val d = flint(a).dialog as Dlg.Pick
+            assertEquals(listOf("A", "B"), d.options)
+            assertEquals("the one in use", now, d.index)
+            press(a, letter)
+        },
+        { a ->
+            assertEquals(null, flint(a).dialog)
+            assertTrue("" + onScreen(a), "$letter confirms. Press to change" in onScreen(a))
+            // the short message "Confirm button set" goes first
+            flint(a).toast = null
+        },
+    ))
+
+    @Test fun realSetupConfirmLearned() = learned("real_setup_confirm_learned", KeyEvent.KEYCODE_BUTTON_A, 0, "A")
+
+    @Test fun theLetterThatIsPrinted() = learned("", KeyEvent.KEYCODE_BUTTON_B, 1, "B")
 
     /** A message stands 12 above the setup's large buttons, the one for closing too. */
     private fun messageOver(

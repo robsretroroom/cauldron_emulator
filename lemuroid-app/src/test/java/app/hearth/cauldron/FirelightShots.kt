@@ -57,7 +57,7 @@ import org.robolectric.annotation.GraphicsMode
  * build/screens/firelight, to lay beside the boards of "Firelight — all four apps".
  *
  * This is what the picture tests share. Their classes run at the same time, four at once (tools/firelight-tests.sh has the list):
- * [LibraryShotsTest], [SettingsShotsTest], [GameShotsTest], [SetupShotsTest], [SetupStepsTest], [WindowsTest] and [WindowsUseTest]. A new
+ * [ActionsTest], [LibraryShotsTest], [SettingsShotsTest], [GameShotsTest], [MenusTest], [SetupShotsTest], [SetupStepsTest], [WaysTest], [WindowsTest] and [WindowsUseTest]. A new
  * picture goes into the one it belongs to; keep them about equally long. Every class has a process of its own, so nothing one leaves reaches another.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -249,6 +249,11 @@ abstract class FirelightShots {
         // a test's screen is never closed as on a device, so a locked row it left with the focus would keep A out of the next hints
         @Suppress("UNCHECKED_CAST")
         (Class.forName("com.swordfish.lemuroid.app.flint.ui.LockedFocus").getDeclaredField("row\$delegate").apply { isAccessible = true }.get(null) as androidx.compose.runtime.MutableState<Any?>).value = null
+        // the pause menu's activity leaves "Simulate screen" as it was for its game, and the setup's buttons of the test before are never taken away
+        com.swordfish.lemuroid.app.flint.ui.ScaleOverride.sim = null
+        com.swordfish.lemuroid.app.flint.ui.RowFocus.wanted = emptyList()
+        com.swordfish.lemuroid.app.flint.ui.RowFocus.last = null
+        com.swordfish.lemuroid.app.flint.ui.SetupButtonsAt.forget()
         // no finger yet, and the volume of the library
         com.swordfish.lemuroid.app.flint.LastInput.finger = false
         controllerInUse(false)

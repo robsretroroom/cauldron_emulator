@@ -38,6 +38,10 @@ class MenusTest : FirelightShots() {
 
     private val gameMenu = listOf("Play", "Start fresh", "Favorite", "Collections", "How it plays", "Artwork and name", "Description", "Delete saves", "Hide this game")
 
+    /** "Description" is only there for a game that has one. */
+    private fun rowsOf(game: com.swordfish.lemuroid.lib.library.db.entity.Game) =
+        gameMenu.filter { it != "Description" || !com.swordfish.lemuroid.app.flint.Meta.details(app, game)?.summary.isNullOrBlank() }
+
     private fun menu(a: Activity) = rows(a).map { it.first() }.filter { it in gameMenu || it == "Show again" || it == "Shader" }
 
     /** Super Metroid in a collection, and a launcher that takes shortcuts. */
@@ -132,7 +136,7 @@ class MenusTest : FirelightShots() {
             { a -> assertEquals("from the grid", gameMenu, menu(a)); key(a, b) },
             { a -> FlintPrefs.setGridView(app, false); com.swordfish.lemuroid.app.flint.ui.SettingsVersion.value++; assertEquals(null, flint(a).dialog) },
             { a -> key(a, x) },
-            { a -> assertTrue("" + flint(a).dialog, flint(a).dialog is Dlg.Options); assertEquals("from the list", gameMenu, menu(a).let { if ("Description" in it) it else gameMenu }); key(a, b) },
+            { a -> assertTrue("" + flint(a).dialog, flint(a).dialog is Dlg.Options); assertEquals("from the list", rowsOf((flint(a).dialog as Dlg.Options).game), menu(a)); key(a, b) },
             { a -> flint(a).open(Screen.Search) },
             { a -> listOf("s", "u", "p", "e", "r").forEach { press(a, it); frames(4) } },
             { a -> key(a, KeyEvent.KEYCODE_BUTTON_R1) },
