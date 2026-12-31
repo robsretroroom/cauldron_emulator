@@ -6,7 +6,15 @@ Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
 
 ## List for the next version
 
-Nothing yet.
+- **The pause menu tests that fail now and then** (Paul, 31 December; the fault is described below). Likely cause: `createComposeRule()` uses an
+  `UnconfinedTestDispatcher`, so after `withContext(IO)` in `StatesManager` and `StatesPreviewManager` the flow behind `uiStates` goes on on the IO thread
+  and changes the state there, while the main thread measures the `LazyRow`.
+  1. In `FirelightShots.kt` try `createComposeRule(StandardTestDispatcher())`: results only arrive while the test moves its clock.
+  2. Prove it: `realPauseSlotsFinger` and `inTheGameOnTheClassic` at least 30 times each, before and after. The first came through 60 times in the
+     workspace without the change, so the runs before have to show the fault, or the ones after prove nothing.
+  3. If other tests or pictures change, take it back and tell Paul. The smaller way: `collectAsState(initial, Dispatchers.Main.immediate)` for the slots in `GameMenu.kt`.
+  4. Don't loosen the check, don't skip the test, don't just wait longer.
+  5. `real_library_43` differed only in the failed run (374058 pixels): look whether it has the same cause.
 
 ## Open faults
 
@@ -15,7 +23,7 @@ Nothing yet.
 - **A lost picture** comes back only when the Hearth folder is within reach at that start.
 - **A pause menu test fails now and then:** `GameShotsTest.realPauseSlotsFinger` in two of four full checks of rc25 (once in rc23), and once
   `WindowsTest.inTheGameOnTheClassic` with "Index 0, size 0". The save slots load in the background and their row (`LazyRow` in `GameMenu.kt`) stays empty or
-  breaks; once a library picture also had only its first game. 60 openings in the workspace were fine. The cause isn't known, nor whether a device can have it.
+  breaks; once a library picture also had only its first game. 60 openings in the workspace were fine. The likely cause and what to do are on the list above.
 - **The first start after an update from a version before rc12** is dark brown in every theme. That is expected.
 
 ## What only Paul can try
