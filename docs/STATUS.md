@@ -1,20 +1,21 @@
 # Status
 
-Up to date on 30 December 2026. How we work is in `CLAUDE.md`.
+Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc24** (version code 31, commit `95675631`, kit 40 `56e4fca`), a pre-release. Before it: rc23 (`3efbc3e5`, kit 39). Last full version: 0.2.1 on `master`.
+**Newest test version: 0.3.0-rc25** (version code 32, commit `d9365855`, kit 41 `d5612c8`), a pre-release. Before it: rc24 (`95675631`, kit 40). Last full version: 0.2.1 on `master`.
 
 ## List for the next version
 
-- **A test picture of the window "Update without a backup?"** with the focus on "Not now" (Paul, 30 December).
+Nothing yet.
 
 ## Open faults
 
 - **Grey screen (#4E515A) for a moment on the way back to Hearth.** Probably Android's own. Leave it alone unless Paul asks.
 - **Backups from before rc18** know games only by numbers of that install, so playtime and the like can land on the wrong game on another one. Backups up to rc18 also hold the API keys. Paul knows both.
 - **A lost picture** comes back only when the Hearth folder is within reach at that start.
-- **One test failed once and not again:** `GameShotsTest.realPauseSlotsFinger`, "Index 0, size 0" while the pause menu opened, in one of three full
-  checks of rc23; six runs in the workspace were fine. The cause isn't known. If it comes back, the log now says where it broke.
+- **A pause menu test fails now and then:** `GameShotsTest.realPauseSlotsFinger` in two of four full checks of rc25 (once in rc23), and once
+  `WindowsTest.inTheGameOnTheClassic` with "Index 0, size 0". The save slots load in the background and their row (`LazyRow` in `GameMenu.kt`) stays empty or
+  breaks; once a library picture also had only its first game. 60 openings in the workspace were fine. The cause isn't known, nor whether a device can have it.
 - **The first start after an update from a version before rc12** is dark brown in every theme. That is expected.
 
 ## What only Paul can try
@@ -23,12 +24,14 @@ Up to date on 30 December 2026. How we work is in `CLAUDE.md`.
 - **Phone:** Random, Search and Menu by finger; the setup's last line with Android's bar and keyboard; a slot's "…" with TalkBack.
 - **Controller:** R1 and L1 in both searches, swapped letters, learning the confirm button in the setup, L1 and R1 in the artwork window; on 4:3 the setup's buttons and the search in the header.
 - **Data:** back up and restore with pictures, the weekly backup, the SD card with the Hearth folder out and in again.
-- **rc24:** the backup before an update shows only at the update after it (to rc25), with the card in and out.
+- **The update from rc24 to rc25** is the first that makes a backup before it: with the card in, and with it out.
+- **rc25:** a finger on "A" in the bar presses the item with the focus, also in a window; the camera's room held upright on a real phone; the setup by touch and with a controller.
 - **In a game:** undo a save, "Restart now", "Save and restart", a real update from one test version to the next, the volume in a game started from Hearth.
 
 ## Questions for Paul
 
-None open.
+- **The artwork window** still covers the bar and shows no hints there, because it was decided earlier that its buttons stay in view on low screens. Keep it, or end it above the bar like the others?
+- **For the guide chat:** "L1/R1" in the bars the kit draws itself (settings, licences, pause pages) can't be tapped, as the kit has one action for two keys; and `FireWideRow` crashes without any button (Cauldron puts a `Spacer` there).
 
 ## Decisions that stand neither in the guide nor in the code
 
@@ -43,6 +46,7 @@ None open.
 - **Words:** "Touch controls", never "On-screen"; "Platform settings", never "System settings"; "Set in Hearth" on every locked row.
 - **Fastest and New** beside a core keep their yellow and green in every accent.
 - **Roost is also told** when a question or a game that is already open shows instead of the card, so its card never hides them. Paul has confirmed it.
+- **Setup:** down from a step always leads to its main button ("Next", "Skip"), never to "Back". Windows in the setup show no hints, as the setup has none.
 - **"What changed"** comes from the changelog inside the app, without the internet.
 
 ## Decided against
