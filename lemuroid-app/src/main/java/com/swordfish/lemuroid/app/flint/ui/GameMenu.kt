@@ -280,7 +280,8 @@ private fun HomePage(
     val played = playTime(FlintPrefs.playMinutes(ctx, req.game.id))
     var focusedSlot by remember { mutableIntStateOf(-1) }
     val deleted = remember { mutableStateListOf<Int>() }
-    val state by loadStates.uiStates.collectAsState(initial = GameMenuStatesViewModel.State())
+    // taken on the main thread, whatever thread read them: the row of slots must not change while it is measured. On a device it is that way anyway
+    val state by loadStates.uiStates.collectAsState(GameMenuStatesViewModel.State(), kotlinx.coroutines.Dispatchers.Main.immediate)
     var version by remember { mutableIntStateOf(0) }
 
     // Y on a slot and "Delete…" in its small menu ask the same

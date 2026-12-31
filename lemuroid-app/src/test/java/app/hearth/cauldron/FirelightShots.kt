@@ -69,11 +69,8 @@ abstract class FirelightShots {
             }
         }
 
-    // the standard dispatcher: what comes back from a background thread waits until the test moves the clock on the main thread, as on a
-    // device. With the usual one it goes on on that thread and changes what is on the screen while the main thread measures it
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, androidx.compose.ui.test.ExperimentalTestApi::class)
     @get:Rule(order = 1)
-    val rule = createComposeRule(kotlinx.coroutines.test.StandardTestDispatcher())
+    val rule = createComposeRule()
 
     protected val covers = listOf(0xFF4B2A5A, 0xFF2E4A3A, 0xFF6A3A26, 0xFF2C3E5E, 0xFF5E2A3C, 0xFF4A4A26, 0xFF2A5056, 0xFF5A3A6A).map { Color(it) }
 
