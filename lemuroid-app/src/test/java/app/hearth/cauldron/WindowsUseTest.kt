@@ -356,9 +356,7 @@ class WindowsUseTest : FirelightShots() {
 
     /** Every settings page and every system's page, on the lowest screen that shows the panel. */
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun aboutInTheSettings() = aboutOfTheSettings()
-
-    private fun aboutOfTheSettings() =
+    @Test fun aboutInTheSettings() =
         real("", MainActivity::class.java, prepare = { seedLibrary() }, after = listOf { a ->
             val st = flint(a)
             val bad = ArrayList<String>()
@@ -390,37 +388,6 @@ class WindowsUseTest : FirelightShots() {
             page("the page of SNES, with Hearth", Screen.SystemPage("SNES"))
             finish(bad, count, 150)
         })
-
-    // TEMPORARY: ten times
-    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten0() = aboutOfTheSettings()
-
-    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten1() = aboutOfTheSettings()
-
-    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten2() = aboutOfTheSettings()
-
-    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten3() = aboutOfTheSettings()
-
-    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten4() = aboutOfTheSettings()
-
-    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten5() = aboutOfTheSettings()
-
-    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten6() = aboutOfTheSettings()
-
-    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten7() = aboutOfTheSettings()
-
-    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten8() = aboutOfTheSettings()
-
-    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten9() = aboutOfTheSettings()
 
     /** The pause menu's three pages, with the names of every core and every core's options. */
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
