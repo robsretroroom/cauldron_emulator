@@ -2,7 +2,10 @@ package com.swordfish.lemuroid.app.flint.ui
 
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -80,6 +83,7 @@ enum class SetupStep(val saved: Int, val title: String) {
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun SetupScreen(st: FlintState) {
     val ctx = LocalContext.current
@@ -129,7 +133,9 @@ fun SetupScreen(st: FlintState) {
     // narrow screen no panel, the logo small above the first step's title
     val buttons = remember { androidx.compose.runtime.mutableStateOf<Pair<Any, @Composable () -> Unit>?>(null) }
     val words = remember { androidx.compose.runtime.mutableStateOf<Pair<String, String>?>(null) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalBack provides back, LocalSetupButtons provides buttons, LocalSetupText provides words) {
+    val mainButton = remember { FocusRequester() }
+    val mainThere = remember { booleanArrayOf(false) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalSetupMain provides (mainButton to mainThere), LocalBack provides back, LocalSetupButtons provides buttons, LocalSetupText provides words) {
         // the last line stands clear of Android's own bar, where that shows, and above an open keyboard
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom))) {
             // held upright the kit's strip beside the camera comes first, as Hearth's setup
@@ -149,7 +155,12 @@ fun SetupScreen(st: FlintState) {
                 animate = FlintPrefs.moves(ctx),
                 content = {
                     // the step takes what the title and the buttons leave: its rows scroll before a button is lost
-                    Box(Modifier.weight(1f, fill = false)) {
+                    // down from the step leads to its main button, as before the two were equally wide: never by chance to "Back"
+                    Box(
+                        Modifier.weight(1f, fill = false)
+                            .focusProperties { exit = { if (it == androidx.compose.ui.focus.FocusDirection.Down && mainThere[0]) mainButton else FocusRequester.Default } }
+                            .focusGroup(),
+                    ) {
                         when (now) {
                             SetupStep.WELCOME -> Welcome(st, version, { version++ }) { go(1) }
                             SetupStep.GAMES -> Games(st, version, { version++ }) { go(1) }
@@ -180,6 +191,9 @@ private fun StepText(
     androidx.compose.runtime.SideEffect { slot?.value = title to body }
 }
 
+/** The button that goes on ("Next", "Skip" and the last step's own), and whether it is there. */
+private val LocalSetupMain = androidx.compose.runtime.staticCompositionLocalOf<Pair<FocusRequester, BooleanArray>?> { null }
+
 /** Where a step's buttons go: the large row at the bottom, never scrolled away. */
 private val LocalSetupButtons =
     androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableState<Pair<Any, @Composable () -> Unit>?>?> { null }
@@ -199,15 +213,23 @@ private fun WideButton(
     onClick: () -> Unit,
     main: Boolean = false,
     key: String? = null,
+    back: Boolean = false,
     focusRequester: FocusRequester? = null,
     sound: com.swordfish.lemuroid.app.flint.ui.firelight.FireSound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select,
 ) {
     var on by remember { mutableStateOf(false) }
+    val goesOn = LocalSetupMain.current?.takeIf { !back }
+    if (goesOn != null) {
+        androidx.compose.runtime.DisposableEffect(goesOn) {
+            goesOn.second[0] = true
+            onDispose { goesOn.second[0] = false }
+        }
+    }
     com.swordfish.lemuroid.app.flint.ui.firelight.FireWideButton(
         label,
         LocalFire.current,
         on,
-        focusStop(onClick, { on = it }, focusRequester, sound),
+        (if (goesOn != null) Modifier.focusRequester(goesOn.first) else Modifier).then(focusStop(onClick, { on = it }, focusRequester, sound)),
         main = main,
         key = key,
         animate = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current,
@@ -218,7 +240,7 @@ private fun WideButton(
 @Composable
 private fun BackButton() {
     val back = LocalBack.current ?: return
-    WideButton("Back", back, key = if (LocalController.current) keyShown("B") else null, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+    WideButton("Back", back, key = if (LocalController.current) keyShown("B") else null, back = true, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
 }
 
 @Composable

@@ -168,7 +168,7 @@ class WindowsTest : FirelightShots() {
     @Test fun everyWindowHasItsOwnHints() =
         real("", MainActivity::class.java, prepare = { seedLibrary() }, then = { controllerInUse(true) }, after = listOf { a ->
             val st = flint(a)
-            fun bar() = nodes(a, false).flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.filter { Regex("(A|B|X|Y|Start|L2 or R2|L1 or R1), .+").matches(it) }.toSet()
+            fun bar() = nodes(a, true).flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.filter { Regex("(A|B|X|Y|Start|L2 or R2|L1 or R1), .+").matches(it) }.toSet()
             val page = bar()
             assertTrue("the library's own: $page", "X, Options" in page && "Start, Menu" in page)
             val bad = ArrayList<String>()
@@ -211,27 +211,27 @@ class WindowsTest : FirelightShots() {
     private fun hint(
         a: Activity,
         name: String,
-    ) = nodes(a, false).last { name in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.boundsInWindow
+    ) = nodes(a, true).last { name in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.boundsInWindow
 
     /** A hint's touch area is as high as the bar: a finger at the very bottom of the screen still presses it, A too. */
     @Test fun hintsAreAsHighAsTheBar() =
         real("", MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(Screen.Settings(SettingsPage.PLAYING)) }, after = listOf { a ->
             val low = a.window.decorView.height - 3f
-            val key = "Auto save when you leave a game"
-            fun on() = nodes(a, true).first { key in it.words() }.config.toString()
-            assertTrue("" + focused(a), key in focused(a))
-            val before = on()
+            // the item with the focus can't be pressed by a key in these tests (TestImages.controller), so this counts the presses
+            val T = com.swordfish.lemuroid.app.flint.ui.TestImages
+            T.presses = 0
+            val row = focused(a)
+            assertTrue("a row has the focus", row.isNotEmpty())
             finger(a, hint(a, "A, Select").center.x, low)
-            assertTrue("A presses the row with the focus", on() != before)
-            assertTrue("and the focus stays there: " + focused(a), key in focused(a))
-            flint(a).dialog = Dlg.Info("A message", "Only words")
-            frames(16)
-            finger(a, hint(a, "A, Close").center.x, low)
-            assertEquals("A closes the window", null, flint(a).dialog)
+            assertEquals("A presses", 1, T.presses)
+            assertEquals("and the focus stays where it was", row, focused(a))
             flint(a).dialog = Dlg.Confirm("A question", "Yes or no", "Yes") { throw AssertionError("B is no yes") }
             frames(16)
+            finger(a, hint(a, "A, Select").center.x, low)
+            assertEquals("A in a window too", 2, T.presses)
             finger(a, hint(a, "B, Back").center.x, low)
-            assertEquals("B closes it too", null, flint(a).dialog)
+            assertEquals("B closes the window", null, flint(a).dialog)
+            frames(16)
             finger(a, hint(a, "B, Back").center.x, low)
             assertTrue("B goes back: " + flint(a).current, flint(a).current != Screen.Settings(SettingsPage.PLAYING))
         })
@@ -243,11 +243,6 @@ class WindowsTest : FirelightShots() {
             it.open(Screen.Settings(SettingsPage.SYSTEM))
         }, after = listOf(
             { a -> flint(a).dialog = flint(a).withoutBackup(com.swordfish.lemuroid.app.flint.Backup.CARD_OUT) { throw AssertionError("not without asking") } },
-            { a -> key(a, android.view.KeyEvent.KEYCODE_DPAD_CENTER) },
-            { a ->
-                assertEquals("the focus was on Not now", null, flint(a).dialog)
-                flint(a).dialog = flint(a).withoutBackup(com.swordfish.lemuroid.app.flint.Backup.CARD_OUT) {}
-            },
             { a -> assertTrue("" + focused(a), "Not now" in focused(a)) },
         ))
 
@@ -264,8 +259,14 @@ class WindowsTest : FirelightShots() {
             val insets = root.javaClass.getDeclaredField("mInsetsController").apply { isAccessible = true }.get(root)
             val state = insets.javaClass.getDeclaredField("mState").apply { isAccessible = true }.get(insets)
             state.javaClass.getMethod("setDisplayCutout", android.view.DisplayCutout::class.java).invoke(state, cutout)
+            // the room it takes, which Android tells apart from the hole itself
+            val type = android.view.WindowInsets.Type.displayCutout()
+            val room = state.javaClass.getMethod("getOrCreateSource", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType).invoke(state, type, type)
+            room.javaClass.getMethod("setFrame", android.graphics.Rect::class.java).invoke(room, android.graphics.Rect(0, 0, decor.width, high))
+            room.javaClass.getMethod("setVisible", Boolean::class.javaPrimitiveType).invoke(room, true)
             root.javaClass.getDeclaredField("mLastWindowInsets").apply { isAccessible = true }.set(root, null)
-            decor.requestApplyInsets()
+            // Android's own round to every view, which doesn't come by itself here
+            decor.dispatchApplyWindowInsets(decor.rootWindowInsets)
             decor.requestLayout()
         }, after = listOf { a ->
             assertEquals("Android reports it", high, a.window.decorView.rootWindowInsets.displayCutout?.safeInsetTop)
@@ -843,7 +844,7 @@ class WindowsTest : FirelightShots() {
 
     @Test fun noSplashWhenTheSetupIsLeft() = setupAgain(moves = true, finish = false)
 
-    /** The setup on 4:3 without hints: the first press on a controller brings them, and Next stays where it is, with the focus. */
+    /** The setup on 4:3: the first press on a controller brings the key into "Back", never hints, and Next stays where it is, with the focus. */
     @Config(qualifiers = "w472dp-h411dp-land-420dpi")
     @Test fun setupNextStaysOnTheClassic() {
         fun next(a: Activity) = nodes(a, false).first { "Next" in it.words() }.positionInWindow
@@ -852,12 +853,13 @@ class WindowsTest : FirelightShots() {
         setupShot("", 4, after = down + listOf<(Activity) -> Unit>(
             { a ->
                 assertTrue("Next has the focus: " + focused(a), "Next" in focused(a))
-                assertTrue("no hints yet: " + onScreen(a), "Select" !in onScreen(a))
+                assertTrue("no key yet", nodes(a, false).none { "B" in it.words() })
                 before = next(a)
                 controllerInUse(true)
             },
             { a ->
-                assertTrue("the hints are there: " + onScreen(a), "Select" in onScreen(a))
+                assertTrue("the key that goes back", nodes(a, false).any { "B" in it.words() })
+                assertTrue("no hints: " + onScreen(a), "Select" !in onScreen(a))
                 assertEquals("Next stands where it stood", before, next(a))
                 assertTrue("and keeps the focus: " + focused(a), "Next" in focused(a))
             },

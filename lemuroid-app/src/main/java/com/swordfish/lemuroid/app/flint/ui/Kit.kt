@@ -349,6 +349,9 @@ object ScaleOverride {
 object TestImages {
     @Volatile var software = false
     @Volatile var controller = false
+
+    /** How often a finger on "A" has pressed the item with the focus. */
+    @Volatile var presses = 0
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -1259,6 +1262,7 @@ private fun pressFocused(
     mode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
     // an item that is gone can't be pressed
     if (runCatching { at.requestFocus() }.isFailure) return
+    TestImages.presses++
     val t = android.os.SystemClock.uptimeMillis()
     a.dispatchKeyEvent(android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_CENTER, 0))
     a.dispatchKeyEvent(android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_DPAD_CENTER, 0))
@@ -1304,7 +1308,9 @@ fun HintItem(
             // two keys: a finger on the first one presses that, everything after it the second
             else -> Modifier.pointerInput(role) { detectTapGestures { p -> (if (p.x < (FireSpec.HINT_KEY + 2.dp).toPx()) acts[0] else acts[1])?.invoke() } }
         }
-    Box(modifier.tourTarget("hint-$role").then(tap), contentAlignment = Alignment.CenterStart) {
+    // rounded down as the kit's row does: a hint as high as the bar stands on the same pixel as the others
+    val middle = androidx.compose.ui.Alignment { size, space, _ -> androidx.compose.ui.unit.IntOffset(0, (space.height - size.height) / 2) }
+    Box(modifier.tourTarget("hint-$role").then(tap), contentAlignment = middle) {
         FireHintItem(FireHint(letters.joinToString("/"), word), f)
         // where the key itself is: the ring around it while the Start menu is open. Never seen or read
         if (role == "Start") Box(Modifier.alpha(0f).clearAndSetSemantics { }) { FireHintKey(role, f, Modifier.tourTarget("key-$role")) }
