@@ -391,6 +391,15 @@ class WaysTest : FirelightShots() {
         })
 
     @Config(qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun realTour5ClassicDemo() =
+        real("real_tour_5_classic_demo", MainActivity::class.java, prepare = {
+            FlintPrefs.p(app).edit().putBoolean("flint_setup_done", true).putBoolean("cauldron_tour_done", true).putBoolean("flint_animations", false).commit()
+        }, then = {
+            controllerInUse(true)
+            it.tour = 4
+        })
+
+    @Config(qualifiers = "w472dp-h411dp-land-420dpi")
     @Test fun realTour3Classic() = gameCard("real_tour_3_classic")
 
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")

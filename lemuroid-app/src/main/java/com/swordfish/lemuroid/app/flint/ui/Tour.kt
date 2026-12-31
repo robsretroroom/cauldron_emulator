@@ -342,23 +342,25 @@ private fun TourCard(
                 Label("BIOS files: Roms/bios", size = FireType.SMALL)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (step == TOUR_STEPS - 1 && demo) {
+            // two long names: below each other where one row is too narrow for both (a phone held upright, the Classic)
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                HButton({
+                    onClose()
+                    FolderActions.createHearthFolders(st)
+                }, label = "Make Hearth\u2019s folders")
+                HButton({
+                    onClose()
+                    FolderActions.rescan(st)
+                }, focusRequester = next, label = "Look for new games", kind = BtnKind.Primary)
+            }
+        } else Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             when {
                 step == 0 -> {
                     if (byTouch) HButton({ onClose() }, label = "Skip tour", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                     Spacer(Modifier.weight(1f))
                     HButton({ st.tour = 1 }, focusRequester = next, label = "Start the tour", kind = BtnKind.Primary)
-                }
-                step == TOUR_STEPS - 1 && demo -> {
-                    HButton({
-                        onClose()
-                        FolderActions.createHearthFolders(st)
-                    }, label = "Make Hearth\u2019s folders")
-                    Spacer(Modifier.weight(1f))
-                    HButton({
-                        onClose()
-                        FolderActions.rescan(st)
-                    }, focusRequester = next, label = "Look for new games", kind = BtnKind.Primary)
                 }
                 else -> {
                     HButton({ st.tour = step - 1 }, label = "Back", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)

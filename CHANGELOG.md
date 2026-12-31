@@ -10,10 +10,11 @@
 - **A game's page** also shows "X Options". The names of the facts are no longer in capitals.
 - **After hiding a game** the focus goes to the game that took its place.
 - **Search:** a setting you find opens with the focus on its row. On a square screen the results stand below the keys.
-- **The tour:** Start ends it on every card, and the library behind never gets that press.
+- **The tour:** Start ends it on every card, and the library behind never gets that press. On 4:3 and square screens the card about a game no longer covers that game, and no button is cut.
 - **The setup:** "Confirm button" says which letter confirms, and "Choose a folder" has a coal until a folder is chosen. Messages stand above the large buttons.
 - **"L1/R1" by finger:** each key does its own part now, L1 goes back and R1 goes on.
 - **Windows:** the buttons beside the main one are quiet.
+- **Showcase held upright** could close Cauldron when the list of games grew while it was open.
 
 The Firelight kit (kit 42), the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/cbb11ad
 
