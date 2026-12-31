@@ -363,7 +363,7 @@ private fun TourCard(
                 else -> {
                     HButton({ st.tour = step - 1 }, label = "Back", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                     // the last card's "Start playing" only ends the tour, as this would
-                    if (byTouch && step < TOUR_STEPS - 1) HButton({ onClose() }, label = "Skip tour", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+                    if (byTouch && step < TOUR_STEPS - 1 && !narrow) HButton({ onClose() }, label = "Skip tour", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                     Spacer(Modifier.weight(1f))
                     HButton({
                         if (step == TOUR_STEPS - 1) {
@@ -375,8 +375,8 @@ private fun TourCard(
                 }
             }
         }
-        // both buttons of this card start something, so leaving gets a button of its own
-        if (byTouch && step == TOUR_STEPS - 1 && demo) HButton({ onClose() }, label = "Skip tour", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+        // both buttons of the last card start something, so leaving gets a button of its own; a narrow card has no room for three in one row
+        if (byTouch && ((step == TOUR_STEPS - 1 && demo) || narrow)) HButton({ onClose() }, label = "Skip tour", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
     }
 }
 

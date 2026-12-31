@@ -468,7 +468,7 @@ fun GamePageScreen(
     val ctx = LocalContext.current
     val p = LocalPal.current
     val compact = LocalCompact.current
-    val all by remember { st.db.gameDao().flintAllFlow() }.collectAsState(initial = null)
+    val all by remember { st.db.gameDao().flintAllFlow() }.collectAsState(initial = null, context = kotlinx.coroutines.Dispatchers.Main.immediate)
     val g = all?.firstOrNull { it.id == gameId }
     if (all != null && g == null) {
         LaunchedEffect(gameId) { st.back() }

@@ -24,7 +24,7 @@ fun FlintApp(st: FlintState) {
     FlintTheme { ProvideFire {
         StartScreenFollowsTheme()
         val p = LocalPal.current
-        val scanning by remember { PendingOperationsMonitor(st.context).isDirectoryScanInProgress() }.collectAsState(initial = false)
+        val scanning by remember { PendingOperationsMonitor(st.context).isDirectoryScanInProgress() }.collectAsState(initial = false, context = kotlinx.coroutines.Dispatchers.Main.immediate)
         // after a scan, the new games get their artwork and details by themselves, as the switches say
         val wasScanning = remember { booleanArrayOf(false) }
         LaunchedEffect(scanning) {
@@ -32,7 +32,7 @@ fun FlintApp(st: FlintState) {
             wasScanning[0] = scanning
         }
         // favorites or hidden games changed here: share them with Hearth a moment later
-        val favs by remember { st.db.gameDao().flintFavorites() }.collectAsState(initial = null)
+        val favs by remember { st.db.gameDao().flintFavorites() }.collectAsState(initial = null, context = kotlinx.coroutines.Dispatchers.Main.immediate)
         LaunchedEffect(favs?.map { it.id }?.toSet(), st.hiddenVersion) {
             if (favs == null) return@LaunchedEffect
             kotlinx.coroutines.delay(1200)

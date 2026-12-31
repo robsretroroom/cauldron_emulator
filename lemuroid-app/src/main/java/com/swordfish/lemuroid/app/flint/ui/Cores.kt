@@ -82,7 +82,7 @@ fun CoresList(
     var busy by remember { mutableStateOf<CoreID?>(null) }
     // how far the core that downloads is, 0 to 1; null until its size is known
     var progress by remember { mutableStateOf<Float?>(null) }
-    val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = emptyList())
+    val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = emptyList(), context = kotlinx.coroutines.Dispatchers.Main.immediate)
     val withGames = counts.filter { it.count > 0 }.map { it.systemId }.toSet()
     val systems = remember(withGames, only) { GameSystem.all().filter { only == null || it.id.dbname in only }.sortedBy { if (it.id.dbname in withGames) 0 else 1 } }
     var selected by remember { mutableStateOf<Map<String, CoreID>>(emptyMap()) }
@@ -90,12 +90,15 @@ fun CoresList(
     var bios by remember { mutableStateOf<BiosInfo?>(null) }
 
     LaunchedEffect(version) {
-        selected =
-            withContext(Dispatchers.IO) {
-                GameSystem.all().associate { it.id.dbname to st.coresSelection.getCoreConfigForSystem(it).coreID }
-            }
-        installed = withContext(Dispatchers.IO) { CoreID.values().filter { coreFile(st, it) != null }.toSet() }
-        bios = st.biosManager.getBiosInfoAsync()
+        // what was read is shown from the main thread, also in the tests, whose own way would go on where it was read
+        withContext(Dispatchers.Main.immediate) {
+            selected =
+                withContext(Dispatchers.IO) {
+                    GameSystem.all().associate { it.id.dbname to st.coresSelection.getCoreConfigForSystem(it).coreID }
+                }
+            installed = withContext(Dispatchers.IO) { CoreID.values().filter { coreFile(st, it) != null }.toSet() }
+            bios = st.biosManager.getBiosInfoAsync()
+        }
     }
 
     fun download(

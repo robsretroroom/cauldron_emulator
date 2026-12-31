@@ -432,7 +432,7 @@ private fun LibraryPage(st: FlintState) {
     val ctx = LocalContext.current
     SettingsVersion.value
     val first = rememberAutoFocus()
-    val scanning by remember { com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor(ctx).isDirectoryScanInProgress() }.collectAsState(initial = false)
+    val scanning by remember { com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor(ctx).isDirectoryScanInProgress() }.collectAsState(initial = false, context = kotlinx.coroutines.Dispatchers.Main.immediate)
     TabPage(st, SettingsPage.LIBRARY) {
         Group("View")
         val view = LibraryView.of(ctx)
@@ -976,9 +976,9 @@ private fun ControlsPage(st: FlintState) {
 private fun ControllersPage(st: FlintState) {
     val ctx = LocalContext.current
     SettingsVersion.value
-    val devices by remember { st.inputDevices.getDistinctGamePadsObservable() }.collectAsState(initial = emptyList())
-    val bindingsOf by remember { st.inputDevices.getInputBindingsObservable() }.collectAsState(initial = null)
-    val shortcuts by remember { st.inputDevices.getGameShortcutsObservable() }.collectAsState(initial = emptyMap())
+    val devices by remember { st.inputDevices.getDistinctGamePadsObservable() }.collectAsState(initial = emptyList(), context = kotlinx.coroutines.Dispatchers.Main.immediate)
+    val bindingsOf by remember { st.inputDevices.getInputBindingsObservable() }.collectAsState(initial = null, context = kotlinx.coroutines.Dispatchers.Main.immediate)
+    val shortcuts by remember { st.inputDevices.getGameShortcutsObservable() }.collectAsState(initial = emptyMap(), context = kotlinx.coroutines.Dispatchers.Main.immediate)
     var open by remember { mutableStateOf<InputDevice?>(null) }
     var testing by remember { mutableStateOf(false) }
     val first = rememberAutoFocus(devices.size)

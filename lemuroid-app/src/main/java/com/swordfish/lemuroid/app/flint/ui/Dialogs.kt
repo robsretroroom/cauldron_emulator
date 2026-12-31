@@ -520,7 +520,7 @@ private fun asItIsNow(
     st: FlintState,
     game: Game,
 ): Game {
-    val all by remember { st.db.gameDao().flintAllFlow() }.collectAsState(initial = null)
+    val all by remember { st.db.gameDao().flintAllFlow() }.collectAsState(initial = null, context = kotlinx.coroutines.Dispatchers.Main.immediate)
     return all?.firstOrNull { it.id == game.id } ?: game
 }
 

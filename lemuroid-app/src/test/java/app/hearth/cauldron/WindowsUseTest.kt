@@ -293,11 +293,6 @@ class WindowsUseTest : FirelightShots() {
     private class Told(val sink: AboutSink, val title: String, val text: String)
 
     /** Runs [turn], which shows a page, and gives the texts it has for its panel. */
-    // TEMPORARY
-    private val applies = java.util.Collections.synchronizedList(ArrayList<String>())
-    private val observer = androidx.compose.runtime.snapshots.Snapshot.registerApplyObserver { _, _ -> applies += Thread.currentThread().name.substringBefore(" @") }
-    private val lost = ArrayList<String>()
-
     private fun told(turn: () -> Unit): List<Told> {
         val all = LinkedHashMap<String, Told>()
         AboutSink.watch = { s, t, x -> all[t + "\n" + x] = Told(s, t, x) }
@@ -317,19 +312,11 @@ class WindowsUseTest : FirelightShots() {
         t.sink.onAbout(t.title, t.text)
         frames(2)
         // the row with the focus told its own text again (its values had just arrived)
-        var again = 0
-        val seen = ArrayList<String>()
         repeat(6) {
             val w = onScreen(a)
             val i = w.indexOf("ABOUT THIS SETTING")
             if (i < 0 || (t.title in w.drop(i) && t.text in w.drop(i))) return@repeat
-            again++
-            seen += w.drop(i).drop(1).take(1) + focused(a)
-            lost += "$where/${t.title} $again after ${applies.takeLast(12).map { if ("Main" in it) "M" else "x" }.joinToString("")}"
             frames(6)
-            // the panel already has this text and only missed being drawn again: the same text once more would change nothing
-            t.sink.onAbout("", " ")
-            frames(1)
             t.sink.onAbout(t.title, t.text)
             frames(2)
         }
@@ -347,7 +334,7 @@ class WindowsUseTest : FirelightShots() {
         val below = all.filter { n -> n.said().isNotEmpty() && kotlin.math.abs(n.positionInWindow.x - all[at].positionInWindow.x) < 2 && n.positionInWindow.y > all[at].positionInWindow.y }.sortedBy { it.positionInWindow.y }
         if (below.size < 2) return "$where: \"${t.title}\" has no room at all"
         val (title, text) = below
-        if (t.title !in title.said() || (t.text.isNotBlank() && t.text !in text.said())) return "$where: the panel shows ${title.said()} ${text.said()} for ${t.title}: ${t.text} (the focus: ${focused(a)}; tried again $again times; $seen)"
+        if (t.title !in title.said() || (t.text.isNotBlank() && t.text !in text.said())) return "$where: the panel shows ${title.said()} ${text.said()} for ${t.title}: ${t.text}"
         if (cut(title) || cut(text)) return "$where: \"${t.title}\" doesn't fit (${t.text.length}): ${t.text}"
         if (picture) {
             val p = all.firstOrNull { "The paused game" in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() } ?: return "$where: no picture under \"${t.title}\""
@@ -406,64 +393,34 @@ class WindowsUseTest : FirelightShots() {
 
     // TEMPORARY: ten times
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten0() {
-        aboutOfTheSettings()
-        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
-    }
+    @Test fun ten0() = aboutOfTheSettings()
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten1() {
-        aboutOfTheSettings()
-        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
-    }
+    @Test fun ten1() = aboutOfTheSettings()
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten2() {
-        aboutOfTheSettings()
-        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
-    }
+    @Test fun ten2() = aboutOfTheSettings()
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten3() {
-        aboutOfTheSettings()
-        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
-    }
+    @Test fun ten3() = aboutOfTheSettings()
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten4() {
-        aboutOfTheSettings()
-        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
-    }
+    @Test fun ten4() = aboutOfTheSettings()
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten5() {
-        aboutOfTheSettings()
-        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
-    }
+    @Test fun ten5() = aboutOfTheSettings()
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten6() {
-        aboutOfTheSettings()
-        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
-    }
+    @Test fun ten6() = aboutOfTheSettings()
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten7() {
-        aboutOfTheSettings()
-        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
-    }
+    @Test fun ten7() = aboutOfTheSettings()
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten8() {
-        aboutOfTheSettings()
-        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
-    }
+    @Test fun ten8() = aboutOfTheSettings()
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun ten9() {
-        aboutOfTheSettings()
-        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
-    }
+    @Test fun ten9() = aboutOfTheSettings()
 
     /** The pause menu's three pages, with the names of every core and every core's options. */
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")

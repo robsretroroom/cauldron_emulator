@@ -288,6 +288,7 @@ class WaysTest : FirelightShots() {
             if (pad) assertEquals("card $c, the hint: " + hints(a), !last, hint)
             if (!pad) assertEquals("card $c, the button", !hint && !last, button)
             covered(a, c)
+            wholeWords(a, c)
         })
     })
 
@@ -309,6 +310,16 @@ class WaysTest : FirelightShots() {
         assertFalse("card $c ($left $top $right $bottom) covers $target", left < target!!.right && right > target.left && top < target.bottom && bottom > target.top)
         val low = a.window.decorView.height - if (showsBar(a)) 52 * unit else 0f
         assertTrue("card $c ($left $top $right $bottom) isn't whole on the screen", left >= 0 && top >= 0 && right <= a.window.decorView.width && bottom <= low)
+    }
+
+    /** No button of a card is cut to "…". */
+    private fun wholeWords(
+        a: Activity,
+        c: Int,
+    ) = nodes(a, false).filter { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text in listOf("Back", "Next", "Skip tour", "Start the tour", "Start playing", "Look for new games", "Make Hearth\u2019s folders") } }.forEach { n ->
+        val r = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+        n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(r)
+        r.forEach { l -> assertFalse("card $c: ${n.said()} is cut", l.hasVisualOverflow || (0 until l.lineCount).any { l.isLineEllipsized(it) }) }
     }
 
     private fun showsBar(a: Activity) = "A, Next" in hints(a)

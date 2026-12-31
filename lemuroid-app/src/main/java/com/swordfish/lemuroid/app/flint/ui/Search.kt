@@ -394,7 +394,7 @@ fun SearchScreen(st: FlintState) {
     val answer by remember(query) {
         val q = query.trim()
         if (q.isEmpty()) flowOf("" to emptyList()) else st.db.gameDao().flintSearch(q).map { q to it }
-    }.collectAsState(initial = "" to emptyList<Game>())
+    }.collectAsState(initial = "" to emptyList<Game>(), context = kotlinx.coroutines.Dispatchers.Main.immediate)
     val hidden = remember(st.hiddenVersion) { st.hiddenNames() }
     val found =
         remember(answer, hidden, query.isBlank()) {

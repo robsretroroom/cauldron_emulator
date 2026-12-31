@@ -161,14 +161,14 @@ private fun letterOf(g: Game): Char {
 @Composable
 fun LibraryScreen(st: FlintState) {
     val ctx = LocalContext.current
-    val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = null)
-    val favorites by remember { st.db.gameDao().flintFavorites() }.collectAsState(initial = emptyList())
-    val recents by remember { st.db.gameDao().flintRecents() }.collectAsState(initial = emptyList())
-    val scanning by remember { PendingOperationsMonitor(ctx).anyLibraryOperationInProgress() }.collectAsState(initial = false)
+    val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = null, context = kotlinx.coroutines.Dispatchers.Main.immediate)
+    val favorites by remember { st.db.gameDao().flintFavorites() }.collectAsState(initial = emptyList(), context = kotlinx.coroutines.Dispatchers.Main.immediate)
+    val recents by remember { st.db.gameDao().flintRecents() }.collectAsState(initial = emptyList(), context = kotlinx.coroutines.Dispatchers.Main.immediate)
+    val scanning by remember { PendingOperationsMonitor(ctx).anyLibraryOperationInProgress() }.collectAsState(initial = false, context = kotlinx.coroutines.Dispatchers.Main.immediate)
     val hidden = remember(st.hiddenVersion) { st.hiddenNames() }
     // the player's own lists, as tabs after Recent; their counts are of the games still in the library
     val cols = remember(com.swordfish.lemuroid.app.flint.Collections.version.intValue) { com.swordfish.lemuroid.app.flint.Collections.all(ctx) }
-    val allFiles by remember { st.db.gameDao().flintAllFlow() }.collectAsState(initial = emptyList())
+    val allFiles by remember { st.db.gameDao().flintAllFlow() }.collectAsState(initial = emptyList(), context = kotlinx.coroutines.Dispatchers.Main.immediate)
     val present = remember(allFiles) { allFiles.map { it.fileUri }.toSet() }
 
     val presentMetas =
@@ -237,7 +237,7 @@ fun LibraryScreen(st: FlintState) {
                 else -> st.db.gameDao().flintBySystems(tab.meta!!.systemIDs.map { it.dbname })
             }
         }
-    val raw by gamesFlow.collectAsState(initial = emptyList())
+    val raw by gamesFlow.collectAsState(initial = emptyList(), context = kotlinx.coroutines.Dispatchers.Main.immediate)
     val games =
         remember(raw, hidden, sort, tab?.key) {
             val visible = raw.filter { com.swordfish.lemuroid.app.flint.HearthLink.nameOf(it.fileUri) !in hidden }
@@ -1116,7 +1116,7 @@ private fun GameList(
 @Composable
 private fun Scanning(st: FlintState) {
     val p = LocalPal.current
-    val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = emptyList())
+    val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = emptyList(), context = kotlinx.coroutines.Dispatchers.Main.immediate)
     val found = counts.filter { it.count > 0 }
     Row(Modifier.fillMaxSize().padding(horizontal = 40.dp), horizontalArrangement = Arrangement.spacedBy(56.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.width(320.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
