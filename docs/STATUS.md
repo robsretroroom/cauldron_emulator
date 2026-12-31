@@ -2,28 +2,21 @@
 
 Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc25** (version code 32, commit `d9365855`, kit 41 `d5612c8`), a pre-release. Before it: rc24 (`95675631`, kit 40). Last full version: 0.2.1 on `master`.
+**Newest test version: 0.3.0-rc26** (version code 33, commit `66feaf1e`, kit 41 `d5612c8`), a pre-release. Before it: rc25 (`d9365855`, kit 41). Last full version: 0.2.1 on `master`.
 
 ## List for the next version
 
-- **The pause menu tests that fail now and then** (Paul, 31 December; the fault is described below). Likely cause: `createComposeRule()` uses an
-  `UnconfinedTestDispatcher`, so after `withContext(IO)` in `StatesManager` and `StatesPreviewManager` the flow behind `uiStates` goes on on the IO thread
-  and changes the state there, while the main thread measures the `LazyRow`.
-  1. In `FirelightShots.kt` try `createComposeRule(StandardTestDispatcher())`: results only arrive while the test moves its clock.
-  2. Prove it: `realPauseSlotsFinger` and `inTheGameOnTheClassic` at least 30 times each, before and after. The first came through 60 times in the
-     workspace without the change, so the runs before have to show the fault, or the ones after prove nothing.
-  3. If other tests or pictures change, take it back and tell Paul. The smaller way: `collectAsState(initial, Dispatchers.Main.immediate)` for the slots in `GameMenu.kt`.
-  4. Don't loosen the check, don't skip the test, don't just wait longer.
-  5. `real_library_43` differed only in the failed run (374058 pixels): look whether it has the same cause.
+- **A faster full check** (Paul, 31 December): there are five classes with pictures but `maxParallelForks = 4`, so `WindowsTest` (about 940 s) only starts when
+  `LibraryShotsTest` (about 250 s) is done. Split `WindowsTest` and `SetupShotsTest` (about 830 s) into two classes each and add them to `PICTURES` in
+  `tools/firelight-tests.sh`. Keep every test and every picture's name. That should save about 7 minutes.
 
 ## Open faults
 
 - **Grey screen (#4E515A) for a moment on the way back to Hearth.** Probably Android's own. Leave it alone unless Paul asks.
 - **Backups from before rc18** know games only by numbers of that install, so playtime and the like can land on the wrong game on another one. Backups up to rc18 also hold the API keys. Paul knows both.
 - **A lost picture** comes back only when the Hearth folder is within reach at that start.
-- **A pause menu test fails now and then:** `GameShotsTest.realPauseSlotsFinger` in two of four full checks of rc25 (once in rc23), and once
-  `WindowsTest.inTheGameOnTheClassic` with "Index 0, size 0". The save slots load in the background and their row (`LazyRow` in `GameMenu.kt`) stays empty or
-  breaks; once a library picture also had only its first game. 60 openings in the workspace were fine. The likely cause and what to do are on the list above.
+- **`real_library_43` once had only its first game** (one check of rc25). It didn't come back in 45 runs, so the cause isn't proven; probably the layout that
+  was never carried out (below), which the tests do now.
 - **The first start after an update from a version before rc12** is dark brown in every theme. That is expected.
 
 ## What only Paul can try
@@ -34,12 +27,12 @@ Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
 - **Data:** back up and restore with pictures, the weekly backup, the SD card with the Hearth folder out and in again.
 - **The update from rc24 to rc25** is the first that makes a backup before it: with the card in, and with it out.
 - **rc25:** a finger on "A" in the bar presses the item with the focus, also in a window; the camera's room held upright on a real phone; the setup by touch and with a controller.
+- **rc26:** "L1/R1" by finger in the settings, the licences and the pause menu; "Choose a folder" and "Create a Hearth folder" as cards, with Android's picker.
 - **In a game:** undo a save, "Restart now", "Save and restart", a real update from one test version to the next, the volume in a game started from Hearth.
 
 ## Questions for Paul
 
-- **The artwork window** still covers the bar and shows no hints there, because it was decided earlier that its buttons stay in view on low screens. Keep it, or end it above the bar like the others?
-- **For the guide chat:** "L1/R1" in the bars the kit draws itself (settings, licences, pause pages) can't be tapped, as the kit has one action for two keys; and `FireWideRow` crashes without any button (Cauldron puts a `Spacer` there).
+- **For the guide chat:** "L1/R1" in the bars the kit draws itself (settings, licences, pause pages) does what R1 does for both keys, until a later kit has a tap for each; `FireWideRow` crashes without any button (Cauldron puts a `Spacer` there).
 
 ## Decisions that stand neither in the guide nor in the code
 
@@ -54,6 +47,8 @@ Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
 - **Words:** "Touch controls", never "On-screen"; "Platform settings", never "System settings"; "Set in Hearth" on every locked row.
 - **Fastest and New** beside a core keep their yellow and green in every accent.
 - **Roost is also told** when a question or a game that is already open shows instead of the card, so its card never hides them. Paul has confirmed it.
+- **The artwork window** may cover the bar on low screens, so its buttons stay in view (Paul, 31 December).
+- **Setup, cards or rows:** cards without Hearth; below Hearth's rows "Confirm button" and "Choose a folder" are rows like them.
 - **Setup:** down from a step always leads to its main button ("Next", "Skip"), never to "Back". Windows in the setup show no hints, as the setup has none.
 - **"What changed"** comes from the changelog inside the app, without the internet.
 
@@ -80,6 +75,10 @@ Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
 - **The test machine doesn't draw between two steps:** after a change that only moves things (Android's bar, the keyboard) ask for a new layout.
 - **Read the test lines, not the colour of the run** (`FIRETEST`, `FIRECHANGE`). The pictures are in the log as `FIREPIC`. A few pixels at a logo's flame are noise.
 - **A test must not end while something moves:** the tests after it then stand still. Stop the animation or switch animations off first. What the app remembers in memory leaks into the next test: reset it in `freshInstall()`.
+- **The tests' own threads:** `createComposeRule()` lets a flow go on on the thread it read on. What a list shows has to be collected with `Dispatchers.Main.immediate`
+  (the save slots, `GameMenu.kt`), or it can change while it is measured ("Index 0, size 0"). On a device Compose collects on the main thread anyway.
+  `StandardTestDispatcher` also cures it, but moves 14 other pictures, and `drawn()` in `GameShotsTest` would have to move the clock.
+- **`layOut()`** in the test helpers does what a device's next frame does. Without it rows that were just read could wait for ever ("More for Slot 2").
 - **In tests:** wait with `await` for what loads (save slots); `press` finds a button by its name; `controllerInUse(true)` stands for a controller; the setup asks about notifications unless the permission is granted.
 - **Settings are read by two processes** (`FreshPrefs`): one remembers its own writes for a few seconds. A new setting has to go into `IN_BACKUP` or `DEVICE_ONLY` in `Backup.kt`, or `BackupTest` fails.
 - **Never use an animation as a timer:** without animations it ends at once.
