@@ -566,7 +566,8 @@ fun GamePageScreen(
                     if (onArt) com.swordfish.lemuroid.app.flint.ui.firelight.FireArtLabel(f) { Label(systemName(g) ?: "", size = FireType.BODY, maxLines = 1) } else Label(systemName(g) ?: "", size = FireType.BODY, maxLines = 1)
                 }
             },
-            status = !compact && !upright(),
+            // held upright the strip beside the camera, as on every full screen
+            status = !compact || upright(),
             onArt = onArt,
         ) {
             @Composable

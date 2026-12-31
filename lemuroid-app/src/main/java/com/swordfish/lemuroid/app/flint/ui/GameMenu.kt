@@ -178,7 +178,7 @@ fun FlintGameMenu(
         Box(Modifier.fillMaxSize().clearOfCamera()) {
           HearthScale {
             val compact = LocalCompact.current
-            CompositionLocalProvider(LocalBack provides { if (!nav.back()) onClose() }, LocalPicker provides { nav.pick = it }) {
+            CompositionLocalProvider(LocalBack provides { if (!nav.back()) onClose() }, LocalPicker provides { nav.pick = it }, LocalWindowHints provides remember { WindowHintsHolder() }) {
                 // held upright the kit's strip beside the camera comes first, as on every full screen; nothing moves below the cutout
                 androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
                     if (upright()) StatusStrip()
@@ -519,7 +519,7 @@ private fun HomePage(
             // over the game the bar keeps its warm band, so the hints stay readable
             FireBottomBar(
                 f,
-                fireHints(
+                kitHints(
                     if (focusedSlot >= 0) {
                         val used = state.entries.getOrNull(focusedSlot)?.enabled == true && focusedSlot !in deleted
                         // in an empty slot A saves (X does the same there), and there is nothing to delete
@@ -971,6 +971,7 @@ private fun SettingsPanel(
         Modifier.holdFocus(nav.tab to noOptions).focusGroup(),
         // a page without settings has nothing for A to change
         hints = kitHints(whileItWorks(listOf("L1/R1" to "Page") + (if (noOptions) emptyList() else listOf("A" to "Change")) + listOf("B" to "Back to the menu"))),
+        bar = showHints(),
         side = sidePad(),
         about = wide,
         aboutExtra = picture,

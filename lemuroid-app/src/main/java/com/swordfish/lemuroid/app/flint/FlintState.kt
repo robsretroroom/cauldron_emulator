@@ -191,6 +191,15 @@ class FlintState(
 
     private var waitsForConfirm: Dlg? = null
 
+    /** [d] is the window that waits for the confirm button: A and B are its answer. */
+    internal fun asksForConfirm(d: Dlg) = d === waitsForConfirm
+
+    /** There is no backup before the update: whether to go on without one. The focus is on "Not now". */
+    internal fun withoutBackup(
+        question: String,
+        install: () -> Unit,
+    ) = Dlg.Confirm("Update without a backup?", question, "Update anyway", danger = true, no = "Not now") { install() }
+
     /** "Confirm button", in the setup and in Settings: the button that is pressed confirms, then its letter is asked for once. */
     fun askConfirmButton(changed: () -> Unit) {
         val d = Dlg.Info("Confirm button", "Press the button you use to confirm. Cauldron then asks which letter is on it. Close this window to cancel.")
@@ -1058,8 +1067,7 @@ class FlintState(
                     if (backup != null && backup.failed > 0) say("Backup saved. " + picturesOf(backup.failed) + " could not be copied", 5000)
                     install()
                 } else {
-                    // the focus is on "Not now"
-                    dialog = Dlg.Confirm("Update without a backup?", question, "Update anyway", danger = true, no = "Not now") { install() }
+                    dialog = withoutBackup(question) { install() }
                 }
             }
                 .onFailure { e ->

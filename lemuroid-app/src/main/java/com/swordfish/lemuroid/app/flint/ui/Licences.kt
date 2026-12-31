@@ -82,7 +82,7 @@ internal fun noticeOf(line: String): Pair<String, String> {
 private fun licenceEntries(ctx: Context): List<LicenceEntry> {
     fun read(name: String) = ctx.assets.open("licences/$name").bufferedReader().use { it.readText() }
     fun md(t: String) = t.replace(markdownLink, "$1").replace("`", "")
-    val gpl = joined(read("COPYING"))
+    val gpl = plain(read("COPYING"))
     val notice = md(read("NOTICE.md"))
     // the parts listed under a licence in the notices
     fun listed(
@@ -102,22 +102,22 @@ private fun licenceEntries(ctx: Context): List<LicenceEntry> {
     return listOf(
         LicenceEntry(
             "Cauldron", "GPL 3.0", gplName, "Copyright (C) 2026 Paul Ghimboasa (Rob's Retro Room). Based on Lemuroid by Filippo Scognamiglio and contributors.",
-            joined(notice.substringBefore("## ").substringAfter("# Notices").trim()) + "\n\n" + gpl,
+            plain(notice.substringBefore("## ").substringAfter("# Notices").trim()) + "\n\n" + gpl,
         ),
         LicenceEntry("Lemuroid", "GPL 3.0", gplName, "Copyright (C) Filippo Scognamiglio and the Lemuroid contributors", gpl),
         LicenceEntry("Retrograde", "GPL 3.0", gplName, "Copyright (C) 2017 Retrograde Project. Parts of Lemuroid come from it.", gpl),
         LicenceEntry("LibretroDroid", "GPL 3.0", gplName, "Copyright (C) Filippo Scognamiglio", gpl),
     ) +
-        listed("SIL Open Font License 1.1", "SIL Open Font License 1.1", joined(read("FRAUNCES-OFL.txt"))) +
-        listed("Apache License 2.0", "Apache License 2.0", joined(read("Apache-2.0.txt"))) +
-        listed("MIT License", "MIT License", joined(read("MIT.txt"))) +
-        listed("Mozilla Public License 2.0", "Mozilla Public License 2.0", joined(read("MPL-2.0.txt"))) +
-        listed("Creative Commons Attribution-ShareAlike 4.0 International License", "CC BY-SA 4.0", joined(read("CC-BY-SA-4.0.txt"))) +
+        listed("SIL Open Font License 1.1", "SIL Open Font License 1.1", plain(read("FRAUNCES-OFL.txt"))) +
+        listed("Apache License 2.0", "Apache License 2.0", plain(read("Apache-2.0.txt"))) +
+        listed("MIT License", "MIT License", plain(read("MIT.txt"))) +
+        listed("Mozilla Public License 2.0", "Mozilla Public License 2.0", plain(read("MPL-2.0.txt"))) +
+        listed("Creative Commons Attribution-ShareAlike 4.0 International License", "CC BY-SA 4.0", plain(read("CC-BY-SA-4.0.txt"))) +
         coreEntries(ctx)
 }
 
-/** A licence file as one text, its paragraphs apart. */
-private fun joined(text: String) = licenceParagraphs(text).joinToString("\n\n") { it.trimStart('#', ' ') }
+/** A licence file without the marks of Markdown's headings. The kit joins its lines (fireLicenceText). */
+private fun plain(text: String) = text.trimEnd().replace(Regex("(?m)^#+ +"), "")
 
 /**
  * One entry for each core Cauldron can download, with the licence its own repository has (licences/cores, listed in
@@ -136,7 +136,7 @@ private fun coreEntries(ctx: Context): List<LicenceEntry> =
                 if (nonCommercial) "Non-commercial" else licence.substringBefore(" (").replace("GPL-", "GPL "),
                 licence,
                 "Emulator core, downloaded when needed. Source: github.com/" + o.getString("repo"),
-                joined(text.replace(markdownLink, "$1")),
+                plain(text.replace(markdownLink, "$1")),
             )
         }.sortedBy { it.name.lowercase() }
     }.getOrDefault(emptyList())

@@ -534,6 +534,9 @@ object Backup {
     /** What a backup into the Hearth folder did. [notFound]: the folder isn't there now (its SD card is out), so nothing was written. [unchanged]: the last one holds it all. */
     class Done(val written: Boolean, val pictures: Int, val failed: Int, val notFound: Boolean = false, val unchanged: Boolean = false)
 
+    /** Why there is no backup before an update while the card with the Hearth folder is out. */
+    internal const val CARD_OUT = "The Hearth folder can't be reached, so Cauldron could not make a backup first. Is its SD card out?"
+
     /** What came of the backup before an update. [question]: why there is none, to ask whether to go on; null when nothing has to be asked. */
     class BeforeUpdate(val question: String? = null, val failed: Int = 0)
 
@@ -557,7 +560,7 @@ object Backup {
                 null
             }
         return when {
-            r?.notFound == true -> BeforeUpdate("The Hearth folder can't be reached, so Cauldron could not make a backup first. Is its SD card out?")
+            r?.notFound == true -> BeforeUpdate(CARD_OUT)
             r == null || !(r.written || r.unchanged) -> BeforeUpdate("Cauldron could not write a backup into the Hearth folder first. Is there room for it?")
             else -> BeforeUpdate(failed = if (r.written) r.failed else 0)
         }

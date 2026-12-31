@@ -140,14 +140,13 @@ fun SetupScreen(st: FlintState) {
                 steps.map { it.title },
                 step,
                 words.value?.first ?: "",
-                Modifier.weight(1f),
+                modifier = Modifier.weight(1f),
                 text = words.value?.second,
                 compact = compact,
+                // held upright: the logo at the top, the words near the thumb
+                upright = upright(),
                 // the kit grows the logo from step to step: the fire, and a bubble with each step
                 animate = FlintPrefs.moves(ctx),
-                bar = showHints(),
-                // as Hearth's setup: B goes back from the second step on, so the first step shows only A
-                hints = kitHints(whileItWorks(if (step == 0) listOf("A" to "Select") else listOf("A" to "Select", "B" to "Back"))),
                 content = {
                     // the step takes what the title and the buttons leave: its rows scroll before a button is lost
                     Box(Modifier.weight(1f, fill = false)) {
@@ -160,7 +159,8 @@ fun SetupScreen(st: FlintState) {
                         }
                     }
                 },
-                buttons = { buttons.value?.second?.invoke() },
+                // a step names its buttons a moment after it is there: until then an empty place, as the kit's row can't be without any
+                buttons = { buttons.value?.second?.invoke() ?: Spacer(Modifier) },
             )
         }
     }
@@ -180,28 +180,45 @@ private fun StepText(
     androidx.compose.runtime.SideEffect { slot?.value = title to body }
 }
 
-/** Where a step's buttons go: under the step, above the hint bar, never scrolled away. */
+/** Where a step's buttons go: the large row at the bottom, never scrolled away. */
 private val LocalSetupButtons =
     androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableState<Pair<Any, @Composable () -> Unit>?>?> { null }
 
 @Composable
 private fun Buttons(content: @Composable () -> Unit) {
-    val slot = LocalSetupButtons.current
-    if (slot == null) {
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { content() }
-        return
-    }
+    val slot = LocalSetupButtons.current ?: return
     val token = remember { Any() }
     androidx.compose.runtime.SideEffect { slot.value = token to content }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (slot.value?.first === token) slot.value = null } }
 }
 
-/** "Back" beside "Next", from the second step on: also for a finger, where no hint says B. */
+/** One of the large buttons at the bottom of every step. [main]: in the accent. */
+@Composable
+private fun WideButton(
+    label: String,
+    onClick: () -> Unit,
+    main: Boolean = false,
+    key: String? = null,
+    focusRequester: FocusRequester? = null,
+    sound: com.swordfish.lemuroid.app.flint.ui.firelight.FireSound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select,
+) {
+    var on by remember { mutableStateOf(false) }
+    com.swordfish.lemuroid.app.flint.ui.firelight.FireWideButton(
+        label,
+        LocalFire.current,
+        on,
+        focusStop(onClick, { on = it }, focusRequester, sound),
+        main = main,
+        key = key,
+        animate = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current,
+    )
+}
+
+/** "Back" beside "Next", from the second step on. While a controller is in use it shows the key that goes back, with the printed letter. */
 @Composable
 private fun BackButton() {
     val back = LocalBack.current ?: return
-    HButton(back, label = "Back", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+    WideButton("Back", back, key = if (LocalController.current) keyShown("B") else null, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
 }
 
 @Composable
@@ -255,7 +272,7 @@ private fun Welcome(
             ) { st.askConfirmButton(changed) }
         }
     }
-    Buttons { HButton(next, label = "Next", kind = BtnKind.Page) }
+    Buttons { WideButton("Next", next, main = true) }
 }
 
 /** The boards' setup panel: the rows in one glass card, without icons. */
@@ -377,7 +394,7 @@ private fun Games(
         BackButton()
         // without a folder the setup goes on too; its last step says what is missing
         val has = current != null
-        HButton(next, label = com.swordfish.lemuroid.app.flint.ui.firelight.fireSetupNext(skippable = true, allDone = has), kind = if (has) BtnKind.Page else BtnKind.Normal, focusRequester = nextFr)
+        WideButton(com.swordfish.lemuroid.app.flint.ui.firelight.fireSetupNext(skippable = true, allDone = has), next, main = has, focusRequester = nextFr)
     }
 }
 
@@ -414,7 +431,7 @@ private fun Artwork(
     val set = remember(version) { FlintPrefs.key(ctx, Scrapers.SteamGridDb.name).isNotBlank() }
     Buttons {
         BackButton()
-        HButton(next, label = com.swordfish.lemuroid.app.flint.ui.firelight.fireSetupNext(skippable = true, allDone = set), kind = if (set) BtnKind.Page else BtnKind.Normal)
+        WideButton(com.swordfish.lemuroid.app.flint.ui.firelight.fireSetupNext(skippable = true, allDone = set), next, main = set)
     }
 }
 
@@ -486,7 +503,7 @@ private fun Look(next: () -> Unit) {
     }
     Buttons {
         BackButton()
-        HButton(next, label = "Next", kind = BtnKind.Page)
+        WideButton("Next", next, main = true)
     }
 }
 
@@ -511,8 +528,8 @@ private fun Done(
     Buttons {
         BackButton()
         // the notification question in Cauldron's own dialog first, then Android's (guide: Permissions); either answer goes on
-        HButton({
+        WideButton(if (folder == null) "Open the library" else "Start playing", {
             if (!FlintPrefs.notificationsAllowed(ctx)) st.dialog = Dlg.Notifications(finish) else finish()
-        }, label = if (folder == null) "Open the library" else "Start playing", kind = if (folder == null) BtnKind.Normal else BtnKind.Page, focusRequester = if (folder == null) null else fr)
+        }, main = folder != null, focusRequester = if (folder == null) null else fr)
     }
 }

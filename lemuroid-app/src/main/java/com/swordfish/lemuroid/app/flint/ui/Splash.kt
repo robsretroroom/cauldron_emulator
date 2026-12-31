@@ -10,6 +10,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -136,15 +140,22 @@ fun SetupAnimation(onDone: () -> Unit) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val compact = LocalCompact.current
     val screenW = LocalScreenSize.current.width
-    // where the Done step leaves the pot: the logo in the kit's setup panel (FireSetupFrame: 236 wide, the logo and the
-    // steps together in the middle of its height); held upright, where the frame has no panel, in the middle as before
+    // where the Done step leaves the pot: the logo in the kit's setup panel (FireSetupFrame: 236 wide, the logo and the steps together
+    // in the middle of its height), held upright at the top under the strip (FireSetupUpright); 4:3 has none there, so in the middle
+    val spec = com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupSpec
+    val upright = upright()
     val screenH = LocalScreenSize.current.height
-    val stepCount = if (FolderActions.hearthFolderExists() || com.swordfish.lemuroid.app.flint.HearthTheme.answer == com.swordfish.lemuroid.app.flint.HearthTheme.Answer.FOUND) 5 else 4
-    val kitLogo = com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupSpec.LOGO
-    val panelH = screenH - com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.BAR - com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE * 2
-    val startX: Dp = if (compact) screenW / 2 else com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE + com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupSpec.PANEL_WIDTH / 2
-    val startY: Dp = if (compact) 120.dp else com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE + (panelH - (kitLogo + 16.dp + 22.dp * stepCount)) / 2 + kitLogo / 2
-    val startSize = if (compact) 96f else kitLogo.value
+    val stepCount = SetupStep.shown(hearthSetsTheme(androidx.compose.ui.platform.LocalContext.current)).size
+    val panelH = screenH - com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE * 2
+    val strip = maxOf(24.dp, with(density) { WindowInsets.displayCutout.union(WindowInsets.statusBars).getTop(density).toDp() })
+    val startX: Dp = if (compact) screenW / 2 else com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE + spec.PANEL_WIDTH / 2
+    val startY: Dp =
+        when {
+            compact && upright -> strip + spec.TOP_UPRIGHT + spec.LOGO_UPRIGHT / 2
+            compact -> 120.dp
+            else -> com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE + (panelH - (spec.LOGO + 16.dp + 22.dp * stepCount)) / 2 + spec.LOGO / 2
+        }
+    val startSize = if (!compact) spec.LOGO.value else if (upright) spec.LOGO_UPRIGHT.value else 96f
     val logo = com.swordfish.lemuroid.app.flint.ui.firelight.FireSplashSpec.LOGO
     // the middle of the frame's logo place, measured, so the glide ends exactly there
     var centre by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }

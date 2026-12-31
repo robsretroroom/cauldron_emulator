@@ -1,5 +1,6 @@
 package app.hearth.cauldron
 
+import androidx.compose.ui.semantics.getOrNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import androidx.compose.foundation.layout.size
@@ -332,6 +333,73 @@ class SetupShotsTest : FirelightShots() {
             { hearthFound() },
             { a -> assertTrue("" + onScreen(a), "STEP 1 OF 4" in onScreen(a) && "Look" !in onScreen(a)) },
         ))
+
+    /** The large row of the setup: 56 high, no hints, and the key that goes back in "Back" only while a controller is in use. */
+    private fun setupButtons(
+        a: android.app.Activity,
+        controller: Boolean,
+    ) {
+        val all = nodes(a, true).filter { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) != null }
+        val words = { n: androidx.compose.ui.semantics.SemanticsNode -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().map { it.text } }
+        val back = all.single { words(it) == listOf("Back") }
+        val next = all.single { words(it).singleOrNull() in listOf("Next", "Skip") }
+        assertEquals("beside each other", back.positionInWindow.y, next.positionInWindow.y, 1f)
+        assertEquals("equally wide", back.size.width.toFloat(), next.size.width.toFloat(), 2f)
+        assertEquals("equally high", back.size.height, next.size.height)
+        assertTrue("Next at the right", next.positionInWindow.x > back.positionInWindow.x)
+        assertTrue("no hints: " + onScreen(a), onScreen(a).none { it == "A, Select" || it == "B, Back" })
+        val key = nodes(a, false).any { n -> words(n) == listOf("B") }
+        // drawn in the button, but a screen reader only says "Back": the words of the button above don't have it
+        assertEquals("the key that goes back", controller, key)
+        assertEquals(controller, com.swordfish.lemuroid.app.flint.controllerInUse(a))
+    }
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSetupGamesController() = setupShot("real_setup_games_controller", 1, controller = true, after = listOf({ a -> setupButtons(a, controller = true) }))
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun realSetupGames43() = setupShot("real_setup_games_43", 1, controller = true, after = listOf({ a -> setupButtons(a, controller = true) }))
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun realSetupGames43Finger() = setupShot("real_setup_games_43_finger", 1, controller = false, after = listOf({ a -> setupButtons(a, controller = false) }))
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realSetupGamesSquare() = setupShot("real_setup_games_square", 1, controller = true, after = listOf({ a -> setupButtons(a, controller = true) }))
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realSetupGamesSquareFinger() = setupShot("real_setup_games_square_finger", 1, controller = false, after = listOf({ a -> setupButtons(a, controller = false) }))
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun realSetupGamesSideways() = setupShot("real_setup_games_sideways", 1, controller = true, after = listOf({ a -> setupButtons(a, controller = true) }))
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun realSetupGamesSidewaysFinger() = setupShot("real_setup_games_sideways_finger", 1, controller = false, after = listOf({ a -> setupButtons(a, controller = false) }))
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun realSetupGamesUpright() = setupShot("real_setup_games_upright", 1, controller = true, after = listOf({ a -> setupButtons(a, controller = true) }))
+
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun realSetupGamesUprightFinger() = setupShot("real_setup_games_upright_finger", 1, controller = false, after = listOf({ a -> setupButtons(a, controller = false) }))
+
+    /** From the last row down leads to the main button, as before the large row: "Next" or "Skip", never "Back". */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun downLeadsToNext() =
+        listOf(1, 2).forEach { step ->
+            val down = List(8) { { a: android.app.Activity -> if (focused(a).none { it in setOf("Back", "Skip", "Next") }) key(a, android.view.KeyEvent.KEYCODE_DPAD_DOWN) } }
+            setupShot("", step, after = down + listOf<(android.app.Activity) -> Unit>({ a -> assertTrue("step $step: " + focused(a), focused(a).any { it == "Next" || it == "Skip" }) }))
+        }
+
+    /** The tour's hints: A is always called "Next", and only the last card names what it does. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun tourHints() {
+        lateinit var st: com.swordfish.lemuroid.app.flint.FlintState
+        real("", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = { st = it; it.tour = 0 }, after = (0..4).flatMap { step ->
+            listOf<(android.app.Activity) -> Unit>(
+                { st.tour = step },
+                { a -> assertTrue("card $step: " + onScreen(a), (if (step < 4) "A, Next" else "A, Start playing") in onScreen(a) && "A, Select" !in onScreen(a)) },
+            )
+        })
+    }
 
     /** From every step down leads to its buttons, and up leads back: the buttons stand in the line of the hints now. */
     private fun downAndUp(

@@ -481,8 +481,40 @@ object LastFocus {
  */
 @Composable
 fun kitHints(hints: List<Pair<String, String>>): List<com.swordfish.lemuroid.app.flint.ui.firelight.FireHint> {
-    return if (showHints()) fireHints(hints) else emptyList()
+    return if (showHints()) fireHints(LocalWindowHints.current?.now ?: hints) else emptyList()
 }
+
+/**
+ * The hints of the open window. The page's bar shows them in place of its own, whose buttons do nothing then (the guide). One for the
+ * library and one for the pause menu; null where windows don't change the bar: in the setup, which has no hints, and in Hearth's question.
+ */
+class WindowHintsHolder {
+    internal val open = androidx.compose.runtime.mutableStateListOf<Pair<Any, List<Pair<String, String>>>>()
+    val now: List<Pair<String, String>>? get() = open.lastOrNull()?.second?.let { whileItWorks(it) }
+}
+
+val LocalWindowHints = staticCompositionLocalOf<WindowHintsHolder?> { null }
+
+/** For every window with a choice. */
+internal val SELECT_BACK = listOf("A" to "Select", "B" to "Back")
+
+/** For a window whose only button is Close. */
+internal val ONLY_CLOSE = listOf("A" to "Close")
+
+/** Says what the bar shows while this window is open. Empty: no hint, where every button of the controller is the answer. */
+@Composable
+internal fun WindowHints(hints: List<Pair<String, String>>) {
+    val holder = LocalWindowHints.current ?: return
+    val token = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(holder, hints) {
+        holder.open += token to hints
+        onDispose { holder.open.removeAll { it.first === token } }
+    }
+}
+
+/** How high the bar under a window is: its dimmed layer ends above it. None where there are no hints. */
+@Composable
+internal fun windowBar(): Dp = if (LocalWindowHints.current != null && showHints()) FireSpec.BAR else 0.dp
 
 /**
  * What [FocusBox] gives an item, as a modifier for a part of the kit that draws the item itself and takes the app's focus
@@ -1180,6 +1212,8 @@ private fun padFor(key: String): Pad? =
         "Y" -> Pad.Y
         "L1" -> Pad.L1
         "R1" -> Pad.R1
+        "L2" -> Pad.L2
+        "R2" -> Pad.R2
         "Start" -> Pad.START
         "Select" -> Pad.SELECT
         else -> null
@@ -1196,8 +1230,10 @@ internal fun hintAction(key: String): (() -> Unit)? {
     val pad = padFor(key)
     // only the library's and the pause menu's activities route Back like the controller's B; in a running game it stays the screen's own
     val routed = ctx.findActivity().let { it is com.swordfish.lemuroid.app.mobile.feature.main.MainActivity || it is com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity }
+    val mode = androidx.compose.ui.platform.LocalInputModeManager.current
     return when {
         pad != null -> ({ InputBus.events.tryEmit(pad); Unit })
+        key == "A" -> ctx.findActivity()?.takeIf { it !is com.swordfish.lemuroid.app.shared.game.BaseGameActivity }?.let { a -> { pressFocused(a, mode) } }
         key == "B" && back != null && !routed -> back
         key == "B" && routed -> ({
             val a = ctx.findActivity()
@@ -1210,6 +1246,22 @@ internal fun hintAction(key: String): (() -> Unit)? {
         })
         else -> null
     }
+}
+
+/** A finger on "A": the item that has the focus is pressed, as by the controller. The finger took the focus away, so it gets it back first. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+private fun pressFocused(
+    a: android.app.Activity,
+    mode: androidx.compose.ui.input.InputModeManager,
+) {
+    val at = LastFocus.focused ?: return
+    com.swordfish.lemuroid.app.flint.Sounds.quiet()
+    mode.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
+    // an item that is gone can't be pressed
+    if (runCatching { at.requestFocus() }.isFailure) return
+    val t = android.os.SystemClock.uptimeMillis()
+    a.dispatchKeyEvent(android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_CENTER, 0))
+    a.dispatchKeyEvent(android.view.KeyEvent(t, t, android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_DPAD_CENTER, 0))
 }
 
 private tailrec fun Context.findActivity(): android.app.Activity? =
@@ -1238,12 +1290,13 @@ fun HintItem(
     role: String,
     word: String,
     byName: Boolean = false,
+    modifier: Modifier = Modifier,
 ) {
     val f = LocalFire.current
     val ctx = LocalContext.current
     val keys = role.split("/")
     val letters = keys.map { if (byName) com.swordfish.lemuroid.app.flint.ButtonLetters.printed(ctx, it) else keyShown(it) }
-    val acts by rememberUpdatedState(keys.map { hintAction(it) })
+    val acts by rememberUpdatedState(keys.map { k -> hintAction(k).takeUnless { byName && (k == "A" || k == "L2" || k == "R2") } })
     val tap =
         when {
             acts.all { it == null } -> Modifier
@@ -1251,7 +1304,7 @@ fun HintItem(
             // two keys: a finger on the first one presses that, everything after it the second
             else -> Modifier.pointerInput(role) { detectTapGestures { p -> (if (p.x < (FireSpec.HINT_KEY + 2.dp).toPx()) acts[0] else acts[1])?.invoke() } }
         }
-    Box(Modifier.tourTarget("hint-$role").then(tap), contentAlignment = Alignment.CenterStart) {
+    Box(modifier.tourTarget("hint-$role").then(tap), contentAlignment = Alignment.CenterStart) {
         FireHintItem(FireHint(letters.joinToString("/"), word), f)
         // where the key itself is: the ring around it while the Start menu is open. Never seen or read
         if (role == "Start") Box(Modifier.alpha(0f).clearAndSetSemantics { }) { FireHintKey(role, f, Modifier.tourTarget("key-$role")) }
@@ -1287,16 +1340,32 @@ fun HintBar(
     left: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
     if (!showHints()) return
-    val roles = hintsInOrder(hints)
+    val window = LocalWindowHints.current?.now
+    val roles = hintsInOrder(window ?: hints)
     // the bar measures the letters that are drawn; each hint finds its button again by its place in the list
-    val shown = roles.map { it.copy(key = keyShown(it.key)) }
+    // with its action the touch area is as high as the bar; two keys are as high themselves, each its own half
+    val shown = roles.map { it.copy(key = keyShown(it.key), onClick = if ("/" in it.key) null else hintAction(it.key)) }
     FireBottomBar(
         LocalFire.current,
         shown,
         side = sidePad(),
         band = false,
-        item = { h -> roles.getOrNull(shown.indexOf(h))?.let { HintItem(it.key, it.label) } },
-        left = left,
+        item = { h -> roles.getOrNull(shown.indexOf(h))?.let { HintItem(it.key, it.label, modifier = if ("/" in it.key) Modifier.height(FireSpec.BAR) else Modifier) } },
+        left = {
+            // the page's own button stays, unseen and untouched, so it can get the focus back when the window closes
+            Row(
+                if (window == null) {
+                    Modifier
+                } else {
+                    Modifier.alpha(0f).clearAndSetSemantics { }.pointerInput(Unit) {
+                        awaitPointerEventScope { while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() } }
+                    }
+                },
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = left,
+            )
+        },
     )
 }
 
@@ -1331,7 +1400,7 @@ fun Frame(
     Column(Modifier.fillMaxSize()) {
         // held upright the kit's strip beside the camera takes the system's status bar's place: the time and the battery
         if (status && upright()) StatusStrip()
-        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(if (upright()) FireSpec.HEADER else 64.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
             if (back != null) {
                 // shut for a moment while a page is swapped, so the focus never stops on it on the way (see FocusPark)
                 HButton(back, Modifier.focusProperties { canFocus = !FocusPark.headerShut }, icon = KitIcons.back, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)

@@ -148,12 +148,14 @@ fun CrashScreen(
         FireBackdrop(f)
         HearthScale {
             Column(Modifier.fillMaxSize()) {
+                val upright = com.swordfish.lemuroid.app.flint.ui.upright()
+                if (upright) com.swordfish.lemuroid.app.flint.ui.StatusStrip()
                 // Cauldron's header: the mark, the name in the serif, the clock and the battery
-                Row(Modifier.fillMaxWidth().height(64.dp).padding(start = sidePad(), end = sidePad(), top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(if (upright) 56.dp else 64.dp).padding(start = sidePad(), end = sidePad(), top = if (upright) 0.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     FireMark(FireApp.Cauldron, f, 30.dp, label = null)
                     Spacer(Modifier.width(12.dp))
                     BasicText("Cauldron", Modifier.weight(1f), style = fireTitle(26.sp, f.text), maxLines = 1)
-                    StatusBar()
+                    if (!upright) StatusBar()
                 }
                 val at = rememberScrollState()
                 Column(

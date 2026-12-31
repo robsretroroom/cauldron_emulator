@@ -164,6 +164,119 @@ class WindowsTest : FirelightShots() {
             assertTrue(bad.joinToString("\n"), bad.isEmpty())
         })
 
+    /** An open window has its own hints in the bar, and none of the page's; closed, the page's are back. */
+    @Test fun everyWindowHasItsOwnHints() =
+        real("", MainActivity::class.java, prepare = { seedLibrary() }, then = { controllerInUse(true) }, after = listOf { a ->
+            val st = flint(a)
+            fun bar() = nodes(a, false).flatMap { it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.filter { Regex("(A|B|X|Y|Start|L2 or R2|L1 or R1), .+").matches(it) }.toSet()
+            val page = bar()
+            assertTrue("the library's own: $page", "X, Options" in page && "Start, Menu" in page)
+            val bad = ArrayList<String>()
+            windows(true).forEach { w ->
+                w.open(st)
+                frames(16)
+                val want =
+                    when (w.name) {
+                        "the Start menu", "artwork", "artwork, the covers" -> page
+                        "a message", "what changed", "about" -> setOf("A, Close")
+                        "a button to press" -> emptySet()
+                        "another game is open" -> setOf("A, Select", "B, Cancel")
+                        "the open game wasn't saved" -> setOf("A, OK")
+                        // a page of its own, with its own bar
+                        "a text" -> null
+                        else -> setOf("A, Select", "B, Back")
+                    }
+                if (want != null && bar() != want) bad += "${w.name}: ${bar()} and not $want"
+                st.dialog = null
+                LibrarySwitch.state.value = null
+                frames(6)
+                if (bar() != page) bad += "${w.name} closed: ${bar()}"
+            }
+            assertTrue(bad.joinToString("\n"), bad.isEmpty())
+        })
+
+    /** A finger at [x], [y] of the window. */
+    private fun finger(
+        a: Activity,
+        x: Float,
+        y: Float,
+    ) {
+        val t = android.os.SystemClock.uptimeMillis()
+        a.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0))
+        frames(1)
+        a.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, x, y, 0))
+        frames(12)
+    }
+
+    private fun hint(
+        a: Activity,
+        name: String,
+    ) = nodes(a, false).last { name in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.boundsInWindow
+
+    /** A hint's touch area is as high as the bar: a finger at the very bottom of the screen still presses it, A too. */
+    @Test fun hintsAreAsHighAsTheBar() =
+        real("", MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(Screen.Settings(SettingsPage.PLAYING)) }, after = listOf { a ->
+            val low = a.window.decorView.height - 3f
+            val key = "Auto save when you leave a game"
+            fun on() = nodes(a, true).first { key in it.words() }.config.toString()
+            assertTrue("" + focused(a), key in focused(a))
+            val before = on()
+            finger(a, hint(a, "A, Select").center.x, low)
+            assertTrue("A presses the row with the focus", on() != before)
+            assertTrue("and the focus stays there: " + focused(a), key in focused(a))
+            flint(a).dialog = Dlg.Info("A message", "Only words")
+            frames(16)
+            finger(a, hint(a, "A, Close").center.x, low)
+            assertEquals("A closes the window", null, flint(a).dialog)
+            flint(a).dialog = Dlg.Confirm("A question", "Yes or no", "Yes") { throw AssertionError("B is no yes") }
+            frames(16)
+            finger(a, hint(a, "B, Back").center.x, low)
+            assertEquals("B closes it too", null, flint(a).dialog)
+            finger(a, hint(a, "B, Back").center.x, low)
+            assertTrue("B goes back: " + flint(a).current, flint(a).current != Screen.Settings(SettingsPage.PLAYING))
+        })
+
+    /** The question before an update that has no backup (the card is out): the focus is on "Not now", and that only closes it. */
+    @Test fun realUpdateWithoutBackup() =
+        real("real_update_without_backup", MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            controllerInUse(true)
+            it.open(Screen.Settings(SettingsPage.SYSTEM))
+        }, after = listOf(
+            { a -> flint(a).dialog = flint(a).withoutBackup(com.swordfish.lemuroid.app.flint.Backup.CARD_OUT) { throw AssertionError("not without asking") } },
+            { a -> key(a, android.view.KeyEvent.KEYCODE_DPAD_CENTER) },
+            { a ->
+                assertEquals("the focus was on Not now", null, flint(a).dialog)
+                flint(a).dialog = flint(a).withoutBackup(com.swordfish.lemuroid.app.flint.Backup.CARD_OUT) {}
+            },
+            { a -> assertTrue("" + focused(a), "Not now" in focused(a)) },
+        ))
+
+    /** Held upright with a camera in the display, as Android reports it: the strip as high as the cutout, the header right below, the room only once. */
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun realCameraUpright() {
+        val high = 48
+        real("real_camera_upright", MainActivity::class.java, prepare = { seedLibrary() }, onActivity = { a ->
+            val decor = a.window.decorView
+            val hole = android.graphics.Rect(decor.width / 2 - 16, 0, decor.width / 2 + 16, high)
+            val cutout = android.view.DisplayCutout(android.graphics.Insets.of(0, high, 0, 0), null, hole, null, null)
+            // what the window hands to its views from now on, as on a phone with a camera in the display
+            val root = decor.rootView.parent
+            val insets = root.javaClass.getDeclaredField("mInsetsController").apply { isAccessible = true }.get(root)
+            val state = insets.javaClass.getDeclaredField("mState").apply { isAccessible = true }.get(insets)
+            state.javaClass.getMethod("setDisplayCutout", android.view.DisplayCutout::class.java).invoke(state, cutout)
+            root.javaClass.getDeclaredField("mLastWindowInsets").apply { isAccessible = true }.set(root, null)
+            decor.requestApplyInsets()
+            decor.requestLayout()
+        }, after = listOf { a ->
+            assertEquals("Android reports it", high, a.window.decorView.rootWindowInsets.displayCutout?.safeInsetTop)
+            fun box(word: String) = nodes(a, false).first { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == word } }.boundsInWindow
+            assertEquals("the time beside the camera", high / 2f, box("9:41").center.y, 1.5f)
+            assertEquals("28 from the side", 28f * unit, box("9:41").left, 1.5f)
+            assertEquals("the battery too", a.window.decorView.width - 28f * unit, box("82%").right, 1.5f)
+            assertEquals("the header, 56 high, right below it", high + 28f * unit, box("SNES").center.y, 2.5f)
+        })
+    }
+
     /** A phone held sideways: the lowest screen there is. */
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun everyWindowOnAPhoneSideways() = everyWindow(true)

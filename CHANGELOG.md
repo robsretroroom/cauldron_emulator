@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0-rc25
+**Firelight**, the twenty-fifth test version. It installs over rc24 and earlier and keeps your games, saves and settings.
+
+- **The setup** has one large row of buttons, the same on every screen
+- **An open window** shows its own hints at the bottom
+- **Held upright** the top looks as it does in Hearth
+- **The setup:** "Next" always stands at the right. With a controller, "Back" shows the key that goes back. Held upright the logo is at the top and the words are near your thumb. The setup has no hints any more.
+- **Windows:** the bar below says what A and B do in the window, in place of the page's hints. The window and its dimmed layer end above the bar.
+- **Hints by finger:** a hint can be tapped over the whole height of the bar, and "A" presses the item with the focus.
+- **The tour:** A is called "Next" on every card but the last.
+- **Held upright:** the time and the battery stand further in, and the header is right below them, also on a game's page.
+- **Licences:** the lines fill the width of the screen, whatever licence it is.
+
+The Firelight kit (kit 41), the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/d5612c8
+
 ## 0.3.0-rc24
 **Firelight**, the twenty-fourth test version. It installs over rc23 and earlier and keeps your games, saves and settings.
 

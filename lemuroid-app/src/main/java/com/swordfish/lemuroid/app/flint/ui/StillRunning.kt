@@ -53,9 +53,19 @@ fun StillRunningScreen(
 ) {
     val f = LocalFire.current
     val old = state.title.ifBlank { "Your game" }
+    val hints =
+        when (state) {
+            is StillRunning.Ask -> listOf("A" to "Select", "B" to "Cancel")
+            is StillRunning.Failed -> listOf("A" to "OK")
+            is StillRunning.Saving -> emptyList()
+        }
+    // over the library its bar shows them; from Hearth there is no bar, so they stand on the dimmed layer
+    val alone = LocalWindowHints.current == null
+    WindowHints(hints)
+    val back = { com.swordfish.lemuroid.app.flint.Sounds.tap(FireSound.Back) { onBack() } }
     Box(Modifier.fillMaxSize()) {
         // the dimmed layer takes no taps of its own: the question is answered with a button, not by tapping beside it
-        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {})
+        FireScrim(f, Modifier.padding(bottom = windowBar()).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {})
         Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
             Column(
                 Modifier
@@ -95,11 +105,9 @@ fun StillRunningScreen(
                 }
             }
         }
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
-            when (state) {
-                is StillRunning.Ask -> HintBar(listOf("A" to "Select", "B" to "Cancel"))
-                is StillRunning.Failed -> HintBar(listOf("A" to "OK"))
-                is StillRunning.Saving -> {}
+        if (alone && hints.isNotEmpty()) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalBack provides back) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) { HintBar(hints) }
             }
         }
     }

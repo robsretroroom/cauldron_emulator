@@ -546,6 +546,8 @@ fun FireCauldronMenuPage(
     aboutText: String,
     modifier: Modifier = Modifier,
     hints: List<FireHint> = listOf(FireHint("A", "Change"), FireHint("B", "Back to the menu")),
+    /** The bar stands also while it has no hint: a window that waits for a button has none. */
+    bar: Boolean = hints.isNotEmpty(),
     /** 28 from the sides; 16 on compact screens. */
     side: Dp = 28.dp,
     /** The About panel; left out where the screen is too narrow for it beside the list. */
@@ -603,6 +605,6 @@ fun FireCauldronMenuPage(
             if (about) FireAboutPanel(aboutTitle, aboutText, pal, Modifier.width(aboutWidth), solid = true, extra = aboutExtra)
         }
         // over the game: the hints have to stay readable. Without any (a phone without a controller) the page reaches down
-        if (hints.isNotEmpty()) FireBottomBar(pal, hints, side = side, band = true)
+        if (bar) FireBottomBar(pal, hints, side = side, band = true)
     }
 }

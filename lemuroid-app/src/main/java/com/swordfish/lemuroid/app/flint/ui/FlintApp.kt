@@ -55,7 +55,9 @@ fun FlintApp(st: FlintState) {
             val compactNow = LocalCompact.current
             remember(compactNow) { TourTargets.map.clear() }
             val back: (() -> Unit)? = if (st.canGoBack()) ({ st.back(); Unit }) else null
-            CompositionLocalProvider(LocalBack provides back, LocalPicker provides { st.dialog = it }) {
+            val windowHints = remember { WindowHintsHolder() }
+            // the setup has no hints, so its windows have none either and dim all of it
+            CompositionLocalProvider(LocalBack provides back, LocalPicker provides { st.dialog = it }, LocalWindowHints provides windowHints.takeIf { st.current != Screen.Setup }) {
                 Box(Modifier.fillMaxSize()) {
                     when (val s = st.current) {
                         Screen.Library -> LibraryScreen(st)

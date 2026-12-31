@@ -18,7 +18,7 @@ Fetch the kit with `git submodule update --init firelight_kit` (name it: `lemuro
 - The report has ten lines at most: version, tests, which pictures changed and why, what only he can try.
 - Save tokens: read only what is new in the guide, check each thing once, look only at pictures that changed.
 - **Going back by going forward:** never offer an older version. A bad version is answered by the last good one, released again under a higher number, after checking that it reads what the bad one wrote. **Look at the database first:** if the bad version raised its version (`RetrogradeDatabase`), the older code would empty the library (`fallbackToDestructiveMigration`). Then the good code keeps the higher number and gets the migration too.
-- Focus, saves and the emulation stay as they are unless he agrees. Don't rename the "flint" and "lemuroid" packages. `ScaleSpec.kt` and `LicenceText.kt` are the same files as in Hearth. Other apps' repos are only read.
+- Focus, saves and the emulation stay as they are unless he agrees. Don't rename the "flint" and "lemuroid" packages. `ScaleSpec.kt` is the same file as in Hearth. Other apps' repos are only read.
 - The repo is public: no keys, no passwords, nothing private, no game art. The signing key is in GitHub's secrets.
 
 ## Where things are

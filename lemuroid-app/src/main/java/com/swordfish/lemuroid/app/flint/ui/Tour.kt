@@ -205,7 +205,8 @@ fun TourOverlay(
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(f.bg)) {
                 com.swordfish.lemuroid.app.flint.ui.firelight.FireBottomBar(
                     f,
-                    fireHints(listOf("A" to "Select", "B" to "Back", "Start" to "Skip tour")),
+                    // A is always "Next"; only the last card names what it does there
+                    fireHints(listOf("A" to (if (step < TOUR_STEPS - 1) "Next" else if (demo) "Look for games" else "Start playing"), "B" to "Back", "Start" to "Skip tour")),
                     side = sidePad(),
                     // a solid band over the library's own hints, so the two never show through each other
                     band = true,
