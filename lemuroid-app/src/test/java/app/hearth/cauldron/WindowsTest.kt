@@ -57,6 +57,7 @@ class WindowsTest : FirelightShots() {
         repeat(n) {
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(60))
             runCatching { rule.mainClock.advanceTimeBy(60) }
+            layOut()
         }
 
     private fun SemanticsNode.words() =
@@ -234,6 +235,44 @@ class WindowsTest : FirelightShots() {
             frames(16)
             finger(a, hint(a, "B, Back").center.x, low)
             assertTrue("B goes back: " + flint(a).current, flint(a).current != Screen.Settings(SettingsPage.PLAYING))
+        })
+
+    /** "L1/R1" in a bar the kit draws itself: a finger on either key does what R1 does, the next page or down in the text. */
+    @Test fun tapOnL1R1InSettings() =
+        real("", MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(Screen.Settings(SettingsPage.PLAYING)) }, after = listOf { a ->
+            val key = 20 * a.resources.displayMetrics.density
+            val seen = mutableListOf(flint(a).current)
+            hint(a, "L1 or R1, Page").let { finger(a, it.left + key, it.center.y) }
+            seen += flint(a).current
+            hint(a, "L1 or R1, Page").let { finger(a, it.left + 3 * key, it.center.y) }
+            seen += flint(a).current
+            assertEquals("each tap goes on to another page: $seen", 3, seen.toSet().size)
+        })
+
+    @Test fun tapOnL1R1InTheLicences() =
+        real("", MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(Screen.Licences) }, after = listOf { a ->
+            // the text of the licence is the one that scrolls by a multiple of pixels, the list counts otherwise
+            fun down() = nodes(a, false).mapNotNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) }.maxOf { it.value() }
+            val key = 20 * a.resources.displayMetrics.density
+            assertEquals("at the top", 0f, down())
+            hint(a, "L1 or R1, Scroll").let { finger(a, it.left + key, it.center.y) }
+            frames(16)
+            val once = down()
+            assertTrue("the text scrolls down: $once", once > 0f)
+            hint(a, "L1 or R1, Scroll").let { finger(a, it.left + 3 * key, it.center.y) }
+            frames(16)
+            assertTrue("and further: $once, " + down(), down() > once)
+        })
+
+    @Test fun tapOnL1R1InThePauseMenu() =
+        real("", GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = { pauseIntent() }, after = listOf { a ->
+            val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as GameMenuNav
+            nav.tab = 0
+            nav.page = "settings"
+            frames(16)
+            val key = 20 * a.resources.displayMetrics.density
+            hint(a, "L1 or R1, Page").let { finger(a, it.left + key, it.center.y) }
+            assertEquals("the next page", 1, nav.tab)
         })
 
     /** The question before an update that has no backup (the card is out): the focus is on "Not now", and that only closes it. */

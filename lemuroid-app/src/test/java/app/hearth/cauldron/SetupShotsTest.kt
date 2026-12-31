@@ -389,6 +389,51 @@ class SetupShotsTest : FirelightShots() {
             setupShot("", step, after = down + listOf<(android.app.Activity) -> Unit>({ a -> assertTrue("step $step: " + focused(a), focused(a).any { it == "Next" || it == "Skip" }) }))
         }
 
+    private fun card(
+        a: android.app.Activity,
+        title: String,
+    ) = nodes(a, true).single { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) != null && n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().firstOrNull()?.text == title }
+
+    /** Two cards side by side, equally large; one alone is as wide as one of two. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun cardsOfTheSetup() {
+        var one = 0
+        setupShot("", 1, after = listOf({ a ->
+            val choose = card(a, "Choose a folder")
+            val create = card(a, "Create a Hearth folder")
+            assertEquals(choose.size, create.size)
+            assertEquals("in one line", choose.positionInWindow.y, create.positionInWindow.y, 0.5f)
+            assertTrue("beside it", create.positionInWindow.x > choose.positionInWindow.x + choose.size.width)
+            assertTrue("" + focused(a), "Choose a folder" in focused(a))
+            key(a, android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+            one = choose.size.width
+        }, { a ->
+            assertTrue("" + focused(a), "Create a Hearth folder" in focused(a))
+            key(a, android.view.KeyEvent.KEYCODE_DPAD_DOWN)
+        }, { a -> assertTrue("" + focused(a), "Skip" in focused(a)) }))
+        setupShot("", 0, after = listOf({ a -> assertEquals(one.toFloat(), card(a, "Confirm button").size.width.toFloat(), 1f) }))
+    }
+
+    /** Held upright one card per row. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun cardsOfTheSetupUpright() =
+        setupShot("", 1, after = listOf({ a ->
+            val choose = card(a, "Choose a folder")
+            val create = card(a, "Create a Hearth folder")
+            assertEquals(choose.size.width, create.size.width)
+            assertTrue("below it", create.positionInWindow.y > choose.positionInWindow.y + choose.size.height)
+        }))
+
+    /** A folder that is chosen: its card says which, with a lit ember. */
+    @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+    @Test fun realSetupGamesChosen() =
+        real("real_setup_games_chosen", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
+            val app = org.robolectric.RuntimeEnvironment.getApplication()
+            com.swordfish.lemuroid.app.flint.FlintPrefs.p(app).edit().putInt("flint_setup_step", 1).commit()
+            com.swordfish.lemuroid.lib.preferences.SharedPreferencesHelper.getLegacySharedPreferences(app).edit()
+                .putString(app.getString(com.swordfish.lemuroid.lib.R.string.pref_key_extenral_folder), "content://com.android.externalstorage.documents/tree/primary%3AGames").commit()
+        }, after = listOf({ a -> assertTrue("" + onScreen(a), "Folder chosen" in onScreen(a) && "Games. Press to change" in onScreen(a) && "Next" in onScreen(a)) }))
+
     /** The tour's hints: A is always called "Next", and only the last card names what it does. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun tourHints() {

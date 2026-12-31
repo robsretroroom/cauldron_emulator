@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0-rc26
+**Firelight**, the twenty-sixth test version. It installs over rc25 and earlier and keeps your games, saves and settings.
+
+- **The setup** has the same cards as the other Firelight apps
+- **"L1/R1" by finger** in the settings, the licences and the pause menu
+- **Licences** without lines drawn with dashes
+- **The setup:** "Choose a folder", "Create a Hearth folder" and, without Hearth, "Confirm button" are cards. An answered card shows its answer. The button of the last step always has the accent colour.
+- **"L1/R1" at the bottom:** a tap turns to the next page, in the licences it scrolls down.
+- **Licences:** lines made only of dashes or equals signs are empty ones now. Not a word is changed.
+
+The Firelight kit (kit 41), the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/d5612c8
+
 ## 0.3.0-rc25
 **Firelight**, the twenty-fifth test version. It installs over rc24 and earlier and keeps your games, saves and settings.
 

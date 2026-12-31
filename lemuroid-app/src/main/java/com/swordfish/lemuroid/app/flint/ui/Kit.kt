@@ -1281,9 +1281,9 @@ private tailrec fun Context.findActivity(): android.app.Activity? =
  */
 internal fun hintsInOrder(hints: List<Pair<String, String>>): List<FireHint> = fireInOrder(hints.map { (k, v) -> FireHint(k, v) })
 
-/** Hints for a bar the kit draws, each also a touch target that does what its button does. */
+/** Hints for a bar the kit draws, each also a touch target that does what its button does. Of two keys ("L1/R1") a tap does what the second does: the kit has one action for both. */
 @Composable
-fun fireHints(hints: List<Pair<String, String>>): List<FireHint> = hintsInOrder(hints).map { it.copy(key = keyShown(it.key), onClick = hintAction(it.key)) }
+fun fireHints(hints: List<Pair<String, String>>): List<FireHint> = hintsInOrder(hints).map { it.copy(key = keyShown(it.key), onClick = hintAction(it.key.substringAfter("/"))) }
 
 /**
  * One hint as the kit draws it, whose word a finger can press too. [role]: the button by what it does. Its place is known, so the

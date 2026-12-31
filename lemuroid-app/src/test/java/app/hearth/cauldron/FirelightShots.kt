@@ -69,8 +69,11 @@ abstract class FirelightShots {
             }
         }
 
+    // the standard dispatcher: what comes back from a background thread waits until the test moves the clock on the main thread, as on a
+    // device. With the usual one it goes on on that thread and changes what is on the screen while the main thread measures it
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, androidx.compose.ui.test.ExperimentalTestApi::class)
     @get:Rule(order = 1)
-    val rule = createComposeRule()
+    val rule = createComposeRule(kotlinx.coroutines.test.StandardTestDispatcher())
 
     protected val covers = listOf(0xFF4B2A5A, 0xFF2E4A3A, 0xFF6A3A26, 0xFF2C3E5E, 0xFF5E2A3C, 0xFF4A4A26, 0xFF2A5056, 0xFF5A3A6A).map { Color(it) }
 
@@ -189,6 +192,7 @@ abstract class FirelightShots {
             val info = android.view.View::class.java.getDeclaredField("mAttachInfo").apply { isAccessible = true }.get(a.window.decorView)
             info.javaClass.getDeclaredField("mInTouchMode").apply { isAccessible = true }.setBoolean(info, false)
         }
+        showing = a
         val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
         fun settle() {
             main.idleFor(java.time.Duration.ofSeconds(6))
@@ -197,6 +201,7 @@ abstract class FirelightShots {
                 Thread.sleep(50)
                 main.idleFor(java.time.Duration.ofMillis(200))
                 runCatching { rule.mainClock.advanceTimeBy(200) }
+                layOut()
             }
         }
         settle()
@@ -858,6 +863,17 @@ abstract class FirelightShots {
         focused(a) + nodes(a, true).filter { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Focused) == true }
             .flatMap { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty() }
 
+    /** The activity that [real] shows. */
+    private var showing: android.app.Activity? = null
+
+    /**
+     * What a device does with its next frame: Compose often only asks for a drawing when something has to be measured again (rows that
+     * have just been read), and this machine never draws between two steps, so the new rows would wait for ever.
+     */
+    protected fun layOut() {
+        showing?.let { a -> roots(a.window.decorView).forEach { (it as? androidx.compose.ui.platform.ViewRootForTest)?.takeIf { v -> v.hasPendingMeasureOrLayout }?.measureAndLayoutForTest() } }
+    }
+
     /**
      * Waits until something with this name is on the screen (the save slots are read on another thread), at most 20 seconds;
      * a test whose data never comes fails here instead of drawing an empty screen.
@@ -877,6 +893,7 @@ abstract class FirelightShots {
             Thread.sleep(50)
             main.idleFor(java.time.Duration.ofMillis(200))
             runCatching { rule.mainClock.advanceTimeBy(200) }
+            layOut()
         }
         throw AssertionError("\"$name\" never came on the screen")
     }

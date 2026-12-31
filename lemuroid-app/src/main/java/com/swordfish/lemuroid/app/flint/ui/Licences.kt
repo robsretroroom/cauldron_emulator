@@ -116,8 +116,11 @@ private fun licenceEntries(ctx: Context): List<LicenceEntry> {
         coreEntries(ctx)
 }
 
-/** A licence file without the marks of Markdown's headings. The kit joins its lines (fireLicenceText). */
-private fun plain(text: String) = text.trimEnd().replace(Regex("(?m)^#+ +"), "")
+/** A line made only of dashes or equals signs: drawn with letters, it would break into pieces on a narrow screen. */
+private val ruleLine = Regex("(?m)^[ \\t]*[-=]{5,}[ \\t]*$")
+
+/** A licence file without the marks of Markdown's headings and with an empty line in place of a drawn one. The kit joins its lines (fireLicenceText). */
+internal fun plain(text: String) = text.trimEnd().replace(Regex("(?m)^#+ +"), "").replace(ruleLine, "")
 
 /**
  * One entry for each core Cauldron can download, with the licence its own repository has (licences/cores, listed in
