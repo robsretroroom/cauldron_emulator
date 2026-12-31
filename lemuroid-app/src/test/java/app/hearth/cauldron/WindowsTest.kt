@@ -242,7 +242,7 @@ class WindowsTest : FirelightShots() {
             controllerInUse(true)
             it.open(Screen.Settings(SettingsPage.SYSTEM))
         }, after = listOf(
-            { a -> flint(a).dialog = flint(a).withoutBackup(com.swordfish.lemuroid.app.flint.Backup.CARD_OUT) { throw AssertionError("not without asking") } },
+            { a -> flint(a).dialog = flint(a).withoutBackup("The Hearth folder can't be reached, so Cauldron could not make a backup first. Is its SD card out?") { throw AssertionError("not without asking") } },
             { a -> assertTrue("" + focused(a), "Not now" in focused(a)) },
         ))
 
