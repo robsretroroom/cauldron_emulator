@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.0-rc27
+**Firelight**, the twenty-seventh test version. It installs over rc26 and earlier and keeps your games, saves and settings.
+
+- **A game's menu** is shorter: "How it plays" and "Artwork and name" open small windows
+- **The settings** open on the page you had open last
+- **Closing Cauldron** works the same with B and with Android's back
+- **The Start menu:** "Sort" is called "Sort by", with "A to Z", "Last played" and "Most played". It isn't there on the tab Recent.
+- **A game's page** also shows "X Options". The names of the facts are no longer in capitals.
+- **After hiding a game** the focus goes to the game that took its place.
+- **Search:** a setting you find opens with the focus on its row. On a square screen the results stand below the keys.
+- **The tour:** Start ends it on every card, and the library behind never gets that press.
+- **The setup:** "Confirm button" says which letter confirms, and "Choose a folder" has a coal until a folder is chosen. Messages stand above the large buttons.
+- **"L1/R1" by finger:** each key does its own part now, L1 goes back and R1 goes on.
+- **Windows:** the buttons beside the main one are quiet.
+
+The Firelight kit (kit 42), the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/cbb11ad
+
 ## 0.3.0-rc26
 **Firelight**, the twenty-sixth test version. It installs over rc25 and earlier and keeps your games, saves and settings.
 

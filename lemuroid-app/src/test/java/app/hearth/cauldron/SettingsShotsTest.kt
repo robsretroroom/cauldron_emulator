@@ -197,24 +197,24 @@ class SettingsShotsTest : FirelightShots() {
         ))
     }
 
-    /** Lines drawn with dashes or equals signs become empty ones, in every licence; every other line stays, word for word. */
+    /** The kit leaves out lines drawn with dashes or equals signs, in every licence; every other word stays, in its order. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun licencesWithoutDrawnLines() {
         val assets = org.robolectric.RuntimeEnvironment.getApplication().assets
         fun texts(dir: String): List<String> = assets.list(dir).orEmpty().map { "$dir/$it" }.flatMap { if (assets.list(it).isNullOrEmpty()) listOf(it) else texts(it) }.filter { !it.endsWith(".json") }
-        val drawn = Regex("\\s*[-=]{5,}\\s*")
+        val drawn = Regex("[ \\t]*(-{5,}|={5,})[ \\t\\r]*")
+        fun words(lines: List<String>) = lines.joinToString("\n").split(Regex("\\s+")).filter { it.isNotEmpty() }
+        fun shown(text: String) = com.swordfish.lemuroid.app.flint.ui.firelight.fireLicenceText(com.swordfish.lemuroid.app.flint.ui.plain(text))
         var gone = 0
         texts("licences").also { assertTrue("" + it, it.size > 20) }.forEach { name ->
             val before = assets.open(name).bufferedReader().use { it.readText() }.trimEnd().lines()
-            val after = com.swordfish.lemuroid.app.flint.ui.plain(before.joinToString("\n")).lines()
-            assertEquals(name, before.size, after.size)
-            before.zip(after).forEach { (b, n) ->
-                if (drawn.matches(b)) gone++
-                assertEquals(name, if (drawn.matches(b)) "" else b.replace(Regex("^#+ +"), ""), n)
-            }
+            val after = shown(before.joinToString("\n")).lines()
+            gone += before.count { drawn.matches(it) }
+            assertEquals("$name: a drawn line is left", 0, after.count { drawn.matches(it) })
+            assertEquals(name, words(before.filterNot { drawn.matches(it) }.map { it.replace(Regex("^#+ +"), "") }), words(after))
         }
         assertTrue("$gone lines", gone > 50)
-        assertEquals("four are none", "a\n----\nb", com.swordfish.lemuroid.app.flint.ui.plain("a\n----\nb"))
+        assertEquals("four are none", "a\n----\nb", shown("a\n----\nb"))
     }
 
     /** A phone held upright: first the list, then the text on a page of its own, and B goes back to the row. */

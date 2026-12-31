@@ -14,12 +14,13 @@ Nothing is released or being released: the newest test version is still rc26. Ta
   Apart from `ActionsTest` nothing proves it yet, and nobody has looked at a picture of it.
 
 **Half done**
-- `MenusTest.kt` (points 2, 3, 4, 7, the menu pictures) and `WaysTest.kt` (points 5, 6, 8, 9, 10, the searches) are new, **never compiled and never run**. They are not in `PICTURES` of `tools/firelight-tests.sh` yet, so the full check would leave them out.
-- `SettingsShotsTest.licencesWithoutDrawnLines` still expects Cauldron's own code for drawn lines. The kit does it now: let it go through `fireLicenceText(plain(text))` and check that no word is lost.
+- `MenusTest.kt` (points 2, 3, 4, 7, the menu pictures) and `WaysTest.kt` (points 5, 6, 8, 9, 10, the searches) are new, **never compiled and never run**. They are in `PICTURES` now.
+- Written on 31 December in a chat that could neither compile nor push, so **not compiled and not run** either: `licencesWithoutDrawnLines` through the kit's `fireLicenceText`,
+  the three `tapOnL1R1In…` in `WindowsTest` (the first key goes back or up), version 34 / 0.3.0-rc27, `CHANGELOG.md`.
 
 **Tests**
 - Passed: `ActionsTest`, 7 of 7.
-- Failed: `SettingsShotsTest.licencesWithoutDrawnLines` (reason above) and `SettingsShotsTest.licencesOnASimulatedScreen` (line 230; not looked into, perhaps the same reason).
+- Failed: `SettingsShotsTest.licencesWithoutDrawnLines` (reason above) and `SettingsShotsTest.licencesOnASimulatedScreen` (line 230: the licence's text stands beside the list, though the simulated screen is narrow. That has nothing to do with drawn lines; look for the cause).
 - The run of the seven other picture classes on the new code was stopped for this handover, so there is no result for the rest. No full check on GitHub has run on this code.
 
 **Left**

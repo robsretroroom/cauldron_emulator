@@ -178,7 +178,7 @@ class WindowsTest : FirelightShots() {
             assertTrue("B goes back: " + flint(a).current, flint(a).current != Screen.Settings(SettingsPage.PLAYING))
         })
 
-    /** "L1/R1" in a bar the kit draws itself: a finger on either key does what R1 does, the next page or down in the text. */
+    /** "L1/R1" in a bar the kit draws itself: a finger on the first key does what L1 does (back a page, up in the text), on the second what R1 does. */
     @Test fun tapOnL1R1InSettings() =
         real("", MainActivity::class.java, prepare = { seedLibrary() }, then = { it.open(Screen.Settings(SettingsPage.PLAYING)) }, after = listOf { a ->
             val key = 20 * a.resources.displayMetrics.density
@@ -187,7 +187,8 @@ class WindowsTest : FirelightShots() {
             seen += flint(a).current
             hint(a, "L1 or R1, Page").let { finger(a, it.left + 3 * key, it.center.y) }
             seen += flint(a).current
-            assertEquals("each tap goes on to another page: $seen", 3, seen.toSet().size)
+            assertTrue("L1 goes to another page: $seen", seen[1] != seen[0])
+            assertEquals("and R1 back again: $seen", seen[0], seen[2])
         })
 
     @Test fun tapOnL1R1InTheLicences() =
@@ -196,13 +197,13 @@ class WindowsTest : FirelightShots() {
             fun down() = nodes(a, false).mapNotNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) }.maxOf { it.value() }
             val key = 20 * a.resources.displayMetrics.density
             assertEquals("at the top", 0f, down())
-            hint(a, "L1 or R1, Scroll").let { finger(a, it.left + key, it.center.y) }
-            frames(16)
-            val once = down()
-            assertTrue("the text scrolls down: $once", once > 0f)
             hint(a, "L1 or R1, Scroll").let { finger(a, it.left + 3 * key, it.center.y) }
             frames(16)
-            assertTrue("and further: $once, " + down(), down() > once)
+            val once = down()
+            assertTrue("R1 scrolls the text down: $once", once > 0f)
+            hint(a, "L1 or R1, Scroll").let { finger(a, it.left + key, it.center.y) }
+            frames(16)
+            assertTrue("and L1 up again: $once, " + down(), down() < once)
         })
 
     @Test fun tapOnL1R1InThePauseMenu() =
@@ -212,8 +213,11 @@ class WindowsTest : FirelightShots() {
             nav.page = "settings"
             frames(16)
             val key = 20 * a.resources.displayMetrics.density
+            hint(a, "L1 or R1, Page").let { finger(a, it.left + 3 * key, it.center.y) }
+            assertEquals("R1: the next page", 1, nav.tab)
+            frames(16)
             hint(a, "L1 or R1, Page").let { finger(a, it.left + key, it.center.y) }
-            assertEquals("the next page", 1, nav.tab)
+            assertEquals("L1: the page before", 0, nav.tab)
         })
 
     /** The question before an update that has no backup (the card is out): the focus is on "Not now", and that only closes it. */
