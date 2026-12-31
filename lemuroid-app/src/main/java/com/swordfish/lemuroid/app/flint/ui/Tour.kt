@@ -73,9 +73,16 @@ import kotlinx.coroutines.launch
  */
 const val TOUR_STEPS = 5
 
+/** The room the card about a game needs above or below it, and how narrow it may get beside it. */
+private val CARD_ROOM = 225.dp
+private val CARD_LEAST = 240.dp
+
 /** Where the parts the tour points at are on screen, by name ("tabs", "game", "hints"), in window coordinates. */
 object TourTargets {
     val map = mutableStateMapOf<String, Rect>()
+
+    /** What the open card points at, in window coordinates. */
+    var shown: Rect? = null
 }
 
 /** Marks a part of the screen the tour can point at. */
@@ -154,7 +161,6 @@ fun TourOverlay(
             2 -> "game"
             else -> null
         }
-    val target = key?.let { TourTargets.map[it] }?.translate(-origin.x, -origin.y)
     // the tabs are a pill, a game has the covers' corners
     val corner = if (step == 1) 20.dp else 14.dp
 
@@ -165,13 +171,27 @@ fun TourOverlay(
     ) {
         val wPx = constraints.maxWidth.toFloat()
         val hPx = constraints.maxHeight.toFloat()
-        com.swordfish.lemuroid.app.flint.ui.firelight.FireTourVeil(f, target, corner)
         // the card: 400 wide; under the tabs, beside the first game, in the middle without a hole
-        val cardW = minOf(com.swordfish.lemuroid.app.flint.ui.firelight.FireTourSpec.CARD_WIDTH, maxWidth - 32.dp)
-        val cardWPx = with(density) { cardW.toPx() }
+        val fullW = minOf(com.swordfish.lemuroid.app.flint.ui.firelight.FireTourSpec.CARD_WIDTH, maxWidth - 32.dp)
         val edge = with(density) { 16.dp.toPx() }
         val gap = with(density) { (com.swordfish.lemuroid.app.flint.ui.firelight.FireTourSpec.HOLE + 12.dp).toPx() }
         val barPx = with(density) { FireSpec.BAR.toPx() }
+        fun at(name: String) = TourTargets.map[name]?.translate(-origin.x, -origin.y)
+        val named = key?.let { at(it) }
+        // On 4:3 and square screens a card of 400 fits nowhere around the game: then it is as narrow as the room beside it, with fewer
+        // words. The wide Continue card leaves no room at all, so there the cover beside it is the game.
+        val fullPx = with(density) { fullW.toPx() }
+        val high = with(density) { CARD_ROOM.toPx() }
+        val tight = step == 2 && named != null && named.right + gap + fullPx >= wPx - edge && named.bottom + gap + high >= hPx - barPx && named.top - gap - high < 8
+        val least = with(density) { CARD_LEAST.toPx() }
+        val roomRight = if (tight) wPx - edge - gap - named!!.right else 0f
+        val beside = if (tight && roomRight < least) at("game beside")?.takeIf { it.left >= named!!.right && it.left - gap - edge >= least } else null
+        val narrow = tight && (beside != null || roomRight >= least)
+        val target = beside ?: named
+        val cardWPx = if (!narrow) fullPx else minOf(fullPx, if (beside != null) beside.left - gap - edge else roomRight)
+        val cardW = with(density) { cardWPx.toDp() }
+        androidx.compose.runtime.SideEffect { TourTargets.shown = target?.translate(origin.x, origin.y) }
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireTourVeil(f, target, corner)
         val x: Float
         val y: Float
         when {
@@ -179,7 +199,11 @@ fun TourOverlay(
                 x = (wPx - cardWPx) / 2
                 y = ((hPx - barPx - cardH) / 2).coerceAtLeast(8f)
             }
-            step == 2 && target.right + gap + cardWPx < wPx - edge -> {
+            beside != null -> {
+                x = target.left - gap - cardWPx
+                y = (target.top - with(density) { 14.dp.toPx() }).coerceIn(8f, (hPx - barPx - cardH).coerceAtLeast(8f))
+            }
+            step == 2 && (narrow || target.right + gap + cardWPx < wPx - edge) -> {
                 x = target.right + gap
                 y = (target.top - with(density) { 14.dp.toPx() }).coerceIn(8f, (hPx - barPx - cardH).coerceAtLeast(8f))
             }
@@ -202,7 +226,7 @@ fun TourOverlay(
                 .onSizeChanged { cardH = it.height }
                 .holdFocus(step).focusGroup(),
         ) {
-            TourCard(st, step, demo, showcase, onClose = ::close)
+            TourCard(st, step, demo, showcase, narrow, onClose = ::close)
         }
         // the hints over the veil: Start skips the tour
         if (showHints()) {
@@ -228,6 +252,8 @@ private fun TourCard(
     step: Int,
     demo: Boolean,
     showcase: Boolean,
+    /** Little room beside the game: fewer words. */
+    narrow: Boolean,
     onClose: () -> Unit,
 ) {
     val ctx = LocalContext.current
@@ -259,6 +285,8 @@ private fun TourCard(
                     when {
                         pad && showcase && FlintPrefs.gamePageFirst(ctx) ->
                             "[A] opens its page: background, logo, Continue or Start fresh. [X] opens its sheet, [Y] marks a favorite. The game you played last comes first."
+                        narrow && pad -> "[A] plays it. [X] opens its menu. [Y] marks a favorite. [L2] and [R2] jump by letter."
+                        narrow -> "Tap a game to pick it, tap it again to play. Hold it for its menu."
                         pad -> "[A] plays it. [X] opens its sheet: core, shader, pictures, hide, delete saves. [Y] marks a favorite. [L2] and [R2] jump by letter."
                         showcase && FlintPrefs.gamePageFirst(ctx) ->
                             "Tap a game to pick it, tap it again for its page: background, logo, Continue or Start fresh. Hold it for its sheet. The game you played last comes first."

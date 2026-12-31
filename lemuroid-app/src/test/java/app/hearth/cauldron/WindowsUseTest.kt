@@ -294,12 +294,13 @@ class WindowsUseTest : FirelightShots() {
 
     /** Runs [turn], which shows a page, and gives the texts it has for its panel. */
     // TEMPORARY
-    private val drawnOn = java.util.Collections.synchronizedList(ArrayList<String>())
+    private val applies = java.util.Collections.synchronizedList(ArrayList<String>())
+    private val observer = androidx.compose.runtime.snapshots.Snapshot.registerApplyObserver { _, _ -> applies += Thread.currentThread().name.substringBefore(" @") }
     private val lost = ArrayList<String>()
 
     private fun told(turn: () -> Unit): List<Told> {
         val all = LinkedHashMap<String, Told>()
-        AboutSink.watch = { s, t, x -> drawnOn += Thread.currentThread().name; all[t + "\n" + x] = Told(s, t, x) }
+        AboutSink.watch = { s, t, x -> all[t + "\n" + x] = Told(s, t, x) }
         turn()
         frames(12)
         AboutSink.watch = null
@@ -324,7 +325,7 @@ class WindowsUseTest : FirelightShots() {
             if (i < 0 || (t.title in w.drop(i) && t.text in w.drop(i))) return@repeat
             again++
             seen += w.drop(i).drop(1).take(1) + focused(a)
-            lost += "$where/${t.title} (focus ${focused(a).firstOrNull()}, try $again)"
+            lost += "$where/${t.title} $again after ${applies.takeLast(12).map { if ("Main" in it) "M" else "x" }.joinToString("")}"
             frames(6)
             // the panel already has this text and only missed being drawn again: the same text once more would change nothing
             t.sink.onAbout("", " ")
@@ -407,61 +408,61 @@ class WindowsUseTest : FirelightShots() {
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun ten0() {
         aboutOfTheSettings()
-        throw AssertionError("PASSED, threads " + drawnOn.groupingBy { it }.eachCount() + ", lost " + lost)
+        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
     }
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun ten1() {
         aboutOfTheSettings()
-        throw AssertionError("PASSED, threads " + drawnOn.groupingBy { it }.eachCount() + ", lost " + lost)
+        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
     }
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun ten2() {
         aboutOfTheSettings()
-        throw AssertionError("PASSED, threads " + drawnOn.groupingBy { it }.eachCount() + ", lost " + lost)
+        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
     }
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun ten3() {
         aboutOfTheSettings()
-        throw AssertionError("PASSED, threads " + drawnOn.groupingBy { it }.eachCount() + ", lost " + lost)
+        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
     }
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun ten4() {
         aboutOfTheSettings()
-        throw AssertionError("PASSED, threads " + drawnOn.groupingBy { it }.eachCount() + ", lost " + lost)
+        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
     }
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun ten5() {
         aboutOfTheSettings()
-        throw AssertionError("PASSED, threads " + drawnOn.groupingBy { it }.eachCount() + ", lost " + lost)
+        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
     }
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun ten6() {
         aboutOfTheSettings()
-        throw AssertionError("PASSED, threads " + drawnOn.groupingBy { it }.eachCount() + ", lost " + lost)
+        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
     }
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun ten7() {
         aboutOfTheSettings()
-        throw AssertionError("PASSED, threads " + drawnOn.groupingBy { it }.eachCount() + ", lost " + lost)
+        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
     }
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun ten8() {
         aboutOfTheSettings()
-        throw AssertionError("PASSED, threads " + drawnOn.groupingBy { it }.eachCount() + ", lost " + lost)
+        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
     }
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun ten9() {
         aboutOfTheSettings()
-        throw AssertionError("PASSED, threads " + drawnOn.groupingBy { it }.eachCount() + ", lost " + lost)
+        throw AssertionError("PASSED, lost " + lost + ", applies " + applies.toList().groupingBy { it.replace(Regex("\\d+"), "") }.eachCount())
     }
 
     /** The pause menu's three pages, with the names of every core and every core's options. */

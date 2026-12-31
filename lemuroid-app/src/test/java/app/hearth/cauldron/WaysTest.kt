@@ -296,7 +296,9 @@ class WaysTest : FirelightShots() {
         a: Activity,
         c: Int,
     ) {
-        val target = TourTargets.map[mapOf(1 to "tabs", 2 to "game")[c] ?: return] ?: return
+        if (c != 1 && c != 2) return
+        val target = TourTargets.shown
+        assertTrue("card $c points at nothing", target != null)
         val card = nodes(a, true).filter { it.config.getOrNull(SemanticsActions.OnClick) != null || it.config.getOrNull(SemanticsProperties.Text).orEmpty().isNotEmpty() }
             .filter { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text in listOf("Your systems", "A game", "Next") } || "Next" in n.said() }.map { it.boundsInWindow }.filter { it.width > 0 }
         assertTrue("card $c isn't there", card.isNotEmpty())
@@ -304,8 +306,12 @@ class WaysTest : FirelightShots() {
         val bottom = card.maxOf { it.bottom } + 12 * unit
         val left = card.minOf { it.left }
         val right = card.maxOf { it.right }
-        assertFalse("card $c ($left $top $right $bottom) covers $target", left < target.right && right > target.left && top < target.bottom && bottom > target.top)
+        assertFalse("card $c ($left $top $right $bottom) covers $target", left < target!!.right && right > target.left && top < target.bottom && bottom > target.top)
+        val low = a.window.decorView.height - if (showsBar(a)) 52 * unit else 0f
+        assertTrue("card $c ($left $top $right $bottom) isn't whole on the screen", left >= 0 && top >= 0 && right <= a.window.decorView.width && bottom <= low)
     }
+
+    private fun showsBar(a: Activity) = "A, Next" in hints(a)
 
     @Test fun skipWithAController() = skip(pad = true, demo = false)
 
@@ -321,6 +327,18 @@ class WaysTest : FirelightShots() {
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
     @Test fun skipOnASquareScreen() = skip(pad = true, demo = false)
+
+    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Test fun skipOn43WithoutGames() = skip(pad = true, demo = true)
+
+    @Config(qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun skipOnTheClassicWithoutGames() = skip(pad = true, demo = true)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun skipOnASquareScreenWithoutGames() = skip(pad = true, demo = true)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun skipOnASquareScreenByTouch() = skip(pad = false, demo = false)
 
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")
     @Test fun skipUpright() = skip(pad = true, demo = false)
@@ -343,6 +361,23 @@ class WaysTest : FirelightShots() {
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
     @Test fun realTour3Square() = gameCard("real_tour_3_square")
+
+    /** Without a controller the words are longer and there is "Skip tour" too. */
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realTour3SquareFinger() =
+        real("real_tour_3_square_finger", MainActivity::class.java, prepare = { seedLibrary() }, then = {
+            com.swordfish.lemuroid.app.flint.LastInput.finger = true
+            it.tour = 2
+        })
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realTour3SquareDemo() =
+        real("real_tour_3_square_demo", MainActivity::class.java, prepare = {
+            FlintPrefs.p(app).edit().putBoolean("flint_setup_done", true).putBoolean("cauldron_tour_done", true).putBoolean("flint_animations", false).commit()
+        }, then = {
+            controllerInUse(true)
+            it.tour = 2
+        })
 
     @Config(qualifiers = "w472dp-h411dp-land-420dpi")
     @Test fun realTour3Classic() = gameCard("real_tour_3_classic")

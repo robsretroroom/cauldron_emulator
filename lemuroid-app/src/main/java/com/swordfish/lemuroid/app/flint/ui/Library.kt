@@ -953,7 +953,8 @@ private fun GameGrid(
             val fr = requesters.getOrPut(g.id) { if (i == 0 && header == 0) first else FocusRequester() }
             FocusBox(
                 { tap(g) },
-                Modifier.fillMaxWidth().then(if (i == 0 && header == 0) Modifier.tourTarget("game") else Modifier),
+                // beside the Continue card: the tour points at this one where the wide card leaves no room for its own
+                Modifier.fillMaxWidth().then(if (i == 0) Modifier.tourTarget(if (header == 0) "game" else "game beside") else Modifier),
                 RoundedCornerShape(14.dp),
                 elevate = false,
                 focusRequester = fr,
