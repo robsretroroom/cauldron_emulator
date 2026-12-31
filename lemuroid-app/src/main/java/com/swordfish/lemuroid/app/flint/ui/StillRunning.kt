@@ -85,7 +85,7 @@ fun StillRunningScreen(
                         WindowPart { DialogTitle("$old is still running", "Save and close it, and start $newTitle?") }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Spacer(Modifier.weight(1f))
-                            HButton(onBack, label = "Cancel", focusRequester = fr, sound = FireSound.Back)
+                            HButton(onBack, label = "Cancel", kind = BtnKind.Quiet, focusRequester = fr, sound = FireSound.Back)
                             HButton(onStart, label = "Start", kind = BtnKind.Primary)
                         }
                     }
@@ -99,7 +99,7 @@ fun StillRunningScreen(
                         WindowPart { DialogTitle("$old couldn’t be saved", "It stays open as it was, nothing is lost. $newTitle wasn’t started.") }
                         Row {
                             Spacer(Modifier.weight(1f))
-                            HButton(onBack, label = "OK", focusRequester = fr, sound = FireSound.Back)
+                            HButton(onBack, label = "OK", kind = BtnKind.Quiet, focusRequester = fr, sound = FireSound.Back)
                         }
                     }
                 }
@@ -158,5 +158,5 @@ fun LibrarySwitchHost() {
     val q = LibrarySwitch.state.value ?: return
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    StillRunningScreen(q, LibrarySwitch.newTitle, onStart = { scope.launch { LibrarySwitch.start(ctx.applicationContext) } }, onBack = { LibrarySwitch.cancel() })
+    InWindow { StillRunningScreen(q, LibrarySwitch.newTitle, onStart = { scope.launch { LibrarySwitch.start(ctx.applicationContext) } }, onBack = { LibrarySwitch.cancel() }) }
 }

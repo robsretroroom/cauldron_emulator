@@ -231,7 +231,7 @@ fun CoresList(
         }
         GroupTitle("BIOS files")
         SubLabel(
-            "Some systems need BIOS files. Copy them into the bios folder of your games folder (Hearth/Roms/bios) and scan again: Cauldron finds and keeps the ones it knows.",
+            "Some systems need BIOS files. Copy them into the bios folder of your games folder (Hearth/Roms/bios) and look for new games: Cauldron finds and keeps the ones it knows.",
             size = FireType.SMALL,
             maxLines = 3,
         )
@@ -239,9 +239,11 @@ fun CoresList(
         if (b != null) {
             val files = (b.detected + b.notDetected).filter { only == null || it.systemID.dbname in only }
             if (only != null && files.isEmpty()) SubLabel("This system needs none.", size = FireType.SMALL)
-            files.forEach { f ->
+            files.forEachIndexed { i, f ->
                 val ok = f in b.detected
-                SettingRow(f.displayName(), f.description + " · " + f.systemID.dbname.uppercase(), modifier = Modifier.onlyRead(), icon = null, sound = null, trailing = { Pill(if (ok) "Found" else "Missing", ok) }) {}
+                val own = remember { androidx.compose.ui.focus.FocusRequester() }
+                if (i == 0) TakesRowFocus("BIOS files", own)
+                SettingRow(f.displayName(), f.description + " · " + f.systemID.dbname.uppercase(), focusRequester = own, modifier = Modifier.onlyRead(), icon = null, sound = null, trailing = { Pill(if (ok) "Found" else "Missing", ok) }) {}
             }
         }
     }

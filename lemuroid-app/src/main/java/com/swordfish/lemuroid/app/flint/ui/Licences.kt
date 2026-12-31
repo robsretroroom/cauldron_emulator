@@ -101,7 +101,7 @@ private fun licenceEntries(ctx: Context): List<LicenceEntry> {
     val gplName = "GNU General Public License v3"
     return listOf(
         LicenceEntry(
-            "Cauldron", "GPL 3.0", gplName, "Copyright (C) 2026 Paul Ghimboasa (Rob's Retro Room). Based on Lemuroid by Filippo Scognamiglio and contributors.",
+            "Cauldron", "GPL 3.0", gplName, com.swordfish.lemuroid.app.flint.ui.firelight.FireAboutWords.COPYRIGHT + ". Based on Lemuroid by Filippo Scognamiglio and contributors.",
             plain(notice.substringBefore("## ").substringAfter("# Notices").trim()) + "\n\n" + gpl,
         ),
         LicenceEntry("Lemuroid", "GPL 3.0", gplName, "Copyright (C) Filippo Scognamiglio and the Lemuroid contributors", gpl),
@@ -116,11 +116,8 @@ private fun licenceEntries(ctx: Context): List<LicenceEntry> {
         coreEntries(ctx)
 }
 
-/** A line made only of dashes or equals signs: drawn with letters, it would break into pieces on a narrow screen. */
-private val ruleLine = Regex("(?m)^[ \\t]*[-=]{5,}[ \\t]*$")
-
-/** A licence file without the marks of Markdown's headings and with an empty line in place of a drawn one. The kit joins its lines (fireLicenceText). */
-internal fun plain(text: String) = text.trimEnd().replace(Regex("(?m)^#+ +"), "").replace(ruleLine, "")
+/** A licence file without the marks of Markdown's headings. The kit joins its lines and leaves out the drawn ones (fireLicenceText). */
+internal fun plain(text: String) = text.trimEnd().replace(Regex("(?m)^#+ +"), "")
 
 /**
  * One entry for each core Cauldron can download, with the licence its own repository has (licences/cores, listed in

@@ -478,6 +478,50 @@ object LastFocus {
     var focused: FocusRequester? by mutableStateOf(null)
 }
 
+/** True for everything in a window. What gets the focus when a window opens is then what the hint "A" presses, also when a finger opened it. */
+val LocalInWindow = staticCompositionLocalOf { false }
+
+/**
+ * For a window over a page that keeps its own state (the pause menu's lists, the question about a game that is still open): while it is
+ * open nothing behind it counts as the item with the focus.
+ */
+@Composable
+internal fun InWindow(content: @Composable () -> Unit) {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val before = LastFocus.focused
+        LastFocus.focused = null
+        onDispose { LastFocus.focused = before }
+    }
+    CompositionLocalProvider(LocalInWindow provides true, content = content)
+}
+
+/**
+ * The row of a settings page that gets the focus when the page opens: the one a search has found, or the one that was left for a page
+ * inside it. [wanted]: its names, the best first, as a row can be missing right now. [last]: the row that had the focus last.
+ */
+object RowFocus {
+    var wanted: List<String> = emptyList()
+    var last: String? = null
+}
+
+/** Gives [fr] the focus when it stands for the row that is wanted. */
+@Composable
+fun TakesRowFocus(
+    name: String,
+    fr: FocusRequester,
+) {
+    val at = RowFocus.wanted.indexOf(name)
+    if (at < 0) return
+    LaunchedEffect(name) {
+        // the better names go first
+        delay(90L + at * 150)
+        if (name !in RowFocus.wanted) return@LaunchedEffect
+        RowFocus.wanted = emptyList()
+        com.swordfish.lemuroid.app.flint.Sounds.quiet()
+        runCatching { fr.requestFocus() }
+    }
+}
+
 /**
  * Cauldron's hints for a part of the kit that draws its own bottom bar (settings, setup): each key does what tapping it
  * does elsewhere in Cauldron; on a phone without a controller there are none, as [HintBar].
@@ -559,6 +603,8 @@ fun FocusBox(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(FireSpec.ROW_RADIUS),
     background: Color? = null,
+    /** A thin line around the item while it doesn't have the focus. */
+    outline: Color? = null,
     onFocus: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     elevate: Boolean = true,
@@ -635,6 +681,7 @@ fun FocusBox(
             .onGloballyPositioned { itemAt = it }
             .modifierLocalConsumer { panel = ModifierLocalPanel.current }
             .then(if (plain) Modifier else Modifier.fireItem(focused, kind, corner, surface, rest = if (accentFill) p.accent else if (ownRest) background else null))
+            .then(if (outline != null && !focused) Modifier.border(1.dp, outline, shape) else Modifier)
             .focusRequester(own)
             .onFocusChanged {
                 focused = it.isFocused
@@ -665,8 +712,11 @@ fun FocusBox(
     }
 }
 
-/** Normal: glass. Primary: a dialog's main action. Page: a page's main action (Play). Both in the accent, and cream only with the focus. */
-enum class BtnKind { Normal, Primary, Danger, Page }
+/**
+ * Normal: glass. Primary: a dialog's main action. Page: a page's main action (Play). Both in the accent, and cream only with the focus.
+ * Quiet: every button beside the main one in a window, and a Close that stands alone (the kit's FireButtonStyle.Quiet).
+ */
+enum class BtnKind { Normal, Primary, Danger, Page, Quiet }
 
 /** The one button of the app. Always a full pill: with only an icon it is a circle. */
 @Composable
@@ -688,7 +738,9 @@ fun HButton(
     val p = LocalPal.current
     // Firelight: the accent only for a main action; deleting keeps the normal look (red is only for switching off)
     val main = kind == BtnKind.Primary || kind == BtnKind.Page
-    val fill = if (main) p.accent else p.btn
+    val f = LocalFire.current
+    val quiet = kind == BtnKind.Quiet
+    val fill = if (main) p.accent else if (quiet) f.text.copy(alpha = 0.08f) else p.btn
     val iconOnly = label == null
     val sizeMod = if (iconOnly) Modifier.size(size) else Modifier.heightIn(min = size)
     FocusBox(
@@ -696,6 +748,7 @@ fun HButton(
         modifier.then(sizeMod).then(if (enabled) Modifier else Modifier.alpha(0.4f)),
         RoundedCornerShape(50),
         background = fill,
+        outline = if (quiet) f.line else null,
         focusRequester = focusRequester,
         onFocus = onFocus,
         sound = sound,
@@ -773,13 +826,16 @@ fun SettingRow(
     // beside an About panel the description is there in full, so the row shows only its name (the boards, Hearth's settings)
     val subLines = 2
     val shownSub = if (about != null) null else sub
+    val own = focusRequester ?: remember { FocusRequester() }
+    TakesRowFocus(title, own)
     val focusAll: () -> Unit = {
+        RowFocus.last = title
         onFocus?.invoke()
         about?.let { a -> a.onAbout(title, sub ?: a.fallback(title) ?: "") }
     }
     if (about != null) AboutSink.watch?.invoke(about, title, sub ?: about.fallback(title) ?: "")
     // Hearth's plain list row: nothing at rest, the cream of focus; the value on the right, in the quiet colour
-    FocusBox(onClick, modifier.fillMaxWidth().heightIn(min = if (shownSub == null && download == null) 44.dp else if (LocalDenseRows.current) 48.dp else 52.dp), background = null, elevate = false, focusRequester = focusRequester, onFocus = focusAll, onLongClick = onLongClick, sound = sound) {
+    FocusBox({ RowFocus.last = title; onClick() }, modifier.fillMaxWidth().heightIn(min = if (shownSub == null && download == null) 44.dp else if (LocalDenseRows.current) 48.dp else 52.dp), background = null, elevate = false, focusRequester = own, onFocus = focusAll, onLongClick = onLongClick, sound = sound) {
         val p = LocalPal.current
         val f = LocalFire.current
         val on = LocalItemFocused.current
@@ -989,6 +1045,8 @@ fun AccentColours(
         Row(modifier.padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEachIndexed { c, color ->
                 val i = r * 6 + c
+                val own = remember { FocusRequester() }
+                if (i == chosen.coerceAtLeast(0)) TakesRowFocus("Accent colour", own)
                 FocusBox(
                     { if (setInHearth) onTap() else onChoose(i) },
                     Modifier
@@ -998,7 +1056,11 @@ fun AccentColours(
                         }
                         .then(if (setInHearth) Modifier.onPreviewKeyEvent { it.key in pressKeys } else Modifier),
                     CircleShape,
-                    onFocus = onFocus,
+                    onFocus = {
+                        RowFocus.last = "Accent colour"
+                        onFocus()
+                    },
+                    focusRequester = own,
                 ) {
                     Box(
                         // a circle has no words: a screen reader says its colour, and whether it is the one in use
@@ -1281,9 +1343,9 @@ private tailrec fun Context.findActivity(): android.app.Activity? =
  */
 internal fun hintsInOrder(hints: List<Pair<String, String>>): List<FireHint> = fireInOrder(hints.map { (k, v) -> FireHint(k, v) })
 
-/** Hints for a bar the kit draws, each also a touch target that does what its button does. Of two keys ("L1/R1") a tap does what the second does: the kit has one action for both. */
+/** Hints for a bar the kit draws, each also a touch target that does what its button does: of two keys ("L1/R1") each its own. */
 @Composable
-fun fireHints(hints: List<Pair<String, String>>): List<FireHint> = hintsInOrder(hints).map { it.copy(key = keyShown(it.key), onClick = hintAction(it.key.substringAfter("/"))) }
+fun fireHints(hints: List<Pair<String, String>>): List<FireHint> = hintsInOrder(hints).map { it.copy(key = keyShown(it.key), onFirst = if ("/" in it.key) hintAction(it.key.substringBefore("/")) else null, onClick = hintAction(it.key.substringAfter("/"))) }
 
 /**
  * One hint as the kit draws it, whose word a finger can press too. [role]: the button by what it does. Its place is known, so the
@@ -1450,8 +1512,18 @@ fun Frame(
 @Composable
 fun rememberAutoFocus(key: Any? = Unit): FocusRequester {
     val fr = remember { FocusRequester() }
+    val window = LocalInWindow.current
     LaunchedEffect(key) {
         delay(80)
+        if (window) {
+            LastFocus.focused = fr
+        } else if (RowFocus.wanted.isNotEmpty()) {
+            // a certain row of this page gets the focus; only when it isn't there after all, the page's first item
+            var left = 15
+            while (RowFocus.wanted.isNotEmpty() && left-- > 0) delay(80)
+            if (RowFocus.wanted.isEmpty()) return@LaunchedEffect
+            RowFocus.wanted = emptyList()
+        }
         // the focus a new screen or dialog sets by itself makes no tick
         com.swordfish.lemuroid.app.flint.Sounds.quiet()
         runCatching { fr.requestFocus() }

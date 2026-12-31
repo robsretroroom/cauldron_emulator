@@ -123,9 +123,9 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
     // Cauldron: the Hearth-style screens replace Lemuroid's
     private lateinit var flint: com.swordfish.lemuroid.app.flint.FlintState
     private val keyRouter by lazy {
-        com.swordfish.lemuroid.app.flint.KeyRouter(this) {
+        com.swordfish.lemuroid.app.flint.KeyRouter(this) { byController ->
             // B goes down, and a window it closes is heard once (Hearth's back)
-            if (com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { flint.backOrClose(byController = true) }) finish()
+            if (com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { flint.backOrClose(byController) }) finish()
         }
     }
 
@@ -192,12 +192,24 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
         }
         // the release of the button that skipped is swallowed too, so B cannot also go back
         if (System.currentTimeMillis() - skippedAt < 500 && event.action == android.view.KeyEvent.ACTION_UP) return true
+        // the close message goes with every press but another step back
+        if (event.action == android.view.KeyEvent.ACTION_DOWN && flint.closeHint != null && !goesBack(event.keyCode)) flint.dropCloseHint()
         return keyRouter.handle(event) { super.dispatchKeyEvent(it) } ?: super.dispatchKeyEvent(event)
     }
 
+    private fun goesBack(code: Int) =
+        code == android.view.KeyEvent.KEYCODE_BACK || code == android.view.KeyEvent.KEYCODE_ESCAPE ||
+            code == (if (com.swordfish.lemuroid.app.flint.FlintPrefs.nintendoLayout(this)) android.view.KeyEvent.KEYCODE_BUTTON_A else android.view.KeyEvent.KEYCODE_BUTTON_B)
+
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
         if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) com.swordfish.lemuroid.app.flint.LastInput.finger = true
-        return if (com.swordfish.lemuroid.app.flint.GameStarting.active) true else super.dispatchTouchEvent(ev)
+        if (com.swordfish.lemuroid.app.flint.GameStarting.active) return true
+        val hint = if (::flint.isInitialized && flint.closeHint != null) flint.closeHints else -1
+        val used = super.dispatchTouchEvent(ev)
+        // a tap takes the close message away, once the finger is up: Android's back gesture begins with a finger too, and then takes it over
+        // (it never comes up here). A tap that brought a message of its own leaves that one
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_UP && hint >= 0 && flint.closeHints == hint) flint.dropCloseHint()
+        return used
     }
 
     override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean =

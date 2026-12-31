@@ -200,6 +200,7 @@ fun LibraryScreen(st: FlintState) {
     // the Start menu offers this system's page while its tab is open
     androidx.compose.runtime.SideEffect {
         st.systemTab = tab?.meta?.name
+        st.recentTab = tab?.key == "recent"
         // and the collection's Rename and Delete while a collection's tab is open
         st.collectionTab = com.swordfish.lemuroid.app.flint.Collections.idOfTab(tab?.key)
     }
@@ -264,6 +265,50 @@ fun LibraryScreen(st: FlintState) {
         LaunchedEffect(jump.shownAt) { jump.target?.let { t -> games.getOrNull(t)?.let { g -> showAt = showGames.indexOfFirst { it.id == g.id }.coerceAtLeast(0) } } }
     }
 
+    // the game whose menu was open is gone from this list when the menu closes (hidden, no favorite any more, out of the collection):
+    // the focus goes to the game that took its place, else to the one before it, else to the tab
+    val inOrder = if (showcase) showGames else continueList.firstOrNull()?.takeIf { grid && tab?.key != "recent" }?.let { c -> listOf(c) + games.filter { it.id != c.id } } ?: games
+    val left = remember { MenuPlace() }
+    val tabFr = remember { FocusRequester() }
+    androidx.compose.runtime.SideEffect {
+        val g = (st.dialog as? Dlg.Options)?.game
+        if (g != null && left.id != g.id) {
+            left.id = g.id
+            left.at = inOrder.indexOfFirst { it.id == g.id }
+            left.tab = tab?.key
+            left.chosen = tabKey
+        }
+    }
+    LaunchedEffect(st.dialog == null, tab?.key, inOrder.map { it.id }) {
+        val id = left.id
+        if (st.dialog != null || id == null) return@LaunchedEffect
+        // the player has gone on to another tab meanwhile
+        if (tabKey != left.chosen) {
+            left.id = null
+            return@LaunchedEffect
+        }
+        // (a tab can go with its last game: Favorites)
+        if (left.at < 0 || (tab?.key == left.tab && inOrder.any { it.id == id })) {
+            // still there. The list may only change a moment later
+            kotlinx.coroutines.delay(900)
+            left.id = null
+            return@LaunchedEffect
+        }
+        // after what the closing window and a new list do by themselves
+        kotlinx.coroutines.delay(240)
+        val next = inOrder.getOrNull(left.at.coerceAtMost(inOrder.lastIndex))?.takeIf { tab?.key == left.tab }
+        left.id = null
+        com.swordfish.lemuroid.app.flint.Sounds.quiet()
+        when {
+            next == null -> runCatching { tabFr.requestFocus() }
+            showcase -> {
+                showAt = showGames.indexOfFirst { it.id == next.id }.coerceAtLeast(0)
+                runCatching { showFr.requestFocus() }
+            }
+            else -> jump.to = next.id
+        }
+    }
+
     PadEffect(enabled = st.dialog == null && st.tour == null) { pad ->
         when (pad) {
             Pad.L1 -> moveTab(-1)
@@ -306,7 +351,7 @@ fun LibraryScreen(st: FlintState) {
                         Tabs(tabs, tab, onPick = {
                             tabKey = it.key
                             FlintPrefs.setLastTab(ctx, it.key)
-                        }, onMove = ::moveTab, onHold = ::openSystem)
+                        }, onMove = ::moveTab, onHold = ::openSystem, focus = tabFr)
                     }
                 } else if (compact || tabs.isEmpty()) {
                     // the board "Empty library": with no tabs the header shows the name in the serif
@@ -316,7 +361,7 @@ fun LibraryScreen(st: FlintState) {
                         Tabs(tabs, tab, onPick = {
                             tabKey = it.key
                             FlintPrefs.setLastTab(ctx, it.key)
-                        }, onMove = ::moveTab, onHold = ::openSystem)
+                        }, onMove = ::moveTab, onHold = ::openSystem, focus = tabFr)
                     }
                 }
                 // the board "Library, busy": what Cauldron is busy with sits in the header right after the tabs
@@ -350,7 +395,7 @@ fun LibraryScreen(st: FlintState) {
                     Tabs(tabs, tab, onPick = {
                         tabKey = it.key
                         FlintPrefs.setLastTab(ctx, it.key)
-                    }, onMove = ::moveTab, onHold = ::openSystem)
+                    }, onMove = ::moveTab, onHold = ::openSystem, focus = tabFr)
                 }
             }
             when {
@@ -503,7 +548,7 @@ private fun Tips(
         biosSystem != null && "bios" !in hidden && !FlintPrefs.tipShown(ctx, "bios") ->
             TipBar(
                 "$biosSystem needs a BIOS file",
-                "Copy it into Roms/bios and look for games again. Settings, Cores and BIOS lists what Cauldron found.",
+                "Copy it into Roms/bios and look for new games. Settings, Cores and BIOS lists what Cauldron found.",
                 "Show which",
                 onLater = {
                     FlintPrefs.setTipShown(ctx, "bios")
@@ -518,9 +563,20 @@ private fun Tips(
     }
 }
 
+/** The game whose menu is or was open, where it stood in the list, and in which tab. */
+private class MenuPlace {
+    var id: Int? = null
+    var at = -1
+    var tab: String? = null
+    var chosen: String? = null
+}
+
 /** Jumping by letter with L2 and R2: scrolls to the first game of the next or previous letter and puts the focus on it. */
 class JumpState {
     var target by mutableStateOf<Int?>(null)
+
+    /** The number of a game that gets the focus, without the letter. */
+    var to by mutableStateOf<Int?>(null)
 
     /** The letter jumped to, shown big in the middle for a moment, and the game it landed on. */
     var shown by mutableStateOf<Char?>(null)
@@ -585,6 +641,8 @@ private fun Tabs(
     onMove: (Int) -> Unit,
     /** Held on a system's tab: its own page, as Hearth's Platform settings. */
     onHold: ((LibTab) -> Unit)? = null,
+    /** Goes to the open tab. */
+    focus: FocusRequester? = null,
 ) {
     val f = LocalFire.current
     val anim = LocalFireAnimate.current
@@ -635,6 +693,7 @@ private fun Tabs(
             background = null,
             elevate = false,
             onFocus = { keepClear(i) },
+            focusRequester = if (t.key == current?.key) focus else null,
             onLongClick = if (t.meta != null && onHold != null) ({ onHold(t) }) else null,
         ) {
             FireScrollTabLabel(ft, on, LocalItemFocused.current, f, anim)
@@ -852,6 +911,15 @@ private fun GameGrid(
         runCatching { (if (at < 0) first else requesters[g.id])?.requestFocus() }
         jump.target = null
     }
+    LaunchedEffect(jump.to) {
+        val id = jump.to ?: return@LaunchedEffect
+        val at = games.indexOfFirst { it.id == id }
+        state.scrollToItem(if (at < 0) 0 else at + header)
+        delay(60)
+        com.swordfish.lemuroid.app.flint.Sounds.quiet()
+        runCatching { (if (at < 0) first else requesters[id])?.requestFocus() }
+        jump.to = null
+    }
     val select: (Game) -> Unit = { g ->
         focusedId = g.id
         onFocus(g)
@@ -933,6 +1001,14 @@ private fun GameList(
         delay(60)
         runCatching { requesters[g.id]?.requestFocus() }
         jump.target = null
+    }
+    LaunchedEffect(jump.to) {
+        val id = jump.to ?: return@LaunchedEffect
+        state.scrollToItem(games.indexOfFirst { it.id == id }.coerceAtLeast(0))
+        delay(60)
+        com.swordfish.lemuroid.app.flint.Sounds.quiet()
+        runCatching { requesters[id]?.requestFocus() }
+        jump.to = null
     }
     val select: (Game) -> Unit = { g ->
         current = g
@@ -1077,7 +1153,7 @@ private fun EmptyLibrary(
     val first = rememberAutoFocus()
     val f = LocalFire.current
     val folder = FolderActions.currentFolder(st)
-    // Hearth's empty start page, with Cauldron's logo: Rescan and the folder buttons
+    // Hearth's empty start page, with Cauldron's logo: Look for new games and the folder buttons
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         // the dimmed logo only where the text and the buttons leave room for it
         val roomy = maxHeight > 300.dp
@@ -1087,14 +1163,14 @@ private fun EmptyLibrary(
             if (folder == null) {
                 "Choose the folder that holds your games."
             } else {
-                "Copy your games into " + (if (folder.contains("/")) "…/$folder" else folder) + ", one folder per system, then press Rescan. Each system shows up as soon as it has a game."
+                "Copy your games into " + (if (folder.contains("/")) "…/$folder" else folder) + ", one folder per system, then press Look for new games. Each system shows up as soon as it has a game."
             },
             f,
             mark = { if (roomy) FireDimMark(FireApp.Cauldron, f) },
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HButton({ FolderActions.rescan(st) }, label = "Rescan", kind = BtnKind.Page, size = 44.dp, focusRequester = first)
+                    HButton({ FolderActions.rescan(st) }, label = "Look for new games", kind = BtnKind.Page, size = 44.dp, focusRequester = first)
                     HButton({ FolderActions.useHearthFolders(st) }, mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth, label = "Use Hearth's folders", size = 44.dp)
                 }
                 Spacer(Modifier.height(4.dp))

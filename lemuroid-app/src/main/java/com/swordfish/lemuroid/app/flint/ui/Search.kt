@@ -196,8 +196,8 @@ internal fun <T : Any> SearchPage(
     count: String,
     /** In the box while nothing is typed. */
     title: String,
-    /** What is looked for: "No game matches". */
-    what: String,
+    /** The sentence when nothing is found, with what was typed. */
+    nothing: (String) -> String,
     /** What A does on a result, in one word. */
     open: String,
     options: ((T) -> Unit)?,
@@ -225,6 +225,39 @@ internal fun <T : Any> SearchPage(
 
     fun toKeys() {
         runCatching { (if (android) field else lastKey ?: first).requestFocus() }
+    }
+    // the result whose menu was open is gone when the menu closes (its game was hidden): the focus goes to the one that took its place,
+    // else to the one before it, else back to the keys
+    val taker = remember { FocusRequester() }
+    var takes by remember { mutableStateOf<Any?>(null) }
+    val left = remember { arrayOf<Any?>(null, -1) }
+    androidx.compose.runtime.SideEffect {
+        if (st.dialog is Dlg.Options && left[0] == null) at?.let {
+            left[0] = id(it)
+            left[1] = found.indexOfFirst { t -> id(t) == id(it) }
+        }
+    }
+    LaunchedEffect(st.dialog == null, found.map(id)) {
+        val gone = left[0]
+        if (st.dialog != null || gone == null) return@LaunchedEffect
+        val place = left[1] as Int
+        if (place < 0 || found.any { id(it) == gone }) {
+            delay(900)
+            left[0] = null
+            return@LaunchedEffect
+        }
+        delay(240)
+        left[0] = null
+        com.swordfish.lemuroid.app.flint.Sounds.quiet()
+        val to = place.coerceAtMost(found.lastIndex)
+        if (to < 0) {
+            toKeys()
+            return@LaunchedEffect
+        }
+        takes = id(found[to])
+        list.scrollToItem(to)
+        delay(60)
+        runCatching { (if (to == 0) top else taker).requestFocus() }
     }
     // the result with the focus is gone, and it was the last one (its game was hidden)
     LaunchedEffect(found.isEmpty()) {
@@ -259,10 +292,12 @@ internal fun <T : Any> SearchPage(
         }
     }
 
+    // held upright and on a square screen the results stand below the keys (the kit's rule)
+    val below = LocalScreenSize.current.let { com.swordfish.lemuroid.app.flint.ui.firelight.fireSearchBelow(it.width, it.height) }
     val none =
         when {
-            query.isBlank() -> FireSearchEmpty(title, if (android) "Type above. Results show up here." else if (upright()) "Pick letters above. Results show up here." else "Pick letters on the left. Results show up here.")
-            found.isEmpty() && ready -> FireSearchEmpty("Nothing found", "No $what matches \"${query.trim()}\".")
+            query.isBlank() -> FireSearchEmpty(title, if (android) "Type above. Results show up here." else if (below) "Pick letters above. Results show up here." else "Pick letters on the left. Results show up here.")
+            found.isEmpty() && ready -> FireSearchEmpty("Nothing found", nothing(query.trim()))
             else -> null
         }
     val hints =
@@ -284,7 +319,7 @@ internal fun <T : Any> SearchPage(
             f,
             Modifier.weight(1f),
             keys = !android,
-            upright = upright(),
+            upright = below,
             headerRight = { if (!upright()) StatusBar() },
             keyGrid = {
                 HearthKeyboard(onType = ::type, onDelete = { onQuery(query.dropLast(1)) }, onClear = { onQuery("") }, shift = shift, onShift = { shift = !shift }, first = first, start = "q", onKey = { lastKey = it })
@@ -303,7 +338,7 @@ internal fun <T : Any> SearchPage(
                 val narrow = maxWidth < 200.dp
                 Column(Modifier.fillMaxSize()) {
                     LazyColumn(Modifier.weight(1f).fillMaxWidth().fireListFade(list), list, contentPadding = PaddingValues(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        itemsIndexed(found, key = { _, t -> id(t) }) { i, t -> row(t, if (i == 0) top else null, { at = t }, narrow) }
+                        itemsIndexed(found, key = { _, t -> id(t) }) { i, t -> row(t, if (i == 0) top else if (takes == id(t)) taker else null, { at = t }, narrow) }
                     }
                     if (narrow && foot != null) foot(at?.takeIf { onResult })
                 }
@@ -371,7 +406,7 @@ fun SearchScreen(st: FlintState) {
     SearchPage(
         st, query, { query = it }, "Type a title",
         found, { it.id }, count,
-        title = "Search your games", what = "game",
+        title = "Search your games", nothing = { "No game has \"$it\" in its name." },
         open = st.openWord(),
         options = { st.dialog = Dlg.Options(it) },
         ready = answer.first == query.trim(),

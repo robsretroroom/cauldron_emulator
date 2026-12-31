@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalItemFocused
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -172,8 +174,8 @@ fun SetupScreen(st: FlintState) {
                         }
                     }
                 },
-                // a step names its buttons a moment after it is there: until then an empty place, as the kit's row can't be without any
-                buttons = { buttons.value?.second?.invoke() ?: Spacer(Modifier) },
+                // a step names its buttons a moment after it is there
+                buttons = { buttons.value?.second?.invoke() },
             )
         }
     }
@@ -227,11 +229,14 @@ private fun WideButton(
             onDispose { goesOn.second[0] = false }
         }
     }
+    // where the row begins, for the messages above it: the highest of its buttons
+    val me = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { SetupButtonsAt.gone(me) } }
     com.swordfish.lemuroid.app.flint.ui.firelight.FireWideButton(
         label,
         LocalFire.current,
         on,
-        (if (goesOn != null) Modifier.focusRequester(goesOn.first) else Modifier).then(focusStop(onClick, { on = it }, focusRequester, sound)),
+        Modifier.onGloballyPositioned { SetupButtonsAt.put(me, it.positionInWindow().y) }.then(if (goesOn != null) Modifier.focusRequester(goesOn.first) else Modifier).then(focusStop(onClick, { on = it }, focusRequester, sound)),
         main = main,
         key = key,
         animate = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current,
@@ -261,10 +266,10 @@ private fun Welcome(
     version
     ThemeVersion.value
     if (!here) {
-        // without Hearth the button stands alone: a card, not a row. Once it is answered it shows the letter
+        // without Hearth the button stands alone: a card, not a row. Once it is answered it says the letter, in words, without an ember
         val letter = com.swordfish.lemuroid.app.flint.ButtonLetters.of(ctx)?.value
         StepCards(
-            StepCard("Confirm button", if (letter == null) "Press here, then press the button you use to confirm" else "$letter. Press to change", done = letter != null) { st.askConfirmButton(changed) },
+            StepCard("Confirm button", if (letter == null) CONFIRM_ASK else "$letter confirms. Press to change") { st.askConfirmButton(changed) },
             first = fr,
         )
     } else {
@@ -294,11 +299,8 @@ private fun Welcome(
                 // Hearth sets the button; the letter only once somebody has answered there
                 if (com.swordfish.lemuroid.app.flint.ButtonLetters.hearth(ctx) == null) ButtonLetterRow({}, null, changed)
             } else {
-                SettingRow(
-                    "Confirm button",
-                    "Press here, then press the button you use to confirm",
-                    com.swordfish.lemuroid.app.flint.ButtonLetters.of(ctx)?.value,
-                ) { st.askConfirmButton(changed) }
+                val letter = com.swordfish.lemuroid.app.flint.ButtonLetters.of(ctx)?.value
+                SettingRow("Confirm button", if (letter == null) CONFIRM_ASK else "$letter confirms. Press to change") { st.askConfirmButton(changed) }
             }
         }
     }
@@ -313,8 +315,10 @@ private fun StepPanel(content: @Composable androidx.compose.foundation.layout.Co
         Column(Modifier.fillMaxWidth().fireGlass(LocalFire.current, RoundedCornerShape(FireSpec.CARD_RADIUS)).clip(RoundedCornerShape(FireSpec.CARD_RADIUS)).panelScroll().padding(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp), content = content)
     }
 
-/** A choice of a step that stands without Hearth's rows. [done]: it is answered, a lit ember before its title. */
-private class StepCard(val title: String, val sub: String, val done: Boolean = false, val act: () -> Unit)
+private const val CONFIRM_ASK = "Press here, then press the button you use to confirm"
+
+/** A choice of a step that stands without Hearth's rows. [done], for one of the setup's tasks: a coal before its title until it is done, then a lit ember. */
+private class StepCard(val title: String, val sub: String, val done: Boolean? = null, val act: () -> Unit)
 
 /** The kit's option cards: two per row, also when there is only one, and one per row held upright. [first] is the first card's. */
 @Composable
@@ -336,7 +340,8 @@ private fun StepCards(
             }
             .panelScroll()
             .padding(CARD_BLEED),
-        verticalArrangement = Arrangement.spacedBy(if (perRow == 1) 12.dp else FireSpec.GAP),
+        // rows of cards 12 apart, two cards beside each other 24, in every shape
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         cards.toList().chunked(perRow).forEachIndexed { r, row ->
             // two cards beside each other are equally high
@@ -350,7 +355,7 @@ private fun StepCards(
                             LocalItemFocused.current,
                             Modifier.fillMaxSize(),
                             com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current,
-                            task = if (card.done) com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupTask(done = true, next = true) else null,
+                            task = card.done?.let { com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupTask(done = it, next = true) },
                         )
                     }
                 }
@@ -437,7 +442,7 @@ private fun Games(
             if (own != null) {
                 StepCard("Folder chosen", "$own. Press to change", done = true) { FolderActions.chooseFolder(st) { took() } }
             } else {
-                StepCard("Choose a folder", "Cauldron looks in every folder inside it") { FolderActions.chooseFolder(st) { took() } }
+                StepCard("Choose a folder", "Cauldron looks in every folder inside it", done = false) { FolderActions.chooseFolder(st) { took() } }
             },
             StepCard("Create a Hearth folder", "No games yet? One empty folder for every system") { FolderActions.createHearthFolders(st) { took() } },
             first = fr,
@@ -603,7 +608,7 @@ private fun Done(
     val fr = rememberAutoFocus(folder == null)
     if (folder == null) {
         StepText("Almost ready", "No games folder yet. Cauldron needs one to find your games; Settings, Library has it too.")
-        StepCards(StepCard("Choose a folder", "Cauldron looks in every folder inside it") { FolderActions.chooseFolder(st) { folder = FolderActions.currentFolder(st) } }, first = fr)
+        StepCards(StepCard("Choose a folder", "Cauldron looks in every folder inside it", done = false) { FolderActions.chooseFolder(st) { folder = FolderActions.currentFolder(st) } }, first = fr)
     } else {
         StepText("All set", "Covers keep loading in the background. You can start playing now.")
     }

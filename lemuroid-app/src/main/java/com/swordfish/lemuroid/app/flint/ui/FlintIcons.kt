@@ -44,13 +44,14 @@ object KitIcons {
     private fun kit(
         name: String,
         paths: List<String>,
+        filled: Boolean = false,
     ): ImageVector =
         cache.getOrPut(name) {
             val b = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
             paths.forEach {
                 b.addPath(
                     addPathNodes(it),
-                    fill = null,
+                    fill = if (filled) SolidColor(Color.Black) else null,
                     stroke = SolidColor(Color.Black),
                     strokeLineWidth = 1.8f,
                     strokeLineCap = StrokeCap.Round,
@@ -71,6 +72,17 @@ object KitIcons {
     /** A view of the library, the kit's icon for it. */
     fun view(v: com.swordfish.lemuroid.app.flint.ui.firelight.FireView) = kit("view" + v.name, v.icon)
     val play get() = kit("play", fire.play)
+
+    /** The sign of "Play" and "Continue" on a game's page and in Showcase. */
+    val playFilled get() = kit("playFilled", fire.play, filled = true)
+    val sortBy get() = kit("sortBy", fire.sortBy)
+    val lookForGames get() = kit("lookForGames", fire.lookForGames)
+    val sliders get() = kit("sliders", fire.sliders)
+    val document get() = kit("document", fire.document)
+    val trash get() = kit("trash", fire.trash)
+    val rename get() = kit("rename", fire.rename)
+    val home get() = kit("home", fire.home)
+    val download get() = kit("download", fire.download)
     val close get() = kit("close", fire.close)
     val more get() = kit("more", fire.more)
     val star get() = kit("star", fire.star)

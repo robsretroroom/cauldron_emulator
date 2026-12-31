@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.swordfish.lemuroid.app.flint.FlintPrefs
 import com.swordfish.lemuroid.app.flint.FlintState
+import kotlinx.coroutines.launch
 
 /**
  * The first-time tour, built like Hearth's: Welcome, Your systems, A game, While you play, and an end card.
@@ -116,7 +117,8 @@ private fun keyText(s: String): androidx.compose.ui.text.AnnotatedString {
 /**
  * The tour over the library, as the approved tour boards (Hearth's tour): the screen dims; the item a card explains keeps
  * a hole 12 larger than itself, with its own focus glow and no ring of its own (the tabs on card 2, the first game on card
- * 3); cards 1, 4 and 5 stand in the middle. Start skips the tour on every card, and the hints say so.
+ * 3); cards 1, 4 and 5 stand in the middle. Start ends the tour on every card, and the hints say so, except on a last card whose button
+ * only does the same.
  */
 @Composable
 fun TourOverlay(
@@ -138,8 +140,11 @@ fun TourOverlay(
     }
     PadEffect {
         if (it == com.swordfish.lemuroid.app.flint.Pad.START) {
-            com.swordfish.lemuroid.app.flint.Sounds.back()
-            close()
+            // a moment later, so the library behind it never takes the same press for opening its menu
+            st.scope.launch {
+                com.swordfish.lemuroid.app.flint.Sounds.back()
+                close()
+            }
         }
     }
 
@@ -205,8 +210,9 @@ fun TourOverlay(
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(f.bg)) {
                 com.swordfish.lemuroid.app.flint.ui.firelight.FireBottomBar(
                     f,
+                    // the last card's "Start playing" only ends the tour, so there is no hint for it there (Start still does)
                     // A is always "Next"; only the last card names what it does there
-                    fireHints(listOf("A" to (if (step < TOUR_STEPS - 1) "Next" else if (demo) "Look for games" else "Start playing"), "B" to "Back", "Start" to "Skip tour")),
+                    fireHints(listOf("A" to (if (step < TOUR_STEPS - 1) "Next" else if (demo) "Look for new games" else "Start playing"), "B" to "Back") + (if (step == TOUR_STEPS - 1 && !demo) emptyList() else listOf("Start" to "Skip tour"))),
                     side = sidePad(),
                     // a solid band over the library's own hints, so the two never show through each other
                     band = true,
@@ -278,7 +284,7 @@ private fun TourCard(
                 } else {
                     Triple(
                         "You\u2019re set",
-                        (if (pad) "[Start] opens the menu, the magnifier searches every system, and Settings has the rest. " else "Menu has the view, sorting and Settings; Search looks through every system. ") +
+                        (if (pad) "After the tour, [Start] opens the menu, the magnifier searches every system, and Settings has the rest. " else "Menu has the view, sorting and Settings; Search looks through every system. ") +
                             "Using Hearth? Settings, Hearth shares favorites and hidden games between the two.",
                         null,
                     )
@@ -311,7 +317,7 @@ private fun TourCard(
         Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             when {
                 step == 0 -> {
-                    HButton({ onClose() }, label = "Skip tour", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+                    if (byTouch) HButton({ onClose() }, label = "Skip tour", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                     Spacer(Modifier.weight(1f))
                     HButton({ st.tour = 1 }, focusRequester = next, label = "Start the tour", kind = BtnKind.Primary)
                 }
@@ -324,12 +330,12 @@ private fun TourCard(
                     HButton({
                         onClose()
                         FolderActions.rescan(st)
-                    }, focusRequester = next, label = "Look for games", kind = BtnKind.Primary)
+                    }, focusRequester = next, label = "Look for new games", kind = BtnKind.Primary)
                 }
                 else -> {
-                    HButton({ st.tour = step - 1 }, label = "Back", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+                    HButton({ st.tour = step - 1 }, label = "Back", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                     // the last card's "Start playing" only ends the tour, as this would
-                    if (byTouch && step < TOUR_STEPS - 1) HButton({ onClose() }, label = "Skip tour", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+                    if (byTouch && step < TOUR_STEPS - 1) HButton({ onClose() }, label = "Skip tour", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                     Spacer(Modifier.weight(1f))
                     HButton({
                         if (step == TOUR_STEPS - 1) {
@@ -342,7 +348,7 @@ private fun TourCard(
             }
         }
         // both buttons of this card start something, so leaving gets a button of its own
-        if (byTouch && step == TOUR_STEPS - 1 && demo) HButton({ onClose() }, label = "Skip tour", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+        if (byTouch && step == TOUR_STEPS - 1 && demo) HButton({ onClose() }, label = "Skip tour", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
     }
 }
 

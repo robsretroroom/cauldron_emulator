@@ -47,7 +47,11 @@ object LongPress {
  * A clicks the focused item (held, it long-presses), B goes back, and X, Y, L1, R1, Start and Select go to [InputBus].
  * With the swapped layout the buttons labeled A and B (and X and Y) trade places.
  */
-class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) {
+class KeyRouter(
+    private val activity: Activity,
+    /** One step back: true for the controller's button, false for Android's back (its gesture or its button). */
+    private val onBack: (byController: Boolean) -> Unit,
+) {
     private val handler = Handler(Looper.getMainLooper())
     private var aDown = false
     private var aLong = false
@@ -135,7 +139,7 @@ class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) 
             return true
         }
         if (code == backKey || code == KeyEvent.KEYCODE_BACK) {
-            if (e.action == KeyEvent.ACTION_UP) onBack()
+            if (e.action == KeyEvent.ACTION_UP) onBack(code == backKey)
             return true
         }
         if (code in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT) return walk(e, superDispatch)

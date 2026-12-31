@@ -444,7 +444,7 @@ fun ShowcasePortrait(
                 lit = g.lastPlayedAt != null,
             )
             Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                HButton({ st.play(g) }, Modifier.weight(1f), icon = KitIcons.play, label = "Play", kind = BtnKind.Page, size = 50.dp)
+                HButton({ st.play(g) }, Modifier.weight(1f), icon = KitIcons.playFilled, label = "Play", kind = BtnKind.Page, size = 50.dp)
                 HButton({ st.games.onFavoriteToggle(g, !g.isFavorite) }, icon = KitIcons.star, size = 50.dp)
                 HButton({ st.dialog = Dlg.Options(g) }, icon = KitIcons.more, size = 50.dp)
             }
@@ -558,8 +558,8 @@ fun GamePageScreen(
         }
         Frame(
             "",
-            // the board "Game page": A, Y and B; X still opens the game's sheet, as the more button does
-            listOf((if (canContinue) "A" to "Continue" else "A" to "Play"), "Y" to "Favorite", "B" to "Back"),
+            // X opens the game's menu, as the more button does
+            listOf((if (canContinue) "A" to "Continue" else "A" to "Play"), "X" to "Options", "Y" to "Favorite", "B" to "Back"),
             // on the picture the system's name and the clock each sit on a label of their own (FireArtLabel)
             headerCenter = {
                 Row {
@@ -634,7 +634,7 @@ fun GamePageScreen(
             fun Actions() {
                 Row(Modifier.onSizeChanged { actionsPx = it.width }, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     // as Hearth's game page: buttons 48 high, Play as a cream pill, the star and more as round buttons
-                    HButton({ st.playNow(g, fresh = false) }, focusRequester = fr, icon = KitIcons.play, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Page, size = 48.dp)
+                    HButton({ st.playNow(g, fresh = false) }, focusRequester = fr, icon = KitIcons.playFilled, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Page, size = 48.dp)
                     if (canContinue) HButton({ st.playNow(g, fresh = true) }, icon = KitIcons.restart, label = if (compact) null else "Start fresh", size = 48.dp)
                     FavButton(48.dp)
                     HButton({ st.dialog = Dlg.Options(g) }, icon = KitIcons.more, size = 48.dp)
@@ -658,7 +658,7 @@ fun GamePageScreen(
                         if (compact) {
                             Column {
                                 meta.forEach { (k, v) ->
-                                    androidx.compose.foundation.text.BasicText(k.uppercase(), style = fireCaps(f.sub), maxLines = 1)
+                                    Label(k, size = FireType.CAPS, color = f.sub, maxLines = 1)
                                     Label(v, size = FireType.BODY, maxLines = 2)
                                 }
                             }
@@ -704,7 +704,7 @@ fun GamePageScreen(
                         }
                     },
                 ) {
-                    HButton({ st.playNow(g, fresh = false) }, Modifier.weight(1f), focusRequester = fr, icon = KitIcons.play, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Page, size = 50.dp)
+                    HButton({ st.playNow(g, fresh = false) }, Modifier.weight(1f), focusRequester = fr, icon = KitIcons.playFilled, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Page, size = 50.dp)
                     if (canContinue) HButton({ st.playNow(g, fresh = true) }, icon = KitIcons.restart, size = 50.dp)
                     FavButton(50.dp)
                     HButton({ st.dialog = Dlg.Options(g) }, icon = KitIcons.more, size = 50.dp)

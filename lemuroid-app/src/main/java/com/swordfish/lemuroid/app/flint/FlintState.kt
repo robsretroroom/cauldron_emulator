@@ -44,7 +44,13 @@ sealed class Screen {
 }
 
 sealed class Dlg {
-    data class Options(val game: Game) : Dlg()
+    /** X on a game, or holding it: everything about it. [at] is the row that gets the focus, null for the first. */
+    data class Options(val game: Game, val at: String? = null) : Dlg()
+
+    /** The two small windows of a game's menu. B goes back to the menu, on the row they were opened from. */
+    data class HowItPlays(val game: Game, val at: String? = null) : Dlg()
+
+    data class ArtworkAndName(val game: Game, val at: String? = null) : Dlg()
 
     data class Covers(val game: Game) : Dlg()
 
@@ -73,7 +79,7 @@ sealed class Dlg {
     /** [no] is the button beside [action]: Cancel, or Later for something that can wait. [second] is a third one between them. */
     data class Confirm(val title: String, val body: String, val action: String, val danger: Boolean = false, val no: String = "Cancel", val second: Pair<String, () -> Unit>? = null, val onYes: () -> Unit) : Dlg()
 
-    data class Info(val title: String, val body: String) : Dlg()
+    data class Info(val title: String, val body: String, val close: String = "Close") : Dlg()
 
     /** "Press a button for A" (the pause menu's own buttons): any controller button, B too; Cancel by touch or a 5 s wait. */
     data class Capture(val title: String, val body: String, val onKey: (Int) -> Unit) : Dlg()
@@ -172,6 +178,13 @@ class FlintState(
     var dialog: Dlg?
         get() = dialogState
         set(v) {
+            // a window opened from a game's menu closes: back to where it was opened, one step
+            if (v == null && under.isNotEmpty()) {
+                ConfirmLearn.onKey = null
+                dialogState = under.removeAt(under.size - 1)
+                return
+            }
+            if (dialogState == null) under.clear()
             if (v != null && dialogState == null) {
                 dialogOpener = com.swordfish.lemuroid.app.flint.ui.LastFocus.focused
                 screenBeforeDialog = current
@@ -189,6 +202,24 @@ class FlintState(
             dialogState = v
         }
 
+    /** What the open window goes back to when it closes: a game's menu, and a small window of it. */
+    private val under = ArrayList<Dlg>()
+
+    /** Opens [d] over the window that is open. When it closes, [back] is there again: that window, with the row that was left. */
+    fun openOver(
+        d: Dlg,
+        back: Dlg,
+    ) {
+        under += back
+        dialogState = d
+    }
+
+    /** Closes the open window and everything it was opened from: a game starts, or another app comes. */
+    fun closeAll() {
+        under.clear()
+        dialog = null
+    }
+
     private var waitsForConfirm: Dlg? = null
 
     /** [d] is the window that waits for the confirm button: A and B are its answer. */
@@ -202,7 +233,7 @@ class FlintState(
 
     /** "Confirm button", in the setup and in Settings: the button that is pressed confirms, then its letter is asked for once. */
     fun askConfirmButton(changed: () -> Unit) {
-        val d = Dlg.Info("Confirm button", "Press the button you use to confirm. Cauldron then asks which letter is on it. Close this window to cancel.")
+        val d = Dlg.Info("Press the button you use to confirm", "Then choose the letter on it.", close = "Cancel")
         waitsForConfirm = d
         dialog = d
         ConfirmLearn.onKey = { code ->
@@ -370,27 +401,49 @@ class FlintState(
     /** Set by the activity: opens Android's picture picker. */
     var pickImage: (cb: (Uri) -> Unit) -> Unit = { _ -> }
 
+    /** The settings page that was open last: its card has the focus on the first page. Known until Cauldron is closed. */
+    var lastSettingsPage: Int? = null
+
+    /** The row each settings page was left from, for a page inside it. */
+    private val rowsLeft = HashMap<Int, String>()
+
     fun open(s: Screen) {
+        val from = (current as? Screen.Settings)?.tab ?: -1
+        // from a page to a page inside it: its row gets the focus back
+        if (from >= 0 && from != com.swordfish.lemuroid.app.flint.ui.SettingsPage.SEARCH) com.swordfish.lemuroid.app.flint.ui.RowFocus.last?.let { rowsLeft[from] = it }
+        com.swordfish.lemuroid.app.flint.ui.RowFocus.wanted = emptyList()
         stack.add(s)
     }
 
     fun replace(s: Screen) {
+        com.swordfish.lemuroid.app.flint.ui.RowFocus.wanted = emptyList()
         stack.clear()
         stack.add(s)
     }
 
     /** Swaps only the screen on top (a settings page for another, with L1/R1), so B still goes back past it. */
     fun replaceTop(s: Screen) {
+        com.swordfish.lemuroid.app.flint.ui.RowFocus.wanted = emptyList()
         if (stack.isEmpty()) stack.add(s) else stack[stack.size - 1] = s
     }
 
     /**
-     * The message "Press B again to close Cauldron" (true: with the key, a controller's B) or "Swipe back again to close
+     * The message "Press B again to close Cauldron" (true: with the key, a controller's B) or "Go back again to close
      * Cauldron" (false: Android's back), or null. Shown for 3 seconds; a second back meanwhile closes Cauldron.
      */
     var closeHint by mutableStateOf<Boolean?>(null)
         private set
     private var closeJob: Job? = null
+
+    /** Counts the close messages, so a tap can tell the one it brought from the one that was there before. */
+    var closeHints = 0
+        private set
+
+    /** Any other press or tap takes the close message away. */
+    fun dropCloseHint() {
+        closeJob?.cancel()
+        closeHint = null
+    }
 
     /** How long the close message stays: 3 seconds (the guide); the picture test waits longer than that. */
     internal var closeHintMs = 3000L
@@ -419,6 +472,7 @@ class FlintState(
         toast = null
         toastJob?.cancel()
         closeHint = byController
+        closeHints++
         closeJob?.cancel()
         closeJob =
             scope.launch {
@@ -438,6 +492,9 @@ class FlintState(
 
     /** The system whose tab is open in the library (its MetaSystemID name), or null on Favorites and Recent. */
     var systemTab: String? = null
+
+    /** The tab Recent is open in the library: its games have an order of their own, so the Start menu has no "Sort by". */
+    var recentTab by mutableStateOf(false)
 
     /** The collection whose tab is open in the library, for the Start menu's Rename and Delete. */
     var collectionTab by mutableStateOf<String?>(null)
@@ -469,6 +526,7 @@ class FlintState(
         }
         if (stack.size > 1) {
             stack.removeAt(stack.size - 1)
+            com.swordfish.lemuroid.app.flint.ui.RowFocus.wanted = listOfNotNull((current as? Screen.Settings)?.let { rowsLeft.remove(it.tab) })
             return true
         }
         return false
@@ -583,15 +641,18 @@ class FlintState(
     fun askAgain(
         name: String,
         mine: Boolean = false,
+        /** The window it is asked from, which is there again afterwards. */
+        from: Dlg? = null,
         act: (Int) -> Unit,
     ) {
         val warn = "Replaces the pictures you chose yourself too"
-        dialog =
+        val d =
             Dlg.Pick(
                 "Get again for $name", listOf("Artwork", "Details", "Both"), -1,
                 subs = listOf(if (mine) warn else "Cover, wide capsule, background and logo", "Release date, genre, developer, publisher and description", if (mine) warn else null),
                 onPick = act,
             )
+        if (from == null) dialog = d else openOver(d, from)
     }
 
     /** [what] as [askAgain] gives it. [keepMine]: pictures the player chose or uploaded stay. */

@@ -122,9 +122,6 @@ private val setCards =
         SetCard(SettingsPage.SYSTEM, com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.system, "System", "Backup, updates, licences"),
     )
 
-/** The page that was open last, for L1 and R1 on the cards (as Hearth). */
-private var lastSetPage = SettingsPage.LIBRARY
-
 /** Bumped after every change. Each page reads it at its top, so every value on the page is read again at once. */
 object SettingsVersion {
     var value by mutableIntStateOf(0)
@@ -139,6 +136,10 @@ fun SettingsScreen(
     st: FlintState,
     page: Int,
 ) {
+    // the page that was open last, however it was opened: its card has the focus on the first page, and L1 and R1 open it from there. A
+    // page inside a page counts as the one it belongs to
+    val card = if (page == SettingsPage.CONTROLLERS) SettingsPage.CONTROLS else if (page == SettingsPage.IMPORT) SettingsPage.HEARTH else page
+    SideEffect { if (setCards.any { it.page == card }) st.lastSettingsPage = card }
     when (page) {
         SettingsPage.LIBRARY -> LibraryPage(st)
         SettingsPage.ARTWORK -> ArtworkPage(st)
@@ -162,6 +163,8 @@ private fun SettingsHome(st: FlintState) {
     SettingsVersion.value
     val f = LocalFire.current
     val anim = LocalFireAnimate.current
+    // the card of the page that was open last has the focus; after a new start the first one
+    val last = remember { setCards.indexOfFirst { it.page == st.lastSettingsPage }.coerceAtLeast(0) }
     val first = rememberAutoFocus()
     PadEffect(enabled = st.dialog == null) {
         when (it) {
@@ -169,7 +172,7 @@ private fun SettingsHome(st: FlintState) {
             // from the cards L1 and R1 open the page that was open last, as Hearth
             com.swordfish.lemuroid.app.flint.Pad.L1, com.swordfish.lemuroid.app.flint.Pad.R1 -> {
                 com.swordfish.lemuroid.app.flint.Sounds.tab()
-                st.open(Screen.Settings(lastSetPage))
+                st.open(Screen.Settings(st.lastSettingsPage ?: setCards.first().page))
             }
             else -> {}
         }
@@ -186,10 +189,9 @@ private fun SettingsHome(st: FlintState) {
     var focused by remember { mutableIntStateOf(-1) }
     var backFocused by remember { mutableStateOf(false) }
     fun open(i: Int) {
-        lastSetPage = setCards[i].page
         st.open(Screen.Settings(setCards[i].page))
     }
-    val cardMods = setCards.indices.map { i -> focusStop({ open(i) }, { if (it) focused = i else if (focused == i) focused = -1 }, if (i == 0) first else null) }
+    val cardMods = setCards.indices.map { i -> focusStop({ open(i) }, { if (it) focused = i else if (focused == i) focused = -1 }, if (i == last) first else null) }
     val backMod =
         if (back == null) {
             Modifier
@@ -248,7 +250,6 @@ private fun TabPage(
     val anim = LocalFireAnimate.current
     val at = setCards.indexOfFirst { it.page == page }.coerceAtLeast(0)
     val card = setCards[at]
-    SideEffect { lastSetPage = card.page }
     fun go(d: Int) {
         com.swordfish.lemuroid.app.flint.Sounds.tab()
         FocusPark.park()
@@ -346,6 +347,8 @@ internal fun ButtonStyleTiles(changed: () -> Unit) {
     if (about != null) abouts.forEach { AboutSink.watch?.invoke(about, "Touch controls style", it) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
         com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.values().forEachIndexed { i, st ->
+            val own = remember { FocusRequester() }
+            if (st == chosen) TakesRowFocus("Touch controls style", own)
             FocusBox(
                 {
                     FlintPrefs.setPadStyle(ctx, st.key)
@@ -356,7 +359,11 @@ internal fun ButtonStyleTiles(changed: () -> Unit) {
                 RoundedCornerShape(18.dp),
                 kind = com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind.Grow,
                 plain = true,
-                onFocus = { about?.onAbout("Touch controls style", abouts[i]) },
+                focusRequester = own,
+                onFocus = {
+                    RowFocus.last = "Touch controls style"
+                    about?.onAbout("Touch controls style", abouts[i])
+                },
             ) {
                 com.swordfish.lemuroid.app.flint.ui.firelight.FireIconTile(
                     st.title,
@@ -1230,12 +1237,14 @@ private fun UpdateRow(
     // beside the panel its words follow what the row does right now
     LaunchedEffect(on, state.title, state.about) { if (on) about?.onAbout(state.title, state.about) }
     if (about != null) AboutSink.watch?.invoke(about, state.title, state.about)
+    TakesRowFocus("Check for updates", first)
     DisposableEffect(Unit) {
         st.updateSeen = true
         onDispose { st.updateSeen = false }
     }
     FocusBox(
         {
+            RowFocus.last = "Check for updates"
             val new = st.update
             when {
                 st.updating -> {}
@@ -1243,7 +1252,10 @@ private fun UpdateRow(
                 else -> st.checkUpdate(true)
             }
         },
-        Modifier.fillMaxWidth().onFocusChanged { on = it.hasFocus },
+        Modifier.fillMaxWidth().onFocusChanged {
+            on = it.hasFocus
+            if (on) RowFocus.last = "Check for updates"
+        },
         plain = true,
         focusRequester = first,
     ) {
@@ -1277,98 +1289,110 @@ private fun updateCores(st: FlintState) {
 
 // --------------------------------------------------------------------------------------------------------- search
 
-private class Entry(val title: String, val where: String, val page: Int)
+/** One setting of the search. [rows]: the names of its row on [page], the best first, where that isn't [title] or the row can be missing right now. */
+internal class SettingsEntry(val title: String, val where: String, val page: Int, vararg rows: String) {
+    val rows = if (rows.isEmpty()) listOf(title) else rows.toList()
+}
 
-private val entries =
+/** Opens the page of [e] with the focus on its row. */
+internal fun openSetting(
+    st: FlintState,
+    e: SettingsEntry,
+) {
+    st.open(Screen.Settings(e.page))
+    RowFocus.wanted = e.rows
+}
+
+internal val settingsEntries =
     listOf(
-        Entry("View", "Library, View", SettingsPage.LIBRARY),
-        Entry("Grid", "Library, View", SettingsPage.LIBRARY),
-        Entry("List", "Library, View", SettingsPage.LIBRARY),
-        Entry("Showcase", "Library, View", SettingsPage.LIBRARY),
-        Entry("Open game page first", "Library, View", SettingsPage.LIBRARY),
-        Entry("Games folder", "Library", SettingsPage.LIBRARY),
-        Entry("Look for new games", "Library", SettingsPage.LIBRARY),
-        Entry("Hidden games", "Library", SettingsPage.LIBRARY),
-        Entry("Get artwork for new games", "Artwork", SettingsPage.ARTWORK),
-        Entry("Get missing artwork", "Artwork", SettingsPage.ARTWORK),
-        Entry("Preferred source", "Artwork", SettingsPage.ARTWORK),
-        Entry("Try the other sources too", "Artwork", SettingsPage.ARTWORK),
-        Entry("Get details for new games", "Artwork, Details", SettingsPage.ARTWORK),
-        Entry("Get missing details", "Artwork, Details", SettingsPage.ARTWORK),
-        Entry("Sources for details", "Artwork, Details", SettingsPage.ARTWORK),
-        Entry("Replace artwork and details", "Artwork, Again", SettingsPage.ARTWORK),
-        Entry("Accounts and keys", "Artwork", SettingsPage.ARTWORK),
-        Entry("SteamGridDB key", "Artwork, Accounts and keys", SettingsPage.ARTWORK),
-        Entry("TheGamesDB key", "Artwork, Accounts and keys", SettingsPage.ARTWORK),
-        Entry("IGDB key", "Artwork, Accounts and keys", SettingsPage.ARTWORK),
-        Entry("ScreenScraper key", "Artwork, Accounts and keys", SettingsPage.ARTWORK),
-        Entry("Copy the pictures log", "System, Help", SettingsPage.SYSTEM),
-        Entry("Notifications", "System, Access", SettingsPage.SYSTEM),
-        Entry("Auto save", "Playing, Saves", SettingsPage.PLAYING),
-        Entry("Starting a saved game", "Playing, Saves", SettingsPage.PLAYING),
-        Entry("Save when leaving the app", "Playing, Saves", SettingsPage.PLAYING),
-        Entry("Default shader", "Playing, Picture", SettingsPage.PLAYING),
-        Entry("HD mode", "Playing, Picture", SettingsPage.PLAYING),
-        Entry("Fast forward speed", "Playing, Speed", SettingsPage.PLAYING),
-        Entry("Low-latency audio", "Playing, Speed", SettingsPage.PLAYING),
-        Entry("Open games directly", "Playing, Speed", SettingsPage.PLAYING),
-        Entry("Cores and BIOS", "Cores and BIOS", SettingsPage.CORES),
-        Entry("Update cores", "Cores and BIOS", SettingsPage.CORES),
-        Entry("BIOS files", "Cores and BIOS", SettingsPage.CORES),
-        Entry("Hearth's folder", "Hearth", SettingsPage.HEARTH),
-        Entry("Connect Hearth", "Hearth", SettingsPage.HEARTH),
-        Entry("Share favorites and hidden games", "Hearth", SettingsPage.HEARTH),
-        Entry("Use Hearth's games folder", "Hearth", SettingsPage.IMPORT),
-        Entry("Import from Hearth", "Hearth", SettingsPage.IMPORT),
-        Entry("Take over Hearth's keys", "Hearth", SettingsPage.HEARTH),
-        Entry("Systems in Hearth", "Hearth", SettingsPage.IMPORT),
-        Entry("Make Hearth's folder layout", "Hearth", SettingsPage.HEARTH),
-        Entry("Match Hearth", "Hearth", SettingsPage.HEARTH),
-        Entry("Use Hearth's look", "Hearth", SettingsPage.HEARTH),
-        Entry("Theme", "Look and sound", SettingsPage.LOOK),
-        Entry("Follow system", "Look and sound, Theme", SettingsPage.LOOK),
-        Entry("Accent colour", "Look and sound", SettingsPage.LOOK),
-        Entry("Background blur", "Look and sound, Library", SettingsPage.LOOK),
-        Entry("Favorites and Recent cover shape", "Look and sound, Library", SettingsPage.LOOK),
-        Entry("Cover shape", "Platform settings: hold a system's tab; Favorites and Recent in Look and sound", SettingsPage.LOOK),
-        Entry("Titles on covers", "Look and sound, Library", SettingsPage.LOOK),
-        Entry("Interface sounds", "Look and sound", SettingsPage.LOOK),
-        Entry("Sound volume", "Look and sound", SettingsPage.LOOK),
-        Entry("Animations", "Look and sound", SettingsPage.LOOK),
-        Entry("Controller", "Controls, Buttons", SettingsPage.CONTROLS),
-        Entry("Use Hearth's button layout", "Hearth", SettingsPage.HEARTH),
-        Entry("Button layout", "Controls, Buttons", SettingsPage.CONTROLS),
-        Entry("Game buttons", "Controls, Buttons", SettingsPage.CONTROLS),
-        Entry("Learn the confirm button", "Controls, Buttons", SettingsPage.CONTROLS),
-        Entry("Letter on the button", "Controls, Buttons", SettingsPage.CONTROLS),
-        Entry("Controllers and shortcuts", "Controls, Controllers", SettingsPage.CONTROLLERS),
-        Entry("Test buttons", "Controls, Controllers", SettingsPage.CONTROLLERS),
-        Entry("Rumble", "Controls, Controllers", SettingsPage.CONTROLS),
-        Entry("Touch controls", "Controls, Touch controls", SettingsPage.CONTROLS),
-        Entry("Touch controls style", "Controls, Touch controls", SettingsPage.CONTROLS),
-        Entry("Touch controls opacity", "Controls, Touch controls", SettingsPage.CONTROLS),
-        Entry("Fade when not touched", "Controls, Touch controls", SettingsPage.CONTROLS),
-        Entry("Reset touch layouts", "Controls, Touch controls", SettingsPage.CONTROLS),
-        Entry("Touch vibration", "Controls, Touch controls", SettingsPage.CONTROLS),
-        Entry("Check for updates", "System, Updates", SettingsPage.SYSTEM),
-        Entry("What changed", "System, Updates", SettingsPage.SYSTEM),
-        Entry("Check automatically", "System, Updates", SettingsPage.SYSTEM),
-        Entry("Include pre-releases", "System, Updates", SettingsPage.SYSTEM),
-        Entry("Updates from", "System, Updates", SettingsPage.SYSTEM),
-        Entry("Back up saves now", "System, Saves", SettingsPage.SYSTEM),
-        Entry("Restore saves", "System, Saves", SettingsPage.SYSTEM),
-        Entry("Hearth folder", "Hearth", SettingsPage.HEARTH),
-        Entry("Back up now", "System, Backup", SettingsPage.SYSTEM),
-        Entry(WEEKLY, "System, Backup", SettingsPage.SYSTEM),
-        Entry("Include API keys", "System, Backup", SettingsPage.SYSTEM),
-        Entry("Restore", "System, Backup", SettingsPage.SYSTEM),
-        Entry("About Cauldron", "System, About", SettingsPage.SYSTEM),
-        Entry("Source code", "System, About", SettingsPage.SYSTEM),
-        Entry("Licences", "System, About", SettingsPage.SYSTEM),
-        Entry("Show the tour", "System, Help", SettingsPage.SYSTEM),
-        Entry("Run the setup again", "System, Help", SettingsPage.SYSTEM),
-        Entry("Screen", "System, Help", SettingsPage.SYSTEM),
-        Entry("Simulate screen", "System, Help", SettingsPage.SYSTEM),
+        SettingsEntry("View", "Library, View", SettingsPage.LIBRARY),
+        SettingsEntry("Grid", "Library, View", SettingsPage.LIBRARY, "View"),
+        SettingsEntry("List", "Library, View", SettingsPage.LIBRARY, "View"),
+        SettingsEntry("Showcase", "Library, View", SettingsPage.LIBRARY, "View"),
+        SettingsEntry("Open game page first", "Library, View", SettingsPage.LIBRARY, "Open game page first", "View"),
+        SettingsEntry("Games folder", "Library", SettingsPage.LIBRARY),
+        SettingsEntry("Look for new games", "Library", SettingsPage.LIBRARY, "Look for new games", "Stop looking for games"),
+        SettingsEntry("Hidden games", "Library", SettingsPage.LIBRARY),
+        SettingsEntry("Get artwork for new games", "Artwork", SettingsPage.ARTWORK),
+        SettingsEntry("Get missing artwork", "Artwork", SettingsPage.ARTWORK, "Get missing artwork", "Stop getting artwork"),
+        SettingsEntry("Preferred source", "Artwork", SettingsPage.ARTWORK),
+        SettingsEntry("Try the other sources too", "Artwork", SettingsPage.ARTWORK),
+        SettingsEntry("Get details for new games", "Artwork, Details", SettingsPage.ARTWORK),
+        SettingsEntry("Get missing details", "Artwork, Details", SettingsPage.ARTWORK, "Get missing details", "Stop getting details"),
+        SettingsEntry("Sources for details", "Artwork, Details", SettingsPage.ARTWORK),
+        SettingsEntry("Replace artwork and details", "Artwork, Again", SettingsPage.ARTWORK),
+        SettingsEntry("Accounts and keys", "Artwork", SettingsPage.ARTWORK, "SteamGridDB key"),
+        SettingsEntry("SteamGridDB key", "Artwork, Accounts and keys", SettingsPage.ARTWORK),
+        SettingsEntry("TheGamesDB key", "Artwork, Accounts and keys", SettingsPage.ARTWORK),
+        SettingsEntry("IGDB key", "Artwork, Accounts and keys", SettingsPage.ARTWORK),
+        SettingsEntry("ScreenScraper key", "Artwork, Accounts and keys", SettingsPage.ARTWORK),
+        SettingsEntry("Copy the pictures log", "System, Help", SettingsPage.SYSTEM),
+        SettingsEntry("Notifications", "System, Access", SettingsPage.SYSTEM),
+        SettingsEntry("Auto save", "Playing, Saves", SettingsPage.PLAYING, "Auto save when you leave a game"),
+        SettingsEntry("Starting a saved game", "Playing, Saves", SettingsPage.PLAYING),
+        SettingsEntry("Save when leaving the app", "Playing, Saves", SettingsPage.PLAYING),
+        SettingsEntry("Default shader", "Playing, Picture", SettingsPage.PLAYING),
+        SettingsEntry("HD mode", "Playing, Picture", SettingsPage.PLAYING),
+        SettingsEntry("Fast forward speed", "Playing, Speed", SettingsPage.PLAYING),
+        SettingsEntry("Low-latency audio", "Playing, Speed", SettingsPage.PLAYING),
+        SettingsEntry("Open games directly", "Playing, Speed", SettingsPage.PLAYING),
+        SettingsEntry("Cores and BIOS", "Cores and BIOS", SettingsPage.CORES, "Update cores"),
+        SettingsEntry("Update cores", "Cores and BIOS", SettingsPage.CORES),
+        SettingsEntry("BIOS files", "Cores and BIOS", SettingsPage.CORES),
+        SettingsEntry("Hearth's folder", "Hearth", SettingsPage.HEARTH, "Hearth folder"),
+        SettingsEntry("Connect Hearth", "Hearth", SettingsPage.HEARTH, "Hearth folder"),
+        SettingsEntry("Share favorites and hidden games", "Hearth", SettingsPage.HEARTH),
+        SettingsEntry("Use Hearth's games folder", "Hearth", SettingsPage.HEARTH),
+        SettingsEntry("Import from Hearth", "Hearth", SettingsPage.HEARTH, "Use Hearth's games folder"),
+        SettingsEntry("Take over Hearth's keys", "Hearth", SettingsPage.HEARTH, "Take over Hearth's keys", "Hearth folder"),
+        SettingsEntry("Systems in Hearth", "Hearth", SettingsPage.HEARTH),
+        SettingsEntry("Make Hearth's folder layout", "Hearth", SettingsPage.HEARTH),
+        SettingsEntry("Match Hearth", "Hearth", SettingsPage.HEARTH),
+        SettingsEntry("Use Hearth's look", "Hearth", SettingsPage.HEARTH, "Match Hearth"),
+        SettingsEntry("Theme", "Look and sound", SettingsPage.LOOK, "Theme", "Light"),
+        SettingsEntry("Follow system", "Look and sound, Theme", SettingsPage.LOOK, "Follow system", "Theme"),
+        SettingsEntry("Accent colour", "Look and sound", SettingsPage.LOOK),
+        SettingsEntry("Background blur", "Look and sound, Library", SettingsPage.LOOK, "Background blur", "Favorites and Recent cover shape"),
+        SettingsEntry("Favorites and Recent cover shape", "Look and sound, Library", SettingsPage.LOOK),
+        SettingsEntry("Cover shape", "Platform settings: hold a system's tab; Favorites and Recent in Look and sound", SettingsPage.LOOK, "Favorites and Recent cover shape"),
+        SettingsEntry("Titles on covers", "Look and sound, Library", SettingsPage.LOOK),
+        SettingsEntry("Interface sounds", "Look and sound", SettingsPage.LOOK),
+        SettingsEntry("Sound volume", "Look and sound", SettingsPage.LOOK),
+        SettingsEntry("Animations", "Look and sound", SettingsPage.LOOK),
+        SettingsEntry("Controller", "Controls, Buttons", SettingsPage.CONTROLS),
+        SettingsEntry("Use Hearth's button layout", "Hearth", SettingsPage.HEARTH),
+        SettingsEntry("Button layout", "Controls, Buttons", SettingsPage.CONTROLS),
+        SettingsEntry("Game buttons", "Controls, Buttons", SettingsPage.CONTROLS),
+        SettingsEntry("Learn the confirm button", "Controls, Buttons", SettingsPage.CONTROLS),
+        SettingsEntry("Letter on the button", "Controls, Buttons", SettingsPage.CONTROLS),
+        SettingsEntry("Controllers and shortcuts", "Controls, Controllers", SettingsPage.CONTROLS),
+        SettingsEntry("Test buttons", "Controls, Controllers", SettingsPage.CONTROLLERS),
+        SettingsEntry("Rumble", "Controls, Controllers", SettingsPage.CONTROLS),
+        SettingsEntry("Touch controls", "Controls, Touch controls", SettingsPage.CONTROLS),
+        SettingsEntry("Touch controls style", "Controls, Touch controls", SettingsPage.CONTROLS),
+        SettingsEntry("Touch controls opacity", "Controls, Touch controls", SettingsPage.CONTROLS),
+        SettingsEntry("Fade when not touched", "Controls, Touch controls", SettingsPage.CONTROLS),
+        SettingsEntry("Reset touch layouts", "Controls, Touch controls", SettingsPage.CONTROLS, "Reset touch layouts", "Touch controls opacity"),
+        SettingsEntry("Touch vibration", "Controls, Touch controls", SettingsPage.CONTROLS),
+        SettingsEntry("Check for updates", "System, Updates", SettingsPage.SYSTEM),
+        SettingsEntry("What changed", "System, Updates", SettingsPage.SYSTEM),
+        SettingsEntry("Check automatically", "System, Updates", SettingsPage.SYSTEM),
+        SettingsEntry("Include pre-releases", "System, Updates", SettingsPage.SYSTEM),
+        SettingsEntry("Updates from", "System, Updates", SettingsPage.SYSTEM),
+        SettingsEntry("Back up saves now", "System, Saves", SettingsPage.SYSTEM),
+        SettingsEntry("Restore saves", "System, Saves", SettingsPage.SYSTEM),
+        SettingsEntry("Hearth folder", "Hearth", SettingsPage.HEARTH),
+        SettingsEntry("Back up now", "System, Backup", SettingsPage.SYSTEM),
+        SettingsEntry(WEEKLY, "System, Backup", SettingsPage.SYSTEM),
+        SettingsEntry("Include API keys", "System, Backup", SettingsPage.SYSTEM),
+        SettingsEntry("Restore", "System, Backup", SettingsPage.SYSTEM),
+        SettingsEntry("About Cauldron", "System, About", SettingsPage.SYSTEM),
+        SettingsEntry("Source code", "System, About", SettingsPage.SYSTEM),
+        SettingsEntry("Licences", "System, About", SettingsPage.SYSTEM),
+        SettingsEntry("Show the tour", "System, Help", SettingsPage.SYSTEM),
+        SettingsEntry("Run the setup again", "System, Help", SettingsPage.SYSTEM),
+        SettingsEntry("Screen", "System, Help", SettingsPage.SYSTEM),
+        SettingsEntry("Simulate screen", "System, Help", SettingsPage.SYSTEM),
     )
 
 @Composable
@@ -1377,13 +1401,13 @@ private fun SettingsSearch(st: FlintState) {
     var q by remember { mutableStateOf("") }
     val found =
         remember(q) {
-            if (q.isBlank()) emptyList() else fireSearchOrder(entries.filter { (folder || it.title != WEEKLY) && (it.title.contains(q.trim(), true) || it.where.contains(q.trim(), true)) }, q) { it.title }
+            if (q.isBlank()) emptyList() else fireSearchOrder(settingsEntries.filter { (folder || it.title != WEEKLY) && (it.title.contains(q.trim(), true) || it.where.contains(q.trim(), true)) }, q) { it.title }
         }
     SearchPage(
         st, q, { q = it }, "Type a setting",
         found, { it.title + it.where },
         found.size.toString() + if (found.size == 1) " setting" else " settings",
-        title = "Search the settings", what = "setting",
+        title = "Search the settings", nothing = { "No setting matches \"$it\"." },
         open = "Open", options = null,
-    ) { e, fr, onFocus, _ -> SettingRow(e.title, e.where, focusRequester = fr, onFocus = onFocus) { st.open(Screen.Settings(e.page)) } }
+    ) { e, fr, onFocus, _ -> SettingRow(e.title, e.where, focusRequester = fr, onFocus = onFocus) { openSetting(st, e) } }
 }
