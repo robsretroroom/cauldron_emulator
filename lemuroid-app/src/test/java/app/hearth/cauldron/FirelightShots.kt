@@ -1,5 +1,11 @@
 package app.hearth.cauldron
 
+import android.app.Activity
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import com.swordfish.lemuroid.app.flint.FlintState
+import com.swordfish.lemuroid.app.flint.ui.ScaleSpec
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
@@ -50,9 +56,9 @@ import org.robolectric.annotation.GraphicsMode
  * Draws Cauldron's Firelight screens with the canvas's sample data at the canvas's size (1280 by 720) into
  * build/screens/firelight, to lay beside the boards of "Firelight — all four apps".
  *
- * This is what the picture tests share. They are in four classes of about the same length, which run at the same time:
- * [LibraryShotsTest], [SettingsShotsTest], [GameShotsTest] and [SetupShotsTest]. A new picture goes into the one it
- * belongs to; keep them about equally long. Every class has a process of its own, so nothing one leaves reaches another.
+ * This is what the picture tests share. Their classes run at the same time, four at once (tools/firelight-tests.sh has the list):
+ * [LibraryShotsTest], [SettingsShotsTest], [GameShotsTest], [SetupShotsTest], [SetupStepsTest], [WindowsTest] and [WindowsUseTest]. A new
+ * picture goes into the one it belongs to; keep them about equally long. Every class has a process of its own, so nothing one leaves reaches another.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -942,5 +948,76 @@ abstract class FirelightShots {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         com.swordfish.lemuroid.app.flint.Meta.coversForPictures =
             (1..12).map { n -> android.net.Uri.fromFile(sampleCover(app, "Cover $n", n)).toString().let { com.swordfish.lemuroid.app.flint.CoverCandidate(it, it, "SteamGridDB") } }
+    }
+
+    // ---- what the tests that press and look share ----
+
+    protected val app get() = org.robolectric.RuntimeEnvironment.getApplication()
+
+    /** Pixels of one of Cauldron's units, as HearthScale works it out. */
+    protected val unit: Float
+        get() {
+            val m = app.resources.displayMetrics
+            val short = minOf(m.widthPixels, m.heightPixels) / m.density
+            return m.density * (short / ScaleSpec.REF_SHORT_DP).coerceIn(ScaleSpec.RATIO_MIN, ScaleSpec.RATIO_MAX) * ScaleSpec.FACTOR
+        }
+
+    /** Lets the screen draw what has changed. */
+    protected fun frames(n: Int = 8) =
+        repeat(n) {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(60))
+            runCatching { rule.mainClock.advanceTimeBy(60) }
+            layOut()
+        }
+
+    protected fun SemanticsNode.said() =
+        config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().flatMap { listOf(it, it.substringAfter(", ")) }.distinct()
+
+    /** Whether anything has the focus; a cover has no words of its own. */
+    protected fun hasFocus(a: Activity) = nodes(a, true).any { it.config.getOrNull(SemanticsProperties.Focused) == true }
+
+    /**
+     * Whether Showcase's row of covers has the focus. The row doesn't say so itself, so by what counts: right goes to the next game
+     * (the first press on a screen without the focus would only look for one), and left goes back.
+     */
+    protected fun rowHasFocus(a: Activity): Boolean {
+        fun first() = onScreen(a).any { it.startsWith("1 / ") }
+        if (!first()) return false
+        key(a, android.view.KeyEvent.KEYCODE_DPAD_RIGHT)
+        frames(12)
+        val moved = onScreen(a).any { it.startsWith("2 / ") }
+        key(a, android.view.KeyEvent.KEYCODE_DPAD_LEFT)
+        frames(12)
+        return moved && first()
+    }
+
+    protected fun flint(a: Activity) = a.javaClass.getDeclaredField("flint").apply { isAccessible = true }.get(a) as FlintState
+
+    /** A finger at [x], [y] of the window. */
+    protected fun finger(
+        a: Activity,
+        x: Float,
+        y: Float,
+    ) {
+        val t = android.os.SystemClock.uptimeMillis()
+        a.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0))
+        frames(1)
+        a.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, x, y, 0))
+        frames(12)
+    }
+
+    protected fun hint(
+        a: Activity,
+        name: String,
+    ) = nodes(a, true).last { name in it.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() }.boundsInWindow
+
+    protected fun tap(
+        a: Activity,
+        x: Float,
+        y: Float,
+    ) {
+        val t = android.os.SystemClock.uptimeMillis()
+        a.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0))
+        a.dispatchTouchEvent(android.view.MotionEvent.obtain(t, t + 20, android.view.MotionEvent.ACTION_UP, x, y, 0))
     }
 }

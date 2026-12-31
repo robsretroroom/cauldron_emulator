@@ -350,8 +350,6 @@ class GameShotsTest : FirelightShots() {
 
     // ---- a start from Roost (kit 38) ----
 
-    private val app get() = org.robolectric.RuntimeEnvironment.getApplication()
-
     /** A picture Hearth hands out: bands of colour, [w] x [h]. */
     private fun picture(
         address: String,
