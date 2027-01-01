@@ -2,7 +2,7 @@
 
 Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc28** (version code 35, commit `afb2bb66`, kit 43 `e81ab4d`), a pre-release. Before it: rc27 (`2198b7b1`, kit 42). Last full version: 0.2.1 on `master`. `docs/GUIDE-CHECK.md` stays until the guide chat has checked rc28 against it.
+**Newest test version: 0.3.0-rc29** (version code 36, commit `1f32d89f`, kit 43 `e81ab4d`), a pre-release. Before it: rc28 (`afb2bb66`, kit 43). Last full version: 0.2.1 on `master`. `docs/GUIDE-CHECK.md` stays until the guide chat has checked rc28 against it.
 
 ## List for the next version
 
@@ -40,6 +40,7 @@ From Paul, 1 January. Not before his "start". The guide on `main` has the words;
 - **rc26:** "L1/R1" by finger in the settings, the licences and the pause menu; "Choose a folder" and "Create a Hearth folder" as cards, with Android's picker.
 - **rc27:** closing with B and with Android's back gesture; the new menus and their small windows; "L1" and "R1" by finger, each on its own; the tour on the Classic; a scan that goes on after closing.
 - **rc28:** allow "Install apps" in Android and come back, the update goes on by itself; a value's window by finger, with its one sound; the setup's first step with a real Hearth; the page after a real crash and with a BIOS file missing; "Restore" from the settings; messages over a running game.
+- **rc29:** learning the confirm button on a real controller, with Start and with a finger; a game's page on the G2 with long texts; the pause menu on a 3:2 handheld.
 - **In a game:** undo a save, "Restart now", "Save and restart", a real update from one test version to the next, the volume in a game started from Hearth.
 
 ## Questions for Paul
@@ -67,6 +68,9 @@ None.
 - **"Choose platforms":** "Done" with the number beside the buttons, Start is Done, "Back" stays.
 - **Rows of buttons on narrow tour cards** stay as they are, although the guide has another order.
 - **The pause menu on 4:3** has "This game" in one column, rows 4 apart; 16:9 keeps two (Paul, 1 January).
+- **The pause menu on 3:2** has one column too, which scrolls; its tiles stand up to 10 apart, so the edge goes through one that can still be read (`TileColumn`). 16:10 keeps two (Paul asked for 3:2 only).
+- **A game's page held sideways** never scrolls. What gives way, in this order: the description to two lines, the logo down to two thirds, the description to one line and to none (Paul, 1 January);
+  last of all "Core" and "Shader" go into the last line. The lowest line ends in "…" before the hints, the one above the bar runs on. A cover gets narrower where a button beside it would be cut (`PageWords` in `Showcase.kt`, `FitsTest`).
 - **Messages** that say something worked or failed have an ember or a coal; "nothing to do" and "up to date" have neither. `everyMessageHasItsEmber` checks it.
 - **After a crash** the first button stays "Back to library". Only missing BIOS files and the like have a sentence of their own.
 - **Setup, cards or rows:** cards without Hearth; below Hearth's rows "Confirm button" and "Choose a folder" are rows like them.
@@ -99,7 +103,7 @@ None.
 - **The tests' own threads:** `createComposeRule()` lets a flow go on on the thread it read on. What a list shows has to be collected with `Dispatchers.Main.immediate`
   (all of `flint/ui` does), or it can change while it is measured ("Index 0, size 0"). On a device Compose collects on the main thread anyway.
   `StandardTestDispatcher` also cures it, but moves 14 other pictures, and `drawn()` in `GameShotsTest` would have to move the clock.
-- **Every test class has a process of its own** (`forkEvery = 1`), so nothing leaks from one into the next. A full check takes 30 to 36 minutes.
+- **Every test class has a process of its own** (`forkEvery = 1`), so nothing leaks from one into the next. A full check takes 30 to 45 minutes.
 - **A test that failed only at random** isn't proven by one green run: run it about ten times and say how many passed. Run the whole class of a changed test before pushing.
 - **`layOut()`** in the test helpers does what a device's next frame does. Without it rows that were just read could wait for ever ("More for Slot 2").
 - **In tests:** wait with `await` for what loads (save slots); `press` finds a button by its name; `controllerInUse(true)` stands for a controller; the setup asks about notifications unless the permission is granted.
