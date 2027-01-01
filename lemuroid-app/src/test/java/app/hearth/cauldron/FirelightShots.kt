@@ -65,7 +65,7 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w1280dp-h720dp-land-mdpi", application = android.app.Application::class)
 abstract class FirelightShots {
     /** Keeps every test as quick as the first (the kit's own file). */
-    @get:Rule(order = -1) val quick = QuickClock()
+    @get:Rule(order = -1) val quickClock = QuickClock()
 
     @get:Rule(order = 0)
     val register =
