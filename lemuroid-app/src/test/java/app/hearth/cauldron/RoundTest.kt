@@ -464,8 +464,10 @@ class RoundTest : FirelightShots() {
             changed++
             val after = row()?.let { shows(it) }
             if (after != null && after == before) bad += "$page: \"$title\" still shows $before"
-            // on and off again, for the next row
-            if (switch != null) { row()?.config?.getOrNull(SemanticsActions.OnClick)?.action?.invoke(); frames(12) }
+            // as it was again: the next row, and what the app remembers in memory for the next test (a simulated screen)
+            if (switch != null) row()?.config?.getOrNull(SemanticsActions.OnClick)?.action?.invoke() else (d as Dlg.Pick).onPick(d.index)
+            frames(12)
+            if (window() != null) { close(); frames(12) }
         }
         return changed
     }

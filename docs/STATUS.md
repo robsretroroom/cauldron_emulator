@@ -2,53 +2,17 @@
 
 Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc29** (version code 36, commit `1f32d89f`, kit 43 `e81ab4d`), a pre-release. Before it: rc28 (`afb2bb66`, kit 43). Last full version: 0.2.1 on `master`. The guide chat has checked rc29. `docs/GUIDE-CHECK.md` stays until its big check of all seven apps is done.
+**Built, not released: 0.3.0-rc31** (version code 37, kit alpha `283e6b6`). It stops before the release, because of the backup (the new setting "Vibration"), the keys and the new 4:3 pictures: Paul shows the report to the guide chat first.
+Newest released test version: 0.3.0-rc29 (version code 36, commit `1f32d89f`, kit 43 `e81ab4d`). There is no rc30. Last full version: 0.2.1 on `master`.
 
-## List for the next version
+## Waits for Paul's word: a real 4:3 screen (960 x 720)
 
-From Paul, 1 January. Not before his "start". When it is built: compare every changed screen in 16:9, 4:3, square and on a phone, upright and sideways, also with large letters. Check all of them
-to the end first. If something is cut off, overlaps, or starts to scroll that didn't before, stop once and show him all of it together, with a proposal for each.
+The tests used 1024 x 768 before, so nobody had seen this. It is the same in rc29; nothing of it is built.
 
-- **The lowest line of a game's page is always whole** (the guide chat's check of rc29). On a page with a picture it ends with "…" beside the hints on 3:2 and 4:3 ("Core: … · Shader: …", or a long
-  "Played … · Auto save …" where no core stands below it). Measure it: where the lowest line doesn't fit whole beside the hints, all the words end above the hints, as they do without a picture. The description
-  gives way for it first, then the logo, as now. Where it fits, everything stays as it is. If a line alone is wider than the whole screen, only that one may end with "…".
-  - Test: the longest "Played … · Auto save …" and the longest names of a core and a shader, with "Continue" and with "Play", in 16:9, 16:10, 3:2, 4:3, square and on a phone held sideways. New pictures of 3:2 and 4:3.
-- **Clearer words for a game's artwork.** The guide on `main` has the words; Hearth gets exactly the same. Only words change: what the rows do, their order, icons, the focus and the player's own pictures stay.
-  1. A game's menu: "Artwork and name" becomes "Artwork and details".
-  2. Its small window has that title too, below it the game's name, small and quiet, in one line, with "…" where it is too long. "How it plays" gets the name below its title in the same way. Rows:
-     "Choose artwork" becomes "Change artwork" (below it "Cover, background and logo"); "Get again" becomes "Download again" ("Replaces artwork, details or both"); "Rename" becomes "Change name"
-     ("The right name finds better artwork", for a game with a name of its own "Your own name. Clear it to undo").
-  3. The window behind "Download again" has that title and the game's or the platform's name below it. "Artwork": "Cover, background and logo". "Details": "Release date, genre, description and more".
-     The warning about artwork the player chose stays word for word.
-  4. A platform's page: "Get again" becomes "Download again"; the rest of that row and "Get missing artwork" stay.
-  5. "Wide capsule" is "Wide cover" everywhere one can read it (the artwork window's tab, the settings, their search, the README). Names in the code stay.
-  6. Everything else that says "Get again", "Rename" or "Choose artwork" for this follows (messages, TalkBack, button help, the settings' search). The old words still find the rows.
-  - Test: no word cut, no line below a row breaks, in 16:9, 4:3, square, phone upright and sideways, for the small menu too. New pictures of both windows in every shape.
-
-- **The core's name in a game's menu** ("How it plays", `produceState` in `GameSheet`, `Dialogs.kt`) is taken on the thread it was read on, as the auto save of a game's page was before rc29.
-  No harm on a device, but a test could fail at random. Take it with `Dispatchers.Main.immediate`, as in `Showcase.kt`. (Found by the chat; Paul wants it on the list.)
-
-**From the big check** (Paul, 1 January). Words and pictures: `mockups/README.md` in the kit's repo, branch `main`, with these numbers. Where a picture and the guide differ, the guide counts; the words in the pictures are meant exactly.
-
-- **11, first:** the 4:3 tests use 960 x 720, not 1024 x 768. Paul looks at the new pictures before anything is released, above all the pause menu. What is cut there becomes a point of its own.
-- **8:** settings rows keep their second line, in one line, beside "About this setting", the four themes too (`Kit.kt`).
-- **9:** the setup on a phone: 9 above and below the text of a row, not 4 (`LocalDenseRows`).
-- **10:** the row "Vibration" under "Sound and feel", between "Sound volume" and "Animations", off at first; the rumble rows stay under Controls. It needs a new saved setting, which goes into the backup (`IN_BACKUP`): report before the release.
-- **15:** "Notifications" under "Access": ember or coal, "Allowed" or "Not allowed", below the name "Allow in Android settings" after a no; our own window says why before Android asks.
-- **18:** the pause menu on Light: a light logo gets a soft dark halo, nothing moves (`GameMenu.kt`).
-- **21:** the chime is for news: the last column of the picture's table counts.
-- **23:** the tour's cards: "Back" with "Skip tour" right beside it, "Next" at the far right; where they don't fit, "Next" alone below at the right.
-- **The sign after a value:** "›" on a row that opens a choice, as the kit draws it.
-
-**Waits for kit 44** (not built yet; the kit brings it, never build it here; wait for Paul's message):
-
-- **1:** "Starting": a name in two lines is centred, 24 free at each side.
-- **2:** the kit darkens the accent on Light; Cauldron then takes out its own darkening, or it is done twice.
-- **16:** the menu on X is the kit's small card, 300 wide, beside the game.
-- **19:** one second line for each shared setting, from the kit.
-- **22:** a preview of the theme in "Look and sound".
-- The Start menu and the menu on X become the same blurred glass, 82% solid, fully solid on AMOLED and over a game.
-- A tap on a row that Hearth locks says "Hearth sets this".
+1. **The pause menu** shows none of "This game" whole with a controller, and "Slot 2" is cut ("Slo…"). Proposal: the saves two by two at the left and all seven rows at the right, as on larger 4:3 screens, a little closer together
+   (saves 280 wide; 8 between the blocks, 6 above, 6 below the headings). Tried out: everything fits. Changing it means changing `compact` in the pause menu only.
+2. **The library:** of the covers below "Continue" only a hairline is in view. Proposal: the "Continue" row a little lower on 4:3, so the tops of the next covers show.
+3. **The setup's first step with Hearth** scrolls: the line under "Confirm button" is cut by the edge. Proposal: on 4:3 no cauldron above the title.
 
 ## List for the version after 0.3.0-rc31
 
@@ -86,6 +50,7 @@ From Paul, 1 January, in the evening. Nothing of it goes into rc31. Point 1 also
 - **rc27:** closing with B and with Android's back gesture; the new menus and their small windows; "L1" and "R1" by finger, each on its own; the tour on the Classic; a scan that goes on after closing.
 - **rc28:** allow "Install apps" in Android and come back, the update goes on by itself; a value's window by finger, with its one sound; the setup's first step with a real Hearth; the page after a real crash and with a BIOS file missing; "Restore" from the settings; messages over a running game.
 - **rc29:** learning the confirm button on a real controller, with Start and with a finger; a game's page on the G2 with long texts; the pause menu on a 3:2 handheld.
+- **rc31:** Vibration, how the tick feels; the blurred glass of the menus on the G2; HD mode, the shaders and Rumble in the pause menu show their change at once; "Accounts and keys" with your own keys, also one that SteamGridDB refuses; notifications after a no; the chime next to a real download.
 - **In a game:** undo a save, "Restart now", "Save and restart", a real update from one test version to the next, the volume in a game started from Hearth.
 
 ## Questions for Paul
@@ -98,7 +63,7 @@ None.
 - **Restoring** asks first everywhere, in the settings, in the setup and for saves. The backup's picture and name replace a newer choice right after a restore. For a game found later, what was chosen meanwhile stays.
 - **Weekly backup:** only with the Hearth folder and only when something changed; the newest ten stay, also counting those made by hand. While the card with the folder is out, nothing is written anywhere else.
 - **API keys** are in a backup only when the player switches it on.
-- **Artwork:** a search never replaces a picture the player chose; only "Get again" for one game does, and says so. New games get their artwork by themselves.
+- **Artwork:** a search never replaces a picture the player chose; only "Download again" for one game does, and says so. New games get their artwork by themselves.
 - **Match Hearth** takes the look, the sound volume and the blur, never Hearth's switch for sounds or animations.
 - **Random** opens the game's page and never starts the game.
 - **Library by touch:** the first tap selects, the second starts. Showcase starts with one tap on the cover in the middle.
@@ -111,16 +76,19 @@ None.
 - **B and Android's back** always go back one step, also while artwork is searched. "Stop" is in the header for a finger and in the Start menu.
 - **The library's list view** opens every tab on its first row, the grid and Showcase on the game played last.
 - **"Choose platforms":** "Done" with the number beside the buttons, Start is Done, "Back" stays.
-- **Rows of buttons on the tour's cards** follow the guide, also on narrow cards (Paul, 1 January; it replaces "stay as they are"). In rc29 still the old way; point 23 of the list.
-- **The pause menu on 4:3** has "This game" in one column, rows 4 apart; 16:9 keeps two (Paul, 1 January).
+- **Rows of buttons on the tour's cards** follow the guide, also on narrow cards (Paul, 1 January; it replaces "stay as they are").
+- **The pause menu on 4:3** (from 1024 x 768 on, see "Waits for Paul's word") has "This game" in one column, rows 4 apart; 16:9 keeps two (Paul, 1 January).
 - **The pause menu on 3:2** has one column too, which scrolls; its tiles stand up to 10 apart, so the edge goes through one that can still be read (`TileColumn`). 16:10 keeps two (Paul asked for 3:2 only).
 - **A game's page held sideways** never scrolls. What gives way, in this order: the description to two lines, the logo down to two thirds, the description to one line and to none (Paul, 1 January);
-  last of all "Core" and "Shader" go into the last line. In rc29 the lowest line ends in "…" before the hints; that changes with the next version (list). A cover gets narrower where a button beside it would be cut (`PageWords` in `Showcase.kt`, `FitsTest`).
+  last of all "Core" and "Shader" go into the last line. The lowest line goes above the hints where it has no room beside them, whole. A cover gets narrower where a button beside it would be cut (`PageWords` in `Showcase.kt`, `FitsTest`).
 - **Messages** that say something worked or failed have an ember or a coal; "nothing to do" and "up to date" have neither. `everyMessageHasItsEmber` checks it.
 - **After a crash** the first button stays "Back to library". Only missing BIOS files and the like have a sentence of their own.
 - **Setup, cards or rows:** cards without Hearth; below Hearth's rows "Confirm button" and "Choose a folder" are rows like them.
 - **Setup:** down from a step always leads to its main button ("Next", "Skip"), never to "Back". Windows in the setup show no hints, as the setup has none.
 - **"What changed"** comes from the changelog inside the app, without the internet.
+
+- **Shorter lines beside "About this setting"** on 3:2 (below 760 wide): "Asked one after the other", "For artwork and details", "Favorites, keys and backups", "Theme, colour and sound volume". A core's row there has only the core's name; the panel has the rest.
+- **The panel of a BIOS file** has what the file is as its title and the file's name below it: the name is one long word that would break.
 
 ## Decided against
 
@@ -153,5 +121,7 @@ None.
 - **`layOut()`** in the test helpers does what a device's next frame does. Without it rows that were just read could wait for ever ("More for Slot 2").
 - **In tests:** wait with `await` for what loads (save slots); `press` finds a button by its name; `controllerInUse(true)` stands for a controller; the setup asks about notifications unless the permission is granted.
 - **Settings are read by two processes** (`FreshPrefs`): one remembers its own writes for a few seconds. A new setting has to go into `IN_BACKUP` or `DEVICE_ONLY` in `Backup.kt`, or `BackupTest` fails.
+- **A part that shows a saved setting** calls `readsSettings()` first, or it keeps the old value until the page is opened anew (HD mode, rc29). `RoundTest.everyChange…` presses every switch and choice.
+- **Little memory in the workspace:** Gradle with 4 GB and a test beside it get killed. Compile first, `./gradlew --stop`, then the tests with `-Xmx2600m`.
 - **Never use an animation as a timer:** without animations it ends at once.
 - **A button inside a card** needs `semantics(mergeDescendants = true)`, or a screen reader reads it as part of the card.
