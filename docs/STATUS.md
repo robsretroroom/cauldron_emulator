@@ -4,7 +4,7 @@ Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
 **Newest test version: 0.3.0-rc27** (version code 34, commit `2198b7b1`, kit 42 `cbb11ad`), a pre-release. Before it: rc26 (`66feaf1e`, kit 41). Last full version: 0.2.1 on `master`.
 
-**Built and checked, not released: 0.3.0-rc28** (version code 35, commit `d4243645`, kit 43 `e81ab4d`). It waits for Paul's word, because the backup before an update changed. `docs/GUIDE-CHECK.md` stays until the guide chat has checked rc28 against it.
+**Built and checked, not released: 0.3.0-rc28** (version code 35, commit `d4243648`, kit 43 `e81ab4d`). It waits for Paul's word, because the backup before an update changed. `docs/GUIDE-CHECK.md` stays until the guide chat has checked rc28 against it.
 
 ## List for the next version
 
