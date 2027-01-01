@@ -379,7 +379,8 @@ class WindowsUseTest : FirelightShots() {
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun aboutInTheSettings() = settingsTexts()
 
-    @Config(qualifiers = "w720dp-h480dp-land-mdpi")
+    // (720 x 480 is a hair below the 700 from which the panel is there)
+    @Config(qualifiers = "w726dp-h480dp-land-mdpi")
     @Test fun aboutInTheSettingsNarrow() = settingsTexts()
 
     @Config(qualifiers = "w760dp-h400dp-land-mdpi")

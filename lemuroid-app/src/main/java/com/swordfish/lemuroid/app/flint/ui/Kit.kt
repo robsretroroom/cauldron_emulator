@@ -504,6 +504,22 @@ internal val LocalNoGlass = staticCompositionLocalOf { false }
  */
 object RowFocus {
     var wanted: List<String> = emptyList()
+
+    /** What comes once the wanted row has the focus (or the page's first item, where that row isn't there after all). */
+    var then: (() -> Unit)? = null
+
+    /** Another page: nothing is waited for any more. */
+    internal fun none() {
+        wanted = emptyList()
+        then = null
+    }
+
+    internal fun arrived() {
+        val next = then
+        then = null
+        next?.invoke()
+    }
+
     var last: String? = null
 }
 
@@ -521,12 +537,16 @@ fun TakesRowFocus(
         if (name !in RowFocus.wanted) return@LaunchedEffect
         RowFocus.wanted = emptyList()
         // asked for again while nothing has taken it: the row may not have its place yet
-        val before = LastFocus.focused
-        var left = 6
-        while (left-- > 0 && LastFocus.focused === before) {
-            com.swordfish.lemuroid.app.flint.Sounds.quiet()
-            runCatching { fr.requestFocus() }
-            delay(60)
+        // (to its end, also when the row is drawn anew meanwhile)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+            val before = LastFocus.focused
+            var left = 6
+            while (left-- > 0 && LastFocus.focused === before) {
+                com.swordfish.lemuroid.app.flint.Sounds.quiet()
+                runCatching { fr.requestFocus() }
+                delay(60)
+            }
+            RowFocus.arrived()
         }
     }
 }
@@ -816,6 +836,8 @@ fun SettingRow(
     line: String? = null,
     /** What "About this setting" says; without it [sub]. */
     more: String? = null,
+    /** The title of "About this setting"; without it [title]. */
+    panelTitle: String = title,
     /** The row opens a choice: "\u203A" stands after its value, as the kit draws it. */
     opens: Boolean = false,
     focusRequester: FocusRequester? = null,
@@ -852,9 +874,9 @@ fun SettingRow(
     val focusAll: () -> Unit = {
         RowFocus.last = title
         onFocus?.invoke()
-        about?.onAbout?.invoke(title, said)
+        about?.onAbout?.invoke(panelTitle, said)
     }
-    if (about != null) AboutSink.watch?.invoke(about, title, said)
+    if (about != null) AboutSink.watch?.invoke(about, panelTitle, said)
     // Hearth's plain list row: nothing at rest, the cream of focus; the value on the right, in the quiet colour
     FocusBox({ RowFocus.last = title; onClick() }, modifier.fillMaxWidth().heightIn(min = if (shownSub == null && download == null) 44.dp else if (LocalDenseRows.current) 48.dp else 52.dp), background = null, elevate = false, focusRequester = own, onFocus = focusAll, onLongClick = onLongClick, sound = sound) {
         val p = LocalPal.current
@@ -1138,6 +1160,10 @@ val themeChoices =
         FlintPrefs.THEME_SYSTEM to "Follow system",
     )
 
+/** The narrowest screens with "About this setting" (3:2): a row has less room beside it there, so some lines are shorter. */
+@Composable
+internal fun onThreeTwo() = LocalScreenSize.current.width < 760.dp
+
 /** Match Hearth: the colors. Shown on the Hearth page and in the setup. */
 @Composable
 fun MatchHearthRow(
@@ -1147,7 +1173,9 @@ fun MatchHearthRow(
     val ctx = LocalContext.current
     ThemeVersion.value // read here: the parameters stay the same when the switch changes
     val on = FlintPrefs.followHearth(ctx)
-    ToggleRow(com.swordfish.lemuroid.app.flint.ui.firelight.FireHearthWords.MATCH, if (on && HearthTheme.answer == HearthTheme.Answer.MISSING) HEARTH_MISSING else com.swordfish.lemuroid.app.flint.ui.firelight.FireHearthWords.matchSub(), on, focusRequester) {
+    val missing = on && HearthTheme.answer == HearthTheme.Answer.MISSING
+    val sub = if (missing) HEARTH_MISSING else com.swordfish.lemuroid.app.flint.ui.firelight.FireHearthWords.matchSub()
+    ToggleRow(com.swordfish.lemuroid.app.flint.ui.firelight.FireHearthWords.MATCH, sub, on, focusRequester, line = if (!missing && onThreeTwo()) "Theme, colour and sound volume" else sub) {
         FlintPrefs.setFollowHearth(ctx, it)
         // the player's own press: a backup restored in the setup leaves it as it is
         FlintPrefs.setMatchByHand(ctx, true)
@@ -1589,6 +1617,7 @@ fun rememberAutoFocus(key: Any? = Unit): FocusRequester {
         // the focus a new screen or dialog sets by itself makes no tick
         com.swordfish.lemuroid.app.flint.Sounds.quiet()
         runCatching { fr.requestFocus() }
+        if (!window) RowFocus.arrived()
     }
     return fr
 }

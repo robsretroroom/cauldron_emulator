@@ -124,7 +124,9 @@ class RoundTest : FirelightShots() {
         Sounds.heard = { heard += it }
         try {
             settings("", SettingsPage.LOOK, prepare = { hearthShapes(app, "snes=4:3,favorites=2:3"); FlintPrefs.p(app).edit().putBoolean("flint_follow_hearth", true).commit() }, after = listOf(
-                { _ -> hearthFound() },
+                // found while the page is open: its rows change, so it is opened again
+                { a -> hearthFound(); flint(a).open(Screen.Settings(SettingsPage.SYSTEM)) },
+                { a -> flint(a).open(Screen.Settings(SettingsPage.LOOK)) },
                 { a ->
                     assertTrue("" + focused(a), "Theme" in focused(a))
                     assertFalse("" + hints(a), hints(a).any { it.startsWith("A,") })
@@ -228,10 +230,14 @@ class RoundTest : FirelightShots() {
                 assertTrue("" + focused(a), "IGDB client id" in focused(a))
                 press(a, "IGDB client id")
             },
-            { a -> val d = flint(a).dialog as Dlg.Text; flint(a).dialog = null; d.onDone("a:b") },
+            { a ->
+                val d = flint(a).dialog as Dlg.Text
+                flint(a).dialog = null
+                d.onDone("a:b")
+                assertTrue("" + flint(a).toast, "\":\"" in flint(a).toast.orEmpty())
+            },
             { a ->
                 assertEquals("nothing was saved", "my-id:x", FlintPrefs.key(app, "IGDB"))
-                assertTrue("" + flint(a).toast, "\":\"" in flint(a).toast.orEmpty())
                 press(a, "IGDB client secret")
             },
             { a -> val d = flint(a).dialog as Dlg.Text; assertTrue("dots", d.secret); flint(a).dialog = null; d.onDone("") },

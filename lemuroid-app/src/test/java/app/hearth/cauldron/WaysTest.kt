@@ -113,9 +113,11 @@ class WaysTest : FirelightShots() {
                 val f = focusedName(a)
                 val n = nodes(a, true).lastOrNull { it.config.getOrNull(SemanticsProperties.Focused) == true }
                 // the first file stands for the group
-                val known = (e.title == "BIOS files" && "Missing" in f) || f.any { w -> e.rows.any { it == w } } || com.swordfish.lemuroid.app.flint.ui.RowFocus.last.let { it in e.rows && n != null }
+                // a key has its row in the window "Accounts and keys"
+                val known = (e.key != null && e.key in f && flint(a).dialog is com.swordfish.lemuroid.app.flint.Dlg.Keys) || (e.title == "BIOS files" && "Missing" in f) || f.any { w -> e.rows.any { it == w } } || com.swordfish.lemuroid.app.flint.ui.RowFocus.last.let { it in e.rows && n != null }
                 if (!known) bad += "${e.title}: on $f, last ${com.swordfish.lemuroid.app.flint.ui.RowFocus.last}"
                 else if (n!!.boundsInWindow.height < n.size.height - 1.5f) bad += "${e.title}: cut off, ${n.boundsInWindow} of ${n.size}"
+                if (flint(a).dialog != null) { flint(a).dialog = null; frames(8) }
                 flint(a).back()
                 frames(4)
                 if (flint(a).current is Screen.Settings) flint(a).back()

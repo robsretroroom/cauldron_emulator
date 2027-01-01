@@ -537,7 +537,8 @@ private fun PageWords(
     lines: Int,
     /** The last line; true: with the core and the shader in it. */
     last: @Composable (Boolean) -> Unit,
-    info: (@Composable () -> Unit)?,
+    /** The game's own core and shader; true: each on a line of its own, where one line is too long for the page. */
+    info: (@Composable (Boolean) -> Unit)?,
     /** Where the hints begin, when the last line stands beside them. */
     hints: TopOf?,
 ) {
@@ -558,7 +559,8 @@ private fun PageWords(
         val buttons = subcompose("actions", actions).map { onWide(it.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity)); it.measure(all) }
         val own = facts?.let { subcompose("facts", it) }.orEmpty().map { it.measure(part) }
         val endless = androidx.compose.ui.unit.Constraints.Infinity
-        val under = info?.let { subcompose("info", it) }.orEmpty()
+        val one = info?.let { subcompose("info") { it(false) } }.orEmpty()
+        val under = if (one.any { it.maxIntrinsicWidth(endless) > c.maxWidth }) subcompose("info on two lines") { info?.invoke(true) } else one
         val underWide = under.maxOfOrNull { it.maxIntrinsicWidth(endless) } ?: 0
         val name = if (logo == null) subcompose("title") { title(null) }.map { it.measure(all) } else emptyList()
         // only for its height, which is the same with the core and the shader in it: never placed, never read
@@ -882,7 +884,7 @@ fun GamePageScreen(
                         about = details?.summary.orEmpty(),
                         lines = if (LocalScreenSize.current.height < 440.dp) 2 else 3,
                         last = { Status(it) },
-                        info = if (info.isBlank()) null else ({ SubLabel(info, size = FireType.SMALL, maxLines = 1) }),
+                        info = if (info.isBlank()) null else ({ two -> SubLabel(if (two) info.replace("  \u00B7  ", "\n") else info, size = FireType.SMALL, maxLines = if (two) 2 else 1) }),
                         hints = hintsAt.takeIf { beside },
                     )
                 }

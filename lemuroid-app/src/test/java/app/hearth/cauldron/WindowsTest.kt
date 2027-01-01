@@ -81,6 +81,7 @@ class WindowsTest : FirelightShots() {
             win("a game's sheet", Dlg.Options(game)),
             win("how it plays", Dlg.HowItPlays(game)),
             win("artwork and name", Dlg.ArtworkAndName(game)),
+            win("accounts and keys", Dlg.Keys(null), "Close"),
             win("artwork", Dlg.Covers(game), "Done"),
             win("artwork, the covers", Dlg.Covers(game), "Upload my own", "Remove", "Done"),
             // sideways the text has a page of its own

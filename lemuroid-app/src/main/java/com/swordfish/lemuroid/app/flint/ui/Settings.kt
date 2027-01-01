@@ -545,6 +545,7 @@ private fun ArtworkPage(st: FlintState) {
             "Sources for details",
             "TheGamesDB, then IGDB, then ScreenScraper",
             Meta.detailSources(ctx).size.toString() + " of 3 ready",
+            line = if (onThreeTwo()) "Asked one after the other" else "TheGamesDB, then IGDB, then ScreenScraper",
             more = "TheGamesDB, then IGDB, then ScreenScraper. Only the ones with a key are asked.",
             modifier = Modifier.onlyRead(),
             sound = null,
@@ -557,6 +558,7 @@ private fun ArtworkPage(st: FlintState) {
         val set = keys.count { it.lit }
         SettingRow(
             KEYS, "For SteamGridDB, TheGamesDB, IGDB and ScreenScraper", "$set of ${keys.size} set", lit = set > 0, opens = true,
+            line = if (onThreeTwo()) "For artwork and details" else "For SteamGridDB, TheGamesDB, IGDB and ScreenScraper",
             more = "For SteamGridDB, TheGamesDB, IGDB and ScreenScraper. They stay on this device, and out of backups unless you allow it.",
         ) { st.dialog = Dlg.Keys() }
     }
@@ -648,7 +650,7 @@ private fun HearthPage(st: FlintState) {
                 "Favorites, hidden games, artwork keys, backups and save backups. Android asks once to open it"
             },
             if (suite) "Connected" else "Connect",
-            line = "Favorites, hidden games, keys and backups",
+            line = if (onThreeTwo()) "Favorites, keys and backups" else "Favorites, hidden games, keys and backups",
             mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth,
         ) {
             st.connectHearth { changed() }
@@ -1321,13 +1323,8 @@ internal fun openSetting(
     st.open(Screen.Settings(e.page))
     RowFocus.wanted = e.rows
     if (e.key == null) return
-    st.scope.launch {
-        // the row that opens the window has the focus first, so it gets it back when the window closes
-        var left = 20
-        while (RowFocus.wanted.isNotEmpty() && left-- > 0) delay(80)
-        delay(80)
-        if (st.dialog == null && st.current == Screen.Settings(e.page)) st.dialog = Dlg.Keys(e.key)
-    }
+    // the row that opens the window has the focus first, so it gets it back when the window closes
+    RowFocus.then = { if (st.dialog == null && st.current == Screen.Settings(e.page)) st.dialog = Dlg.Keys(e.key) }
 }
 
 internal val settingsEntries =

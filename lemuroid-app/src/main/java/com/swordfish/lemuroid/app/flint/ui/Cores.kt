@@ -194,6 +194,8 @@ fun CoresList(
             SettingRow(
                 stringResource(system.titleResId),
                 sub,
+                // beside the panel, which has the rest, only the core: two signs may stand at the right
+                line = core.coreDisplayName,
                 focusRequester = rowOf(system),
                 onLongClick = if (others > 0) ({ if (selected.isNotEmpty()) changeCore(system) }) else null,
                 // without a size from the server the bar's light moves, and there is no number
@@ -250,7 +252,8 @@ fun CoresList(
                 val ok = f in b.detected
                 val own = remember { androidx.compose.ui.focus.FocusRequester() }
                 if (i == 0) TakesRowFocus("BIOS files", own)
-                SettingRow(f.displayName(), f.description + " · " + f.systemID.dbname.uppercase(), focusRequester = own, modifier = Modifier.onlyRead(), icon = null, sound = null, trailing = { Pill(if (ok) "Found" else "Missing", ok) }) {}
+                // (a file's name is one long word, which the panel's title would break: there its description stands on top)
+                SettingRow(f.displayName(), f.description + " · " + f.systemID.dbname.uppercase(), panelTitle = f.description, more = f.displayName() + " · " + f.systemID.dbname.uppercase(), focusRequester = own, modifier = Modifier.onlyRead(), icon = null, sound = null, trailing = { Pill(if (ok) "Found" else "Missing", ok) }) {}
             }
         }
     }

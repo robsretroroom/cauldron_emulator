@@ -1051,7 +1051,7 @@ private fun SettingsPanel(
     val sink = remember(nav.tab) { AboutSink(fallback) { t, d -> aboutTitle = t; aboutText = d } }
     val width = LocalScreenSize.current.width
     val wide = width >= 700.dp
-    val picture: (@Composable ColumnScope.() -> Unit)? = if (nav.tab == 0) { { GamePicture(req) } } else { null }
+    val picture: (@Composable ColumnScope.() -> Unit)? = if (nav.tab == 0) { { GamePicture(req, pictureRoom(aboutTitle, aboutText)) } } else { null }
     val noOptions = nav.tab == 2 && (req.coreOptions + req.advancedCoreOptions).isEmpty()
     val emptyState: (@Composable ColumnScope.() -> Unit)? =
         if (noOptions) {
@@ -1090,7 +1090,7 @@ private fun SettingsPanel(
         },
         onKey = { nav.turn(it) },
         // the board: 248 wide
-        aboutWidth = 248.dp,
+        aboutWidth = ABOUT_WIDE,
         status = { if (!upright()) StatusBar() },
         empty = emptyState,
         onBack = if (showHints()) null else ({ com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { nav.back() } }),
@@ -1106,13 +1106,59 @@ private fun SettingsPanel(
     }
 }
 
+/** How high the paused game is under the words of its panel: [panel] is the panel's height inside its edges, 0 until it is known. */
+private class PictureRoom {
+    var panel by mutableIntStateOf(0)
+    var high by mutableStateOf(PICTURE_LEAST)
+
+    /** A little more air above the picture, where there is room for it. */
+    var air by mutableStateOf(0.dp)
+}
+
+/** The width of the panel on the pages in the game, and what is free inside it. */
+private val ABOUT_WIDE = 248.dp
+private val ABOUT_FREE = ABOUT_WIDE - 48.dp
+
+/** The smallest the paused game gets: a little over half the panel's width. */
+private val PICTURE_LEAST = 57.dp
+
+/** The words of the panel come first, whole; the picture takes what is left below them, up to the panel's width. Measured as the kit's panel does. */
+@Composable
+private fun pictureRoom(
+    title: String,
+    text: String,
+): PictureRoom {
+    val f = LocalFire.current
+    val it = remember { PictureRoom() }
+    val words = androidx.compose.ui.text.rememberTextMeasurer()
+    with(androidx.compose.ui.platform.LocalDensity.current) {
+        val wide = androidx.compose.ui.unit.Constraints(maxWidth = ABOUT_FREE.roundToPx())
+        val high =
+            listOf(
+                "ABOUT THIS SETTING" to com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps(f.sub),
+                title to com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(FireType.CARD_TITLE, f.text),
+                text to com.swordfish.lemuroid.app.flint.ui.firelight.fireText(FireType.BODY, f.sub).copy(lineHeight = 24.sp),
+            ).sumOf { (t, s) -> words.measure(t, s, constraints = wide).size.height }
+        // 10 between each of the three, before the picture's column and inside it
+        if (it.panel > 0) {
+            val left = (it.panel - high).toDp() - 41.dp
+            it.air = if (left >= PICTURE_LEAST + 6.dp) 6.dp else 0.dp
+            it.high = (left - it.air).coerceIn(PICTURE_LEAST, ABOUT_FREE * 9f / 16f)
+        }
+    }
+    return it
+}
+
 /**
  * The paused game on the Picture page: sharp, 16:9, the width of the panel, drawn with the shader chosen here, so a change
  * shows at once. The shader is drawn over the still the way it looks (scan lines, the LCD grid, sharp or smooth pixels);
  * the game itself uses it from its next start.
  */
 @Composable
-private fun GamePicture(req: GameMenuActivity.GameMenuRequest) {
+private fun GamePicture(
+    req: GameMenuActivity.GameMenuRequest,
+    room: PictureRoom,
+) {
     val ctx = LocalContext.current
     val f = LocalFire.current
     MenuVersion.value
@@ -1136,8 +1182,9 @@ private fun GamePicture(req: GameMenuActivity.GameMenuRequest) {
                     else -> "crt"
                 }
         }
-    Spacer(Modifier.height(6.dp))
-    Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(shape).background(f.bg)) {
+    Spacer(Modifier.height(room.air))
+    // (the panel is two up: the column with what stands under the words, then the panel itself, inside its edges)
+    Box(Modifier.onGloballyPositioned { room.panel = it.parentLayoutCoordinates?.parentLayoutCoordinates?.size?.height ?: 0 }.height(room.high).aspectRatio(16f / 9f, matchHeightConstraintsFirst = true).clip(shape).background(f.bg)) {
         if (still != null) {
             Image(
                 still,

@@ -450,19 +450,19 @@ class FlintState(
         val from = (current as? Screen.Settings)?.tab ?: -1
         // from a page to a page inside it: its row gets the focus back
         if (from >= 0 && from != com.swordfish.lemuroid.app.flint.ui.SettingsPage.SEARCH) com.swordfish.lemuroid.app.flint.ui.RowFocus.last?.let { rowsLeft[from] = it }
-        com.swordfish.lemuroid.app.flint.ui.RowFocus.wanted = emptyList()
+        com.swordfish.lemuroid.app.flint.ui.RowFocus.none()
         stack.add(s)
     }
 
     fun replace(s: Screen) {
-        com.swordfish.lemuroid.app.flint.ui.RowFocus.wanted = emptyList()
+        com.swordfish.lemuroid.app.flint.ui.RowFocus.none()
         stack.clear()
         stack.add(s)
     }
 
     /** Swaps only the screen on top (a settings page for another, with L1/R1), so B still goes back past it. */
     fun replaceTop(s: Screen) {
-        com.swordfish.lemuroid.app.flint.ui.RowFocus.wanted = emptyList()
+        com.swordfish.lemuroid.app.flint.ui.RowFocus.none()
         if (stack.isEmpty()) stack.add(s) else stack[stack.size - 1] = s
     }
 

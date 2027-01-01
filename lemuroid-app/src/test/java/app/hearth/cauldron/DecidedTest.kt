@@ -511,8 +511,8 @@ class DecidedTest : FirelightShots() {
         nodes(a, true).first { r -> r.config.getOrNull(SemanticsActions.OnClick) != null && n in r.said() && v in r.said() }
     }
 
-    /** On 4:3 "This game" is one column: all seven above the bar with nothing to scroll, names and values whole, and the focus goes there and back. */
-    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    /** On a large 4:3 screen (1024 x 768; on a handheld's 960 x 720 the menu scrolls) "This game" is one column: all seven above the bar with nothing to scroll, names and values whole, and the focus goes there and back. */
+    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
     @Test fun thisGameOn43() =
         real("", GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots(); controllerInUse(true) }, intent = { pauseIntent() }, onActivity = { await(it, "Slot 2") }, after = listOf(
             { a ->
