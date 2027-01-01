@@ -2,13 +2,11 @@
 
 Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc27** (version code 34, commit `2198b7b1`, kit 42 `cbb11ad`), a pre-release. Before it: rc26 (`66feaf1e`, kit 41). Last full version: 0.2.1 on `master`.
-
-**Built and checked, not released: 0.3.0-rc28** (version code 35, commit `d4243648`, kit 43 `e81ab4d`). It waits for Paul's word, because the backup before an update changed. `docs/GUIDE-CHECK.md` stays until the guide chat has checked rc28 against it.
+**Newest test version: 0.3.0-rc28** (version code 35, commit `afb2bb66`, kit 43 `e81ab4d`), a pre-release. Before it: rc27 (`2198b7b1`, kit 42). Last full version: 0.2.1 on `master`. `docs/GUIDE-CHECK.md` stays until the guide chat has checked rc28 against it.
 
 ## List for the next version
 
-- **The pause menu on 4:3** cuts the names of its tiles ("Fast f…", "Show fra…") and leaves out "Picture" and "Controller"; picture `real_pause_43`, the first one of this screen. rc28 didn't change their width.
+- **The pause menu on lower wide screens that are narrow** (3:2, for example 720 x 480) still has two columns of tiles, which can cut names: seven rows don't fit above the bar there.
 
 ## Open faults
 
@@ -56,6 +54,8 @@ None.
 - **The library's list view** opens every tab on its first row, the grid and Showcase on the game played last.
 - **"Choose platforms":** "Done" with the number beside the buttons, Start is Done, "Back" stays.
 - **Rows of buttons on narrow tour cards** stay as they are, although the guide has another order.
+- **The pause menu on 4:3** has "This game" in one column, rows 4 apart; 16:9 keeps two (Paul, 1 January).
+- **Messages** that say something worked or failed have an ember or a coal; "nothing to do" and "up to date" have neither. `everyMessageHasItsEmber` checks it.
 - **After a crash** the first button stays "Back to library". Only missing BIOS files and the like have a sentence of their own.
 - **Setup, cards or rows:** cards without Hearth; below Hearth's rows "Confirm button" and "Choose a folder" are rows like them.
 - **Setup:** down from a step always leads to its main button ("Next", "Skip"), never to "Back". Windows in the setup show no hints, as the setup has none.
