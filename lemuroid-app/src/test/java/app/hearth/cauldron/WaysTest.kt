@@ -331,7 +331,7 @@ class WaysTest : FirelightShots() {
 
     @Test fun skipByTouch() = skip(pad = false, demo = false)
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun skipOn43() = skip(pad = true, demo = false)
 
     @Config(qualifiers = "w472dp-h411dp-land-420dpi")
@@ -340,7 +340,7 @@ class WaysTest : FirelightShots() {
     @Config(qualifiers = "w720dp-h720dp-mdpi")
     @Test fun skipOnASquareScreen() = skip(pad = true, demo = false)
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun skipOn43WithoutGames() = skip(pad = true, demo = true)
 
     @Config(qualifiers = "w472dp-h411dp-land-420dpi")
@@ -417,7 +417,7 @@ class WaysTest : FirelightShots() {
 
     @Test fun nothingBehindTheTourWithoutGames() = byFinger(pad = true, demo = true)
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun nothingBehindTheTourOn43() = byFinger(pad = true)
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
@@ -433,7 +433,7 @@ class WaysTest : FirelightShots() {
             it.tour = 2
         })
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realTour343() = gameCard("real_tour_3_43")
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
@@ -528,7 +528,7 @@ class WaysTest : FirelightShots() {
 
     @Test fun realSetupMessage() = messageOver("real_setup_message", true)
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun setupMessageOn43() = messageOver("", true)
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")

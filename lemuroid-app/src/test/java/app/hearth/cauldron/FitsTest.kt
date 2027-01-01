@@ -80,8 +80,11 @@ class FitsTest : FirelightShots() {
                 GameSystem.findById(g.systemId).systemCoreConfigs.forEach { k -> java.io.File(states, k.coreID.coreName).apply { mkdirs() }.let { java.io.File(it, g.fileName + ".state").writeBytes(ByteArray(64) { 1 }) } }
             }
             if (c.shader) {
-                FlintPrefs.setGameShader(app, g.id, "crt")
-                FlintPrefs.setGameCore(app, g.id, GameSystem.findById(g.systemId).systemCoreConfigs.last().coreID.name)
+                // the longest names there are
+                val res = com.swordfish.lemuroid.R.array.pref_key_shader_filter_display_names
+                val at = app.resources.getStringArray(res).let { n -> n.indices.maxByOrNull { n[it].length }!! }
+                FlintPrefs.setGameShader(app, g.id, app.resources.getStringArray(com.swordfish.lemuroid.R.array.pref_key_shader_filter_values)[at])
+                FlintPrefs.setGameCore(app, g.id, com.swordfish.lemuroid.lib.library.CoreID.values().maxByOrNull { it.coreDisplayName.length }!!.name)
             }
             db.gameDao().update(listOf(g.copy(lastPlayedAt = System.currentTimeMillis() - 30 * 3_600_000L, customName = if (c.title) longName else null)))
         }
@@ -136,7 +139,10 @@ class FitsTest : FirelightShots() {
         val keys = all.filter { n -> n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { Regex("(A|B|X|Y), .+").matches(it) } }.map { whole(it) }
         if (keys.size != 4) bad += "${keys.size} hints"
         listOfNotNull("the last line" to whole(last), own?.let { "the shader" to whole(it) }).forEach { (w, r) -> if (keys.any { it.overlaps(r) }) bad += "$w $r runs into the hints $keys" }
-        if (own != null && own.id != last.id && layout(last).isLineEllipsized(0)) bad += "the line above the bar is cut: ${texts(last)}"
+        // the lowest line and the one above it are always whole; only one wider than the whole screen may be cut
+        listOfNotNull(last, own?.takeIf { it.id != last.id }).forEach { n ->
+            if (layout(n).isLineEllipsized(0) && n.size.width < window.width - 90 * unit) bad += "a line is cut: ${texts(n)}, ${n.size.width / unit} wide"
+        }
         // what gives way: first the third line, then the logo, then the rest
         val n = about?.let { layout(it).lineCount } ?: 0
         if (c.logo && head.isNotEmpty()) {
@@ -175,10 +181,10 @@ class FitsTest : FirelightShots() {
 
     @Test fun realPageFullNoArt() = fits("real_page_full_no_art", false)
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realPageFull43() = fits("real_page_full_43", true)
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realPageFull43NoArt() = fits("real_page_full_43_no_art", false)
 
     @Config(qualifiers = "w472dp-h411dp-land-420dpi")
@@ -192,6 +198,9 @@ class FitsTest : FirelightShots() {
 
     @Config(qualifiers = "w720dp-h480dp-land-mdpi")
     @Test fun realPageFull32NoArt() = fits("real_page_full_32_no_art", false)
+
+    @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
+    @Test fun realPageFull1610() = fits("real_page_full_1610", true)
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
     @Test fun realPageFullSquare() = fits("real_page_full_square", true)

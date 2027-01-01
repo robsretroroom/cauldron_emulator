@@ -45,7 +45,7 @@ class MenusTest : FirelightShots() {
         n.config[SemanticsActions.OnClick].action!!.invoke()
     }
 
-    private val gameMenu = listOf("Play", "Start fresh", "Favorite", "Collections", "How it plays", "Artwork and name", "Description", "Delete saves", "Hide this game")
+    private val gameMenu = listOf("Play", "Start fresh", "Favorite", "Collections", "How it plays", "Artwork and details", "Description", "Delete saves", "Hide this game")
 
     /** "Description" is only there for a game that has one. */
     private fun rowsOf(game: com.swordfish.lemuroid.lib.library.db.entity.Game) =
@@ -86,12 +86,12 @@ class MenusTest : FirelightShots() {
             assertEquals("only what says more than the name", listOf("Ignore the auto save and start from the beginning"), r["Start fresh"])
             assertEquals(listOf("Off"), r["Favorite"])
             assertEquals("how many hold it", listOf("1"), r["Collections"])
-            assertEquals(listOf<String>(), r["Artwork and name"])
+            assertEquals(listOf<String>(), r["Artwork and details"])
             assertEquals(listOf<String>(), r["Description"])
             assertEquals(listOf("A, Select", "B, Back"), hints(a))
         }
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realGameMenu43() = shot("real_game_menu_43", { Dlg.Options(metroid()) })
 
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")
@@ -109,7 +109,7 @@ class MenusTest : FirelightShots() {
 
     @Test fun realHowItPlays() = shot("real_how_it_plays", { Dlg.HowItPlays(metroid()) }) { a -> assertEquals(listOf("A, Select", "B, Back"), hints(a)) }
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realHowItPlays43() = shot("real_how_it_plays_43", { Dlg.HowItPlays(metroid()) })
 
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")
@@ -119,9 +119,9 @@ class MenusTest : FirelightShots() {
 
     @Test fun realHowItPlaysAmoled() = shot("real_how_it_plays_amoled", { Dlg.HowItPlays(metroid()) }, FlintPrefs.THEME_AMOLED)
 
-    @Test fun realArtworkAndName() = shot("real_artwork_and_name", { Dlg.ArtworkAndName(metroid()) }) { a -> assertEquals(listOf("Choose artwork", "Get again", "Rename"), rows(a).map { it.first() }.filter { it in listOf("Rename", "Choose artwork", "Get again") }) }
+    @Test fun realArtworkAndName() = shot("real_artwork_and_name", { Dlg.ArtworkAndName(metroid()) }) { a -> assertEquals(listOf("Change artwork", "Download again", "Change name"), rows(a).map { it.first() }.filter { it in listOf("Change name", "Change artwork", "Download again") }) }
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realArtworkAndName43() = shot("real_artwork_and_name_43", { Dlg.ArtworkAndName(metroid()) })
 
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")
@@ -131,7 +131,7 @@ class MenusTest : FirelightShots() {
 
     @Test fun realArtworkAndNameAmoled() = shot("real_artwork_and_name_amoled", { Dlg.ArtworkAndName(metroid()) }, FlintPrefs.THEME_AMOLED)
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realStartMenu43() = shot("real_start_menu_43", { Dlg.StartMenu })
 
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")
@@ -179,7 +179,7 @@ class MenusTest : FirelightShots() {
         )
 
     @Test fun backOnTheRowOfTheMenu() =
-        real("", MainActivity::class.java, prepare = { seed() }, then = { it.dialog = Dlg.Options(metroid()) }, after = listOf("Collections", "How it plays", "Artwork and name", "Description").flatMap { thereAndBack(it) } +
+        real("", MainActivity::class.java, prepare = { seed() }, then = { it.dialog = Dlg.Options(metroid()) }, after = listOf("Collections", "How it plays", "Artwork and details", "Description").flatMap { thereAndBack(it) } +
             listOf<(Activity) -> Unit>({ a -> key(a, b) }, { a -> assertEquals("and B closes the menu", null, flint(a).dialog) }))
 
     /** Everything a small window opens leads back into it, on the same row: closed with B, and after a choice. */
@@ -212,20 +212,20 @@ class MenusTest : FirelightShots() {
                         assertEquals("the focus stays in the window", "Shader", focused(a).firstOrNull())
                         key(a, b)
                     },
-                    { a -> assertEquals("How it plays", focused(a).firstOrNull()); press(a, "Artwork and name") },
+                    { a -> assertEquals("How it plays", focused(a).firstOrNull()); press(a, "Artwork and details") },
                 ) +
-                inside("Choose artwork", names) + inside("Get again", names) + inside("Rename", names) +
-                listOf<(Activity) -> Unit>({ a -> key(a, b) }, { a -> assertEquals("Artwork and name", focused(a).firstOrNull()) }))
+                inside("Change artwork", names) + inside("Download again", names) + inside("Change name", names) +
+                listOf<(Activity) -> Unit>({ a -> key(a, b) }, { a -> assertEquals("Artwork and details", focused(a).firstOrNull()) }))
     }
 
     /** A new name shows in the menu at once, and the menu stays on its row. */
     @Test fun renamedFromTheMenu() =
         real("", MainActivity::class.java, prepare = { seed() }, then = { it.dialog = Dlg.Options(metroid()) }, after = listOf(
-            { a -> press(a, "Artwork and name") },
-            { a -> press(a, "Rename") },
+            { a -> press(a, "Artwork and details") },
+            { a -> press(a, "Change name") },
             { a -> (flint(a).dialog as Dlg.Text).let { d -> flint(a).dialog = null; d.onDone("Zebes") } },
             { a -> assertTrue("" + flint(a).dialog, flint(a).dialog is Dlg.ArtworkAndName); key(a, b) },
-            { a -> assertTrue("" + onScreen(a).take(40), "Zebes" in onScreen(a)); assertEquals("Artwork and name", focused(a).firstOrNull()) },
+            { a -> assertTrue("" + onScreen(a).take(40), "Zebes" in onScreen(a)); assertEquals("Artwork and details", focused(a).firstOrNull()) },
         ))
 
     /** In and out of a collection: the list stays or comes back to the menu, whose number is right. */
@@ -382,7 +382,7 @@ class MenusTest : FirelightShots() {
         val open = listOf<Pair<String, () -> Dlg>>(
             "a game's menu" to { Dlg.Options(metroid()) },
             "How it plays" to { Dlg.HowItPlays(metroid()) },
-            "Artwork and name" to { Dlg.ArtworkAndName(metroid()) },
+            "Artwork and details" to { Dlg.ArtworkAndName(metroid()) },
             "the Start menu" to { Dlg.StartMenu },
             "View" to { Dlg.View },
             "a question" to { Dlg.Confirm("A question", "Yes or no", "Yes") { } },
@@ -428,7 +428,7 @@ class MenusTest : FirelightShots() {
 
     @Test fun factsInSmallLetters() = facts()
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun factsInSmallLettersOn43() = facts()
 
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")

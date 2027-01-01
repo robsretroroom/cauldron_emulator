@@ -63,8 +63,11 @@ object Scrapers {
                 Net.get("https://www.steamgriddb.com/api/v2/search/autocomplete/mario", mapOf("Authorization" to "Bearer $key"))
                 null
             } catch (e: Exception) { // also a key with characters that can't be sent
-                if (e.message == "HTTP 401" || e.message == "HTTP 403") "SteamGridDB did not accept this key" else "Key saved, but SteamGridDB could not be reached"
+                if (e.message == "HTTP 401" || e.message == "HTTP 403") REFUSED else "Key saved, but SteamGridDB could not be reached"
             }
+
+        /** SteamGridDB itself says no to the key. No internet, or a server that doesn't answer, is none. */
+        const val REFUSED = "SteamGridDB did not accept this key"
 
         override fun search(title: String, ratio: String, key: String): List<CoverCandidate> {
             if (key.isBlank()) throw IOException("No API key")
@@ -143,7 +146,7 @@ object Scrapers {
 
         /** Summary, release date, genre, developer and publisher. Field names follow the API v2 documentation and are not verified on a device. */
         fun details(g: ScrapeGame, systemId: String?, key: String): GameInfo? {
-            val p = key.split("|")
+            val p = Keys.split(ScreenScraper, key)
             val dev = p.getOrElse(0) { "" }
             val devPass = p.getOrElse(1) { "" }
             if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials")
@@ -176,10 +179,10 @@ object Scrapers {
             throw IOException("ScreenScraper needs the platform, so it works through the cover picker of a game")
 
         override fun searchFor(g: ScrapeGame, systemId: String?, ratio: String, key: String): List<CoverCandidate> {
-            val p = key.split("|")
+            val p = Keys.split(ScreenScraper, key)
             val dev = p.getOrElse(0) { "" }
             val devPass = p.getOrElse(1) { "" }
-            if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials. Enter them under Settings, Artwork")
+            if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials. Enter them in Settings, Artwork")
             val sid = ids[systemId] ?: throw IOException("ScreenScraper has no id for this system")
             val user = p.getOrElse(2) { "" }
             val pass = p.getOrElse(3) { "" }
@@ -197,10 +200,10 @@ object Scrapers {
 
         /** Background from the "fanart" media, logo from "wheel", landscape card from "screenmarquee". The media names follow the API documentation and are not verified on a device. */
         override fun art(g: ScrapeGame, systemId: String?, key: String): GameArt {
-            val p = key.split("|")
+            val p = Keys.split(ScreenScraper, key)
             val dev = p.getOrElse(0) { "" }
             val devPass = p.getOrElse(1) { "" }
-            if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials. Enter them under Settings, Artwork")
+            if (dev.isBlank() || devPass.isBlank()) throw IOException("ScreenScraper needs developer credentials. Enter them in Settings, Artwork")
             val sid = ids[systemId] ?: return GameArt(null, null, null)
             val user = p.getOrElse(2) { "" }
             val pass = p.getOrElse(3) { "" }

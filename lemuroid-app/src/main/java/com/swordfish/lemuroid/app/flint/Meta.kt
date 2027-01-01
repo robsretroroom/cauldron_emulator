@@ -137,7 +137,7 @@ object Meta {
     fun usable(
         ctx: Context,
         s: Scraper,
-    ) = !s.needsKey() || FlintPrefs.key(ctx, s.name).isNotBlank()
+    ) = Keys.ready(s, FlintPrefs.key(ctx, s.name))
 
     /** As in Hearth: the preferred source first, then (with "Try the other sources" on) every other one that can be tried. */
     fun chain(ctx: Context): List<Scraper> {
@@ -146,7 +146,7 @@ object Meta {
         return order.filter { usable(ctx, it) }
     }
 
-    /** Hero, logo and wide capsule: SteamGridDB first (it has all three), then the rest of the chain, as in Hearth. */
+    /** Hero, logo and wide cover: SteamGridDB first (it has all three), then the rest of the chain, as in Hearth. */
     fun artChain(ctx: Context): List<Scraper> {
         val first = Scrapers.SteamGridDb
         return (if (usable(ctx, first)) listOf(first) else emptyList()) + chain(ctx).filter { it !== first }
@@ -616,7 +616,7 @@ object Meta {
     // ---------- details ----------
 
     /** Sources that can give game details, in Hearth's order: TheGamesDB, IGDB, ScreenScraper. Only those with a key. */
-    fun detailSources(ctx: Context): List<Scraper> = listOf(Scrapers.TheGamesDb, Scrapers.Igdb, Scrapers.ScreenScraper).filter { FlintPrefs.key(ctx, it.name).isNotBlank() }
+    fun detailSources(ctx: Context): List<Scraper> = listOf(Scrapers.TheGamesDb, Scrapers.Igdb, Scrapers.ScreenScraper).filter { usable(ctx, it) }
 
     /** One game's details: the first source that has something wins, and later sources fill what it left empty. */
     suspend fun fetchDetails(

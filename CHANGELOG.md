@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0-rc31
+**Firelight**, the thirty-first test version. It installs over rc29 and earlier and keeps your games, saves and settings. There is no rc30: from now on a test version has the same number in every Firelight app.
+
+- **The Start menu and a game's menu** are blurred glass, and a game's menu is a small card beside the game
+- **"Accounts and keys"** is one row with a window, the same as in Hearth
+- **Vibration:** a short tick when the focus moves in the menus. Off at first, under "Sound and feel".
+- **The settings:** every row keeps the line under its name beside "About this setting". The four themes show a small picture of Cauldron. "›" stands where a choice opens.
+- **A key with several parts** has a field for each part. Your keys stay as they are. A source is only asked when it has every part it needs, and "Not accepted" says that SteamGridDB has refused a key.
+- **Clearer words for artwork:** "Artwork and details", "Change artwork", "Download again", "Change name" and "Wide cover"
+- **A game's page:** the lowest line is always whole
+- **The chime** is for news: something was found, is finished or didn't work. After a press that only gets an explanation it stays silent.
+- **Notifications** under "Access" say "Allowed" or "Not allowed", and Cauldron says why before Android asks.
+- **The pause menu on Light:** a light logo has a soft dark shade around it.
+- **The tour:** "Skip tour" stands beside "Back", "Next" at the far right.
+- **On Light** the accent colours are the same in every app, and small words in them are easier to read.
+
+Kit alpha, the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/0516fda
+
 ## 0.3.0-rc29
 **Firelight**, the twenty-ninth test version. It installs over rc28 and earlier and keeps your games, saves and settings.
 

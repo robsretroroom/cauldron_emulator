@@ -467,7 +467,7 @@ private fun BusyPill(
     ) {
         Label(text, size = FireType.HINT, maxLines = 1)
         if (stoppable) {
-            Label("Stop", Modifier.clip(RoundedCornerShape(50)).focusProperties { canFocus = false }.clickable { stop() }.padding(horizontal = 4.dp, vertical = 8.dp), FireType.HINT, f.accent, FontWeight.SemiBold)
+            Label("Stop", Modifier.clip(RoundedCornerShape(50)).focusProperties { canFocus = false }.clickable { stop() }.padding(horizontal = 4.dp, vertical = 8.dp), FireType.HINT, f.accentText, FontWeight.SemiBold)
         }
     }
 }
@@ -871,7 +871,7 @@ private fun ContinueCard(
                     }
                 }
                 Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.Center) {
-                    androidx.compose.foundation.text.BasicText(caps.uppercase(), style = com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps(fireInk(on, f.onFocusAccent, f.accent, anim)), maxLines = 1)
+                    androidx.compose.foundation.text.BasicText(caps.uppercase(), style = com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps(fireInk(on, f.onFocusAccent, f.accentText, anim)), maxLines = 1)
                     androidx.compose.foundation.text.BasicText(g.displayName(), Modifier.padding(vertical = 2.dp), style = fireTitle(if (pictureH == 0.dp) FireType.TILE_NAME else 20.sp, fireInk(on, f.onFocus, f.text, anim)), maxLines = if (pictureH == 0.dp) 2 else 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     androidx.compose.foundation.text.BasicText(playedLine(ctx, g), style = fireText(FireType.SMALL, fireInk(on, f.onFocusSub, f.sub, anim)), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }

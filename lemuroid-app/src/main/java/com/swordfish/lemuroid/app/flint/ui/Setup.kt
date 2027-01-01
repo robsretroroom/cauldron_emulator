@@ -312,7 +312,8 @@ private fun Welcome(
 /** Rows in one box, the kit's ([FireSetupRows]): it scrolls where they don't fit, and never ends between two of them. */
 @Composable
 private fun StepPanel(content: @Composable () -> Unit) =
-    androidx.compose.runtime.CompositionLocalProvider(LocalDenseRows provides true) {
+    // on a phone the kit's 9 above and below the words of a row; held sideways the step has less height
+    androidx.compose.runtime.CompositionLocalProvider(LocalDenseRows provides !upright(), LocalAiryRows provides upright()) {
         val scroll = androidx.compose.foundation.rememberScrollState()
         com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupRows(LocalFire.current, Modifier.panelMark(scroll), scroll) { content() }
     }
@@ -543,32 +544,29 @@ private fun KeyRows(
     var more by remember { mutableStateOf(false) }
     val moreFr = remember { FocusRequester() }
 
+    val rows = version.let { keyRows(ctx) }
+
+    // Hearth's rows and words; here the first one says what the key is for
     @Composable
     fun row(
-        name: String,
+        r: KeyRow,
         focus: FocusRequester?,
     ) {
-        val set = version >= 0 && FlintPrefs.key(ctx, name).isNotBlank()
+        val set = r.state == "Set"
         SettingRow(
-            "$name key",
-            (if (name in fromHearth && set) "From Hearth · " else "") + (if (name == main) "The most covers. Free at steamgriddb.com" else keyHelp(name)),
+            r.part.title,
+            (if (r.part.source.name in fromHearth && set) "From Hearth · " else "") + (if (r.part.source.name == main && r.state != "Not accepted") "The most covers. Free at steamgriddb.com" else r.sub),
             focusRequester = focus,
-            trailing = { EmberValue(if (set) "Set" else "Not set", set) },
-        ) {
-            st.dialog =
-                Dlg.Text("$name key", FlintPrefs.key(ctx, name), keyEntry(name), key = true) {
-                    st.saveKey(name, it)
-                    changed()
-                }
-        }
+            trailing = { EmberValue(r.state, r.lit) },
+        ) { st.dialog = keyText(st, r.part, changed) }
     }
-    row(main, first)
-    val others = Scrapers.all.filter { it.needsKey() && it.name != main }.map { it.name }
+    row(rows.first(), first)
+    val others = rows.drop(1)
     if (!more) {
-        val ready = version >= 0 && others.any { FlintPrefs.key(ctx, it).isNotBlank() }
-        SettingRow("More sources", others.dropLast(1).joinToString(", ") + " and " + others.last(), trailing = { if (ready) EmberValue("Set", true) else Label("\u203A", size = FireType.ARROW, color = LocalPal.current.sub) }) { more = true }
+        val ready = others.any { it.lit }
+        SettingRow("More sources", "TheGamesDB, IGDB and ScreenScraper", trailing = { if (ready) EmberValue("Set", true) else Label("\u203A", size = FireType.ARROW, color = LocalPal.current.sub) }) { more = true }
     } else {
-        others.forEachIndexed { i, n -> row(n, if (i == 0) moreFr else null) }
+        others.forEachIndexed { i, r -> row(r, if (i == 0) moreFr else null) }
         // the row that opened them is gone: the focus goes on to the first of them
         androidx.compose.runtime.LaunchedEffect(Unit) {
             kotlinx.coroutines.delay(60)

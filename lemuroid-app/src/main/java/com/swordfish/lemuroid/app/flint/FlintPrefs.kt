@@ -213,6 +213,17 @@ object FlintPrefs {
         v: String,
     ) = p(ctx).edit().putString("flint_key_$scraper", v.trim()).apply()
 
+    /** A mark of the key that SteamGridDB itself has refused, never the key. Another key has another mark, so it is never taken for refused. */
+    private fun mark(key: String) = java.security.MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+
+    fun keyRefused(ctx: Context): Boolean = key(ctx, Scrapers.SteamGridDb.name).let { it.isNotBlank() && p(ctx).getString("cauldron_key_refused", "") == mark(it) }
+
+    /** Notes the [key] as refused, or with null that none is. */
+    fun setKeyRefused(
+        ctx: Context,
+        key: String?,
+    ) = p(ctx).edit().putString("cauldron_key_refused", key?.let { mark(it) }.orEmpty()).apply()
+
     /** Scraper names, first tried first. */
     fun scraperOrder(ctx: Context): List<String> {
         val saved = p(ctx).getString("flint_scraper_order", null)?.split(",")?.filter { it.isNotBlank() }
@@ -355,6 +366,14 @@ object FlintPrefs {
         ctx: Context,
         v: Int,
     ) = p(ctx).edit().putInt("flint_sound_volume", v.coerceIn(0, 100)).apply()
+
+    /** "Vibration" under "Sound and feel": a short tick when the focus moves in the menus. Off at first. Rumble in games is Lemuroid's own. */
+    fun vibration(ctx: Context) = p(ctx).getBoolean("cauldron_vibration", false)
+
+    fun setVibration(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("cauldron_vibration", v).apply()
 
     /** The Documents/Hearth folder Cauldron may read, for favorites, hidden games and artwork keys. */
     fun hearthFolder(ctx: Context) = p(ctx).getString("flint_hearth_folder", null)
@@ -551,6 +570,14 @@ object FlintPrefs {
         ctx: Context,
         v: Boolean,
     ) = p(ctx).edit().putBoolean("cauldron_notifications_asked", v).apply()
+
+    /** Android's own question about the notification was answered with no. Once it asks no more, only its settings can allow it. */
+    fun notificationsRefused(ctx: Context) = p(ctx).getBoolean("cauldron_notifications_refused", false)
+
+    fun setNotificationsRefused(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("cauldron_notifications_refused", v).apply()
 
     /** True while Android lets Cauldron show its notification (always below Android 13). */
     fun notificationsAllowed(ctx: Context): Boolean =

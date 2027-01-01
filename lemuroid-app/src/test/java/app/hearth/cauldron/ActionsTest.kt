@@ -33,11 +33,11 @@ class ActionsTest : FirelightShots() {
             listOf("Play"),
             listOf("Start fresh"),
             listOf("Description", "Read the description"),
-            listOf("Choose artwork"),
-            listOf("Get again"),
+            listOf("Change artwork"),
+            listOf("Download again"),
             listOf("Favorite", "Add to favorites", "Remove from favorites"),
             listOf("Collections"),
-            listOf("Rename"),
+            listOf("Change name"),
             listOf("Core"),
             listOf("Shader"),
             listOf("All to default"),
@@ -54,11 +54,11 @@ class ActionsTest : FirelightShots() {
     private val ofTheSettings =
         listOf(
             SettingsPage.LIBRARY to listOf("Games folder", "Look for new games", "Hidden games", "View"),
-            SettingsPage.ARTWORK to listOf("Get missing artwork", "Preferred source", "Try the other sources too", "Get details for new games", "Get missing details", "Sources for details", "Replace artwork and details", "SteamGridDB key", "ScreenScraper key", "TheGamesDB key", "IGDB key", "Get artwork for new games"),
+            SettingsPage.ARTWORK to listOf("Get missing artwork", "Preferred source", "Try the other sources too", "Get details for new games", "Get missing details", "Sources for details", "Replace artwork and details", "Accounts and keys", "Get artwork for new games"),
             SettingsPage.PLAYING to listOf("Starting a saved game", "Save when leaving the app", "Default shader", "HD mode", "Fast forward speed", "Low-latency audio", "Open games directly", "Auto save when you leave a game"),
             SettingsPage.CORES to listOf("Update cores", "Super Nintendo", "PlayStation Portable"),
             SettingsPage.HEARTH to listOf("Use Hearth's button layout", "Hearth folder", "Share favorites and hidden games", "Use Hearth's games folder", "Make Hearth's folder layout", "Match Hearth"),
-            SettingsPage.LOOK to listOf("Dark", "AMOLED", "Follow system", "Favorites and Recent cover shape", "Titles on covers", "Interface sounds", "Sound volume", "Animations", "Light"),
+            SettingsPage.LOOK to listOf("Dark", "AMOLED", "Follow system", "Favorites and Recent cover shape", "Titles on covers", "Interface sounds", "Sound volume", "Vibration", "Animations", "Light"),
             SettingsPage.CONTROLS to listOf("Button layout", "Learn the confirm button", "Letter on the button", "Game buttons", "Controllers and shortcuts", "Rumble", "Rumble on this device", "Touch controls", "Touch controls opacity", "Fade when not touched", "Touch vibration", "Controller"),
             SettingsPage.SYSTEM to listOf("Check for updates", "Check automatically", "Include pre-releases", "What changed", "Updates from", "Back up saves now", "Restore saves", "Back up now", "Include API keys", "Restore", "Notifications", "Show the tour", "Run the setup again", "Copy the pictures log", "Screen", "Simulate screen", "About Cauldron", "Source code", "Licences"),
             SettingsPage.CONTROLLERS to listOf("Reset all button mappings", "Test buttons"),
@@ -66,7 +66,7 @@ class ActionsTest : FirelightShots() {
         )
 
     /** Rows that open a small window with more actions in it. */
-    private val windows = listOf("How it plays", "Artwork and name")
+    private val windows = listOf("How it plays", "Artwork and details")
 
     private fun titles(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
 
@@ -208,10 +208,10 @@ class ActionsTest : FirelightShots() {
 
     @Test fun everyActionSidewaysByTouch() = everyAction(false)
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun everyActionOn43() = everyAction(true)
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun everyActionOn43ByTouch() = everyAction(false)
 
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")

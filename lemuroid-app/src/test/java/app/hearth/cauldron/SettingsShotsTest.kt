@@ -294,7 +294,7 @@ class SettingsShotsTest : FirelightShots() {
                 "HELP", "Show the tour", "Run the setup again", "Copy the pictures log", "Screen", "Simulate screen", "ABOUT", "About Cauldron", "Source code", "Licences",
             ),
             go(P.HEARTH), check(P.HEARTH, "Match Hearth", "Use Hearth's button layout", "Hearth folder", "Share favorites and hidden games"),
-            go(P.LOOK), check(P.LOOK, "THEME", "LIBRARY", "SOUND AND FEEL", "Interface sounds", "Sound volume", "Animations"),
+            go(P.LOOK), check(P.LOOK, "THEME", "LIBRARY", "SOUND AND FEEL", "Interface sounds", "Sound volume", "Vibration", "Animations"),
             go(P.CONTROLS), check(P.CONTROLS, "BUTTONS", "Controller", "Button layout", "Learn the confirm button", "Letter on the button", "Game buttons", "CONTROLLERS"),
         ))
     }

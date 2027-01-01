@@ -54,14 +54,17 @@ sealed class Dlg {
 
     data class Covers(val game: Game) : Dlg()
 
+    /** "Accounts and keys": a row for each part of each key. [at] is the one that gets the focus, by its name. */
+    data class Keys(val at: String? = null) : Dlg()
+
     /** How the games are shown: Grid, List or Showcase. */
     data object View : Dlg()
 
     /** One text. [key]: an API key or login, which a pasted one replaces as a whole. */
-    /** [key]: an artwork source's key. It shows as dots, as in Hearth, and Paste replaces the old one as a whole. */
-    data class Text(val title: String, val value: String, val hint: String? = null, val key: Boolean = false, val onDone: (String) -> Unit) : Dlg() {
+    /** [key]: a part of an artwork source's key. Paste replaces the old one as a whole. [secret]: it shows as dots, as in Hearth. */
+    data class Text(val title: String, val value: String, val hint: String? = null, val key: Boolean = false, val secret: Boolean = key, val onDone: (String) -> Unit) : Dlg() {
         /** What the field shows of [typed]. */
-        fun seen(typed: String) = if (key) "\u2022".repeat(typed.length) else typed
+        fun seen(typed: String) = if (secret) "\u2022".repeat(typed.length) else typed
     }
 
     /** A choice from a list. [subs] adds a line under each option, [tags] small labels beside it (such as Fastest). */
@@ -73,6 +76,8 @@ sealed class Dlg {
         val tags: List<List<String>>? = null,
         /** One of the rows is or can be the current one: they have an ember or a coal. A list of actions has none. */
         val choice: Boolean = index >= 0,
+        /** What it is about, small under the title: the game's or the platform's name. */
+        val about: String? = null,
         val onPick: (Int) -> Unit,
     ) : Dlg()
 
@@ -189,10 +194,11 @@ class FlintState(
             }
             if (dialogState == null) under.clear()
             if (v != null && dialogState == null) {
+                if (v is Dlg.Options) menuAt = if (current is Screen.GamePage) null else com.swordfish.lemuroid.app.flint.ui.LastFocus.place()
                 dialogOpener = com.swordfish.lemuroid.app.flint.ui.LastFocus.focused
                 screenBeforeDialog = current
                 // as Hearth's: every dialog that opens is heard, whatever opened it (a key, a hint, a background job)
-                Sounds.opened()
+                if (!byItself) Sounds.opened()
             }
             if (v == null && dialogState != null) {
                 Sounds.closed()
@@ -204,6 +210,20 @@ class FlintState(
             if (v !== waitsForConfirm) ConfirmLearn.onKey = null
             dialogState = v
         }
+
+    private var byItself = false
+
+    /** A window that opens by itself, with something to tell: it chimes, as a message does, and is no press's own. */
+    private fun tell(d: Dlg) {
+        byItself = true
+        dialog = d
+        byItself = false
+        if (inFront) Sounds.message()
+    }
+
+    /** Where the game lies that the small menu on X belongs to, in the window; null puts the menu in the middle (a game's own page). */
+    var menuAt: androidx.compose.ui.geometry.Rect? = null
+        private set
 
     /** What the open window goes back to when it closes: a game's menu, and a small window of it. */
     private val under = ArrayList<Dlg>()
@@ -565,15 +585,17 @@ class FlintState(
         text: String,
         ms: Long = 3000,
         ok: Boolean? = null,
+        /** Whether it chimes. By itself: with an ember or a coal always; without one not right after a press, which has made its own sound. */
+        news: Boolean? = null,
     ) {
         // one message at a time: a new one takes the place of the close message too
         closeHint = null
         closeJob?.cancel()
         toast = text
         toastOk = ok
-        // Cauldron's own message, also when something didn't work. Only while its screens are in front: never over a running
+        // the chime is for news: found, finished or didn't work. Only while Cauldron's screens are in front: never over a running
         // game or another app
-        if (inFront) Sounds.message()
+        if (inFront && (news ?: (ok != null || !Sounds.rightAfterPress()))) Sounds.message()
         toastJob?.cancel()
         toastJob =
             scope.launch {
@@ -629,13 +651,13 @@ class FlintState(
         list: List<Game>? = null,
         quiet: Boolean = false,
     ) = get(list, if (quiet) Meta.Get.NEW else Meta.Get.MISSING, artwork = true, details = false) { n, _ ->
-        if (n > 0) say("Artwork for " + gamesOf(n), ok = true) else if (!quiet) say("No new artwork found")
+        if (n > 0) say("Artwork for " + gamesOf(n), ok = true) else if (!quiet) say("No new artwork found", news = true)
     }
 
     /** "Get missing details": only the text, no pictures. */
     fun getMissingDetails(list: List<Game>? = null) =
         get(list, Meta.Get.MISSING, artwork = false, details = true) { _, n ->
-            say(if (n == null) needsKey else if (n > 0) "Details for " + gamesOf(n) else "No new details found", ok = if ((n ?: 0) > 0) true else null)
+            say(if (n == null) needsKey else if (n > 0) "Details for " + gamesOf(n) else "No new details found", ok = if ((n ?: 0) > 0) true else null, news = if (n == null) null else true)
         }
 
     /**
@@ -663,7 +685,7 @@ class FlintState(
         }
     }
 
-    /** "Get again" for one game ([mine]: it has artwork the player chose, and that goes too) or a whole platform: asks what. 0 artwork, 1 details, 2 both. */
+    /** "Download again" for one game ([mine]: it has artwork the player chose, and that goes too) or a whole platform: asks what. 0 artwork, 1 details, 2 both. */
     fun askAgain(
         name: String,
         mine: Boolean = false,
@@ -674,8 +696,9 @@ class FlintState(
         val warn = "Replaces the pictures you chose yourself too"
         val d =
             Dlg.Pick(
-                "Get again for $name", listOf("Artwork", "Details", "Both"), -1,
-                subs = listOf(if (mine) warn else "Cover, wide capsule, background and logo", "Release date, genre, developer, publisher and description", if (mine) warn else null),
+                "Download again", listOf("Artwork", "Details", "Both"), -1,
+                subs = listOf(if (mine) warn else "Cover, background and logo", "Release date, genre, description and more", if (mine) warn else null),
+                about = name,
                 onPick = act,
             )
         if (from == null) dialog = d else openOver(d, from)
@@ -701,6 +724,7 @@ class FlintState(
             },
             if (what == 2 && d == null) 5000 else 3000,
             ok = if (art || text) true else null,
+            news = if (what == 1 && d == null) null else true,
         )
     }
 
@@ -709,6 +733,25 @@ class FlintState(
         source: String,
         key: String,
     ) = watchCoverKey { FlintPrefs.setKey(context, source, key) }
+
+    /**
+     * Saves one part of a key as it was typed, and only when it is another one. A sign that parts the stored text can't be in it: then nothing is saved and a
+     * message says which sign.
+     */
+    fun saveKeyPart(
+        p: Keys.Part,
+        typed: String,
+    ) {
+        val stored = FlintPrefs.key(context, p.source.name)
+        val v = typed.trim()
+        if (v == Keys.get(p, stored)) {
+            // the same one again is looked at again when SteamGridDB has refused it
+            if (p.source === Scrapers.SteamGridDb && FlintPrefs.keyRefused(context)) getMissingCovers()
+            return
+        }
+        val sign = Keys.breaks(p, v)
+        if (sign != null) say("Not saved: there can be no \"$sign\" in " + p.name, 5000, ok = false) else saveKey(p.source.name, Keys.with(p, stored, v))
+    }
 
     /** Copies Hearth's keys and source order. Returns how many keys were taken over. A new SteamGridDB key counts as entered here. */
     fun takeOverKeys(shared: Map<String, String>): Int = watchCoverKey { HearthLink.importInto(context, shared) }
@@ -738,7 +781,7 @@ class FlintState(
     }
 
     /**
-     * Gets the covers and the Showcase pictures (background, logo, wide capsule) that games of any system have none of,
+     * Gets the covers and the Showcase pictures (background, logo, wide cover) that games of any system have none of,
      * after checking the new SteamGridDB key.
      * What is there stays. Waits for a running scan or artwork job first.
      */
@@ -747,7 +790,13 @@ class FlintState(
         keyJob =
             scope.launch {
                 val source = Scrapers.SteamGridDb
-                val error = kotlinx.coroutines.withContext(Dispatchers.IO) { source.check(FlintPrefs.key(context, source.name)) }
+                val key = FlintPrefs.key(context, source.name)
+                val error = kotlinx.coroutines.withContext(Dispatchers.IO) { source.check(key) }
+                // no internet says nothing about the key: what was known of it stays
+                if (error == null || error == Scrapers.SteamGridDb.REFUSED) {
+                    FlintPrefs.setKeyRefused(context, if (error == null) null else key)
+                    com.swordfish.lemuroid.app.flint.ui.SettingsVersion.value++
+                }
                 if (error != null) {
                     say(error, ok = false)
                     return@launch
@@ -1050,6 +1099,9 @@ class FlintState(
 
     private var looking = false
 
+    /** The player has pressed "Check for updates", and the answer is still to come. */
+    private var asked = false
+
     /** The kit's words for the row and the dialog. */
     fun updateState() =
         com.swordfish.lemuroid.app.flint.ui.firelight.FireUpdate(
@@ -1063,12 +1115,19 @@ class FlintState(
 
     /** Looks on GitHub. Pressed ([manual]) the row says what came of it; by itself only a new version is told, once. */
     fun checkUpdate(manual: Boolean) {
-        if (manual) updateAnswer = FireUpdateAnswer.Looking
+        if (manual) {
+            updateAnswer = FireUpdateAnswer.Looking
+            asked = true
+        }
         if (looking) return
         looking = true
         scope.launch {
             val r = kotlinx.coroutines.withContext(Dispatchers.IO) { Updates.latest(Updates.repo(context), FlintPrefs.includePrereleases(context)) }
             looking = false
+            // the answer to a press stands in the row, and chimes
+            if (asked && inFront) Sounds.message()
+            val pressed = asked
+            asked = false
             if (r == null) {
                 // without internet the day's look is still to come, and what was found before stays
                 updateAnswer = FireUpdateAnswer.Unreachable.takeIf { updateAnswer != null }
@@ -1083,7 +1142,13 @@ class FlintState(
             }
             updateAnswer = FireUpdateAnswer.UpToDate
             if (new != null) {
-                if (updateSeen || manual) FlintPrefs.setUpdateTold(context, new.version) else tellUpdate(new.version)
+                if (updateSeen || pressed) {
+                    // the row on the screen says it itself
+                    if (!pressed && inFront && FlintPrefs.updateTold(context) != new.version) Sounds.message()
+                    FlintPrefs.setUpdateTold(context, new.version)
+                } else {
+                    tellUpdate(new.version)
+                }
             }
         }
     }
@@ -1129,7 +1194,7 @@ class FlintState(
     }
 
     /** A press on the update's row, or on Update, while it loads: nothing starts a second time. */
-    fun stillDownloading() = say(com.swordfish.lemuroid.app.flint.ui.firelight.fireStillDownloading(updateProgress))
+    fun stillDownloading() = say(com.swordfish.lemuroid.app.flint.ui.firelight.fireStillDownloading(updateProgress), news = false)
 
     /**
      * As Hearth's: downloads the update inside Cauldron into its cache (update.apk, never more than one), checks it against
@@ -1191,20 +1256,22 @@ class FlintState(
                 val question = backup?.question
                 if (question == null) {
                     if (backup != null && backup.failed > 0) say("Backup saved. " + picturesOf(backup.failed) + " could not be copied", 5000, ok = false)
+                    else if (inFront) Sounds.message()
                     install()
                 } else {
-                    dialog = withoutBackup(question) { install() }
+                    tell(withoutBackup(question) { install() })
                 }
             }
                 .onFailure { e ->
                     logged("Update", e)
                     if (e is Updates.DownloadFailed) {
-                        dialog =
+                        tell(
                             Dlg.Confirm(
                                 "The update could not be downloaded",
                                 "Nothing was installed. Look whether the internet works, then try again. The release page in the browser has the file too.",
                                 "Open the release page",
-                            ) { runCatching { Updates.openPage(context, u.pageUrl) }.onFailure { b -> logged("Update: browser", b); say("No browser opened. The page is on GitHub", ok = false) } }
+                            ) { runCatching { Updates.openPage(context, u.pageUrl) }.onFailure { b -> logged("Update: browser", b); say("No browser opened. The page is on GitHub", ok = false) } },
+                        )
                     } else {
                         say(if (e is Updates.NotChecked) "The file did not pass its check. Nothing was installed" else "The update did not work. Nothing was installed", 5000, ok = false)
                     }

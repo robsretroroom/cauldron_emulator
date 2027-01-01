@@ -78,14 +78,24 @@ object Sounds {
 
     private var asked: ArrayList<Ask>? = null
 
+    /** When the last press was dealt with. */
+    private var pressedAt = -PRESS
+
+    /** A press is being dealt with, or was only just: what is said now is its answer, and it has made its own sound. */
+    fun rightAfterPress() = asked != null || android.os.SystemClock.elapsedRealtime() - pressedAt < PRESS
+
     /** Only for the tests: what is really heard. */
     @Volatile var heard: ((FireSound) -> Unit)? = null
 
     // what says most wins; of two that say the same much, the one asked for last (Hearth's numbers)
     private const val CLOSED = 2
+
+    /** So long an answer counts as the press's own. */
+    private const val PRESS = 400L
     private const val OPENED = 4
     private const val SWITCHED = 5
     private const val FAILED = 6
+    private const val NEWS = 7
 
     private fun weight(s: FireSound): Int =
         when (s) {
@@ -135,6 +145,7 @@ object Sounds {
         try {
             return act()
         } finally {
+            if (outer == null) pressedAt = android.os.SystemClock.elapsedRealtime()
             asked = outer
             var best: Ask? = null
             for (a in mine) if (best == null || a.weight >= best.weight) best = a
@@ -168,7 +179,11 @@ object Sounds {
         count++
         if (System.currentTimeMillis() < quietUntil) return
         FireSounds.play(FireSound.Move)
+        tick?.invoke()
     }
+
+    /** "Vibration": the short tick with every move of the focus, null while it is off. Only menus move a focus, so a game never gets one. */
+    @Volatile var tick: (() -> Unit)? = null
 
     /** The focus couldn't go further: once, also while the direction is held. */
     fun edge() {
@@ -195,9 +210,8 @@ object Sounds {
     /** A game became a favourite. Removing it is [back]. */
     fun favorite(on: Boolean) = if (on) play(FireSound.Favorite) else back()
 
-    /** Cauldron's own message, also when something didn't work. */
-    /** A message appears (named so, not notify(), which every JVM object already has). */
-    fun message() = play(FireSound.Notify, 0)
+    /** News: something was found, is finished or didn't work. In place of the sound of a press it comes with, whatever that did. */
+    fun message() = play(Ask(FireSound.Notify, NEWS, 0))
 
     /** A game starts from Cauldron's own library. Never when Hearth started it: then [answer]. */
     fun launch() = play(FireSound.Launch, 600)
@@ -221,6 +235,14 @@ object Sounds {
     fun reload(ctx: Context) {
         FireSounds.enabled = FlintPrefs.uiSounds(ctx)
         FireSounds.volume = volumeNow(ctx) / 100f
+        tick = if (FlintPrefs.vibration(ctx)) ({ shake(ctx.applicationContext) }) else null
+    }
+
+    private fun shake(ctx: Context) {
+        runCatching {
+            ctx.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator?.takeIf { it.hasVibrator() }
+                ?.vibrate(android.os.VibrationEffect.createPredefined(android.os.VibrationEffect.EFFECT_TICK))
+        }
     }
 
     /**

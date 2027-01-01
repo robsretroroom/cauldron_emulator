@@ -29,6 +29,8 @@ object Backup {
         setOf(
             // folders: Android gives the access to this install only
             "flint_suite_folder", "flint_hearth_folder", "external_folder", "legacy_external_folder",
+            // which key SteamGridDB refused (a mark, never the key)
+            "cauldron_key_refused",
             // the letters printed on this device's own buttons
             "cauldron_letters_swapped",
             // this install has marked the pictures chosen in older versions
@@ -36,7 +38,7 @@ object Backup {
             // when this install made its last backup, and what was in it
             "cauldron_backup_last", "cauldron_backup_print",
             // where the first start is
-            "flint_setup_done", "flint_setup_step", "flint_setup_anim_due", "cauldron_tour_done", "cauldron_notifications_asked", "cauldron_hearth_buttons_settled", "cauldron_match_by_hand",
+            "flint_setup_done", "flint_setup_step", "flint_setup_anim_due", "cauldron_tour_done", "cauldron_notifications_asked", "cauldron_notifications_refused", "cauldron_hearth_buttons_settled", "cauldron_match_by_hand",
             "cauldron_setup_layout_by_hand", "cauldron_setup_confirm_by_hand",
             // what runs right now, and what Hearth said last
             "flint_from_hearth", "cauldron_running_game", "cauldron_switch_result", "cauldron_handover_at",
@@ -57,7 +59,7 @@ object Backup {
      */
     val IN_BACKUP =
         setOf(
-            "flint_theme", "flint_accent", "flint_animations", "flint_ui_sounds", "flint_sound_volume", "flint_nintendo_layout", "flint_touch_mode",
+            "flint_theme", "flint_accent", "flint_animations", "flint_ui_sounds", "flint_sound_volume", "cauldron_vibration", "flint_nintendo_layout", "flint_touch_mode",
             "flint_grid_view", "flint_sort", "flint_last_tab", "flint_cover_titles", "flint_cover_ratio", "flint_cover_ratio_", "flint_fav_cover_ratio",
             "flint_hidden", "flint_hearth_hidden", "flint_collections", "flint_follow_hearth", "flint_hearth_buttons", "flint_share_hearth",
             "flint_auto_scrape", "flint_auto_details", "flint_scraper_order", "flint_key_", "flint_resume", "flint_bg_save", "flint_quick_slot",

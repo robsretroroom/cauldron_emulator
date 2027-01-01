@@ -87,7 +87,7 @@ fun FlintApp(st: FlintState) {
                     kotlinx.coroutines.delay(600)
                     st.updateNews = null
                     FlintPrefs.setUpdateTold(st.context, new)
-                    st.say("Cauldron $new is available", 5000)
+                    st.say("Cauldron $new is available", 5000, news = true)
                 }
                 val step = st.tour
                 if (step != null && st.current == Screen.Library) TourOverlay(st, step, st.tourDemo)

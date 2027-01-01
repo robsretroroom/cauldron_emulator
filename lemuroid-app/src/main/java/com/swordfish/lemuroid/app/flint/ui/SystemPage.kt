@@ -112,7 +112,7 @@ private fun Rows(
     val fromHearth = FlintPrefs.hearthCoverRatio(ctx, meta.name)
     if (fromHearth != null) {
         // while Cauldron follows Hearth, Hearth's shape counts; Cauldron's own stays saved for later
-        SetInHearthRow("Cover shape", fromHearth, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's cover shapes. Turn Match Hearth off in Settings, Hearth, to choose here.") {
+        SetInHearthRow("Cover shape", fromHearth, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's cover shapes. Turn Match Hearth off in Settings, Hearth, to choose here.", line = "For this system's covers") {
             st.say(HEARTH_SETS)
         }
     } else {
@@ -121,6 +121,8 @@ private fun Rows(
             "Cover shape",
             "The shape of this system's covers in the library, and of the artwork Cauldron looks for. 4:3 fits the US and European SNES and N64 boxes",
             shapes[cur],
+            line = "For this system's covers",
+            opens = true,
             focusRequester = first,
         ) {
             st.dialog =
@@ -130,16 +132,16 @@ private fun Rows(
                 }
         }
     }
-    // this platform's games: "Choose artwork" is only in a game's menu
+    // this platform's games: "Change artwork" is only in a game's menu
     GroupTitle("Artwork and details")
     val name = ctx.getString(meta.titleResId)
 
     fun withGames(act: (List<com.swordfish.lemuroid.lib.library.db.entity.Game>) -> Unit) {
         st.scope.launch { act(st.db.gameDao().flintAll().filter { it.systemId in ids }) }
     }
-    SettingRow("Get missing artwork", "Covers, wide capsules, backgrounds and logos for this platform's games", "Start") { withGames { st.getMissingArtwork(it) } }
-    SettingRow("Get missing details", "Release date, genre, developer, publisher and description for this platform's games", "Start") { withGames { st.getMissingDetails(it) } }
-    SettingRow("Get again", "Artwork you chose yourself stays", "Artwork & details \u203A") {
+    SettingRow("Get missing artwork", "Covers, wide covers, backgrounds and logos for this platform's games", "Start", line = "For this platform's games") { withGames { st.getMissingArtwork(it) } }
+    SettingRow("Get missing details", "Release date, genre, developer, publisher and description for this platform's games", "Start", line = "For this platform's games") { withGames { st.getMissingDetails(it) } }
+    SettingRow(DOWNLOAD_AGAIN, "Artwork you chose yourself stays", "Artwork & details", opens = true) {
         st.askAgain(name) { what -> withGames { st.getAgain(it, what, keepMine = true) } }
     }
     // Cauldron's own, per system (not shared with Hearth): the border around the game and the screen size
@@ -151,6 +153,8 @@ private fun Rows(
             "Border",
             "What is around the game where it doesn't fill the screen: black, or a lens with a power light",
             curB.label,
+            line = "Around the game",
+            opens = true,
             focusRequester = if (fromHearth != null) first else null,
         ) {
             st.dialog =
@@ -166,6 +170,8 @@ private fun Rows(
                 "Screen size",
                 "Fill: the game as big as it fits. Whole pixels: a whole multiple of the game's lines, so every pixel is the same size; sharper, with wider borders",
                 sizes[curS],
+                line = "Whole pixels are sharper",
+                opens = true,
             ) {
                 st.dialog =
                     Dlg.Pick("Screen size", sizes, curS) {

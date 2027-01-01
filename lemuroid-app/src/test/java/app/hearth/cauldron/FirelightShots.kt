@@ -64,10 +64,19 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w1280dp-h720dp-land-mdpi", application = android.app.Application::class)
 abstract class FirelightShots {
+    /** Keeps every test as quick as the first (the kit's own file). */
+    @get:Rule(order = -1) val quick = QuickClock()
+
     @get:Rule(order = 0)
     val register =
         object : org.junit.rules.TestWatcher() {
+            // what a menu lies on doesn't depend on when it is looked at: solid, unless a test gives it a screen
+            override fun finished(description: org.junit.runner.Description) {
+                FireStill.test = null
+            }
+
             override fun starting(description: org.junit.runner.Description) {
+                FireStill.test = FireTestStill(null)
                 val app = org.robolectric.RuntimeEnvironment.getApplication()
                 org.robolectric.Shadows.shadowOf(app.packageManager).addActivityIfNotPresent(
                     android.content.ComponentName(app, androidx.activity.ComponentActivity::class.java),
@@ -289,6 +298,10 @@ abstract class FirelightShots {
             .putBoolean("cauldron_tip_bios", false)
             .putInt("flint_theme", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_DARK)
             .putInt("cauldron_library_style", 0)
+            .remove("cauldron_vibration")
+            .remove("cauldron_key_refused")
+            .remove("cauldron_notifications_refused")
+            .also { e -> com.swordfish.lemuroid.app.flint.Scrapers.all.forEach { e.remove("flint_key_" + it.name) } }
             .remove("flint_accent")
             .remove("flint_last_tab")
             .remove("flint_grid_view")

@@ -326,7 +326,7 @@ private fun TourCard(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.foundation.text.BasicText("${step + 1} OF $TOUR_STEPS", Modifier.weight(1f), style = com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps(f.accent))
+            androidx.compose.foundation.text.BasicText("${step + 1} OF $TOUR_STEPS", Modifier.weight(1f), style = com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps(f.accentText))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { repeat(TOUR_STEPS) { i -> com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(i <= step, f, size = 6.dp) } }
         }
         if (step == 0) {
@@ -357,30 +357,49 @@ private fun TourCard(
                     FolderActions.rescan(st)
                 }, focusRequester = next, label = "Look for new games", kind = BtnKind.Primary)
             }
-        } else Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            when {
-                step == 0 -> {
-                    if (byTouch) HButton({ onClose() }, label = "Skip tour", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
-                    Spacer(Modifier.weight(1f))
-                    HButton({ st.tour = 1 }, focusRequester = next, label = "Next", kind = BtnKind.Primary)
-                }
-                else -> {
-                    HButton({ st.tour = step - 1 }, label = "Back", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+        } else {
+            val skip: @Composable () -> Unit = { HButton({ onClose() }, label = "Skip tour", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) }
+            TourButtons(
+                left = {
+                    if (step > 0) HButton({ st.tour = step - 1 }, label = "Back", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                     // the last card's "Start playing" only ends the tour, as this would
-                    if (byTouch && step < TOUR_STEPS - 1 && !narrow) HButton({ onClose() }, label = "Skip tour", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
-                    Spacer(Modifier.weight(1f))
-                    HButton({
-                        if (step == TOUR_STEPS - 1) {
-                            onClose()
-                        } else {
-                            st.tour = step + 1
-                        }
-                    }, focusRequester = next, label = if (step == TOUR_STEPS - 1) "Start playing" else "Next", kind = BtnKind.Primary)
-                }
+                    if (byTouch && step < TOUR_STEPS - 1) skip()
+                },
+            ) {
+                HButton({
+                    if (step == TOUR_STEPS - 1) {
+                        onClose()
+                    } else {
+                        st.tour = step + 1
+                    }
+                }, focusRequester = next, label = if (step == TOUR_STEPS - 1) "Start playing" else "Next", kind = BtnKind.Primary)
             }
         }
-        // both buttons of the last card start something, so leaving gets a button of its own; a narrow card has no room for three in one row
-        if (byTouch && ((step == TOUR_STEPS - 1 && demo) || narrow)) HButton({ onClose() }, label = "Skip tour", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+        // both buttons of the last card start something, so leaving gets a button of its own
+        if (byTouch && step == TOUR_STEPS - 1 && demo) HButton({ onClose() }, label = "Skip tour", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+    }
+}
+
+/** A card's buttons (the guide): "Back" with "Skip tour" right beside it, [main] at the far right; where they don't fit in one line [main] stands alone below, at the right. */
+@Composable
+private fun TourButtons(
+    left: @Composable () -> Unit,
+    main: @Composable () -> Unit,
+) = androidx.compose.ui.layout.Layout(contents = listOf(left, main), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) { (l, m), c ->
+    val gap = 10.dp.roundToPx()
+    val loose = c.copy(minWidth = 0, minHeight = 0)
+    val some = l.map { it.measure(loose) }
+    val last = m.map { it.measure(loose) }
+    val row = some.sumOf { it.width } + gap * (some.size - 1).coerceAtLeast(0)
+    val end = last.sumOf { it.width }
+    val one = some.isEmpty() || row + gap + end <= c.maxWidth
+    val high = some.maxOfOrNull { it.height } ?: 0
+    val lastHigh = last.maxOfOrNull { it.height } ?: 0
+    layout(c.maxWidth, if (one) maxOf(high, lastHigh) else high + gap + lastHigh) {
+        val line = if (one) maxOf(high, lastHigh) else high
+        var x = 0
+        some.forEach { it.placeRelative(x, (line - it.height) / 2); x += it.width + gap }
+        last.forEach { it.placeRelative(c.maxWidth - end, if (one) (line - it.height) / 2 else high + gap) }
     }
 }
 

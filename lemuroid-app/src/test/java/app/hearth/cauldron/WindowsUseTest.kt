@@ -292,6 +292,20 @@ class WindowsUseTest : FirelightShots() {
     /** Texts told by the pages, each with the panel it is for. */
     private class Told(val sink: AboutSink, val title: String, val text: String)
 
+    /** What the kit's panel couldn't show whole, and the lines under a name that are cut beside it. */
+    private val notWhole = java.util.Collections.synchronizedSet(LinkedHashSet<String>())
+
+    private fun watchTheRoom() {
+        notWhole.clear()
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireAboutFit.cut = { t, x -> notWhole += "the panel: $t (${x.length}): $x" }
+        AboutSink.cut = { t, x -> notWhole += "the line under \"$t\" (${x.length}): $x" }
+    }
+
+    @org.junit.After fun lookNoMore() {
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireAboutFit.cut = null
+        AboutSink.cut = null
+    }
+
     /** Runs [turn], which shows a page, and gives the texts it has for its panel. */
     private fun told(turn: () -> Unit): List<Told> {
         val all = LinkedHashMap<String, Told>()
@@ -309,6 +323,12 @@ class WindowsUseTest : FirelightShots() {
         t: Told,
         picture: Boolean = false,
     ): String? {
+        // a theme has its preview there
+        if (com.swordfish.lemuroid.app.flint.ui.firelight.FireTheme.entries.any { it.word == t.title && it.about == t.text }) {
+            t.sink.onAbout(t.title, t.text)
+            frames(2)
+            return if (onScreen(a).any { it.startsWith("PREVIEW") }) null else "$where: no preview of ${t.title}"
+        }
         t.sink.onAbout(t.title, t.text)
         frames(2)
         // the row with the focus told its own text again (its values had just arrived)
@@ -350,14 +370,31 @@ class WindowsUseTest : FirelightShots() {
         least: Int,
     ) {
         println("ABOUT $count texts")
-        assertTrue(bad.joinToString("\n"), bad.isEmpty())
+        val all = bad + notWhole
+        assertTrue(all.joinToString("\n"), all.isEmpty())
         assertTrue("only $count texts", count >= least)
     }
 
-    /** Every settings page and every system's page, on the lowest screen that shows the panel. */
+    /** Every settings page and every system's page, on the lowest screen that shows the panel, on the narrowest (3:2), and with the device's largest letters. */
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun aboutInTheSettings() =
+    @Test fun aboutInTheSettings() = settingsTexts()
+
+    @Config(qualifiers = "w720dp-h480dp-land-mdpi")
+    @Test fun aboutInTheSettingsNarrow() = settingsTexts()
+
+    @Config(qualifiers = "w760dp-h400dp-land-mdpi")
+    @Test fun aboutInTheSettingsWithLargeLetters() {
+        org.robolectric.RuntimeEnvironment.setFontScale(2f)
+        try {
+            settingsTexts()
+        } finally {
+            org.robolectric.RuntimeEnvironment.setFontScale(1f)
+        }
+    }
+
+    private fun settingsTexts() =
         real("", MainActivity::class.java, prepare = { seedLibrary() }, after = listOf { a ->
+            watchTheRoom()
             val st = flint(a)
             val bad = ArrayList<String>()
             var count = 0
@@ -405,6 +442,7 @@ class WindowsUseTest : FirelightShots() {
             val system = app.getString(GameSystem.findById("snes").shortTitleResId)
             val options = cores.flatMap { it.exposedSettings + it.exposedAdvancedSettings }.map { app.getString(it.titleId) }.distinct()
             nav.page = "settings"
+            watchTheRoom()
             val bad = ArrayList<String>()
             var count = 0
             listOf("Picture", "Controller", "Core options").forEachIndexed { i, page ->

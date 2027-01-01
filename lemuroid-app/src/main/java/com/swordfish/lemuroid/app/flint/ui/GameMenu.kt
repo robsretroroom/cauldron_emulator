@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
@@ -358,6 +359,25 @@ private fun HomePage(
             null
         } else {
             {
+                // on Light a light logo has nothing around it: a soft dark halo in its own shape, which takes no room of its own
+                if (!f.isDark) {
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val aspect = logoAspect ?: 1f
+                        val w = minOf(maxWidth, maxHeight * aspect)
+                        val h = w / aspect
+                        val air = h * HaloTransformation.PAD
+                        coil.compose.AsyncImage(
+                            coil.request.ImageRequest.Builder(ctx).data(logo).allowHardware(false).transformations(TrimTransformation, HaloTransformation(0xFF1E0F09.toInt(), lightOnly = true)).build(),
+                            null,
+                            Modifier.layout { m, c ->
+                                val p = m.measure(androidx.compose.ui.unit.Constraints.fixed((w + air * 2).roundToPx(), (h + air * 2).roundToPx()))
+                                // where the logo itself stands: at the lower left
+                                layout(c.maxWidth, c.maxHeight) { p.place(-air.roundToPx(), c.maxHeight - p.height + air.roundToPx()) }
+                            },
+                            contentScale = ContentScale.FillBounds,
+                        )
+                    }
+                }
                 coil.compose.AsyncImage(
                     coil.request.ImageRequest.Builder(ctx).data(logo).transformations(TrimTransformation).build(),
                     req.game.displayName(),
@@ -765,6 +785,9 @@ private fun SlotMenuHost(
                 .graphicsLayer { alpha = if (high > 0) 1f else 0f }
                 .holdFocus(m, first, over = true)
                 .focusGroup(),
+            // over a game: solid
+            overContent = true,
+            animate = LocalFireAnimate.current,
         ) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Label(m.title, size = FireType.ROW, weight = FontWeight.SemiBold)
@@ -1171,17 +1194,17 @@ private fun PicturePage(
     if (LocalScreenSize.current.width < 700.dp) SubLabel("Shaders and the HD mode apply after a restart of the game.", Modifier.padding(6.dp), FireType.SMALL, 2)
     val own = FlintPrefs.gameShader(ctx, req.game.id)
     val ownIdx = (values.indexOf(own) + 1).coerceAtLeast(0)
-    SegRow("Shader for this game", "Default follows the shader for every game", listOf("Default") + names, ownIdx, focusRequester = first) {
+    SegRow("Shader for this game", "Default follows the shader for every game", listOf("Default") + names, ownIdx, line = "Default: as for every game", focusRequester = first) {
         FlintPrefs.setGameShader(ctx, req.game.id, if (it == 0) "" else values[it - 1])
         MenuVersion.value++
     }
     val cur = values.indexOf(FlintPrefs.string(ctx, key, values.first())).coerceAtLeast(0)
-    SegRow("Shader for every game", androidx.compose.ui.res.stringResource(system.shortTitleResId) + " and all other systems", names, cur) {
+    SegRow("Shader for every game", androidx.compose.ui.res.stringResource(system.shortTitleResId) + " and all other systems", names, cur, line = "For all systems") {
         FlintPrefs.setString(ctx, key, values[it])
         MenuVersion.value++
     }
     val hdKey = ctx.getString(R.string.pref_key_hd_mode)
-    ToggleRow("HD mode", "Sharper picture for 3D systems, needs more power", FlintPrefs.bool(ctx, hdKey, false)) {
+    ToggleRow("HD mode", "Sharper picture for 3D systems, needs more power", FlintPrefs.bool(ctx, hdKey, false), line = "Sharper 3D, needs more power") {
         FlintPrefs.setBool(ctx, hdKey, it)
         MenuVersion.value++
     }
@@ -1227,7 +1250,7 @@ private fun GameButtonsSection(
     GroupTitle("Game buttons")
     val layouts = com.swordfish.lemuroid.app.flint.GameButtons.Layout.values().toList()
     val layout = GB.layout(ctx)
-    SettingRow("Game buttons", "Which button is the game's A, in every game", layout.title, focusRequester = first) {
+    SettingRow("Game buttons", "Which button is the game's A, in every game", layout.title, line = "Which one is the game's A", opens = true, focusRequester = first) {
         picker?.invoke(
             com.swordfish.lemuroid.app.flint.Dlg.Pick("Game buttons", layouts.map { it.title }, layouts.indexOf(layout), subs = layouts.map { it.sub }) { i ->
                 GB.setLayout(ctx, layouts[i])
@@ -1243,6 +1266,7 @@ private fun GameButtonsSection(
         "Own buttons for " + core.coreDisplayName,
         if (on) "These buttons for every game with " + core.coreDisplayName else "Off: every game with " + core.coreDisplayName + " uses the layout above",
         on,
+        line = if (on) "For every game with this core" else "Off: the layout above",
     ) {
         GB.setOwnOn(ctx, core.coreName, it)
         MenuVersion.value++
@@ -1341,7 +1365,7 @@ private fun ControllerSection(
                 },
             )
         }
-        SettingRow("Controller ${port + 1}", "The pad the game sees. A change applies the next time the game starts", titles[cur]) {
+        SettingRow("Controller ${port + 1}", "The pad the game sees. A change applies the next time the game starts", titles[cur], line = "From the next start of the game", opens = true) {
             picker?.invoke(
                 com.swordfish.lemuroid.app.flint.Dlg.Pick("Controller ${port + 1}", titles, cur, subs = titles.map { "Applies the next time the game starts" }) { i ->
                     FlintPrefs.setString(ctx, key, names[i])
@@ -1356,7 +1380,7 @@ private fun ControllerSection(
         val entries = req.allTiltConfigurations.map { TiltConfigurationMenuEntry.fromTiltConfiguration(it) }
         val cur = entries.indexOfFirst { it.configuration == req.currentTiltConfiguration }.coerceAtLeast(0)
         val titles = entries.map { ctx.getString(it.descriptionId) }
-        SettingRow("Tilt", "What tilting the device does in this game", titles.getOrNull(cur)) {
+        SettingRow("Tilt", "What tilting the device does in this game", titles.getOrNull(cur), line = "In this game", opens = true) {
             picker?.invoke(
                 com.swordfish.lemuroid.app.flint.Dlg.Pick("Tilt", titles, cur) { i ->
                     onResult { putExtra(GameMenuContract.RESULT_CHANGE_TILT_CONFIG, entries[i].configuration) }
@@ -1366,7 +1390,7 @@ private fun ControllerSection(
     }
     if (hearthSetsButtons(ctx)) {
         val note = LocalMenuNote.current
-        SetInHearthRow("Button layout", buttonLayout(ctx), "Set in Hearth: Use Hearth's button layout is on. Turn it off in Cauldron's Settings, Hearth, to choose here.", onTap = { note(HEARTH_SETS) })
+        SetInHearthRow("Button layout", buttonLayout(ctx), "Set in Hearth: Use Hearth's button layout is on. Turn it off in Cauldron's Settings, Hearth, to choose here.", line = com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingWords.LAYOUT_SUB, onTap = { note(HEARTH_SETS) })
     } else {
         ButtonLayoutRow { MenuVersion.value++ }
     }
@@ -1389,7 +1413,7 @@ private fun ShortcutsRow() {
     val set = all[device].orEmpty().associateBy { it.type }
     val types = device.getLemuroidInputDevice().getSupportedShortcuts()
     val menu = set[com.swordfish.lemuroid.app.shared.settings.GameShortcutType.MENU]
-    SettingRow("Shortcuts", menu?.let { "Pause menu: " + it.name } ?: "Button combinations for this controller", trailing = { Label("\u203A", size = FireType.ARROW, color = LocalPal.current.sub) }) {
+    SettingRow("Shortcuts", menu?.let { "Pause menu: " + it.name } ?: "Button combinations for this controller", opens = true) {
         picker?.invoke(
             com.swordfish.lemuroid.app.flint.Dlg.Pick("Shortcuts", types.map { it.displayName() }, -1, subs = types.map { set[it]?.name ?: "Not set" }) { i ->
                 ctx.startActivity(
@@ -1425,6 +1449,7 @@ private fun OnScreenSection(
         },
         listOf("Auto", "Show", "Hide"),
         modes.indexOf(mode).coerceAtLeast(0),
+        line = if (mode == "auto") (if (withController) "Hidden: a controller is there" else "Shown: no controller") else "In every game",
         focusRequester = first,
     ) {
         FlintPrefs.setTouchMode(ctx, modes[it])
@@ -1432,7 +1457,7 @@ private fun OnScreenSection(
     }
     val styles = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.values().toList()
     val style = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.CauldronPadStyle.of(FlintPrefs.padStyle(ctx))
-    SettingRow("Touch controls style", "How the touch controls look, in every game", style.title) {
+    SettingRow("Touch controls style", "How the touch controls look, in every game", style.title, line = "In every game", opens = true) {
         picker?.invoke(
             com.swordfish.lemuroid.app.flint.Dlg.Pick("Touch controls style", styles.map { it.title }, styles.indexOf(style)) { i ->
                 FlintPrefs.setPadStyle(ctx, styles[i].key)
@@ -1442,12 +1467,12 @@ private fun OnScreenSection(
         )
     }
     val opacity = FlintPrefs.padOpacity(ctx)
-    SettingRow("Touch controls opacity", "All touch controls at once, in every game", "$opacity%") {
+    SettingRow("Touch controls opacity", "All touch controls at once, in every game", "$opacity%", line = "In every game", opens = true) {
         picker?.invoke(buttonOpacityDialog(ctx) { MenuVersion.value++ })
     }
     FadeRow { MenuVersion.value++ }
     val inUse = remember(MenuVersion.value) { layoutInUse(ctx, req) }
-    SettingRow("Edit touch layout", inUse?.let { "In use: $it" } ?: "Move and resize the buttons", trailing = { Label("\u203A", size = FireType.ARROW, color = LocalPal.current.sub) }) {
+    SettingRow("Edit touch layout", inUse?.let { "In use: $it" } ?: "Move and resize the buttons", opens = true) {
         onResult { putExtra(GameMenuContract.RESULT_EDIT_TOUCH_CONTROLS, true) }
     }
 }

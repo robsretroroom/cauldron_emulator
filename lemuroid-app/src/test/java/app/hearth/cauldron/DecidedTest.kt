@@ -52,7 +52,7 @@ class DecidedTest : FirelightShots() {
 
     @Test fun realSlider() = slider("real_slider")
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realSlider43() = slider("real_slider_43")
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
@@ -102,7 +102,7 @@ class DecidedTest : FirelightShots() {
     @Config(qualifiers = "w720dp-h720dp-mdpi")
     @Test fun realCrashSquare() = crash("real_crash_square")
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realCrash43() = crash("real_crash_43")
 
     @Config(qualifiers = "w472dp-h411dp-land-420dpi")
@@ -134,7 +134,7 @@ class DecidedTest : FirelightShots() {
 
     @Test fun realEmptyFolder() = without("real_empty_folder", true)
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realEmpty43() = without("real_empty_43", false)
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
@@ -191,10 +191,10 @@ class DecidedTest : FirelightShots() {
         title: String = "Super Metroid",
     ) = gamePage(name, title, pad = true)
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realGamePageScreen43() = page("real_game_page_screen_43")
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realGamePageScreen43NoArt() = page("real_game_page_screen_43_no_art", "Mega Man X")
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
@@ -221,7 +221,7 @@ class DecidedTest : FirelightShots() {
     @Config(qualifiers = "w720dp-h720dp-mdpi")
     @Test fun realLibrarySquare() = real("real_library_square", MainActivity::class.java, prepare = { seedLibrary() }, then = { controllerInUse(true) })
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realLibraryScreen43() = real("real_library_screen_43", MainActivity::class.java, prepare = { seedLibrary() }, then = { controllerInUse(true) })
 
     // ---- the tour without games ----
@@ -237,7 +237,7 @@ class DecidedTest : FirelightShots() {
 
     @Test fun realTourDemo() = demo("real_tour_2_demo", 1)
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realTourDemo43() = demo("real_tour_3_43_demo", 2)
 
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")
@@ -254,7 +254,7 @@ class DecidedTest : FirelightShots() {
             assertTrue("the title too", box(a, "Welcome to Cauldron").height > 10 * unit)
         })
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realSetupHearth43() = welcome("real_setup_hearth_43")
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
@@ -440,10 +440,10 @@ class DecidedTest : FirelightShots() {
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")
     @Test fun realTipUpright() = tip("real_tip_upright", false)
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realTip43() = tip("real_tip_43", true)
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realContinue43() = window("real_continue_43") { Dlg.Resume(game, System.currentTimeMillis() - 2 * 3_600_000L) }
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
@@ -452,13 +452,13 @@ class DecidedTest : FirelightShots() {
     @Config(qualifiers = "w720dp-h720dp-mdpi")
     @Test fun realContinueSquare() = window("real_continue_square") { Dlg.Resume(game, System.currentTimeMillis() - 2 * 3_600_000L) }
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realReplacePlatforms43() = window("real_replace_platforms_43") { Dlg.ReplacePlatforms(2, false) }
 
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")
     @Test fun realReplacePlatformsUpright() = window("real_replace_platforms_upright") { Dlg.ReplacePlatforms(2, false) }
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realRestoreAsks43() = restoreAsks("real_restore_asks_43")
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
@@ -512,7 +512,7 @@ class DecidedTest : FirelightShots() {
     }
 
     /** On 4:3 "This game" is one column: all seven above the bar with nothing to scroll, names and values whole, and the focus goes there and back. */
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun thisGameOn43() =
         real("", GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots(); controllerInUse(true) }, intent = { pauseIntent() }, onActivity = { await(it, "Slot 2") }, after = listOf(
             { a ->
@@ -555,7 +555,7 @@ class DecidedTest : FirelightShots() {
 
     @Test fun realPauseTip() = slow("real_pause_tip")
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realPauseTip43() = slow("real_pause_tip_43")
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
@@ -566,7 +566,7 @@ class DecidedTest : FirelightShots() {
 
     private fun pause(name: String) = real(name, GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() }, then = null)
 
-    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realPause43() = pause("real_pause_43")
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")

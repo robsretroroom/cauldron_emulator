@@ -514,6 +514,7 @@ private fun Facts(
 /**
  * The words of a game's page held sideways, standing at its bottom: the name or logo, the buttons, the facts, the description, the line when
  * it was last played and the game's own core and shader. The buttons and the last line are always whole. Where not all of it fits, the
+ * lowest line goes above the hints when it has no room beside them, and the
  * description gives way first (three lines, then two), then the logo (down to two thirds), then the rest of the description, a whole line
  * at a time; at the very last the core and the shader go into the last line.
  */
@@ -548,19 +549,25 @@ private fun PageWords(
         val all = androidx.compose.ui.unit.Constraints(maxWidth = c.maxWidth)
         val wide = (c.maxWidth * share).roundToInt()
         val part = androidx.compose.ui.unit.Constraints(maxWidth = wide)
-        // the lowest line stands beside the hints and ends before them. With the core and the shader below it, the one before stands above the bar
+        // the lowest line stands beside the hints and ends before them, where it fits there whole. Else all the words end above the hints
         val beside = if (hints == null) wide else minOf(wide, hints.top?.let { (it - left).toInt() - 20.dp.roundToPx() } ?: (c.maxWidth - 290.dp.roundToPx())).coerceAtLeast(0)
-        val room = c.maxHeight + down.roundToPx()
         val g = gap.roundToPx()
         val between = 12.dp.roundToPx()
 
         // how wide they are when nothing is in their way: a cover beside them leaves them that much
         val buttons = subcompose("actions", actions).map { onWide(it.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity)); it.measure(all) }
         val own = facts?.let { subcompose("facts", it) }.orEmpty().map { it.measure(part) }
-        val extra = info?.let { subcompose("info", it) }.orEmpty().map { it.measure(androidx.compose.ui.unit.Constraints(maxWidth = beside)) }
+        val endless = androidx.compose.ui.unit.Constraints.Infinity
+        val under = info?.let { subcompose("info", it) }.orEmpty()
+        val underWide = under.maxOfOrNull { it.maxIntrinsicWidth(endless) } ?: 0
         val name = if (logo == null) subcompose("title") { title(null) }.map { it.measure(all) } else emptyList()
         // only for its height, which is the same with the core and the shader in it: never placed, never read
-        val line = subcompose("high") { Box(Modifier.clearAndSetSemantics { }) { last(false) } }.maxOfOrNull { it.measure(part).height } ?: 0
+        val alone = subcompose("high") { Box(Modifier.clearAndSetSemantics { }) { last(false) } }
+        val aloneWide = alone.maxOfOrNull { it.maxIntrinsicWidth(endless) } ?: 0
+        val line = alone.maxOfOrNull { it.measure(all).height } ?: 0
+        val togetherWide = if (under.isEmpty()) 0 else subcompose("together") { Box(Modifier.clearAndSetSemantics { }) { last(true) } }.maxOfOrNull { it.maxIntrinsicWidth(endless) } ?: 0
+        // a line has the whole width where nothing stands beside it
+        val extra = under.map { it.measure(all) }
 
         fun high(p: List<androidx.compose.ui.layout.Placeable>) = p.maxOfOrNull { it.height } ?: 0
         val top = logo?.height?.roundToPx() ?: high(name)
@@ -575,10 +582,15 @@ private fun PageWords(
             val d = listOfNotNull(high(own).takeIf { own.isNotEmpty() }, if (n > 0) text(n).size.height else null, line, high(extra).takeIf { extra.isNotEmpty() && !merged })
             return g + high(buttons) + g + d.sum() + between * (d.size - 1)
         }
-        var n = if (about.isBlank()) 0 else text(lines).lineCount
+        var n = 0
         var size = 1f
         var merged = false
-        if (top + rest(n, false) > room) {
+
+        fun fit(room: Int) {
+            n = if (about.isBlank()) 0 else text(lines).lineCount
+            size = 1f
+            merged = false
+            if (top + rest(n, false) <= room) return
             n = minOf(n, 2)
             if (logo != null) size = ((room - rest(n, false)).toFloat() / top).coerceIn(LOGO_LEAST, 1f)
             while (n > 0 && top * size + rest(n, false) > room + 1) n--
@@ -586,11 +598,19 @@ private fun PageWords(
             // a screen lower than any we know: the buttons and the last line stay, the logo gets as small as it must
             if (logo != null && top * size + rest(n, merged) > room + 1) size = ((room - rest(n, merged)).toFloat() / top).coerceIn(0.3f, size)
         }
+        var low = down > 0.dp && (if (under.isEmpty()) aloneWide else underWide) <= beside
+        fit(c.maxHeight + if (low) down.roundToPx() else 0)
+        // the core and the shader went into the last line, which is too long now
+        if (low && merged && togetherWide > beside) {
+            low = false
+            fit(c.maxHeight)
+        }
+        val room = c.maxHeight + if (low) down.roundToPx() else 0
         val head = if (logo != null) subcompose("title") { title(if (size < 1f) androidx.compose.ui.unit.DpSize(logo.width * size, logo.height * size) else logo) }.map { it.measure(all) } else name
         val said = if (n == 0) emptyList() else subcompose("about") {
             androidx.compose.foundation.text.BasicText(about, style = style, maxLines = n, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }.map { it.measure(part) }
-        val end = subcompose("last") { last(merged) }.map { it.measure(androidx.compose.ui.unit.Constraints(maxWidth = if (extra.isEmpty() || merged) beside else wide)) }
+        val end = subcompose("last") { last(merged) }.map { it.measure(all) }
         val details = listOf(own, said, end, if (merged) emptyList() else extra).filter { it.isNotEmpty() }
         val sum = high(head) + g + high(buttons) + g + details.sumOf { high(it) } + between * (details.size - 1)
         layout(c.maxWidth, c.maxHeight) {
@@ -872,9 +892,23 @@ fun GamePageScreen(
     }
 }
 
-/** A soft halo in the shape of a logo (Hearth's code): a wide one and a close one in [tint], around the picture. */
-private class HaloTransformation(private val tint: Int) : coil.transform.Transformation {
-    override val cacheKey: String = "halo-v1-$tint"
+/** A soft halo in the shape of a logo (Hearth's code): a wide one and a close one in [tint], around the picture. [lightOnly]: a dark logo gets none. */
+internal class HaloTransformation(private val tint: Int, private val lightOnly: Boolean = false) : coil.transform.Transformation {
+    override val cacheKey: String = "halo-v1-$tint-$lightOnly"
+
+    /** Most of what one sees of [b] is light. */
+    private fun light(b: android.graphics.Bitmap): Boolean {
+        var sum = 0.0
+        var all = 0.0
+        val step = maxOf(1, minOf(b.width, b.height) / 40)
+        for (y in 0 until b.height step step) for (x in 0 until b.width step step) {
+            val p = b.getPixel(x, y)
+            val a = (p ushr 24) / 255.0
+            sum += a * (0.2126 * ((p shr 16) and 255) + 0.7152 * ((p shr 8) and 255) + 0.0722 * (p and 255)) / 255
+            all += a
+        }
+        return all > 0 && sum / all > 0.6
+    }
 
     override suspend fun transform(
         input: android.graphics.Bitmap,
@@ -882,6 +916,7 @@ private class HaloTransformation(private val tint: Int) : coil.transform.Transfo
     ): android.graphics.Bitmap {
         val pad = Math.round(input.height * PAD)
         val out = android.graphics.Bitmap.createBitmap(input.width + 2 * pad, input.height + 2 * pad, android.graphics.Bitmap.Config.ARGB_8888)
+        if (lightOnly && !light(input)) return out
         val c = android.graphics.Canvas(out)
         val shape = input.extractAlpha()
         // the wide one, then the close one

@@ -27,6 +27,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -215,6 +218,7 @@ private fun DialogCard(
                 is Dlg.Replace -> ReplaceDialog(st, d)
                 is Dlg.ReplacePlatforms -> ReplacePlatformsDialog(st, d)
                 is Dlg.Covers -> CoversDialog(st, d.game)
+                is Dlg.Keys -> KeysDialog(st, d)
                 is Dlg.Text -> TextDialog(st, d, which ?: rememberWhichKeys(), text ?: remember(d) { mutableStateOf(d.value) }, onKeys)
                 is Dlg.Pick -> PickDialog(st, d)
                 is Dlg.Confirm -> ConfirmDialog(st, d)
@@ -501,7 +505,20 @@ internal fun DialogTitle(
     }
 }
 
-/** X on a game: everything about it, sliding in from the right. The same menu in the library, the search, Showcase and on the game's page. */
+/** A small window's title, and below it, small and quiet, the game or the platform it is about, in one line. */
+@Composable
+private fun AboutTitle(
+    title: String,
+    about: String,
+) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    DialogTitle(title)
+    SubLabel(about, size = FireType.SMALL, maxLines = 1)
+}
+
+/**
+ * X on a game: everything about it, in the kit's small menu beside the game; in the middle where neither side has room, and on the game's own page. The same
+ * menu in the library, the search, Showcase and on the game's page.
+ */
 @Composable
 private fun GameSheetHost(
     st: FlintState,
@@ -511,22 +528,39 @@ private fun GameSheetHost(
     WindowHints(SELECT_BACK)
     Box(Modifier.fillMaxSize()) {
         FireScrim(f, Modifier.padding(bottom = windowBar()).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null }, light = true)
-        // the board "Game sheet", as Hearth's game menu: a card 372 wide at the right, 12 from the header's top and from the
-        // hint bar, whose hints say what A and B do; what doesn't fit scrolls inside
-        val upright = upright()
-        val shape = if (upright) RoundedCornerShape(topStart = FireSpec.CARD_RADIUS, topEnd = FireSpec.CARD_RADIUS) else RoundedCornerShape(FireSpec.CARD_RADIUS)
-        Column(
-            Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = if (upright) 0.dp else 12.dp, end = if (upright) 0.dp else 16.dp, bottom = FireSpec.BAR + if (upright) 0.dp else 12.dp)
-                .fillMaxHeight()
-                .width(if (upright) sheetWidth(372.dp, 300.dp) else minOf(372.dp, LocalScreenSize.current.width - 32.dp))
-                .clip(shape)
-                .fireSolid(f, shape)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .holdFocus(d.game.id)
-                .focusGroup(),
-        ) { GameSheet(st, asItIsNow(st, d.game), d.at) }
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+            var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+            // between the header and the bar, 12 from every edge
+            val room =
+                with(density) {
+                    val edge = FireSpec.EDGE.toPx()
+                    val top = FireSpec.HEADER.toPx()
+                    androidx.compose.ui.geometry.Rect(edge, top, constraints.maxWidth - edge, maxOf(top + 1f, constraints.maxHeight - FireSpec.BAR.toPx() - edge))
+                }
+            val at =
+                com.swordfish.lemuroid.app.flint.ui.firelight.firePopupPlace(
+                    st.menuAt?.translate(-origin),
+                    androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat()),
+                    room,
+                    with(density) { FireSpec.EDGE.toPx() },
+                )
+            Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() })
+            com.swordfish.lemuroid.app.flint.ui.firelight.FirePopupMenu(
+                f,
+                Modifier
+                    .offset { androidx.compose.ui.unit.IntOffset(at.x.toInt(), at.y.toInt()) }
+                    .heightIn(max = with(density) { room.height.toDp() })
+                    .onSizeChanged { size = it }
+                    // measured first, so it never jumps
+                    .graphicsLayer { alpha = if (size.height > 0) 1f else 0f }
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .holdFocus(d.game.id)
+                    .focusGroup(),
+                animate = LocalFireAnimate.current,
+            ) { GameSheet(st, asItIsNow(st, d.game), d.at) }
+        }
     }
 }
 
@@ -542,7 +576,10 @@ private fun asItIsNow(
 
 // the rows' names, by which a menu finds the row again that was left
 private const val HOW = "How it plays"
-private const val NAMES = "Artwork and name"
+private const val NAMES = "Artwork and details"
+private const val CHANGE_ART = "Change artwork"
+internal const val DOWNLOAD_AGAIN = "Download again"
+private const val CHANGE_NAME = "Change name"
 private const val SHADER = "Shader"
 private const val COLLECTIONS = "Collections"
 private const val DESCRIPTION = "Description"
@@ -573,13 +610,9 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
     val first = rememberAutoFocus()
     val system = remember(game.systemId) { com.swordfish.lemuroid.lib.library.GameSystem.findById(game.systemId) }
     var fav by remember(game.id, game.isFavorite) { mutableStateOf(game.isFavorite) }
-    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Cover(game, Modifier.height(60.dp), letterSize = 14, radius = 8.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            androidx.compose.foundation.text.BasicText(game.displayName(), style = fireTitle(FireType.MENU_TITLE, LocalFire.current.text), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            SubLabel(androidx.compose.ui.res.stringResource(system.shortTitleResId) + " · " + playedLine(ctx, game), size = FireType.SMALL, maxLines = 1)
-        }
+    Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        androidx.compose.foundation.text.BasicText(game.displayName(), style = fireTitle(FireType.MENU_TITLE, LocalFire.current.text), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        SubLabel(androidx.compose.ui.res.stringResource(system.shortTitleResId) + " · " + playedLine(ctx, game), size = FireType.SMALL, maxLines = 1)
     }
     val how = howRows(ctx, st, game)
     // the row that was left: a window with one row stands in the menu itself, and what was chosen in it can make it two
@@ -587,11 +620,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.GameSheet(
 
     fun on(name: String) = if (name == (back ?: "Play")) first else null
     // the core that plays it now, its own or its system's
-    val core by androidx.compose.runtime.produceState<String?>(null, game.id, SettingsVersion.value) { value = runCatching { st.coreOf(game).coreID.coreDisplayName }.getOrNull() }
+    val core by androidx.compose.runtime.produceState<String?>(null, game.id, SettingsVersion.value) {
+        // taken on the main thread, as everything else that was read: in the tests it would stay on the thread it was read on
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { value = runCatching { st.coreOf(game).coreID.coreDisplayName }.getOrNull() }
+    }
     val about = remember(game.fileUri, st.detailsVersion) { com.swordfish.lemuroid.app.flint.Meta.details(ctx, game)?.summary }
     val lists = com.swordfish.lemuroid.app.flint.Collections.all(ctx).count { game.fileUri in it.files }
     val hidden = st.isHidden(game)
-    MenuRows(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = FireSpec.EDGE)) {
+    MenuRows(Modifier.fillMaxWidth()) {
         row { SettingRow("Play", icon = KitIcons.play, focusRequester = on("Play")) {
             st.closeAll()
             st.play(game)
@@ -648,7 +684,7 @@ private fun ShaderRow(
     val values = ctx.resources.getStringArray(com.swordfish.lemuroid.R.array.pref_key_shader_filter_values).toList()
     val names = ctx.resources.getStringArray(com.swordfish.lemuroid.R.array.pref_key_shader_filter_display_names).toList()
     val at = (values.indexOf(FlintPrefs.gameShader(ctx, game.id)) + 1).coerceAtLeast(0)
-    SettingRow(SHADER, null, (listOf("Default") + names).getOrElse(at) { "Default" }, icon = KitIcons.display, focusRequester = focusRequester) {
+    SettingRow(SHADER, null, (listOf("Default") + names).getOrElse(at) { "Default" }, opens = true, icon = KitIcons.display, focusRequester = focusRequester) {
         st.openOver(
             Dlg.Pick("Shader for " + game.displayName(), listOf("System default") + names, at) { i ->
                 FlintPrefs.setGameShader(ctx, game.id, if (i == 0) "" else values[i - 1])
@@ -672,7 +708,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.HowItPlaysDialog(
     val shader = remember { FocusRequester() }
     val rows = howRows(ctx, st, game)
     val at = d.at?.takeIf { it in rows } ?: rows.first()
-    DialogTitle(HOW)
+    AboutTitle(HOW, game.displayName())
     MenuRows {
         val cores = coresOf(game)
         if ("Core" in rows) row {
@@ -714,7 +750,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.HowItPlaysDialog(
     }
 }
 
-/** The small window "Artwork and name" of a game's menu. */
+/** The small window "Artwork and details" of a game's menu. */
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.ArtworkAndNameDialog(
     st: FlintState,
@@ -724,21 +760,21 @@ private fun androidx.compose.foundation.layout.ColumnScope.ArtworkAndNameDialog(
     val game = asItIsNow(st, d.game)
     val fr = rememberAutoFocus()
 
-    fun on(name: String) = if (name == (d.at ?: "Choose artwork")) fr else null
+    fun on(name: String) = if (name == (d.at ?: CHANGE_ART)) fr else null
 
     fun here(name: String) = Dlg.ArtworkAndName(game, name)
-    DialogTitle(NAMES)
+    AboutTitle(NAMES, game.displayName())
     MenuRows {
-        row { SettingRow("Choose artwork", icon = KitIcons.image, focusRequester = on("Choose artwork")) { st.openOver(Dlg.Covers(game), here("Choose artwork")) } }
-        row { SettingRow("Get again", null, "Artwork & details", icon = KitIcons.download, focusRequester = on("Get again")) {
-            st.askAgain(game.displayName(), com.swordfish.lemuroid.app.flint.Meta.mine(ctx, game), here("Get again")) { what -> st.getAgain(listOf(game), what, keepMine = false) }
+        row { SettingRow(CHANGE_ART, "Cover, background and logo", icon = KitIcons.image, focusRequester = on(CHANGE_ART)) { st.openOver(Dlg.Covers(game), here(CHANGE_ART)) } }
+        row { SettingRow(DOWNLOAD_AGAIN, "Replaces artwork, details or both", icon = KitIcons.download, focusRequester = on(DOWNLOAD_AGAIN)) {
+            st.askAgain(game.displayName(), com.swordfish.lemuroid.app.flint.Meta.mine(ctx, game), here(DOWNLOAD_AGAIN)) { what -> st.getAgain(listOf(game), what, keepMine = false) }
         } }
-        row { SettingRow("Rename", "Also used to find artwork", icon = KitIcons.rename, focusRequester = on("Rename")) {
+        row { SettingRow(CHANGE_NAME, if (game.customName.isNullOrBlank()) "The right name finds better artwork" else "Your own name. Clear it to undo", icon = KitIcons.rename, focusRequester = on(CHANGE_NAME)) {
             st.openOver(
                 Dlg.Text("Name of the game", game.displayName(), "Empty restores \"${game.title}\"") { name ->
                     if (name.isBlank()) st.games.onClearCustomName(game) else st.games.onSetCustomName(game, name)
                 },
-                here("Rename"),
+                here(CHANGE_NAME),
             )
         } }
     }
@@ -805,6 +841,7 @@ private fun StartMenuHost(st: FlintState) {
                 Modifier
                     .holdFocus(Dlg.StartMenu, first)
                     .focusGroup(),
+                animate = LocalFireAnimate.current,
             ) {
                 StartMenuDialog(st, first)
             }
@@ -833,12 +870,12 @@ private fun androidx.compose.foundation.layout.ColumnScope.StartMenuDialog(
             st.open(com.swordfish.lemuroid.app.flint.Screen.Settings())
         } }
         val view = LibraryView.of(ctx)
-        row { SettingRow("View", null, view.title, icon = KitIcons.view(view)) { st.dialog = Dlg.View } }
+        row { SettingRow("View", null, view.title, opens = true, icon = KitIcons.view(view)) { st.dialog = Dlg.View } }
         // the tab Recent has its own order, so there is nothing to choose
         if (!st.recentTab) {
             val sorts = listOf("A to Z", "Last played", "Most played")
             val sort = FlintPrefs.sort(ctx).coerceIn(0, sorts.lastIndex)
-            row { SettingRow("Sort by", null, sorts[sort], icon = KitIcons.sortBy) {
+            row { SettingRow("Sort by", null, sorts[sort], opens = true, icon = KitIcons.sortBy) {
                 st.dialog =
                     Dlg.Pick("Sort by", sorts, sort) {
                         FlintPrefs.setSort(ctx, it)
@@ -956,7 +993,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ResumeDialog(
 }
 
 /**
- * Hearth's picture window: the kind of picture (cover, wide capsule, background, logo) with a lit ember when it has one,
+ * Hearth's picture window: the kind of picture (cover, wide cover, background, logo) with a lit ember when it has one,
  * one tab per source, ten pictures at a time with "Load more", your own picture from a file, and Remove. It stays open
  * after a choice, so all four can be set in one go; only Done or B closes it. The picture in use has a check mark, and a
  * picture that is not in the list (uploaded, from before) stands first. What was replaced is deleted only when the window
@@ -972,8 +1009,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.CoversDialog(
     val anim = LocalFireAnimate.current
     val sources = remember { com.swordfish.lemuroid.app.flint.Scrapers.all }
     val order = remember { FlintPrefs.scraperOrder(ctx) }
-    val kinds = listOf("Cover", "Wide capsule", "Background", "Logo")
-    // the tabs: what the game has now, then 0 cover, 1 wide capsule, 2 background, 3 logo
+    val kinds = listOf("Cover", "Wide cover", "Background", "Logo")
+    // the tabs: what the game has now, then 0 cover, 1 wide cover, 2 background, 3 logo
     var page by remember { mutableStateOf(0) }
     val kind = (page - 1).coerceAtLeast(0)
     var tab by remember { mutableStateOf(sources.indexOfFirst { it.name == order.firstOrNull() }.coerceAtLeast(0)) }
@@ -1006,7 +1043,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.CoversDialog(
     val key = tab * 4 + kind
     // the game's own system shape, as Hearth's picture window
     val coverRatio = coverRatioOf(game)
-    // as Hearth: a cover in its system's shape; the wide capsule, the background and the logo all as 16:9 tiles
+    // as Hearth: a cover in its system's shape; the wide cover, the background and the logo all as 16:9 tiles
     val ratio = if (kind == 0) coverRatio else 16f / 9f
     LaunchedEffect(key, page > 0) {
         // "In use" shows what is there: nothing is searched for yet
@@ -1084,7 +1121,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.CoversDialog(
         when {
             r == null -> "Searching " + s.name + "…"
             r.isFailure ->
-                if (r.exceptionOrNull()?.message == "No API key" || (s.needsKey() && FlintPrefs.key(ctx, s.name).isBlank())) {
+                if (r.exceptionOrNull()?.message == "No API key" || !Meta.usable(ctx, s)) {
                     "Add your " + s.name + " API key in Settings, Artwork."
                 } else {
                     s.name + " did not answer. Look whether the internet works, or try another source."
@@ -1268,7 +1305,7 @@ private fun LandOnPicture(
     }
 }
 
-/** What the game has now: cover, wide capsule, background and logo side by side, two by two held upright. A opens the tab of that kind. */
+/** What the game has now: cover, wide cover, background and logo side by side, two by two held upright. A opens the tab of that kind. */
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.PicturesInUse(
     names: List<String>,
@@ -1412,7 +1449,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.TextDialog(
         singleLine = true,
         textStyle = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(FireType.ROW, f.text),
         cursorBrush = androidx.compose.ui.graphics.SolidColor(f.accent),
-        visualTransformation = if (d.key) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        visualTransformation = if (d.secret) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         modifier = Modifier.fillMaxWidth().focusRequester(fr),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions =
@@ -1435,6 +1472,60 @@ private fun androidx.compose.foundation.layout.ColumnScope.TextDialog(
     }
 }
 
+/** What a key's row says: its words, its state, and whether an ember stands before that. */
+internal class KeyRow(val part: com.swordfish.lemuroid.app.flint.Keys.Part, val sub: String, val state: String, val lit: Boolean)
+
+/** The eight rows of "Accounts and keys", as Hearth's, in the settings and in the setup. */
+internal fun keyRows(ctx: android.content.Context): List<KeyRow> =
+    com.swordfish.lemuroid.app.flint.Keys.parts.map { p ->
+        val set = com.swordfish.lemuroid.app.flint.Keys.get(p, FlintPrefs.key(ctx, p.source.name)).isNotBlank()
+        val refused = set && p.source === com.swordfish.lemuroid.app.flint.Scrapers.SteamGridDb && FlintPrefs.keyRefused(ctx)
+        KeyRow(
+            p,
+            if (refused) "SteamGridDB did not accept this key. Check it and enter it again" else p.sub,
+            if (!set) "Not set" else if (refused) "Not accepted" else "Set",
+            set && !refused,
+        )
+    }
+
+/** The window for one part of a key. */
+internal fun keyText(
+    st: FlintState,
+    p: com.swordfish.lemuroid.app.flint.Keys.Part,
+    changed: () -> Unit,
+) = Dlg.Text(p.title, com.swordfish.lemuroid.app.flint.Keys.get(p, FlintPrefs.key(st.context, p.source.name)), key = true, secret = p.secret) {
+    st.saveKeyPart(p, it)
+    changed()
+}
+
+internal const val KEYS = "Accounts and keys"
+
+/** Every key and account for artwork and details, as Hearth's window: a row for each part. */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.KeysDialog(
+    st: FlintState,
+    d: Dlg.Keys,
+) {
+    val ctx = LocalContext.current
+    SettingsVersion.value
+    val fr = rememberAutoFocus()
+    val rows = keyRows(ctx)
+    val first = remember { rows.indexOfFirst { it.part.title == d.at }.coerceAtLeast(0) }
+    DialogTitle(KEYS)
+    WindowPart(2.dp) {
+        rows.forEachIndexed { i, r ->
+            SettingRow(r.part.title, r.sub, r.state, lit = r.lit, focusRequester = if (i == first) fr else null) {
+                st.openOver(keyText(st, r.part) { SettingsVersion.value++ }, Dlg.Keys(r.part.title))
+            }
+        }
+        SubLabel("Used for both artwork and details. Libretro needs no key. Keys stay on this device and are left out of backups unless you allow it.", Modifier.padding(horizontal = 14.dp, vertical = 9.dp), FireType.BODY, 6)
+    }
+    Row {
+        Spacer(Modifier.weight(1f))
+        HButton({ st.dialog = null }, label = "Close", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+    }
+}
+
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.PickDialog(
     st: FlintState,
@@ -1449,7 +1540,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.PickList(
     picked: FocusRequester? = null,
 ) {
     val first = picked ?: rememberAutoFocus()
-    DialogTitle(d.title)
+    if (d.about != null) AboutTitle(d.title, d.about) else DialogTitle(d.title)
     val marks = d.choice
     val at = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyColumn(Modifier.weight(1f, fill = false).fireListFade(at), at, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1628,8 +1719,8 @@ private fun androidx.compose.foundation.layout.ColumnScope.ReplaceDialog(
     DialogTitle("Replace artwork and details")
     WindowPart(2.dp) {
         listOf(
-            "Artwork" to "Cover, wide capsule, background and logo",
-            "Details" to "Release date, genre, developer, publisher and description",
+            "Artwork" to "Cover, background and logo",
+            "Details" to "Release date, genre, description and more",
             "Both" to null,
         ).forEachIndexed { i, (name, sub) -> SettingRow(name, sub, focusRequester = if (i == d.what) fr else null, ember = what == i) { what = i } }
         if (what != 1) ToggleRow("Also replace artwork I chose myself", "Off: pictures you picked or uploaded stay as they are", mine) { mine = it }
@@ -1730,22 +1821,49 @@ private fun androidx.compose.foundation.layout.ColumnScope.NotificationsDialog(
 ) {
     val fr = rememberAutoFocus()
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    // after a no Android asks no more by itself: then its settings are the way
+    val closed = remember { androidAsksNoMore(ctx) }
     fun done() {
         com.swordfish.lemuroid.app.flint.FlintPrefs.setNotificationsAsked(ctx, true)
         st.dialog = null
         d.then()
     }
-    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { done() }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { yes ->
+        FlintPrefs.setNotificationsRefused(ctx, !yes)
+        done()
+    }
     WindowWords(
         "Let Cauldron show a notification?",
-        "While a game runs, Cauldron shows a notification you can tap to go back to it. Nothing leaves your device. Android asks next.",
+        "While a game runs, Cauldron shows a notification you can tap to go back to it. Nothing leaves your device. " + if (closed) "Android's settings open next." else "Android asks next.",
     ) { keys -> Row(keys, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Spacer(Modifier.weight(1f))
         HButton({ done() }, label = "Not now", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
         HButton({
-            if (android.os.Build.VERSION.SDK_INT >= 33) launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS) else done()
+            if (closed) {
+                done()
+                openNotificationSettings(ctx)
+            } else if (android.os.Build.VERSION.SDK_INT >= 33) launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS) else done()
         }, label = "Continue", kind = BtnKind.Primary, focusRequester = fr)
     } }
+}
+
+/** Android has been told no and doesn't ask again. */
+internal fun androidAsksNoMore(ctx: android.content.Context): Boolean {
+    if (!FlintPrefs.notificationsRefused(ctx) || FlintPrefs.notificationsAllowed(ctx)) return false
+    var c: android.content.Context? = ctx
+    while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+    return (c as? android.app.Activity)?.shouldShowRequestPermissionRationale("android.permission.POST_NOTIFICATIONS") != true
+}
+
+/** Android's own page about Cauldron's notifications. */
+internal fun openNotificationSettings(ctx: android.content.Context) {
+    runCatching {
+        ctx.startActivity(
+            android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
 }
 
 /** A message with only Close: no button in the accent. A long text is shown in full and scrolls inside the card. */
