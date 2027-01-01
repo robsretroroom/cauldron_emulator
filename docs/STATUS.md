@@ -6,7 +6,13 @@ Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
 ## List for the next version
 
-- **The pause menu on lower wide screens that are narrow** (3:2, for example 720 x 480) still has two columns of tiles, which can cut names: seven rows don't fit above the bar there.
+Both from Paul, 1 January. Not before his "start".
+
+- **"Press the button you use to confirm",** in the setup and in the settings (`Dlg.Info` in `FlintState`, `ConfirmLearn`): nothing has the focus, because A and B are both the answer, and
+  the D-pad doesn't bring it back either. "Cancel" is quiet and works by touch, Start cancels with a controller. No hints, as now. After it closes, the focus goes where it goes today.
+  Test: nothing has the focus there, and A, B, Start and a tap on "Cancel" do the right thing.
+- **The pause menu on 3:2 screens,** such as 720 x 480: "This game" is one column there too, every name whole. It may scroll and ends within a row at the lower edge, so one sees that it
+  goes on. The row with the focus is always fully in view. 16:9, 4:3, square and phones stay as they are. Today these screens have two columns (`oneColumn` in `GameMenu.kt` asks for a height of 492).
 
 ## Open faults
 
