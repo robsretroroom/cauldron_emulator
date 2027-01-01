@@ -16,7 +16,7 @@
 - **The tour:** "Skip tour" stands beside "Back", "Next" at the far right.
 - **On Light** the accent colours are the same in every app, and small words in them are easier to read.
 
-Kit alpha, the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/0516fda
+Kit alpha, the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/283e6b6
 
 ## 0.3.0-rc29
 **Firelight**, the twenty-ninth test version. It installs over rc28 and earlier and keeps your games, saves and settings.
