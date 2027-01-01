@@ -3,11 +3,11 @@
 #
 #   tools/firelight-tests.sh "<commit message>"
 #
-# The full check: the eleven classes with the pictures at the same time, then the tests that draw nothing.
+# The full check: the twelve classes with the pictures at the same time, then the tests that draw nothing.
 # With [only <class>] in the commit message just that class (several are possible: [only BackupTest] [only GameShotsTest]).
 # Ends with a line for every class (FIRETEST) and fails when a test failed or a class did not run.
 set -u
-PICTURES="ActionsTest DecidedTest GameShotsTest LibraryShotsTest MenusTest SettingsShotsTest SetupShotsTest SetupStepsTest WaysTest WindowsTest WindowsUseTest"
+PICTURES="ActionsTest DecidedTest FitsTest GameShotsTest LibraryShotsTest MenusTest SettingsShotsTest SetupShotsTest SetupStepsTest WaysTest WindowsTest WindowsUseTest"
 OTHERS="BackupTest PicturesTest ProgressTest UpdatesTest"
 # only letters, digits and _ get through: the message is a text anybody could have written
 ONLY=$(printf '%s' "${1:-}" | grep -oE '\[only [A-Za-z0-9_]+\]' | sed -E 's/^\[only (.*)\]$/\1/' | sort -u | tr '\n' ' ')

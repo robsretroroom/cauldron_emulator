@@ -6,13 +6,19 @@ Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
 ## List for the next version
 
-Both from Paul, 1 January. Not before his "start".
+From Paul, 1 January. Not before his "start". The guide on `main` has the words; Hearth gets exactly the same.
 
-- **"Press the button you use to confirm",** in the setup and in the settings (`Dlg.Info` in `FlintState`, `ConfirmLearn`): nothing has the focus, because A and B are both the answer, and
-  the D-pad doesn't bring it back either. "Cancel" is quiet and works by touch, Start cancels with a controller. No hints, as now. After it closes, the focus goes where it goes today.
-  Test: nothing has the focus there, and A, B, Start and a tap on "Cancel" do the right thing.
-- **The pause menu on 3:2 screens,** such as 720 x 480: "This game" is one column there too, every name whole. It may scroll and ends within a row at the lower edge, so one sees that it
-  goes on. The row with the focus is always fully in view. 16:9, 4:3, square and phones stay as they are. Today these screens have two columns (`oneColumn` in `GameMenu.kt` asks for a height of 492).
+- **Clearer words for a game's artwork.** Only words change: what the rows do, their order, icons, the focus and the player's own pictures stay.
+  1. A game's menu: "Artwork and name" becomes "Artwork and details".
+  2. Its small window has that title too, below it the game's name, small and quiet, in one line, with "…" where it is too long. "How it plays" gets the name below its title in the same way. Rows:
+     "Choose artwork" becomes "Change artwork" (below it "Cover, background and logo"); "Get again" becomes "Download again" ("Replaces artwork, details or both"); "Rename" becomes "Change name"
+     ("The right name finds better artwork", for a game with a name of its own "Your own name. Clear it to undo").
+  3. The window behind "Download again" has that title and the game's or the platform's name below it. "Artwork": "Cover, background and logo". "Details": "Release date, genre, description and more".
+     The warning about artwork the player chose stays word for word.
+  4. A platform's page: "Get again" becomes "Download again"; the rest of that row and "Get missing artwork" stay.
+  5. "Wide capsule" is "Wide cover" everywhere one can read it (the artwork window's tab, the settings, their search, the README). Names in the code stay.
+  6. Everything else that says "Get again", "Rename" or "Choose artwork" for this follows (messages, TalkBack, button help, the settings' search). The old words still find the rows.
+  - Test: no word cut, no line below a row breaks, in 16:9, 4:3, square, phone upright and sideways, for the small menu too. New pictures of both windows in every shape.
 
 ## Open faults
 

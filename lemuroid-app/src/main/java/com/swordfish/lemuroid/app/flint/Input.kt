@@ -27,6 +27,9 @@ object InputBus {
 /** While set, the next press of the A or B button is passed here instead (Learn the confirm button). */
 object ConfirmLearn {
     @Volatile var onKey: ((Int) -> Unit)? = null
+
+    /** Start closes the window without an answer: A and B are both one. */
+    @Volatile var onCancel: (() -> Unit)? = null
 }
 
 /**
@@ -95,6 +98,10 @@ class KeyRouter(
                     ConfirmLearn.onKey = null
                     learn(code)
                 }
+                return true
+            }
+            if (code == KeyEvent.KEYCODE_BUTTON_START) {
+                if (down && e.repeatCount == 0) ConfirmLearn.onCancel?.invoke()
                 return true
             }
         }

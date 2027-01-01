@@ -239,6 +239,7 @@ class FlintState(
         val d = Dlg.Info("Press the button you use to confirm", "Then choose the letter on it.", close = "Cancel")
         waitsForConfirm = d
         dialog = d
+        ConfirmLearn.onCancel = { if (dialog === d) dialog = null }
         ConfirmLearn.onKey = { code ->
             com.swordfish.lemuroid.app.flint.ui.chooseConfirm(context, code == android.view.KeyEvent.KEYCODE_BUTTON_B)
             changed()

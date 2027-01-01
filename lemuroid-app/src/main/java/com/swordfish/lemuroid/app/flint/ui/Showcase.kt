@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import kotlin.math.roundToInt
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireGameTitle
@@ -44,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -507,6 +510,105 @@ private fun Facts(
     }
 }
 
+/**
+ * The words of a game's page held sideways, standing at its bottom: the name or logo, the buttons, the facts, the description, the line when
+ * it was last played and the game's own core and shader. The buttons and the last line are always whole. Where not all of it fits, the
+ * description gives way first (three lines, then two), then the logo (down to two thirds), then the rest of the description, a whole line
+ * at a time; at the very last the core and the shader go into the last line.
+ */
+@Composable
+private fun PageWords(
+    modifier: Modifier,
+    /** Between the name, the buttons and the details. */
+    gap: androidx.compose.ui.unit.Dp,
+    /** How far below its own room the last line stands, beside the hints. */
+    down: androidx.compose.ui.unit.Dp,
+    /** How much of the width the details take. */
+    share: Float,
+    /** The logo's size, null for a written name. */
+    logo: androidx.compose.ui.unit.DpSize?,
+    title: @Composable (androidx.compose.ui.unit.DpSize?) -> Unit,
+    actions: @Composable () -> Unit,
+    onWide: (Int) -> Unit,
+    facts: (@Composable () -> Unit)?,
+    about: String,
+    lines: Int,
+    /** The last line; true: with the core and the shader in it. */
+    last: @Composable (Boolean) -> Unit,
+    info: (@Composable () -> Unit)?,
+    /** Where the hints begin, when the last line stands beside them. */
+    hints: TopOf?,
+) {
+    val words = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(FireType.BODY, LocalFire.current.text.copy(alpha = 0.88f), FontWeight.Medium)
+        .let { if (lines > 2) it.copy(lineHeight = FireType.BODY * 1.45f) else it }
+    var left by remember { mutableStateOf(0f) }
+    androidx.compose.ui.layout.SubcomposeLayout(modifier.onGloballyPositioned { left = it.positionInWindow().x }) { c ->
+        val all = androidx.compose.ui.unit.Constraints(maxWidth = c.maxWidth)
+        val wide = (c.maxWidth * share).roundToInt()
+        val part = androidx.compose.ui.unit.Constraints(maxWidth = wide)
+        // the lowest line stands beside the hints and ends before them. With the core and the shader below it, the one before stands above the bar
+        val beside = if (hints == null) wide else minOf(wide, hints.top?.let { (it - left).toInt() - 20.dp.roundToPx() } ?: (c.maxWidth - 290.dp.roundToPx())).coerceAtLeast(0)
+        val room = c.maxHeight + down.roundToPx()
+        val g = gap.roundToPx()
+        val between = 12.dp.roundToPx()
+
+        // how wide they are when nothing is in their way: a cover beside them leaves them that much
+        val buttons = subcompose("actions", actions).map { onWide(it.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity)); it.measure(all) }
+        val own = facts?.let { subcompose("facts", it) }.orEmpty().map { it.measure(part) }
+        val extra = info?.let { subcompose("info", it) }.orEmpty().map { it.measure(androidx.compose.ui.unit.Constraints(maxWidth = beside)) }
+        val name = if (logo == null) subcompose("title") { title(null) }.map { it.measure(all) } else emptyList()
+        // only for its height, which is the same with the core and the shader in it: never placed, never read
+        val line = subcompose("high") { Box(Modifier.clearAndSetSemantics { }) { last(false) } }.maxOfOrNull { it.measure(part).height } ?: 0
+
+        fun high(p: List<androidx.compose.ui.layout.Placeable>) = p.maxOfOrNull { it.height } ?: 0
+        val top = logo?.height?.roundToPx() ?: high(name)
+
+        // how high the description is with that many lines at most, and how many it has
+        fun text(n: Int) = words.measure(about, style, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, maxLines = n, constraints = part)
+
+        fun rest(
+            n: Int,
+            merged: Boolean,
+        ): Int {
+            val d = listOfNotNull(high(own).takeIf { own.isNotEmpty() }, if (n > 0) text(n).size.height else null, line, high(extra).takeIf { extra.isNotEmpty() && !merged })
+            return g + high(buttons) + g + d.sum() + between * (d.size - 1)
+        }
+        var n = if (about.isBlank()) 0 else text(lines).lineCount
+        var size = 1f
+        var merged = false
+        if (top + rest(n, false) > room) {
+            n = minOf(n, 2)
+            if (logo != null) size = ((room - rest(n, false)).toFloat() / top).coerceIn(LOGO_LEAST, 1f)
+            while (n > 0 && top * size + rest(n, false) > room + 1) n--
+            merged = extra.isNotEmpty() && top * size + rest(n, false) > room + 1
+            // a screen lower than any we know: the buttons and the last line stay, the logo gets as small as it must
+            if (logo != null && top * size + rest(n, merged) > room + 1) size = ((room - rest(n, merged)).toFloat() / top).coerceIn(0.3f, size)
+        }
+        val head = if (logo != null) subcompose("title") { title(if (size < 1f) androidx.compose.ui.unit.DpSize(logo.width * size, logo.height * size) else logo) }.map { it.measure(all) } else name
+        val said = if (n == 0) emptyList() else subcompose("about") {
+            androidx.compose.foundation.text.BasicText(about, style = style, maxLines = n, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }.map { it.measure(part) }
+        val end = subcompose("last") { last(merged) }.map { it.measure(androidx.compose.ui.unit.Constraints(maxWidth = if (extra.isEmpty() || merged) beside else wide)) }
+        val details = listOf(own, said, end, if (merged) emptyList() else extra).filter { it.isNotEmpty() }
+        val sum = high(head) + g + high(buttons) + g + details.sumOf { high(it) } + between * (details.size - 1)
+        layout(c.maxWidth, c.maxHeight) {
+            var y = room - sum
+            head.forEach { it.placeRelative(0, y) }
+            y += high(head) + g
+            buttons.forEach { it.placeRelative(0, y) }
+            y += high(buttons) + g
+            details.forEach { d ->
+                d.forEach { it.placeRelative(0, y) }
+                y += high(d) + between
+            }
+        }
+    }
+}
+
+/** The smallest a logo gets on a game's page, before the description goes. */
+private const val LOGO_LEAST = 2f / 3f
+
 /** The page of one game, as in Hearth's Showcase: hero picture sharp, logo, Continue / Start fresh, favorite, the game's sheet and its details. */
 @Composable
 fun GamePageScreen(
@@ -571,10 +673,12 @@ fun GamePageScreen(
     val room = LocalPal.current
     val f = if (onArt) LocalFire.current.onArt() else LocalFire.current
     val artPal = if (onArt) Pal(room.bg, f.glass, room.surface2, room.text, f.sub, room.line, room.accent, room.onAccent, room.dark, f.glass) else room
+    val hintsAt = remember { TopOf() }
+    var buttonsWide by remember { mutableIntStateOf(0) }
     // where the name or the logo begins, as a share of the height: the fade over the picture starts just above it
     var nameTop by remember(g.id) { mutableStateOf(0.46f) }
     val atName = Modifier.onGloballyPositioned { nameTop = it.positionInRoot().y / it.findRootCoordinates().size.height.coerceAtLeast(1) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalPal provides artPal, LocalFire provides f) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalPal provides artPal, LocalFire provides f, LocalHintsAt provides hintsAt) {
     Box(Modifier.fillMaxSize()) {
         // held upright only a narrow strip of the wide picture would show, blown up to pixels: there it is the soft one of Showcase
         if (upright()) {
@@ -621,13 +725,13 @@ fun GamePageScreen(
             },
             onArt = onArt,
         ) {
+            // logos come in every shape and often have empty margins: trim them, then the kit says how big (fireLogoSize); it starts
+            // where the Play button does
+            val logoSize = logo?.let { l -> com.swordfish.lemuroid.app.flint.ui.firelight.fireLogoSize(remember(l) { logoRatio(l) }, actionsDp.dp, compact) }
+
             @Composable
-            fun Title() {
-                if (logo != null) {
-                    // logos come in every shape and often have empty margins: trim them, then the kit says how big (fireLogoSize); it starts
-                    // where the Play button does
-                    val ratio = remember(logo) { logoRatio(logo) }
-                    val sized = com.swordfish.lemuroid.app.flint.ui.firelight.fireLogoSize(ratio, actionsDp.dp, compact)
+            fun Title(sized: androidx.compose.ui.unit.DpSize?) {
+                if (logo != null && sized != null) {
                     Box(atName.size(sized), contentAlignment = Alignment.Center) {
                         // the same soft halo as behind a written name, in the logo's own shape (Hearth's HaloTransformation)
                         if (onArt) {
@@ -689,22 +793,10 @@ fun GamePageScreen(
             }
 
             @Composable
-            fun Status() {
-                // on a picture this line stands beside the hints, so it ends before them (Hearth)
-                val most = if (onArt && !compact) LocalScreenSize.current.width - 28.dp * 2 - 290.dp else 2000.dp
-                Row(Modifier.widthIn(max = most), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            fun Status(all: Boolean) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     FireEmberDot(played, f)
-                    SubLabel(last, size = FireType.SMALL, maxLines = 1)
-                }
-            }
-
-            @Composable
-            fun Details(modifier: Modifier) {
-                Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (meta.isNotEmpty()) Facts(meta, f.sub)
-                    if (!details?.summary.isNullOrBlank()) Label(details?.summary ?: "", size = FireType.BODY, color = f.text.copy(alpha = 0.88f), maxLines = if (LocalScreenSize.current.height < 440.dp) 2 else 3)
-                    Status()
-                    if (info.isNotBlank()) SubLabel(info, size = FireType.SMALL, maxLines = 1)
+                    SubLabel(if (all && info.isNotBlank()) "$last  \u00B7  $info" else last, size = FireType.SMALL, maxLines = 1)
                 }
             }
 
@@ -746,16 +838,31 @@ fun GamePageScreen(
                         // and on a narrow screen no wider than a third of it
                         val most = LocalScreenSize.current.let { it.width.value / 3f / pageRatio / (it.height.value - 136f).coerceAtLeast(1f) }
                         val high = (if (kotlin.math.abs(pageRatio - 4f / 3f) < 0.01f) 0.62f else 0.8f).let { if (compact) minOf(it, most) else it }
-                        Box(Modifier.fillMaxHeight(high).aspectRatio(pageRatio).align(Alignment.Bottom).clip(RoundedCornerShape(20.dp))) { CoverArt(g, 34); CoverMarks(g, lastId) }
+                        // nor so wide that a button beside it is cut (Continue on a square screen)
+                        val left = LocalScreenSize.current.width - sidePad() * 2 - (if (compact) 20.dp else 28.dp) - with(LocalDensity.current) { buttonsWide.toDp() }
+                        val beside = left.value / pageRatio / (LocalScreenSize.current.height.value - if (showHints()) 136f else 80f).coerceAtLeast(1f)
+                        Box(Modifier.fillMaxHeight(minOf(high, beside).coerceAtLeast(0.2f)).aspectRatio(pageRatio).align(Alignment.Bottom).clip(RoundedCornerShape(20.dp))) { CoverArt(g, 34); CoverMarks(g, lastId) }
                     }
                     // on a picture the words stand lower, down to the height of the hints, so more of it stays free (Hearth)
                     // (a narrow screen's hints take the whole width, so there the words end above them)
-                    Column(Modifier.weight(1f).offset(y = if (onArt && !compact) 36.dp else 0.dp).then(if (compact) Modifier.panelScroll() else Modifier), verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 16.dp)) {
-                        Title()
-                        Actions()
+                    val beside = onArt && !compact
+                    PageWords(
+                        Modifier.weight(1f).fillMaxHeight(),
+                        gap = if (compact) 12.dp else 16.dp,
+                        down = if (beside) 36.dp else 0.dp,
                         // no further than the picture is toned down
-                        Details(Modifier.fillMaxWidth(if (compact) 1f else if (hero != null) 0.62f else 0.8f))
-                    }
+                        share = if (compact) 1f else if (hero != null) 0.62f else 0.8f,
+                        logo = logoSize,
+                        title = { Title(it) },
+                        actions = { Actions() },
+                        onWide = { buttonsWide = it },
+                        facts = if (meta.isEmpty()) null else ({ Facts(meta, f.sub) }),
+                        about = details?.summary.orEmpty(),
+                        lines = if (LocalScreenSize.current.height < 440.dp) 2 else 3,
+                        last = { Status(it) },
+                        info = if (info.isBlank()) null else ({ SubLabel(info, size = FireType.SMALL, maxLines = 1) }),
+                        hints = hintsAt.takeIf { beside },
+                    )
                 }
             }
         }

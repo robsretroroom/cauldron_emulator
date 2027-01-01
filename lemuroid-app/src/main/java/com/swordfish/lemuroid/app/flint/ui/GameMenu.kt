@@ -455,7 +455,13 @@ private fun HomePage(
     // held sideways on a wide screen everything fits at once: the four slots two by two, the quick tiles in two columns beside them
     val sideBySide = !compact && !upright()
     // on 4:3 two columns would cut the names, so the tiles stand below each other there, as rows; only where all seven fit above the bar
-    val oneColumn = sideBySide && LocalScreenSize.current.let { it.width < 768.dp && it.height >= 492.dp }
+    val on43 = sideBySide && LocalScreenSize.current.let { it.width < 768.dp && it.height >= 492.dp }
+    // on 3:2 (720 x 480) the names would be cut too: one column as well, which goes on below the edge and scrolls
+    val on32 = sideBySide && !on43 && LocalScreenSize.current.let { it.width / it.height < 1.55f }
+    val oneColumn = on43 || on32
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    // where the part that scrolls ends, in the window
+    var end by remember { mutableStateOf<Float?>(null) }
     Column(Modifier.fillMaxSize()) {
         // PAUSED · 14 H PLAYED and the game's logo (or its name in the serif); the clock, the battery and Cauldron's logo at the top right
         // as on the board "Pause menu": 14 from the top, the name in the serif 30 (or the game's logo as high)
@@ -476,7 +482,7 @@ private fun HomePage(
             }
         }
         Column(
-            Modifier.weight(1f).fillMaxWidth().clipToBounds().panelScroll().padding(start = sidePad(), end = sidePad(), top = 10.dp, bottom = 8.dp),
+            Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { end = it.positionInWindow().y + it.size.height }.clipToBounds().panelScroll(scroll).padding(start = sidePad(), end = sidePad(), top = 10.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(if (sideBySide) 18.dp else 12.dp),
         ) {
             // the buttons wrap to a second row where they don't fit (a phone held upright, the Retroid Classic, multi-disc games)
@@ -515,7 +521,7 @@ private fun HomePage(
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         BlockTitle("This game")
-                        CompositionLocalProvider(LocalWholeName provides oneColumn) { if (oneColumn) TileRows(quick, 1, gap = 4.dp) else TileRows(quick, 2, gap = 8.dp) }
+                        CompositionLocalProvider(LocalWholeName provides oneColumn) { if (on32) TileColumn(quick, scroll) { end } else if (oneColumn) TileRows(quick, 1, gap = 4.dp) else TileRows(quick, 2, gap = 8.dp) }
                     }
                 }
             } else {
@@ -784,6 +790,41 @@ private fun SlotMenuHost(
 @Composable
 private fun slotWidth(): androidx.compose.ui.unit.Dp =
     ((LocalScreenSize.current.width - sidePad() * 2 - 14.dp * 3) / 4).coerceIn(150.dp, 220.dp)
+
+/**
+ * Tiles below each other, 4 apart. Where more follow below the edge of the screen ([end], in the window) they stand up to 10 apart, so the
+ * edge goes through one of which enough is left to read it through the soft fade: one sees that it goes on.
+ */
+@Composable
+private fun TileColumn(
+    tiles: List<@Composable (Modifier) -> Unit>,
+    scroll: androidx.compose.foundation.ScrollState,
+    end: () -> Float?,
+) {
+    // where the first one begins while nothing is scrolled
+    var top by remember { mutableStateOf<Float?>(null) }
+    androidx.compose.ui.layout.Layout({ tiles.forEach { it(Modifier) } }, Modifier.fillMaxWidth().onGloballyPositioned { top = it.positionInWindow().y + scroll.value }) { parts, c ->
+        val all = parts.map { it.measure(c.copy(minWidth = c.maxWidth, minHeight = 0)) }
+        val room = end()?.let { e -> top?.let { e - it } }
+
+        // how much of the tile at the edge is seen, or null where the edge goes through none
+        fun seen(gap: Int): Float? {
+            var y = 0f
+            all.forEach { p ->
+                if (room != null && room > y && room < y + p.height) return (room - y) / p.height
+                y += p.height + gap
+            }
+            return null
+        }
+        val least = 4.dp.roundToPx()
+        val fits = room == null || all.sumOf { it.height } + least * (all.size - 1) <= room
+        val gap = if (fits) least else (least..10.dp.roundToPx()).minByOrNull { seen(it)?.let { s -> kotlin.math.abs(s - 0.75f) } ?: 1f } ?: least
+        layout(c.maxWidth, all.sumOf { it.height } + gap * (all.size - 1).coerceAtLeast(0)) {
+            var y = 0
+            all.forEach { it.placeRelative(0, y); y += it.height + gap }
+        }
+    }
+}
 
 /** Tiles in rows of [cols], equal widths; a short last row keeps the same tile width. */
 @Composable

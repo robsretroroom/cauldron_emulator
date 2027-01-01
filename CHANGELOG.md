@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0-rc29
+**Firelight**, the twenty-ninth test version. It installs over rc28 and earlier and keeps your games, saves and settings.
+
+- **A game's page** always shows its last line whole, with long texts or a high logo too
+- **The pause menu on 3:2 screens** has "This game" in one column, every name whole
+- **Learning the confirm button:** nothing has the focus, and Start cancels
+- **A game's page held sideways:** where not everything fits, the description gets shorter first, then the logo smaller. The last line ends before the button hints. On 4:3 and square screens the page no longer scrolls, and no button is cut beside a cover.
+
+The Firelight kit (kit 43), the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/e81ab4d
+
 ## 0.3.0-rc28
 **Firelight**, the twenty-eighth test version. It installs over rc27 and earlier and keeps your games, saves and settings.
 

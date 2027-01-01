@@ -2,6 +2,7 @@
 
 package com.swordfish.lemuroid.app.flint.ui
 
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.runtime.CompositionLocalProvider
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireMenuRows
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireTouchSpec
@@ -168,6 +169,8 @@ private fun DialogCard(
 ) {
     val f = LocalFire.current
     val onKeys = remember { mutableStateOf(true) }
+    // A and B are both the answer, so no item has the focus: it waits on a spot of the window that is no item and isn't seen
+    val nowhere = if (st.asksForConfirm(d)) remember { FocusRequester() } else null
     // the artwork window covers the bar on a low screen
     val overBar = d is Dlg.Covers && artworkLow()
     if (!overBar) {
@@ -199,8 +202,9 @@ private fun DialogCard(
                 .clip(RoundedCornerShape(FireSpec.CARD_RADIUS))
                 .fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                .holdFocus(d)
+                .holdFocus(d, nowhere)
                 .focusGroup()
+                .then(if (nowhere != null) Modifier.focusRequester(nowhere).focusTarget() else Modifier)
                 .padding(com.swordfish.lemuroid.app.flint.ui.firelight.FireDialogSpec.PADDING),
             verticalArrangement = Arrangement.spacedBy(if (overBar) 8.dp else 12.dp),
         ) {
@@ -1750,10 +1754,12 @@ private fun androidx.compose.foundation.layout.ColumnScope.InfoDialog(
     st: FlintState,
     d: Dlg.Info,
 ) {
-    val fr = rememberAutoFocus()
+    // the window that waits for the confirm button: "Cancel" is there for a finger, and Start does the same
+    val waits = st.asksForConfirm(d)
+    val fr = if (waits) null else rememberAutoFocus()
     WindowWords(d.title, d.body) { keys -> Row(keys) {
         Spacer(Modifier.weight(1f))
-        HButton({ st.dialog = null }, label = d.close, kind = BtnKind.Quiet, focusRequester = fr, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+        HButton({ st.dialog = null }, if (waits) Modifier.focusProperties { canFocus = false } else Modifier, label = d.close, kind = BtnKind.Quiet, focusRequester = fr, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
     } }
 }
 

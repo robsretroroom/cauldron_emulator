@@ -2,6 +2,7 @@
 
 package com.swordfish.lemuroid.app.flint.ui
 
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -1403,6 +1404,18 @@ fun TabKey(key: String) {
 @Composable
 fun keyShown(role: String): String = com.swordfish.lemuroid.app.flint.ButtonLetters.shown(LocalContext.current, role)
 
+/** Where the hints of the bar begin, in the window's pixels, for a page whose words stand beside them. */
+internal val LocalHintsAt = staticCompositionLocalOf<TopOf?> { null }
+
+/** Tells [LocalHintsAt] where this hint begins. Not while a window shows its own: the page behind it stays as it is. */
+@Composable
+private fun Modifier.beginsAt(window: Boolean): Modifier {
+    val at = LocalHintsAt.current ?: return this
+    val me = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(at) { onDispose { at.gone(me) } }
+    return if (window) this else this.onGloballyPositioned { at.put(me, it.positionInWindow().x) }
+}
+
 /** The bar of a screen: the hints, and at the left the app's own button where the screen has one. Without hints there is no bar. */
 @Composable
 fun HintBar(
@@ -1421,7 +1434,7 @@ fun HintBar(
         Modifier.isBar(),
         side = sidePad(),
         band = false,
-        item = { h -> roles.getOrNull(shown.indexOf(h))?.let { HintItem(it.key, it.label, modifier = if ("/" in it.key) Modifier.height(FireSpec.BAR) else Modifier) } },
+        item = { h -> roles.getOrNull(shown.indexOf(h))?.let { HintItem(it.key, it.label, modifier = Modifier.beginsAt(window != null).then(if ("/" in it.key) Modifier.height(FireSpec.BAR) else Modifier)) } },
         left = {
             // the page's own button stays, unseen and untouched, so it can get the focus back when the window closes
             Row(
