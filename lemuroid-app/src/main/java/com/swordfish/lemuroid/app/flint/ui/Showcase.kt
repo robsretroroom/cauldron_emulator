@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.semantics.semantics
@@ -634,7 +635,8 @@ fun GamePageScreen(
     val logo = fileOf(art.logo)
     val details = Meta.details(ctx, g)
     // the auto save decides between Continue and Play
-    val autoSave by produceState<Long?>(null, g.id) { value = st.autoSaveAt(g) }
+    // (taken on the main thread, as everything else that was read: in the tests it would stay on the thread it was read on)
+    val autoSave by produceState<Long?>(null, g.id) { withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { value = st.autoSaveAt(g) } }
     val fr = rememberAutoFocus(g.id)
     var actionsPx by remember { mutableStateOf(0) }
     val actionsDp = with(LocalDensity.current) { if (actionsPx > 0) actionsPx.toDp().value else 300f }

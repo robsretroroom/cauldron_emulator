@@ -118,7 +118,7 @@ class FitsTest : FirelightShots() {
         if (play == null) bad += "no main button"
         if (c.shader && own == null) bad += "the shader is nowhere"
         if (c.shader && words("Core: ").isEmpty()) bad += "the core is nowhere"
-        if (c.save && "Auto save" !in texts(last).first()) bad += "no auto save in ${texts(last)}"
+        if (c.save && "Auto save" !in texts(last).first()) bad += "no auto save in ${texts(last)}, with ${hints(a)}"
 
         // from top to bottom, one below the other
         val parts = listOfNotNull(head.lastOrNull()?.let { "the name" to whole(it) }, play?.let { "the buttons" to whole(it) }, "the facts" to facts.map { whole(it) }.reduce { x, y -> x.expandedBy(y) },
