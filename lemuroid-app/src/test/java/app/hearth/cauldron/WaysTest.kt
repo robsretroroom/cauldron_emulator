@@ -289,6 +289,7 @@ class WaysTest : FirelightShots() {
             if (!pad) assertEquals("card $c, the button", !hint && !last, button)
             covered(a, c)
             wholeWords(a, c)
+            assertTrue("card $c, with the glass look: " + com.swordfish.lemuroid.app.flint.ui.TestImages.glass, com.swordfish.lemuroid.app.flint.ui.TestImages.glass.isEmpty())
         })
     })
 
@@ -316,7 +317,7 @@ class WaysTest : FirelightShots() {
     private fun wholeWords(
         a: Activity,
         c: Int,
-    ) = nodes(a, false).filter { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text in listOf("Back", "Next", "Skip tour", "Start the tour", "Start playing", "Look for new games", "Make Hearth\u2019s folders") } }.forEach { n ->
+    ) = nodes(a, false).filter { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text in listOf("Back", "Next", "Skip tour", "Start playing", "Look for new games", "Make Hearth\u2019s folders") } }.forEach { n ->
         val r = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
         n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(r)
         r.forEach { l -> assertFalse("card $c: ${n.said()} is cut", (0 until l.lineCount).any { l.isLineEllipsized(it) }) }
@@ -359,6 +360,71 @@ class WaysTest : FirelightShots() {
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun skipSideways() = skip(pad = true, demo = false)
+
+    /**
+     * With a finger: nothing behind a tour can be pressed, beside the card, on the lit item and on the dimmed bar; the card's buttons and the
+     * tour's own hints work.
+     */
+    private fun byFinger(
+        pad: Boolean,
+        demo: Boolean = false,
+    ) = real("", MainActivity::class.java, prepare = {
+        if (demo) FlintPrefs.p(app).edit().putBoolean("flint_setup_done", true).putBoolean("cauldron_tour_done", true).putBoolean("flint_animations", false).commit() else seedLibrary()
+        controllerInUse(pad)
+        com.swordfish.lemuroid.app.flint.LastInput.finger = true
+    }, after = listOf<(Activity) -> Unit>(
+        { a -> flint(a).tour = 2 },
+        { a ->
+            val T = com.swordfish.lemuroid.app.flint.ui.TestImages
+            T.presses = 0
+            fun same(what: String) {
+                assertEquals("$what: the card stays", 2, flint(a).tour)
+                assertEquals("$what: nothing opens", null, flint(a).dialog)
+                assertEquals("$what: and no other screen", com.swordfish.lemuroid.app.flint.Screen.Library, flint(a).current)
+                assertEquals("$what: nothing is pressed", 0, T.presses)
+            }
+            val lit = TourTargets.shown!!
+            repeat(2) { finger(a, lit.center.x, lit.center.y) }
+            same("the lit item")
+            val w = a.window.decorView.width.toFloat()
+            val h = a.window.decorView.height.toFloat()
+            finger(a, w - 30 * unit, 30 * unit)
+            same("the header")
+            finger(a, 20 * unit, h * 0.7f)
+            same("beside the card")
+            if (!showsBar(a)) listOf(0.2f, 0.5f, 0.8f).forEach { x ->
+                finger(a, w * x, h - 40 * unit)
+                same("the bar under it")
+            }
+        },
+        { a -> finger(a, button(a, "Next").center.x, button(a, "Next").center.y); assertEquals("Next", 3, flint(a).tour) },
+        { a -> finger(a, button(a, "Back").center.x, button(a, "Back").center.y); assertEquals("Back", 2, flint(a).tour) },
+        { a ->
+            val at = if (showsBar(a)) hint(a, "Start, Skip tour") else button(a, "Skip tour")
+            finger(a, at.center.x, at.center.y)
+            assertEquals("Skip tour", null, flint(a).tour)
+            assertEquals("and the page got nothing", null, flint(a).dialog)
+        },
+    ))
+
+    /** A button of the card, not the hint with the same word. */
+    private fun button(
+        a: Activity,
+        name: String,
+    ) = nodes(a, true).first { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == name } }.boundsInWindow
+
+    @Test fun nothingBehindTheTour() = byFinger(pad = true)
+
+    @Test fun nothingBehindTheTourWithoutGames() = byFinger(pad = true, demo = true)
+
+    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Test fun nothingBehindTheTourOn43() = byFinger(pad = true)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun nothingBehindTheTourSquare() = byFinger(pad = false)
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun nothingBehindTheTourUpright() = byFinger(pad = false)
 
     /** The card about a game, where there is little room beside it. */
     private fun gameCard(name: String) =

@@ -4,7 +4,7 @@ Cauldron
 Copyright (C) 2026 Paul Ghimboasa (Rob's Retro Room)
 
 Cauldron is a modified version of Lemuroid. The changes made for Cauldron (the Hearth-style interface,
-the Hearth integration, shared favorites and hidden games, the Showcase view, the on-screen controller
+the Hearth integration, shared favorites and hidden games, the Showcase view, the touch layout
 editor, the extra systems and cores, and everything under `lemuroid-app/src/main/java/com/swordfish/lemuroid/app/flint`)
 were made from December 2026 on.
 

@@ -109,6 +109,9 @@ class GameMenuNav {
             pickState = v
         }
 
+    /** A short message over the pause menu: why a row can't be changed here. */
+    var note by mutableStateOf<String?>(null)
+
     private var slotState by mutableStateOf<SlotMenu?>(null)
 
     /** The small menu of a save slot, or null. Heard as it opens and closes, unless what was chosen in it is heard itself ([closeSlot]). */
@@ -145,6 +148,9 @@ class GameMenuNav {
     }
 }
 
+/** Shows a short message over the pause menu. */
+private val LocalMenuNote = androidx.compose.runtime.staticCompositionLocalOf<(String) -> Unit> { {} }
+
 private val settingTabs = listOf("Picture", "Controls", "Core")
 
 /**
@@ -178,7 +184,7 @@ fun FlintGameMenu(
         Box(Modifier.fillMaxSize().clearOfCamera()) {
           HearthScale {
             val compact = LocalCompact.current
-            CompositionLocalProvider(LocalBack provides { if (!nav.back()) onClose() }, LocalPicker provides { nav.pick = it }, LocalWindowHints provides remember { WindowHintsHolder() }) {
+            CompositionLocalProvider(LocalBack provides { if (!nav.back()) onClose() }, LocalPicker provides { nav.pick = it }, LocalMenuNote provides { nav.note = it }, LocalWindowHints provides remember { WindowHintsHolder() }) {
                 // held upright the kit's strip beside the camera comes first, as on every full screen; nothing moves below the cutout
                 androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
                     if (upright()) StatusStrip()
@@ -188,6 +194,15 @@ fun FlintGameMenu(
                             "disk" -> SidePanel(compact) { DiskPanel(req, onResult) }
                             else -> HomePage(req, nav, loadStates, onResult, onClose, onDeleteSlot)
                         }
+                    }
+                }
+                nav.note?.let { text ->
+                    androidx.compose.runtime.LaunchedEffect(text) {
+                        kotlinx.coroutines.delay(3000)
+                        nav.note = null
+                    }
+                    Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR + FireSpec.EDGE, start = sidePad(), end = sidePad()), contentAlignment = Alignment.BottomCenter) {
+                        com.swordfish.lemuroid.app.flint.ui.firelight.FireMessage(text, LocalFire.current, ok = null)
                     }
                 }
                 nav.slot?.let { m -> SlotMenuHost(m, { nav.slot = null }, { nav.closeSlot() }) }
@@ -464,7 +479,7 @@ private fun HomePage(
         ) {
             // the buttons wrap to a second row where they don't fit (a phone held upright, the Retroid Classic, multi-disc games)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                HButton(onClose, icon = KitIcons.play, label = "Resume", size = 40.dp, focusRequester = first)
+                HButton(onClose, icon = KitIcons.play, label = "Resume", kind = BtnKind.Page, size = 40.dp, focusRequester = first)
                 HButton({ onResult { putExtra(GameMenuContract.RESULT_SCREENSHOT, true) } }, icon = KitIcons.camera, label = "Screenshot", size = 40.dp)
                 if (req.numDisks > 1) HButton({ nav.page = "disk" }, icon = null, label = "Disc ${req.currentDisk + 1}/${req.numDisks}", size = 40.dp)
                 HButton(
@@ -747,11 +762,17 @@ private fun SlotMenuHost(
                 Label(m.title, size = FireType.ROW, weight = FontWeight.SemiBold)
                 SubLabel(m.time, size = FireType.SMALL, maxLines = 1)
             }
-            FocusBox({ chosen(); m.onSave() }, Modifier.fillMaxWidth(), plain = true, focusRequester = first) {
-                com.swordfish.lemuroid.app.flint.ui.firelight.FireRow("Save here", f, LocalItemFocused.current, sub = "Replaces this save", animate = LocalFireAnimate.current)
-            }
-            FocusBox({ chosen(); m.onDelete() }, Modifier.fillMaxWidth(), plain = true) {
-                com.swordfish.lemuroid.app.flint.ui.firelight.FireRow("Delete\u2026", f, LocalItemFocused.current, animate = LocalFireAnimate.current)
+            MenuRows {
+                row {
+                    FocusBox({ chosen(); m.onSave() }, Modifier.fillMaxWidth(), plain = true, focusRequester = first) {
+                        com.swordfish.lemuroid.app.flint.ui.firelight.FireRow("Save here", f, LocalItemFocused.current, sub = "Replaces this save", animate = LocalFireAnimate.current)
+                    }
+                }
+                row {
+                    FocusBox({ chosen(); m.onDelete() }, Modifier.fillMaxWidth(), plain = true) {
+                        com.swordfish.lemuroid.app.flint.ui.firelight.FireRow("Delete\u2026", f, LocalItemFocused.current, animate = LocalFireAnimate.current)
+                    }
+                }
             }
         }
     }
@@ -797,7 +818,7 @@ private fun SpeedTip(req: GameMenuActivity.GameMenuRequest) {
             (answer == 1 || (!FlintPrefs.speedTipOff(ctx, req.game.id) && FlintPrefs.gameCore(ctx, req.game.id) != fastest.name))
     if (!show) return
     Column(
-        Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(p.surface).padding(16.dp),
+        Modifier.fillMaxWidth().fireSolid(LocalFire.current, RoundedCornerShape(18.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -818,7 +839,7 @@ private fun SpeedTip(req: GameMenuActivity.GameMenuRequest) {
                 size = FireType.SMALL,
                 maxLines = 3,
             )
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            CompositionLocalProvider(LocalNoGlass provides true) { androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 HButton({
                     FlintPrefs.setGameCore(ctx, req.game.id, fastest.name)
                     answer = 1
@@ -826,8 +847,8 @@ private fun SpeedTip(req: GameMenuActivity.GameMenuRequest) {
                 HButton({
                     FlintPrefs.setSpeedTipOff(ctx, req.game.id)
                     answer = 2
-                }, label = "Not for this game", size = 40.dp)
-            }
+                }, label = "Not for this game", kind = BtnKind.Quiet, size = 40.dp)
+            } }
         }
     }
 }
@@ -851,7 +872,7 @@ private fun QuickTile(
         val inside = LocalPal.current
         val f = LocalFire.current
         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(icon, null, tint = if (LocalItemFocused.current) inside.accent else if (on) f.accent else f.sub.copy(alpha = 0.75f), modifier = Modifier.size(16.dp))
+            Icon(icon, null, tint = com.swordfish.lemuroid.app.flint.ui.firelight.fireInk(LocalItemFocused.current, f.onFocusAccent, f.text, com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current), modifier = Modifier.size(16.dp))
             Label(title, Modifier.weight(1f), FireType.HINT, weight = FontWeight.SemiBold)
             if (on) FireEmberDot(true, f)
             Label(value, size = FireType.SMALL, color = inside.sub, maxLines = 1)
@@ -957,6 +978,7 @@ private fun SettingsPanel(
     val emptyState: (@Composable ColumnScope.() -> Unit)? =
         if (noOptions) {
             {
+                if (LocalScreenSize.current.height > 300.dp) com.swordfish.lemuroid.app.flint.ui.firelight.FireDimMark(com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron, f)
                 androidx.compose.foundation.text.BasicText("No options", style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.CARD_TITLE, f.text), maxLines = 1)
                 SubLabel("The $core core has no settings to change.", size = FireType.BODY, maxLines = 3)
             }
@@ -1288,7 +1310,8 @@ private fun ControllerSection(
         }
     }
     if (hearthSetsButtons(ctx)) {
-        SetInHearthRow("Button layout", buttonLayout(ctx), "Set in Hearth: Use Hearth's button layout is on. Turn it off in Cauldron's Settings, Hearth, to choose here.")
+        val note = LocalMenuNote.current
+        SetInHearthRow("Button layout", buttonLayout(ctx), "Set in Hearth: Use Hearth's button layout is on. Turn it off in Cauldron's Settings, Hearth, to choose here.", onTap = { note(HEARTH_SETS) })
     } else {
         ButtonLayoutRow { MenuVersion.value++ }
     }

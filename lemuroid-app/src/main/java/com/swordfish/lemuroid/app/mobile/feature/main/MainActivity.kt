@@ -223,6 +223,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
         com.swordfish.lemuroid.app.flint.Sounds.reload(applicationContext)
         // "Check automatically": at the start and back in front, at most once a day
         flint.autoCheckUpdate()
+        flint.cameBack()
     }
 
     override fun onStop() {
@@ -568,7 +569,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
                         if (com.swordfish.lemuroid.app.flint.GameStarting.waitUntilClosed(applicationContext)) {
                             gameInteractor.startAgain(again)
                         } else {
-                            flint.say("The game could not start again. Start it from the library")
+                            flint.say("The game could not start again. Start it from the library", ok = false)
                         }
                     }
                     return

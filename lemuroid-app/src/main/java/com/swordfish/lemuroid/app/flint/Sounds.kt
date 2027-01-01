@@ -240,9 +240,8 @@ object Sounds {
     /** Whether Hearth sets the volume right now (then Cauldron's own slider is not shown). */
     fun hearthSetsVolume(ctx: Context) = FlintPrefs.followHearth(ctx) && hearthVolume != null
 
-    /** While the slider moves: the volume is heard at once, without saving it. */
+    /** While the slider moves: the next sound has this volume, without saving it. The window plays that sound: with each step, or when a finger lets go. */
     fun tryVolume(v: Int) {
         FireSounds.volume = v.coerceIn(0, 100) / 100f
-        play(FireSound.Move, 0)
     }
 }

@@ -62,11 +62,21 @@ class SetupStepsTest : FirelightShots() {
         if (hearth) hearthShapes(app, "snes=2:3", match = false)
     }, then = { if (hearth) hearthFound() }, after = listOf<(android.app.Activity) -> Unit>({ a -> key(a, android.view.KeyEvent.KEYCODE_DPAD_UP) }, { a -> assertTrue("the focus is on the row that is pressed: " + focused(a), "Restore a backup" in focused(a)) }) + after)
 
+    /** It asks first, with the focus on Cancel: what is replaced and what stays. Then "Restore". */
+    private fun asked(a: android.app.Activity) {
+        val d = flint(a).dialog as com.swordfish.lemuroid.app.flint.Dlg.Confirm
+        assertTrue(d.title, d.title.startsWith("Restore the backup of "))
+        assertTrue(d.body, "replace" in d.body && "stay as they are" in d.body && "What you chose in this setup stays" in d.body)
+        assertTrue("the focus is on Cancel: " + focused(a), "Cancel" in focused(a))
+        press(a, "Restore")
+    }
+
     /** Restored without Hearth on the device: the focus goes on to the folder of the games, and Look has the backup's theme and colour. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realSetupGamesRestored() =
         restoring("real_setup_games_restored", hearth = false, after = listOf(
             { a -> assertTrue("" + onScreen(a), "STEP 2 OF 5" in onScreen(a)); press(a, "Restore a backup") },
+            { a -> asked(a) },
             { a ->
                 assertTrue("the focus goes on: " + focused(a), "Use Hearth's folders" in focused(a))
                 assertTrue("Hearth is missing, so Look stays", "STEP 2 OF 5" in onScreen(a))
@@ -78,6 +88,7 @@ class SetupStepsTest : FirelightShots() {
     @Test fun restoredThenLook() =
         restoring("", hearth = false, after = listOf(
             { a -> press(a, "Restore a backup") },
+            { a -> asked(a) },
             { a -> press(a, "Skip") },
             { a -> assertTrue("" + focused(a), focused(a).isNotEmpty()); press(a, "Skip") },
             { a ->
@@ -93,6 +104,7 @@ class SetupStepsTest : FirelightShots() {
     @Test fun restoredWithHearth() =
         restoring("", hearth = true, after = listOf(
             { a -> assertTrue("" + onScreen(a), "STEP 2 OF 5" in onScreen(a) && "Look" in onScreen(a)); press(a, "Restore a backup") },
+            { a -> asked(a) },
             { a ->
                 assertTrue("" + onScreen(a), "STEP 2 OF 4" in onScreen(a) && "Look" !in onScreen(a))
                 assertTrue("" + focused(a), "Use Hearth's folders" in focused(a))

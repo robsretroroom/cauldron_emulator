@@ -66,7 +66,7 @@ object FolderActions {
         val key = ctx.getString(com.swordfish.lemuroid.lib.R.string.pref_key_extenral_folder)
         prefs.edit().putString(key, uri.toString()).apply()
         LibraryIndexScheduler.scheduleLibrarySync(ctx.applicationContext)
-        st.say("Scanning your games")
+        st.say("Looking for new games")
     }
 
     fun chooseFolder(
@@ -204,7 +204,7 @@ object FolderActions {
                         }
                     }
                 made.onSuccess { n ->
-                    st.say("Created $n system folders. Now tap Use this folder")
+                    st.say("Created $n system folders. Now tap Use this folder", ok = true)
                     val base = runCatching { DocumentsContract.getTreeDocumentId(parentUri) }.getOrNull() ?: "primary:"
                     val path = (base.substringAfter(':').trim('/') + "/Hearth/Roms").trimStart('/')
                     val start = DocumentsContract.buildDocumentUri(STORAGE, base.substringBefore(':') + ":" + path)
@@ -212,18 +212,21 @@ object FolderActions {
                         save(st, it)
                         then()
                     }
-                }.onFailure { st.say("Could not create the folders: " + (it.message ?: "unknown error")) }
+                }.onFailure {
+                    st.logged("Hearth/Roms and its folders", it)
+                    st.say("The folders could not be made there. Choose another place", ok = false)
+                }
             }
         }
     }
 
     fun rescan(st: FlintState) {
         LibraryIndexScheduler.scheduleLibrarySync(st.context.applicationContext)
-        st.say("Scanning your games")
+        st.say("Looking for new games")
     }
 
     fun stopScan(st: FlintState) {
         LibraryIndexScheduler.cancelLibrarySync(st.context.applicationContext)
-        st.say("Scan stopped")
+        st.say("Stopped looking for games")
     }
 }

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0-rc28
+**Firelight**, the twenty-eighth test version. It installs over rc27 and earlier and keeps your games, saves and settings.
+
+- **Before a backup is restored** Cauldron asks first and says what is replaced and what stays
+- **An update** that is loading only says how far it is, and goes on by itself once Android allows it
+- **A game's page** on 4:3 and square screens looks like the one on wide screens
+- **Before an update without a Hearth folder** Cauldron asks, because no backup can be made then.
+- **Volume, blur and other values** have the same window as in the other apps. Cancel and B bring the old value back.
+- **When a game stops** the page says so in one plain sentence. The details are in what "Copy details" copies.
+- **B and Android's back** no longer stop a search for artwork. "Stop" is at the top for a finger and in the Start menu.
+- **The library:** a star and "Last played" on every cover. The list view opens every tab on its first row. Without games there are two buttons, never three.
+- **Search on small screens** shows three results below the keys.
+- **Messages** look the same everywhere, stand right above the bar at the bottom and say what you can do.
+- **The setup's first step** with Hearth scrolls in its box, so the title and the buttons are always there.
+- **The tour without games** shows the library's own grid.
+- **The styles of the touch controls** are called "Glass", "Hint keys" and "Outlined". Your choice stays.
+
+The Firelight kit (kit 43), the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/e81ab4d
+
 ## 0.3.0-rc27
 **Firelight**, the twenty-seventh test version. It installs over rc26 and earlier and keeps your games, saves and settings.
 

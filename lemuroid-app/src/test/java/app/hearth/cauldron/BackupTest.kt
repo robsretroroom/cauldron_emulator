@@ -734,7 +734,7 @@ class BackupTest {
     @Test fun beforeAnUpdate() =
         runBlocking {
             add("snes", "A.sfc")
-            assertEquals("without a Hearth folder nothing is asked", null, beforeUpdate().question)
+            assertTrue("without a Hearth folder it asks first", beforeUpdate().question!!.contains("no Hearth folder"))
             assertFalse("and nothing is written", hearth.exists())
             connect()
             // it doesn't wait for a week, and doesn't need the weekly backup

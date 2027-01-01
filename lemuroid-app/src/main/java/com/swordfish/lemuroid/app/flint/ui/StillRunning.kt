@@ -55,8 +55,8 @@ fun StillRunningScreen(
     val old = state.title.ifBlank { "Your game" }
     val hints =
         when (state) {
-            is StillRunning.Ask -> listOf("A" to "Select", "B" to "Cancel")
-            is StillRunning.Failed -> listOf("A" to "OK")
+            is StillRunning.Ask -> SELECT_BACK
+            is StillRunning.Failed -> ONLY_CLOSE
             is StillRunning.Saving -> emptyList()
         }
     // over the library its bar shows them; from Hearth there is no bar, so they stand on the dimmed layer
@@ -99,7 +99,7 @@ fun StillRunningScreen(
                         WindowPart { DialogTitle("$old couldn’t be saved", "It stays open as it was, nothing is lost. $newTitle wasn’t started.") }
                         Row {
                             Spacer(Modifier.weight(1f))
-                            HButton(onBack, label = "OK", kind = BtnKind.Quiet, focusRequester = fr, sound = FireSound.Back)
+                            HButton(onBack, label = "Close", kind = BtnKind.Quiet, focusRequester = fr, sound = FireSound.Back)
                         }
                     }
                 }

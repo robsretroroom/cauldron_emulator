@@ -340,9 +340,9 @@ internal fun ButtonStyleTiles(changed: () -> Unit) {
     val subs = listOf("The default", "Dark letters", "Lines only")
     val abouts =
         listOf(
-            "Dark: dark glass with cream letters. Hides little and stays readable on every game. The default. Your layouts stay as they are",
-            "Light: light keys with dark letters, like the hint bar's. The easiest to see; covers a little more of the game. Your layouts stay as they are",
-            "Outline: lines only, see-through. Covers the least, but is harder to see on bright games. Your layouts stay as they are",
+            "Glass: dark glass with cream letters. Hides little and stays readable on every game. The default. Your layouts stay as they are",
+            "Hint keys: light keys with dark letters, as in the hint bar. The easiest to see; covers a little more of the game. Your layouts stay as they are",
+            "Outlined: lines only, see-through. Covers the least, but is harder to see on bright games. Your layouts stay as they are",
         )
     if (about != null) abouts.forEach { AboutSink.watch?.invoke(about, "Touch controls style", it) }
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
@@ -449,14 +449,14 @@ private fun LibraryPage(st: FlintState) {
             FolderActions.chooseFolder(st) { changed() }
         }
         if (scanning) {
-            SettingRow("Stop looking for games", "A scan is running") { FolderActions.stopScan(st) }
+            SettingRow("Stop looking for games", "Cauldron is looking right now") { FolderActions.stopScan(st) }
         } else {
             SettingRow("Look for new games", "Finds new games in the games folder and forgets missing ones") { FolderActions.rescan(st) }
         }
         val hidden = (FlintPrefs.hidden(ctx) + FlintPrefs.hearthHidden(ctx)).sorted()
         SettingRow(
             "Hidden games",
-            if (hidden.isEmpty()) "Hide a game from its sheet (" + keyShown("X") + " on a game)" else FlintPrefs.hidden(ctx).size.toString() + " hidden here, " + FlintPrefs.hearthHidden(ctx).size + " hidden in Hearth. Pick one to show it again",
+            if (hidden.isEmpty()) "Hide a game in its menu (" + keyShown("X") + " on a game)" else FlintPrefs.hidden(ctx).size.toString() + " hidden here, " + FlintPrefs.hearthHidden(ctx).size + " hidden in Hearth. Pick one to show it again",
             hidden.size.toString(),
         ) {
             if (hidden.isEmpty()) return@SettingRow
@@ -586,12 +586,12 @@ private fun ImportHearthPage(st: FlintState) {
             SettingRow(
                 "Use Hearth's games folder",
                 if (root.isBlank()) "Hearth has no games folder set" else root.replace("/storage/emulated/0", "Internal storage") + ". Tap Use this folder, then Allow",
-                icon = KitIcons.folder,
+                mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth,
                 focusRequester = first,
             ) {
                 val id = HearthLink.documentIdOf(root) ?: FolderActions.hearthRomsDocId()
                 FolderActions.useFolderAt(st, id) {
-                    st.say("Using Hearth's games folder")
+                    st.say("Using Hearth's games folder", ok = true)
                     changed()
                 }
             }
@@ -646,6 +646,7 @@ private fun HearthPage(st: FlintState) {
                 "Favorites, hidden games, artwork keys, backups and save backups. Android asks once to open it"
             },
             if (suite) "Connected" else "Connect",
+            mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth,
         ) {
             st.connectHearth { changed() }
         }
@@ -655,14 +656,13 @@ private fun HearthPage(st: FlintState) {
             st.hiddenVersion++
             changed()
         }
-        SettingRow("Use Hearth's games folder", "The same games in both apps: Hearth's games folder and each system's folder") { st.open(Screen.Settings(SettingsPage.IMPORT)) }
+        SettingRow("Use Hearth's games folder", "The same games in both apps. It also shows what Hearth knows about each system", mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth) { st.open(Screen.Settings(SettingsPage.IMPORT)) }
         if (st.importHearthKeysAvailable()) {
             SettingRow("Take over Hearth's keys", "ScreenScraper, SteamGridDB, TheGamesDB and IGDB, as far as Hearth's backup has them") {
                 st.importHearthBackupFromFolder()
                 changed()
             }
         }
-        SettingRow("Systems in Hearth", "What Hearth knows about each system, and whether its folder is inside the games folder") { st.open(Screen.Settings(SettingsPage.IMPORT)) }
         SettingRow("Make Hearth's folder layout", "Hearth/Roms with one folder per system and Roms/bios, on the SD card or internal storage") {
             FolderActions.createHearthFolders(st) { changed() }
         }
@@ -685,7 +685,7 @@ private fun LookPage(st: FlintState) {
     SettingsVersion.value
     val first = rememberAutoFocus()
     val follow = hearthSetsTheme(ctx)
-    val locked: () -> Unit = { st.say("Set in Hearth. Turn Match Hearth off in Settings, Hearth") }
+    val locked: () -> Unit = { st.say(HEARTH_SETS) }
     val hearthRow = com.swordfish.lemuroid.app.flint.HearthTheme.last(ctx)
     TabPage(st, SettingsPage.LOOK) {
         Group("Theme")
@@ -744,7 +744,7 @@ private fun LookPage(st: FlintState) {
                 val blur = FlintPrefs.ownBlur(ctx).coerceIn(0, 30)
                 SettingRow("Background blur", "Only behind the Showcase row; the game page stays sharp", said(blur)) {
                     st.dialog =
-                        Dlg.Slider("Background blur", 0, 30, blur, "") {
+                        Dlg.Slider("Background blur", 0, 30, blur, "", onMove = { FlintPrefs.setShowcaseBlur(ctx, it) }, onCancel = { FlintPrefs.setShowcaseBlur(ctx, blur) }) {
                             FlintPrefs.setShowcaseBlur(ctx, it)
                             changed()
                         }
@@ -844,12 +844,12 @@ private fun PlayingPage(st: FlintState) {
         val names = ctx.resources.getStringArray(R.array.pref_key_shader_filter_display_names).toList()
         val cur = values.indexOf(FlintPrefs.string(ctx, shaderKey, "auto")).coerceAtLeast(0)
         if (names.size <= 5) {
-            SegRow("Default shader", "Each game can have its own from its sheet", names, cur) {
+            SegRow("Default shader", "Each game can have its own in its menu", names, cur) {
                 FlintPrefs.setString(ctx, shaderKey, values[it])
                 changed()
             }
         } else {
-            SettingRow("Default shader", "Each game can have its own from its sheet", names.getOrElse(cur) { "" }) {
+            SettingRow("Default shader", "Each game can have its own in its menu", names.getOrElse(cur) { "" }) {
                 st.dialog =
                     Dlg.Pick("Default shader", names, cur) {
                         FlintPrefs.setString(ctx, shaderKey, values[it])
@@ -905,7 +905,7 @@ private fun ControlsPage(st: FlintState) {
         }
         // as Hearth: the layout, learning it from a press, and the letter printed on that button
         if (hearthSetsButtons(ctx)) {
-            val locked: () -> Unit = { st.say("Set in Hearth. Turn Use Hearth's button layout off in Settings, Hearth") }
+            val locked: () -> Unit = { st.say(HEARTH_SETS) }
             val why = "Set in Hearth: Use Hearth's button layout is on. Turn it off in Settings, Hearth, to choose here."
             SetInHearthRow("Button layout", buttonLayout(ctx), why, onTap = locked)
             SetInHearthRow("Learn the confirm button", null, why, onTap = locked)
@@ -916,6 +916,7 @@ private fun ControlsPage(st: FlintState) {
             ButtonLetterRow({}) { changed() }
         }
         // which of the controller's buttons is the game's A, in every game (each core can have its own in the pause menu)
+        Group("In games")
         GameButtonsRow { changed() }
         Group("Controllers")
         SettingRow("Controllers and shortcuts", "What is connected, a button test, the mapping and shortcuts") { st.open(Screen.Settings(SettingsPage.CONTROLLERS)) }
@@ -1048,7 +1049,7 @@ private fun ControllersPage(st: FlintState) {
                 Dlg.Confirm("Reset all button mappings?", "Every controller goes back to its default buttons.", "Reset", danger = true) {
                     st.scope.launch {
                         st.inputDevices.resetAllBindings()
-                        st.say("Button mappings reset")
+                        st.say("Button mappings reset", ok = true)
                     }
                 }
         }
@@ -1081,7 +1082,7 @@ private fun ButtonTest(onDone: () -> Unit) {
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Label("Press any button", size = 18.sp, weight = FontWeight.SemiBold)
+        Label("Press any button", size = FireType.MENU_TITLE, weight = FontWeight.SemiBold)
         SubLabel("Each press shows here, newest first. Press " + com.swordfish.lemuroid.app.flint.ButtonLetters.printed(LocalContext.current, "B") + " twice quickly to leave.", size = FireType.BODY)
         last.forEachIndexed { i, s -> Label(s, size = if (i == 0) FireType.MENU_TITLE else FireType.BODY, color = if (i == 0) p.accent else p.sub) }
     }
@@ -1121,7 +1122,8 @@ private fun SystemPage(st: FlintState) {
             changed()
         }
         SettingRow("What changed", "The news of the version you have") { st.dialog = Dlg.Changes }
-        SettingRow("Updates from", "owner/name that publishes releases", com.swordfish.lemuroid.app.flint.Updates.repo(ctx)) {
+        // the address in the second line, whole, also beside "About this setting"
+        SettingRow("Updates from", if (LocalAbout.current != null) "The project on GitHub whose releases are updates, as owner/name" else null, below = { SubLabel(com.swordfish.lemuroid.app.flint.Updates.repo(ctx), size = FireType.SMALL, maxLines = 1) }) {
             st.dialog =
                 Dlg.Text("Updates from", com.swordfish.lemuroid.app.flint.Updates.repo(ctx), "owner/name") { v ->
                     FlintPrefs.setUpdateRepo(ctx, if (v.trim() == com.swordfish.lemuroid.app.flint.Updates.REPO) "" else v)
@@ -1157,7 +1159,7 @@ private fun SystemPage(st: FlintState) {
         val allowed = FlintPrefs.notificationsAllowed(ctx)
         SettingRow(
             "Notifications",
-            if (allowed) "On. A running game shows a notification, so Android keeps it going when you switch apps" else "Off. A running game shows a notification, so Android keeps it going when you switch apps. A opens Android settings, where you can allow it",
+            "Keeps a running game going while you use another app",
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(allowed, LocalFire.current)
@@ -1187,7 +1189,7 @@ private fun SystemPage(st: FlintState) {
             val text = com.swordfish.lemuroid.app.flint.PictureLog.text().ifBlank { "Nothing has happened to the pictures yet." }
             val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
             cm?.setPrimaryClip(android.content.ClipData.newPlainText("Cauldron pictures log", text))
-            st.say("Pictures log copied")
+            st.say("Pictures log copied", ok = true)
         }
         // the same diagnostic line as Hearth's: how this screen is laid out (no icon: it is information, not a setting)
         val scr = LocalScreenSize.current
@@ -1219,7 +1221,7 @@ private fun SystemPage(st: FlintState) {
         SettingRow(words.about(com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron), words.version(com.swordfish.lemuroid.BuildConfig.VERSION_NAME)) { st.dialog = Dlg.About }
         SettingRow(words.SOURCE, "github.com/" + com.swordfish.lemuroid.app.flint.Updates.REPO) {
             runCatching { com.swordfish.lemuroid.app.flint.Updates.openPage(ctx, "https://github.com/" + com.swordfish.lemuroid.app.flint.Updates.REPO) }
-                .onFailure { st.say("The browser could not be opened") }
+                .onFailure { st.logged("Source code: browser", it); st.say("No browser opened", ok = false) }
         }
         SettingRow(words.LICENCES, words.LICENCES_SUB) { st.open(Screen.Licences) }
     }
@@ -1247,7 +1249,7 @@ private fun UpdateRow(
             RowFocus.last = "Check for updates"
             val new = st.update
             when {
-                st.updating -> {}
+                st.updating -> st.stillDownloading()
                 new != null -> st.dialog = Dlg.Update(new)
                 else -> st.checkUpdate(true)
             }
@@ -1283,7 +1285,8 @@ private fun updateCores(st: FlintState) {
                 }
             }
         st.activity = null
-        st.say(r.map { "Updated $it cores" }.getOrElse { "Could not update the cores: " + (it.message ?: "error") })
+        r.exceptionOrNull()?.let { st.logged("Update cores", it) }
+        st.say(r.map { if (it == 1) "Updated 1 core" else "Updated $it cores" }.getOrElse { "The cores did not update. Does the internet work?" }, ok = r.isSuccess)
     }
 }
 
@@ -1345,7 +1348,7 @@ internal val settingsEntries =
         SettingsEntry("Use Hearth's games folder", "Hearth", SettingsPage.HEARTH),
         SettingsEntry("Import from Hearth", "Hearth", SettingsPage.HEARTH, "Use Hearth's games folder"),
         SettingsEntry("Take over Hearth's keys", "Hearth", SettingsPage.HEARTH, "Take over Hearth's keys", "Hearth folder"),
-        SettingsEntry("Systems in Hearth", "Hearth", SettingsPage.HEARTH),
+        SettingsEntry("Systems in Hearth", "Hearth", SettingsPage.HEARTH, "Use Hearth's games folder"),
         SettingsEntry("Make Hearth's folder layout", "Hearth", SettingsPage.HEARTH),
         SettingsEntry("Match Hearth", "Hearth", SettingsPage.HEARTH),
         SettingsEntry("Use Hearth's look", "Hearth", SettingsPage.HEARTH, "Match Hearth"),
@@ -1362,7 +1365,7 @@ internal val settingsEntries =
         SettingsEntry("Controller", "Controls, Buttons", SettingsPage.CONTROLS),
         SettingsEntry("Use Hearth's button layout", "Hearth", SettingsPage.HEARTH),
         SettingsEntry("Button layout", "Controls, Buttons", SettingsPage.CONTROLS),
-        SettingsEntry("Game buttons", "Controls, Buttons", SettingsPage.CONTROLS),
+        SettingsEntry("Game buttons", "Controls, In games", SettingsPage.CONTROLS),
         SettingsEntry("Learn the confirm button", "Controls, Buttons", SettingsPage.CONTROLS),
         SettingsEntry("Letter on the button", "Controls, Buttons", SettingsPage.CONTROLS),
         SettingsEntry("Controllers and shortcuts", "Controls, Controllers", SettingsPage.CONTROLS),
@@ -1409,5 +1412,7 @@ private fun SettingsSearch(st: FlintState) {
         found.size.toString() + if (found.size == 1) " setting" else " settings",
         title = "Search the settings", nothing = { "No setting matches \"$it\"." },
         open = "Open", options = null,
-    ) { e, fr, onFocus, _ -> SettingRow(e.title, e.where, focusRequester = fr, onFocus = onFocus) { openSetting(st, e) } }
+    ) { e, fr, onFocus, _ ->
+        androidx.compose.runtime.CompositionLocalProvider(LocalDenseRows provides searchLow()) { SettingRow(e.title, e.where, focusRequester = fr, onFocus = onFocus) { openSetting(st, e) } }
+    }
 }

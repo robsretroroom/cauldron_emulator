@@ -113,7 +113,7 @@ private fun Rows(
     if (fromHearth != null) {
         // while Cauldron follows Hearth, Hearth's shape counts; Cauldron's own stays saved for later
         SetInHearthRow("Cover shape", fromHearth, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's cover shapes. Turn Match Hearth off in Settings, Hearth, to choose here.") {
-            st.say("Set in Hearth. Turn Match Hearth off in Settings, Hearth")
+            st.say(HEARTH_SETS)
         }
     } else {
         val cur = shapes.indexOf(FlintPrefs.ownSystemCoverRatio(ctx, meta.name)).coerceAtLeast(0)

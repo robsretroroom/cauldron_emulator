@@ -52,7 +52,7 @@ class GameShotsTest : FirelightShots() {
             val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.ui.GameMenuNav
             nav.tab = 1
             nav.page = "settings"
-            nav.pick = com.swordfish.lemuroid.app.flint.Dlg.Pick("On-screen style", listOf("Dark", "Light", "Outline"), 1) {}
+            nav.pick = com.swordfish.lemuroid.app.flint.Dlg.Pick("Touch controls style", listOf("Glass", "Hint keys", "Outlined"), 1) {}
         })
 
     /** "Press a button for A" over the pause menu: any button, B too; the bar runs down, Cancel by touch. */
@@ -116,7 +116,7 @@ class GameShotsTest : FirelightShots() {
     @Test fun realGamePageAmoled() = gamePage("real_game_page_amoled", theme = com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_AMOLED)
 
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class, qualifiers = "w960dp-h720dp-land-mdpi")
-    @Test fun realGamePage43() = gamePage("real_game_page_43")
+    @Test fun realGamePage43() = gamePage("real_game_page_43", pad = true)
 
     /** A bright picture and a name on two lines, without a logo. */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
@@ -171,7 +171,7 @@ class GameShotsTest : FirelightShots() {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realCrash() =
         cauldronShot("real_crash") {
-            com.swordfish.lemuroid.app.shared.gamecrash.CrashScreen("Super Metroid", "Snes9x", "Game crashed: core error 3 (snes9x_libretro.so)", {}, {})
+            com.swordfish.lemuroid.app.shared.gamecrash.CrashScreen("Super Metroid", "Snes9x", onBack = {}, onCopy = {})
         }
 
     /** The on-screen layout editor over a game, as the board "On-screen layout editor" (SNES, the d-pad picked). */

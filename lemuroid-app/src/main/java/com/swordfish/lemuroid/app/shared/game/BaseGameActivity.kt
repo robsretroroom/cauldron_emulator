@@ -27,7 +27,6 @@ import com.swordfish.lemuroid.app.shared.rumble.RumbleManager
 import com.swordfish.lemuroid.app.shared.settings.ControllerConfigsManager
 import com.swordfish.lemuroid.common.animationDuration
 import com.swordfish.lemuroid.common.coroutines.launchOnState
-import com.swordfish.lemuroid.common.displayToast
 import com.swordfish.lemuroid.common.dump
 import com.swordfish.lemuroid.common.kotlin.serializable
 import com.swordfish.lemuroid.lib.core.CoreVariablesManager
@@ -270,7 +269,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                             it.currentTiltConfiguration,
                             it.tiltConfigurations,
                         )
-                    is GameViewModelSideEffects.UiEffect.ShowToast -> displayToast(it.message)
+                    is GameViewModelSideEffects.UiEffect.ShowToast -> com.swordfish.lemuroid.app.flint.GameNote.say(it.message)
                     is GameViewModelSideEffects.UiEffect.SuccessfulFinish -> performSuccessfulActivityFinish()
                     is GameViewModelSideEffects.UiEffect.FailureFinish -> performErrorFinish(it.message)
                     is GameViewModelSideEffects.UiEffect.SaveQuickSave -> performSaveQuickSave()
@@ -302,12 +301,15 @@ abstract class BaseGameActivity : ImmersiveActivity() {
     /** Cauldron: the actions a button combination starts besides the menu, quick save and fast forward. */
     private fun performShortcut(type: com.swordfish.lemuroid.app.shared.settings.GameShortcutType) {
         val slot = com.swordfish.lemuroid.app.flint.FlintPrefs.quickSlot(this)
-        fun say(text: String) = android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_SHORT).show()
+        fun say(text: String, ok: Boolean? = null) = com.swordfish.lemuroid.app.flint.GameNote.say(text, ok)
         when (type) {
             com.swordfish.lemuroid.app.shared.settings.GameShortcutType.SAVE_SLOT ->
                 GlobalScope.launch {
                     val how = baseGameScreenViewModel.saveSlot(slot)
-                    if (!offerUndo(how, slot)) runOnUiThread { say(if (how == com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSaves.Saved.FAILED) "Could not save" else "Saved in slot ${slot + 1}") }
+                    if (!offerUndo(how, slot)) runOnUiThread {
+                        val ok = how != com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSaves.Saved.FAILED
+                        say(if (ok) "Saved in slot ${slot + 1}" else "Could not save", ok)
+                    }
                 }
             com.swordfish.lemuroid.app.shared.settings.GameShortcutType.LOAD_SLOT ->
                 GlobalScope.launch {
@@ -325,7 +327,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                 GlobalScope.launch {
                     val bmp = baseGameScreenViewModel.retroGameView.retroGameView?.takeScreenshot(1920, 3)
                     val ok = bmp != null && com.swordfish.lemuroid.app.flint.Screenshots.save(applicationContext, bmp, game.title)
-                    runOnUiThread { say(if (ok) "Screenshot saved in Pictures/Cauldron" else "Could not take a screenshot") }
+                    runOnUiThread { say(if (ok) "Screenshot saved in Pictures/Cauldron" else "Could not take a screenshot", ok) }
                 }
             com.swordfish.lemuroid.app.shared.settings.GameShortcutType.MUTE ->
                 baseGameScreenViewModel.retroGameView.retroGameView?.apply {
@@ -509,7 +511,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     val how = baseGameScreenViewModel.saveSlot(slot)
                     if (how == com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelSaves.Saved.FAILED) {
                         // "Save and restart" without a save would lose what was to be kept: then the game goes on
-                        runOnUiThread { android.widget.Toast.makeText(this@BaseGameActivity, if (restart) "Could not save, so the game goes on" else "Could not save", android.widget.Toast.LENGTH_SHORT).show() }
+                        runOnUiThread { com.swordfish.lemuroid.app.flint.GameNote.say(if (restart) "Could not save, so the game goes on" else "Could not save", false) }
                     } else {
                         if (restart) baseGameScreenViewModel.reset()
                         // after the restart, so the note has its whole time on the screen
@@ -567,11 +569,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                     val bmp = view?.takeScreenshot(1920, 3)
                     val ok = bmp != null && com.swordfish.lemuroid.app.flint.Screenshots.save(applicationContext, bmp, game.title)
                     runOnUiThread {
-                        android.widget.Toast.makeText(
-                            this@BaseGameActivity,
-                            if (ok) "Screenshot saved in Pictures/Cauldron" else "Could not take a screenshot",
-                            android.widget.Toast.LENGTH_SHORT,
-                        ).show()
+                        com.swordfish.lemuroid.app.flint.GameNote.say(if (ok) "Screenshot saved in Pictures/Cauldron" else "Could not take a screenshot", ok)
                     }
                 }
             }

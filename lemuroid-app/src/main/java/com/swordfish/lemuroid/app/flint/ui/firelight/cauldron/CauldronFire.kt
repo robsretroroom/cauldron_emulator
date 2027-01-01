@@ -300,11 +300,11 @@ fun FireCauldronPause(
 /** The on-screen buttons' three styles; shown as Dark, Light and Outline (named by what they look like). The keys stay as saved. */
 enum class CauldronPadStyle(val key: String, val title: String) {
     /** Dark warm glass, a soft edge, cream letters: hides the least of the game. The default. */
-    Glass("glass", "Dark"),
+    Glass("glass", "Glass"),
     /** The hint bar's light keys with dark letters. */
-    Keys("keys", "Light"),
+    Keys("keys", "Hint keys"),
     /** An even 2.5 line, see-through. */
-    Outline("outline", "Outline"),
+    Outline("outline", "Outlined"),
     ;
 
     companion object {

@@ -29,6 +29,9 @@ class GameInteractor(
      */
     var askNotifications: ((start: () -> Unit) -> Unit)? = null
 
+    /** Shows a message the Firelight way (set by Cauldron's screens). */
+    var tell: ((String) -> Unit)? = null
+
     fun onGamePlay(game: Game) {
         if (!ensureNotBusy()) {
             return
@@ -140,7 +143,8 @@ class GameInteractor(
 
     private fun ensureNotBusy(): Boolean {
         if (activity.isBusy()) {
-            activity.activity().displayToast(R.string.game_interactory_busy)
+            val words = activity.activity().getString(R.string.game_interactory_busy)
+            tell?.invoke(words) ?: activity.activity().displayToast(words)
             return false
         }
         return true

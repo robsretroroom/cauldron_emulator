@@ -6,6 +6,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSearchKeyHeight
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSearchRows
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireText
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireSearchOrder
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireSearchKey
@@ -121,17 +123,21 @@ fun HearthKeyboard(
     start: String = "q",
     /** Told the key with the focus, so the focus can go back to it. */
     onKey: (FocusRequester) -> Unit = {},
+    /** In a search: on a low screen there is one row fewer, and the keys are lower, so three results stand below them. */
+    search: Boolean = false,
 ) {
-    val rows = if (shift) FireKeys.SHIFTED else FireKeys.PLAIN
+    val room = LocalScreenSize.current
+    val rows = if (search) fireSearchRows(room.width, room.height, shift) else if (shift) FireKeys.SHIFTED else FireKeys.PLAIN
     // the kit's sizes: smaller ones on a screen below 800 wide
     val key = fireSearchKey(LocalScreenSize.current.width)
+    val high = if (search) fireSearchKeyHeight(room.width, room.height) else key
     val gap = if (key == FireKeys.KEY) FireKeys.GAP else FireKeys.GAP_SMALL
     val at = FireKeys.PLAIN.indexOfFirst { start in it }.let { r -> r to FireKeys.PLAIN[r].indexOf(start) }
     Column(verticalArrangement = Arrangement.spacedBy(gap)) {
         rows.forEachIndexed { r, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                 row.forEachIndexed { c, ch ->
-                    KeyButton(ch.toString(), if (at == r to c) first else null, key, onKey = onKey) { onType(ch.toString()) }
+                    KeyButton(ch.toString(), if (at == r to c) first else null, high, key, onKey = onKey) { onType(ch.toString()) }
                 }
             }
         }
@@ -140,10 +146,10 @@ fun HearthKeyboard(
         val wide = listOf(1.4f, 3f, 1.4f, 1.2f)
         val total = wide.sum()
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-            WideKey("Shift", (width - gap * 3) * (wide[0] / total), key, shift, onKey, onShift)
-            WideKey("Space", (width - gap * 3) * (wide[1] / total), key, false, onKey) { onType(" ") }
-            WideKey("Delete", (width - gap * 3) * (wide[2] / total), key, false, onKey, onDelete)
-            WideKey("Clear", (width - gap * 3) * (wide[3] / total), key, false, onKey, onClear)
+            WideKey("Shift", (width - gap * 3) * (wide[0] / total), high, shift, onKey, onShift)
+            WideKey("Space", (width - gap * 3) * (wide[1] / total), high, false, onKey) { onType(" ") }
+            WideKey("Delete", (width - gap * 3) * (wide[2] / total), high, false, onKey, onDelete)
+            WideKey("Clear", (width - gap * 3) * (wide[3] / total), high, false, onKey, onClear)
         }
     }
 }
@@ -320,9 +326,10 @@ internal fun <T : Any> SearchPage(
             Modifier.weight(1f),
             keys = !android,
             upright = below,
+            low = searchLow(),
             headerRight = { if (!upright()) StatusBar() },
             keyGrid = {
-                HearthKeyboard(onType = ::type, onDelete = { onQuery(query.dropLast(1)) }, onClear = { onQuery("") }, shift = shift, onShift = { shift = !shift }, first = first, start = "q", onKey = { lastKey = it })
+                HearthKeyboard(onType = ::type, onDelete = { onQuery(query.dropLast(1)) }, onClear = { onQuery("") }, shift = shift, onShift = { shift = !shift }, first = first, start = "q", search = true, onKey = { lastKey = it })
             },
             backFocused = onBack,
             backModifier = Modifier.focusProperties { canFocus = !FocusPark.headerShut }.then(focusStop({ back?.invoke() }, { onBack = it }, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)),
@@ -346,6 +353,10 @@ internal fun <T : Any> SearchPage(
         }
     }
 }
+
+/** Whether the keys of a search make room for the results below them: the Classic, a square or a very low screen. */
+@Composable
+internal fun searchLow(): Boolean = LocalScreenSize.current.let { com.swordfish.lemuroid.app.flint.ui.firelight.fireSearchLow(it.width, it.height) }
 
 /** The field with Android's keyboard, in the same place and look as the kit's. */
 @Composable
@@ -422,7 +433,7 @@ fun SearchScreen(st: FlintState) {
             onFocus = onFocus,
             onLongClick = { st.dialog = Dlg.Options(g) },
         ) {
-            Row(Modifier.align(Alignment.CenterStart).padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.align(Alignment.CenterStart).padding(horizontal = 16.dp, vertical = if (searchLow()) 4.dp else 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!narrow) Cover(g, Modifier.height(38.dp), letterSize = 12, radius = 8.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Label(g.displayName(), weight = FontWeight.SemiBold)

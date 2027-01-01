@@ -446,11 +446,25 @@ class MenusTest : FirelightShots() {
                 val m = Regex("label = \"(Cancel|Not now|Later|Close|Back|Skip tour|OK)\"").find(line)
                 if (m != null && "HButton(" in line || (m != null && line.trimStart().startsWith("}, label"))) {
                     seen++
-                    // (the small card with a tip, TipBar in Tour.kt, is no window: its "Later" stays as it is)
-                    val tip = f.name == "Tour.kt" && m!!.groupValues[1] == "Later"
-                    if (f.name in listOf("Dialogs.kt", "StillRunning.kt", "Tour.kt") && !tip && "BtnKind.Quiet" !in line) bad += "${f.name}:${i + 1} $line"
+                    if (f.name in listOf("Dialogs.kt", "StillRunning.kt", "Tour.kt") && "BtnKind.Quiet" !in line) bad += "${f.name}:${i + 1} $line"
                 }
-                if (Regex("\"[^\"]*([Rr]escan|[Ss]can again)[^\"]*\"").containsMatchIn(line)) bad += "${f.name}:${i + 1} $line"
+                if (Regex("\"[^\"]*([Rr]escan|[Ss]can again|[Ss]canning|[Ss]can stopped|[Ss]can is|the scan)[^\"]*\"").containsMatchIn(line)) bad += "${f.name}:${i + 1} $line"
+            }
+        }
+        // in a file that holds only windows, cards and tips every button says what it is: without a kind it would be glass
+        listOf("Dialogs.kt", "StillRunning.kt", "Tour.kt").forEach { name ->
+            val s = java.io.File(ui, "ui/$name").readText()
+            var i = s.indexOf("HButton(")
+            while (i >= 0) {
+                var open = 0
+                var end = i + 7
+                do {
+                    if (s[end] == '(') open++ else if (s[end] == ')') open--
+                    end++
+                } while (open > 0)
+                val call = s.substring(i, end)
+                if ("BtnKind.Quiet" !in call && "BtnKind.Primary" !in call) bad += "$name: glass: " + call.take(120)
+                i = s.indexOf("HButton(", end)
             }
         }
         assertTrue(bad.joinToString("\n"), bad.isEmpty())

@@ -8,35 +8,25 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.swordfish.lemuroid.app.flint.ui.firelight.fireListFade
+import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.flint.KeyRouter
 import com.swordfish.lemuroid.app.flint.Sounds
 import com.swordfish.lemuroid.app.flint.ui.BtnKind
-import com.swordfish.lemuroid.app.flint.ui.CauldronMark
 import com.swordfish.lemuroid.app.flint.ui.FlintTheme
 import com.swordfish.lemuroid.app.flint.ui.HButton
 import com.swordfish.lemuroid.app.flint.ui.HearthScale
@@ -45,19 +35,21 @@ import com.swordfish.lemuroid.app.flint.ui.LocalBack
 import com.swordfish.lemuroid.app.flint.ui.StatusBar
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireApp
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireBackdrop
-import com.swordfish.lemuroid.app.flint.ui.firelight.FireMark
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireBrand
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireDimMark
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireHeader
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireMessage
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireStateScreen
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire
-import com.swordfish.lemuroid.app.flint.ui.firelight.fireSolid
-import com.swordfish.lemuroid.app.flint.ui.firelight.fireText
-import com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle
 import com.swordfish.lemuroid.app.flint.ui.rememberAutoFocus
 import com.swordfish.lemuroid.app.flint.ui.sidePad
+import kotlinx.coroutines.delay
 
 /**
  * When a game stops on its own, as the board "Crash screen": Cauldron's header, the pot faint, "The game stopped" in the
- * serif, which core stopped with which game and that the saves are safe, what went wrong in a small box, then Back to
- * library (with the focus) and Copy the details. B goes back to the library.
+ * serif, which core stopped with which game and that the saves are safe, then Back to library (with the focus) and Copy details. B goes back to the library.
  */
 class GameCrashActivity : ComponentActivity() {
     private val keyRouter by lazy {
@@ -76,14 +68,29 @@ class GameCrashActivity : ComponentActivity() {
         val details = intent.getStringExtra(EXTRA_DETAILS) ?: "The game stopped"
         val game = intent.getStringExtra(EXTRA_GAME)
         val core = intent.getStringExtra(EXTRA_CORE)
+        val why = plainReason(details)
         setContent {
             FlintTheme {
                 ProvideFire {
                     CompositionLocalProvider(LocalBack provides { finish() }) {
-                        CrashScreen(game, core, details, onBack = { finish() }, onCopy = { copy(details, game, core) })
+                        CrashScreen(game, core, why, onBack = { finish() }, onCopy = { copy(details, game, core) })
                     }
                 }
             }
+        }
+    }
+
+    /** What the player can do something about has a sentence of its own on the page; everything else only says which core stopped. */
+    private fun plainReason(details: String): String? {
+        val bios = getString(R.string.game_loader_error_missing_bios, "\u0000").substringBefore('\u0000')
+        val files = if (details.startsWith(bios)) details.removePrefix(bios).trim() else ""
+        return when {
+            files.isNotEmpty() -> "It needs BIOS files that are missing. Copy them into Roms/bios: $files"
+            details == getString(R.string.game_loader_error_gl_incompatible) -> "Its core needs graphics that this device doesn't have."
+            details == getString(R.string.game_loader_error_unsupported_architecture) -> "Its core does not run on this device."
+            details == getString(R.string.game_loader_error_load_game) -> "Its file could not be opened. Look for new games, then try again."
+            details == getString(R.string.game_loader_error_save) -> "Its auto save could not be opened. Try Start fresh in the game's menu."
+            else -> null
         }
     }
 
@@ -101,7 +108,6 @@ class GameCrashActivity : ComponentActivity() {
             ).joinToString("\n")
         runCatching {
             (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Cauldron", text))
-            android.widget.Toast.makeText(this, "Copied", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -127,22 +133,30 @@ class GameCrashActivity : ComponentActivity() {
     }
 }
 
-/** The crash screen itself; also drawn by the picture test. */
+/** The crash screen itself; also drawn by the picture test. What went wrong is only in what "Copy details" copies. */
 @Composable
 fun CrashScreen(
     game: String?,
     core: String?,
-    details: String,
+    /** A plain sentence about what can be done, in place of the general one. */
+    why: String? = null,
     onBack: () -> Unit,
     onCopy: () -> Unit,
 ) {
     val f = LocalFire.current
     val first = rememberAutoFocus()
+    var copied by remember { mutableIntStateOf(0) }
+    LaunchedEffect(copied) {
+        if (copied > 0) {
+            delay(3000)
+            copied = 0
+        }
+    }
     val what =
         when {
-            core != null && game != null -> "The $core core could not go on with $game."
-            game != null -> "$game could not go on."
-            else -> "The game could not go on."
+            core != null && game != null -> "The $core core could not go on with $game"
+            game != null -> "$game could not go on"
+            else -> "The game could not go on"
         }
     Box(Modifier.fillMaxSize()) {
         FireBackdrop(f)
@@ -150,34 +164,21 @@ fun CrashScreen(
             Column(Modifier.fillMaxSize()) {
                 val upright = com.swordfish.lemuroid.app.flint.ui.upright()
                 if (upright) com.swordfish.lemuroid.app.flint.ui.StatusStrip()
-                // Cauldron's header: the mark, the name in the serif, the clock and the battery
-                Row(Modifier.fillMaxWidth().height(if (upright) 56.dp else 64.dp).padding(start = sidePad(), end = sidePad(), top = if (upright) 0.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FireMark(FireApp.Cauldron, f, 30.dp, label = null)
-                    Spacer(Modifier.width(12.dp))
-                    BasicText("Cauldron", Modifier.weight(1f), style = fireTitle(26.sp, f.text), maxLines = 1)
-                    if (!upright) StatusBar()
-                }
-                val at = rememberScrollState()
-                Column(
-                    Modifier.weight(1f).fillMaxWidth().fireListFade(at).verticalScroll(at).padding(horizontal = 24.dp, vertical = 28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    CauldronMark(56.dp, Modifier.alpha(0.35f))
-                    BasicText("The game stopped", style = fireTitle(30.sp, f.text).copy(textAlign = TextAlign.Center))
-                    BasicText(
-                        "$what Your saves are safe; the auto save is from when you last left the game.",
-                        Modifier.widthIn(max = 520.dp),
-                        style = fireText(15.sp, f.sub).copy(textAlign = TextAlign.Center, lineHeight = 22.sp),
-                    )
-                    // what went wrong, as it was reported, in a small solid box
-                    Box(Modifier.padding(top = 4.dp).widthIn(max = 520.dp).fillMaxWidth().fireSolid(f, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
-                        BasicText(details, style = fireText(12.sp, f.sub).copy(fontFamily = FontFamily.Monospace, lineHeight = 18.sp), maxLines = 6)
+                FireHeader(side = sidePad(), right = { if (!upright) StatusBar() }) { FireBrand(FireApp.Cauldron, "Cauldron", f) }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    FireStateScreen(
+                        "The game stopped",
+                        why ?: "$what, but your saves are safe.",
+                        f,
+                        mark = { if (com.swordfish.lemuroid.app.flint.ui.LocalScreenSize.current.height > 400.dp) FireDimMark(FireApp.Cauldron, f) },
+                    ) {
+                        HButton(onBack, label = "Back to library", focusRequester = first, kind = BtnKind.Page, size = 44.dp, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+                        HButton({
+                            onCopy()
+                            copied++
+                        }, label = "Copy details", size = 44.dp)
                     }
-                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        HButton(onBack, label = "Back to library", focusRequester = first, kind = BtnKind.Normal)
-                        HButton(onCopy, label = "Copy the details")
-                    }
+                    if (copied > 0) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = FireSpec.EDGE)) { FireMessage("Details copied", f, ok = true) }
                 }
                 HintBar(listOf("A" to "Select", "B" to "Back to library"))
             }

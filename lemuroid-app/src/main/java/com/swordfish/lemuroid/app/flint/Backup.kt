@@ -539,7 +539,7 @@ object Backup {
 
     /**
      * Right before Android installs an update (the guide, "A backup before every update"): a backup by the rules of the weekly one, also
-     * with "Weekly backup" off. Without a Hearth folder there is none, and nothing is asked. Never throws, so the update always goes on
+     * with "Weekly backup" off. Without a Hearth folder none can be made, so it asks first. Never throws, so the update always goes on
      * or asks.
      */
     suspend fun beforeUpdate(
@@ -547,7 +547,7 @@ object Backup {
         db: RetrogradeDatabase,
         now: Long = System.currentTimeMillis(),
     ): BeforeUpdate {
-        if (FlintPrefs.suiteFolder(ctx) == null) return BeforeUpdate()
+        if (FlintPrefs.suiteFolder(ctx) == null) return BeforeUpdate("Cauldron has no Hearth folder, so it can't make a backup first. You can connect one in Settings, Hearth.")
         val r =
             try {
                 toHearth(ctx, db, stamp(now), onlyWhenChanged = true)

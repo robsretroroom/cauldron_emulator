@@ -138,20 +138,7 @@ internal fun TextPage(
         return true
     }
 
-    // Delete, Space and Clear only do something once there is text
-    val typed = value.isNotEmpty()
-    val hints =
-        buildList {
-            add("A" to if (onKeys) "Type" else "Select")
-            if (typed) {
-                add("X" to "Delete")
-                add("Y" to "Space")
-            }
-            add("L1" to "Shift")
-            if (typed) add("Select" to "Clear")
-            add("Start" to "Done")
-            add("B" to "Cancel")
-        }
+    val hints = textHints(value, onKeys)
 
     // the page lies over the one that opened it, which gets no taps through it
     FireBackdrop(f, Modifier.pointerInput(Unit) { detectTapGestures {} }) {
@@ -187,3 +174,20 @@ internal fun TextPage(
         }
     }
 }
+
+/** What the buttons do while a text is typed with the app's own keys, on the page and in the window. Delete, Space and Clear only do something once there is text. */
+internal fun textHints(
+    text: String,
+    onKeys: Boolean,
+): List<Pair<String, String>> =
+    buildList {
+        add("A" to if (onKeys) "Type" else "Select")
+        if (text.isNotEmpty()) {
+            add("X" to "Delete")
+            add("Y" to "Space")
+        }
+        add("L1" to "Shift")
+        if (text.isNotEmpty()) add("Select" to "Clear")
+        add("Start" to "Done")
+        add("B" to "Cancel")
+    }

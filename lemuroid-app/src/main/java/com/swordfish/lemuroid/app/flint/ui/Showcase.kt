@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireGameTitle
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireSideFade
@@ -168,7 +170,7 @@ fun ShowcaseBackground(game: Game?) {
 }
 
 @Composable
-private fun LastPlayedChip(modifier: Modifier = Modifier) {
+internal fun LastPlayedChip(modifier: Modifier = Modifier) {
     val f = LocalFire.current
     // as Hearth's own chip: the accent, its words 12 semibold with 10 and 3 around them, so they sit in the middle
     Box(modifier.clip(RoundedCornerShape(50)).background(f.accent).padding(horizontal = 10.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
@@ -197,7 +199,7 @@ fun WidePicture(
                 BlurredCover(cover, Modifier.matchParentSize())
                 Box(Modifier.fillMaxHeight().aspectRatio(coverRatioOf(g)).align(Alignment.Center)) { CoverArt(g, 34) }
             }
-            else -> Label(g.displayName(), Modifier.align(Alignment.Center).padding(16.dp), size = 20.sp, color = LocalPal.current.sub, maxLines = 3)
+            else -> Label(g.displayName(), Modifier.align(Alignment.Center).padding(16.dp), size = FireType.MENU_TITLE, color = LocalPal.current.sub, maxLines = 3)
         }
     }
 }
@@ -283,6 +285,7 @@ fun ShowcaseRow(
                         st.openGame(g)
                         if (com.swordfish.lemuroid.app.flint.Sounds.count == before) com.swordfish.lemuroid.app.flint.Sounds.select()
                     }
+                    .semantics { contentDescription = g.displayName() }
                     .focusable(),
             ) {
                 LazyRow(
@@ -302,21 +305,20 @@ fun ShowcaseRow(
                                 val touch = input.inputMode == androidx.compose.ui.input.InputMode.Touch
                                 if (!on) onAt(i)
                                 if (on || touch) st.openGame(x)
-                            }.then(if (i == 0) Modifier.tourTarget("game") else Modifier)
+                            }.semantics { contentDescription = x.displayName() }.then(if (i == 0) Modifier.tourTarget("game") else Modifier)
                         // as Hearth: the game played last is the wide card (its wide picture, about two covers wide), the others
                         // their covers. One rule for the marks: the star at the top right (18, 8 from the edge), "Last played"
                         // at the bottom left (8 from the edge), never in one corner
                         if (x.id == lastId && i == 0) {
                             Box(Modifier.height(rowH).aspectRatio(WIDE).then(ring).clip(shape).background(p.surface2).then(tap)) {
                                 WidePicture(x, Modifier.fillMaxSize())
-                                LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(8.dp))
-                                if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
+                                CoverMarks(x, lastId)
                             }
                         } else {
                             Box(Modifier.height(rowH).then(ring).clip(shape).then(tap)) {
                                 Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current)) {
                                     CoverArt(x, 34, uniform = uniform)
-                                    if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
+                                    CoverMarks(x, lastId)
                                 }
                             }
                         }
@@ -383,7 +385,7 @@ fun ShowcasePortrait(
             if (tall) Spacer(Modifier.weight(1f))
             FocusBox(
                 { st.play(g) },
-                Modifier.fillMaxWidth().onPreviewKeyEvent { e ->
+                Modifier.fillMaxWidth().semantics { contentDescription = g.displayName() }.onPreviewKeyEvent { e ->
                     val left = e.key == Key.DirectionLeft
                     val right = e.key == Key.DirectionRight
                     if (!left && !right) return@onPreviewKeyEvent false
@@ -426,8 +428,7 @@ fun ShowcasePortrait(
                     ) {
                         Box(Modifier.height(coverH).aspectRatio(ratio).clip(RoundedCornerShape(FireSpec.TILE_RADIUS))) {
                             CoverArt(x, 34, uniform = uniform)
-                            if (x.id == lastId) LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(8.dp))
-                            if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
+                            CoverMarks(x, lastId)
                         }
                     }
                 }
@@ -459,6 +460,53 @@ private fun systemName(g: Game): String? =
 
 // ======================= game page =======================
 
+/** A shader by the name the lists have for it. */
+private fun shaderName(
+    ctx: android.content.Context,
+    value: String,
+): String {
+    val at = ctx.resources.getStringArray(com.swordfish.lemuroid.R.array.pref_key_shader_filter_values).indexOf(value)
+    return ctx.resources.getStringArray(com.swordfish.lemuroid.R.array.pref_key_shader_filter_display_names).getOrNull(at) ?: value
+}
+
+/** The facts of a game, each a quiet name over its value: beside each other, two by two where they don't fit. */
+@Composable
+private fun Facts(
+    facts: List<Pair<String, String>>,
+    sub: androidx.compose.ui.graphics.Color,
+) = androidx.compose.ui.layout.Layout({
+    facts.forEach { (k, v) ->
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Label(k, size = FireType.CAPS, color = sub, maxLines = 1)
+            Label(v, size = FireType.BODY, weight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}) { parts, c ->
+    val gap = 26.dp.roundToPx()
+    val between = 8.dp.roundToPx()
+    val wanted = parts.map { it.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity) }
+    val inRow = wanted.sum() + gap * (parts.size - 1) <= c.maxWidth
+    val half = ((c.maxWidth - gap) / 2).coerceAtLeast(0)
+    val all = parts.map { it.measure(androidx.compose.ui.unit.Constraints(maxWidth = if (inRow) c.maxWidth else half)) }
+    if (inRow) {
+        layout(c.maxWidth, all.maxOfOrNull { it.height } ?: 0) {
+            var x = 0
+            all.forEach { it.placeRelative(x, 0); x += it.width + gap }
+        }
+    } else {
+        val rows = all.chunked(2)
+        val second = (rows.maxOfOrNull { it[0].width } ?: 0) + gap
+        layout(c.maxWidth, rows.sumOf { r -> r.maxOf { it.height } } + between * (rows.size - 1)) {
+            var y = 0
+            rows.forEach { r ->
+                r[0].placeRelative(0, y)
+                r.getOrNull(1)?.placeRelative(second, y)
+                y += r.maxOf { it.height } + between
+            }
+        }
+    }
+}
+
 /** The page of one game, as in Hearth's Showcase: hero picture sharp, logo, Continue / Start fresh, favorite, the game's sheet and its details. */
 @Composable
 fun GamePageScreen(
@@ -475,6 +523,7 @@ fun GamePageScreen(
         return
     }
     if (g == null) return
+    val lastId = remember(all) { all?.filter { it.lastPlayedAt != null }?.maxByOrNull { it.lastPlayedAt ?: 0L }?.id }
     Meta.artVersion
     st.detailsVersion
     LaunchedEffect(g.id) { Meta.ensureArt(ctx, st.scope, g) }
@@ -505,7 +554,10 @@ fun GamePageScreen(
         )
     val shader = FlintPrefs.gameShader(ctx, g.id)
     // the system stands in the header already: here only what this game has of its own (a core, a shader)
-    val info = listOfNotNull(FlintPrefs.gameCore(ctx, g.id).ifBlank { null }, shader.ifBlank { null }?.let { "$it shader" }).joinToString("  ·  ")
+    val info = listOfNotNull(
+            FlintPrefs.gameCore(ctx, g.id).ifBlank { null }?.let { id -> "Core: " + (com.swordfish.lemuroid.lib.library.CoreID.values().firstOrNull { it.name == id }?.coreDisplayName ?: id) },
+            shader.ifBlank { null }?.let { "Shader: " + shaderName(ctx, it) },
+        ).joinToString("  ·  ")
     val last =
         listOfNotNull(
             g.lastPlayedAt?.let { playedLine(ctx, g) } ?: "Not played yet",
@@ -567,30 +619,24 @@ fun GamePageScreen(
                     if (onArt) com.swordfish.lemuroid.app.flint.ui.firelight.FireArtLabel(f) { Label(systemName(g) ?: "", size = FireType.BODY, maxLines = 1) } else Label(systemName(g) ?: "", size = FireType.BODY, maxLines = 1)
                 }
             },
-            // held upright the strip beside the camera, as on every full screen
-            status = !compact || upright(),
             onArt = onArt,
         ) {
             @Composable
             fun Title() {
                 if (logo != null) {
-                    // logos come in every shape and often have empty margins: trim them, then size by area so a wide
-                    // wordmark and a tall emblem look about equally big (Hearth's rule)
-                    val ratio = remember(logo) { logoRatio(logo) }.coerceIn(0.4f, 8f)
-                    val k = if (compact) 0.75f else 1f
-                    val area = 30000f * (if (ratio > 1.5f) Math.pow((1.5f / ratio).toDouble(), 0.4).toFloat() else 1f)
-                    val h = (kotlin.math.sqrt(area / ratio) * k).coerceIn(36f * k, 150f * k)
-                    val edge = 7f
-                    val w = (h * ratio).coerceAtMost(actionsDp + 2 * edge)
-                    Box(atName.offset(x = (-edge).dp).height((w / ratio).dp).width(w.dp), contentAlignment = Alignment.Center) {
+                    // logos come in every shape and often have empty margins: trim them, then the kit says how big (fireLogoSize); it starts
+                    // where the Play button does
+                    val ratio = remember(logo) { logoRatio(logo) }
+                    val sized = com.swordfish.lemuroid.app.flint.ui.firelight.fireLogoSize(ratio, actionsDp.dp, compact)
+                    Box(atName.size(sized), contentAlignment = Alignment.Center) {
                         // the same soft halo as behind a written name, in the logo's own shape (Hearth's HaloTransformation)
                         if (onArt) {
-                            val lh = w / ratio
+                            val lh = sized.height.value
                             val tint = f.bg.toArgb()
                             AsyncImage(
                                 remember(logo, tint) { coil.request.ImageRequest.Builder(ctx).data(logo).transformations(TrimTransformation, HaloTransformation(tint)).build() },
                                 null,
-                                Modifier.requiredSize((w + 2 * HaloTransformation.PAD * lh).dp, (lh * (1 + 2 * HaloTransformation.PAD)).dp),
+                                Modifier.requiredSize((sized.width.value + 2 * HaloTransformation.PAD * lh).dp, (lh * (1 + 2 * HaloTransformation.PAD)).dp),
                                 contentScale = ContentScale.Fit,
                             )
                         }
@@ -655,27 +701,8 @@ fun GamePageScreen(
             @Composable
             fun Details(modifier: Modifier) {
                 Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (meta.isNotEmpty()) {
-                        if (compact) {
-                            Column {
-                                meta.forEach { (k, v) ->
-                                    Label(k, size = FireType.CAPS, color = f.sub, maxLines = 1)
-                                    Label(v, size = FireType.BODY, maxLines = 2)
-                                }
-                            }
-                        } else {
-                            // the board: each fact as a quiet label over its value
-                            Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
-                                meta.forEach { (k, v) ->
-                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Label(k, size = FireType.CAPS, color = f.sub, maxLines = 1)
-                                        Label(v, size = FireType.BODY, weight = FontWeight.SemiBold, maxLines = 1)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (!details?.summary.isNullOrBlank()) Label(details?.summary ?: "", size = FireType.BODY, color = f.text.copy(alpha = 0.88f), maxLines = if (compact) 6 else 3)
+                    if (meta.isNotEmpty()) Facts(meta, f.sub)
+                    if (!details?.summary.isNullOrBlank()) Label(details?.summary ?: "", size = FireType.BODY, color = f.text.copy(alpha = 0.88f), maxLines = if (LocalScreenSize.current.height < 440.dp) 2 else 3)
                     Status()
                     if (info.isNotBlank()) SubLabel(info, size = FireType.SMALL, maxLines = 1)
                 }
@@ -692,7 +719,7 @@ fun GamePageScreen(
                     lit = played,
                     aspect = coverRatioOf(g),
                     bottom = if (compact && !LocalController.current) 96.dp else 14.dp,
-                    cover = { mod -> Box(mod.clip(RoundedCornerShape(FireSpec.TILE_RADIUS))) { CoverArt(g, 34) } },
+                    cover = { mod -> Box(mod.clip(RoundedCornerShape(FireSpec.TILE_RADIUS))) { CoverArt(g, 34); CoverMarks(g, lastId) } },
                     logoBox = { w, h ->
                         FireLogoBox(g.displayName(), f, w, h, titleSize = 46f, logoAspect = if (logo == null) null else 1f, center = true) {
                             AsyncImage(
@@ -710,28 +737,24 @@ fun GamePageScreen(
                     FavButton(50.dp)
                     HButton({ st.dialog = Dlg.Options(g) }, icon = KitIcons.more, size = 50.dp)
                 }
-            } else if (compact) {
-                Column(Modifier.fillMaxSize().panelScroll().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    if (hero == null) Cover(g, Modifier.height(170.dp), radius = 20.dp)
-                    Title()
-                    Actions()
-                    Details(Modifier.fillMaxWidth())
-                }
             } else {
-                Row(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Bottom) {
+                Row(Modifier.fillMaxSize().padding(horizontal = sidePad(), vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(if (compact) 20.dp else 28.dp), verticalAlignment = Alignment.Bottom) {
                     if (hero == null) {
                         // the game's own system shape; a 4:3 cover a little lower than the others (0.62 of the height, as Hearth),
                         // so the words beside it keep their room
                         val pageRatio = coverRatioOf(g)
-                        val high = if (kotlin.math.abs(pageRatio - 4f / 3f) < 0.01f) 0.62f else 0.8f
-                        Box(Modifier.fillMaxHeight(high).aspectRatio(pageRatio).align(Alignment.Bottom).clip(RoundedCornerShape(20.dp))) { CoverArt(g, 34) }
+                        // and on a narrow screen no wider than a third of it
+                        val most = LocalScreenSize.current.let { it.width.value / 3f / pageRatio / (it.height.value - 136f).coerceAtLeast(1f) }
+                        val high = (if (kotlin.math.abs(pageRatio - 4f / 3f) < 0.01f) 0.62f else 0.8f).let { if (compact) minOf(it, most) else it }
+                        Box(Modifier.fillMaxHeight(high).aspectRatio(pageRatio).align(Alignment.Bottom).clip(RoundedCornerShape(20.dp))) { CoverArt(g, 34); CoverMarks(g, lastId) }
                     }
                     // on a picture the words stand lower, down to the height of the hints, so more of it stays free (Hearth)
-                    Column(Modifier.weight(1f).offset(y = if (onArt) 36.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // (a narrow screen's hints take the whole width, so there the words end above them)
+                    Column(Modifier.weight(1f).offset(y = if (onArt && !compact) 36.dp else 0.dp).then(if (compact) Modifier.panelScroll() else Modifier), verticalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 16.dp)) {
                         Title()
                         Actions()
                         // no further than the picture is toned down
-                        Details(Modifier.fillMaxWidth(if (hero != null) 0.62f else 0.8f))
+                        Details(Modifier.fillMaxWidth(if (compact) 1f else if (hero != null) 0.62f else 0.8f))
                     }
                 }
             }

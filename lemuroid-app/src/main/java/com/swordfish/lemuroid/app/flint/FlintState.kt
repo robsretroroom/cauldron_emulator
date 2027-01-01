@@ -77,7 +77,9 @@ sealed class Dlg {
     ) : Dlg()
 
     /** [no] is the button beside [action]: Cancel, or Later for something that can wait. [second] is a third one between them. */
-    data class Confirm(val title: String, val body: String, val action: String, val danger: Boolean = false, val no: String = "Cancel", val second: Pair<String, () -> Unit>? = null, val onYes: () -> Unit) : Dlg()
+    data class Confirm(val title: String, val body: String, val action: String, val danger: Boolean = false, val no: String = "Cancel", val second: Pair<String, () -> Unit>? = null,
+        /** The main action puts something in place (Restore) and sounds like A, though the focus starts on Cancel. */
+        val up: Boolean = false, val onYes: () -> Unit) : Dlg()
 
     data class Info(val title: String, val body: String, val close: String = "Close") : Dlg()
 
@@ -141,6 +143,7 @@ class FlintState(
         FlintPrefs.settleHearthButtons(context)
         // starting a game without the notification allowed asks once, in Cauldron's own dialog
         games.askNotifications = { start -> dialog = Dlg.Notifications(start) }
+        games.tell = { say(it) }
         // pictures are never lost: what is noted is compared with the files at every start (Pictures.kt)
         scope.launch {
             val lost = Meta.checkOnStart(context, db)
@@ -160,7 +163,7 @@ class FlintState(
             if (FlintPrefs.setupDone(context)) getForNewGames()
             // the weekly backup says nothing, only when a picture is missing from it (as Hearth's)
             val weekly = runCatching { Backup.weekly(context, db) }.getOrNull()
-            if (weekly != null && weekly.failed > 0) say("Weekly backup saved. " + picturesOf(weekly.failed) + " could not be copied", 5000)
+            if (weekly != null && weekly.failed > 0) say("Weekly backup saved. " + picturesOf(weekly.failed) + " could not be copied", 5000, ok = false)
         }
     }
 
@@ -243,7 +246,7 @@ class FlintState(
             dialog =
                 Dlg.Pick("Which letter is on that button?", listOf("A", "B"), if (now == "B") 1 else 0) { i ->
                     ButtonLetters.answer(context, if (i == 1) "B" else "A")
-                    say("Confirm button set")
+                    say("Confirm button set", ok = true)
                     changed()
                 }
         }
@@ -267,7 +270,7 @@ class FlintState(
         pickDocument { uri ->
             val shared = HearthLink.readBackup(context, uri)
             when {
-                shared == null -> say("That file is not a Hearth backup")
+                shared == null -> say("That file is not a Hearth backup", ok = false)
                 shared.keys.none { it in Scrapers.all.map { s -> s.name } } ->
                     dialog =
                         Dlg.Info(
@@ -276,7 +279,7 @@ class FlintState(
                         )
                 else -> {
                     val n = takeOverKeys(shared)
-                    say("Took over $n key" + (if (n == 1) "" else "s") + " from Hearth")
+                    say("Took over $n key" + (if (n == 1) "" else "s") + " from Hearth", ok = true)
                 }
             }
             then()
@@ -300,10 +303,10 @@ class FlintState(
                 val pictures = r?.pictures?.takeIf { it > 0 }?.let { picturesOf(it) }
                 val what = if (keys && pictures != null) "settings, keys and $pictures" else listOfNotNull("settings", if (keys) "keys" else null, pictures).joinToString(" and ")
                 when {
-                    r?.notFound == true -> say("Hearth folder not found")
-                    r == null || !r.written -> say("Could not write the backup")
-                    r.failed > 0 -> say("Backed up $what. " + picturesOf(r.failed) + " could not be copied", 5000)
-                    else -> say("Backed up $what to the Hearth folder")
+                    r?.notFound == true -> say("The Hearth folder is out of reach. Is its SD card in?", ok = false)
+                    r == null || !r.written -> say("The backup could not be saved. Is there room left?", ok = false)
+                    r.failed > 0 -> say("Backed up $what. " + picturesOf(r.failed) + " could not be copied", 5000, ok = false)
+                    else -> say("Backed up $what to the Hearth folder", ok = true)
                 }
             }
             return
@@ -317,7 +320,7 @@ class FlintState(
                             context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(o.toString(2).toByteArray()) } != null
                         }.getOrDefault(false)
                     }
-                say(if (ok) "Backed up settings" + (if (keys) " and keys" else "") + ", but no pictures" else "Could not write the backup")
+                say(if (ok) "Backed up settings" + (if (keys) " and keys" else "") + ", but no pictures" else "The backup could not be saved there. Pick another place", ok = ok)
             }
         }
     }
@@ -333,14 +336,29 @@ class FlintState(
             } else {
                 dialog =
                     Dlg.Pick("Restore settings", listOf("Newest backup in the Hearth folder", "Pick a file"), -1, subs = listOf(newest.name, null)) { i ->
-                        dialog = null
-                        if (i == 0) restoreFrom(newest.uri) else restoreFromFile()
+                        dialog = if (i == 0) asksToRestore("of " + newest.day) { restoreFrom(newest.uri) } else null
+                        if (i != 0) restoreFromFile()
                     }
             }
         }
     }
 
-    private fun restoreFromFile() = pickDocument { restoreFrom(it); Unit }
+    private fun restoreFromFile() = pickDocument { uri -> dialog = asksToRestore("you picked") { restoreFrom(uri) } }
+
+    /** Before any backup is restored, in the settings and in the setup: what is replaced and what stays. The focus is on Cancel. */
+    internal fun asksToRestore(
+        which: String,
+        /** In the setup what was chosen by hand there stays. */
+        inSetup: Boolean = false,
+        act: () -> Unit,
+    ) = Dlg.Confirm(
+        "Restore the backup $which?",
+        "Its settings, collections, hidden games, names and pictures replace the ones here; its favorites are added. " +
+            (if (inSetup) "What you chose in this setup stays. " else "") + "Your games and their saves stay as they are.",
+        "Restore",
+        danger = true,
+        up = true,
+    ) { act() }
 
     /** One of Cauldron's own backups in the Hearth folder; [day] is written out: "12 December 2026". */
     class OwnBackup(val uri: Uri, val name: String, val day: String)
@@ -382,7 +400,7 @@ class FlintState(
                 }
             }.getOrNull()
         if (n == null) {
-            say("That file is not a Cauldron backup")
+            say("That file is not a Cauldron backup", ok = false)
         } else {
             Sounds.reload(context)
             com.swordfish.lemuroid.app.flint.ui.ThemeVersion.value++
@@ -392,7 +410,7 @@ class FlintState(
                 val r = runCatching { Backup.applyGames(context, db) }.getOrDefault(Backup.Applied())
                 detailsVersion++
                 val all = "Restored ${n + r.settings} settings" + if (r.pictures > 0) " and " + picturesOf(r.pictures) else ""
-                if (r.missing > 0) say(all + ". " + picturesOf(r.missing) + if (r.missing == 1) " was not found" else " were not found", 5000) else say(all)
+                if (r.missing > 0) say(all + ". " + picturesOf(r.missing) + if (r.missing == 1) " was not found" else " were not found", 5000, ok = false) else say(all, ok = true)
             }
         }
         return n != null
@@ -519,11 +537,6 @@ class FlintState(
             return true
         }
         if (backHandler?.invoke() == true) return true
-        // in the library, B stops what Cauldron is busy with ("Stop (B)" in the header)
-        if (stack.size == 1 && (scraping() || keyJob?.isActive == true)) {
-            stopScrape()
-            return true
-        }
         if (stack.size > 1) {
             stack.removeAt(stack.size - 1)
             com.swordfish.lemuroid.app.flint.ui.RowFocus.wanted = listOfNotNull((current as? Screen.Settings)?.let { rowsLeft.remove(it.tab) })
@@ -537,14 +550,26 @@ class FlintState(
     /** Cauldron's own screens are on the display (set by the activity). */
     var inFront = true
 
+    /** What stands before the message: a lit ember for done (true), a coal for failed (false), nothing where it only explains (null). */
+    var toastOk by mutableStateOf<Boolean?>(null)
+        private set
+
+    /** What went wrong, in the system's own words, for the log: a message never shows it. */
+    fun logged(
+        what: String,
+        e: Throwable?,
+    ) = timber.log.Timber.w(e, what)
+
     fun say(
         text: String,
         ms: Long = 3000,
+        ok: Boolean? = null,
     ) {
         // one message at a time: a new one takes the place of the close message too
         closeHint = null
         closeJob?.cancel()
         toast = text
+        toastOk = ok
         // Cauldron's own message, also when something didn't work. Only while its screens are in front: never over a running
         // game or another app
         if (inFront) Sounds.message()
@@ -603,13 +628,13 @@ class FlintState(
         list: List<Game>? = null,
         quiet: Boolean = false,
     ) = get(list, if (quiet) Meta.Get.NEW else Meta.Get.MISSING, artwork = true, details = false) { n, _ ->
-        if (n > 0) say("Artwork for " + gamesOf(n)) else if (!quiet) say("No new artwork found")
+        if (n > 0) say("Artwork for " + gamesOf(n), ok = true) else if (!quiet) say("No new artwork found")
     }
 
     /** "Get missing details": only the text, no pictures. */
     fun getMissingDetails(list: List<Game>? = null) =
         get(list, Meta.Get.MISSING, artwork = false, details = true) { _, n ->
-            say(if (n == null) needsKey else if (n > 0) "Details for " + gamesOf(n) else "No new details found")
+            say(if (n == null) needsKey else if (n > 0) "Details for " + gamesOf(n) else "No new details found", ok = if ((n ?: 0) > 0) true else null)
         }
 
     /**
@@ -632,7 +657,7 @@ class FlintState(
             // without the internet a game stays new, so it gets its pictures the next time
             get(fresh, Meta.Get.NEW, artwork, details, { g, reached -> if (reached) NewGames.add(context, listOf(g)) }) { a, d ->
                 val t = d ?: 0
-                if (a > 0 && t > 0) say("Artwork and details for " + gamesOf(maxOf(a, t))) else if (a > 0) say("Artwork for " + gamesOf(a)) else if (t > 0) say("Details for " + gamesOf(t))
+                if (a > 0 && t > 0) say("Artwork and details for " + gamesOf(maxOf(a, t)), ok = true) else if (a > 0) say("Artwork for " + gamesOf(a), ok = true) else if (t > 0) say("Details for " + gamesOf(t), ok = true)
             }
         }
     }
@@ -674,6 +699,7 @@ class FlintState(
                 else -> "No new artwork or details found"
             },
             if (what == 2 && d == null) 5000 else 3000,
+            ok = if (art || text) true else null,
         )
     }
 
@@ -722,7 +748,7 @@ class FlintState(
                 val source = Scrapers.SteamGridDb
                 val error = kotlinx.coroutines.withContext(Dispatchers.IO) { source.check(FlintPrefs.key(context, source.name)) }
                 if (error != null) {
-                    say(error)
+                    say(error, ok = false)
                     return@launch
                 }
                 if (!FlintPrefs.setupDone(context)) {
@@ -730,7 +756,7 @@ class FlintState(
                     return@launch
                 }
                 if (source !in Meta.chain(context)) {
-                    say("Key saved. Make SteamGridDB the preferred source to get covers from it")
+                    say("Key saved. For its covers make SteamGridDB the preferred source", ok = true)
                     return@launch
                 }
                 com.swordfish.lemuroid.app.shared.library.PendingOperationsMonitor(context).isDirectoryScanInProgress().first { !it }
@@ -743,10 +769,10 @@ class FlintState(
                         games.filter { g -> g.customCoverUri == null || Meta.art(context, g).let { it.hero == null || it.logo == null || it.wide == null } }
                     }
                 if (missing.isEmpty()) {
-                    say("Key saved. No artwork is missing")
+                    say("Key saved. No artwork is missing", ok = true)
                     return@launch
                 }
-                say("Key saved. Getting missing artwork")
+                say("Key saved. Getting missing artwork", ok = true)
                 getMissingArtwork(missing)
             }
     }
@@ -766,7 +792,7 @@ class FlintState(
         FlintPrefs.setHidden(context, if (hide) FlintPrefs.hidden(context) + n else FlintPrefs.hidden(context) - n)
         if (!hide && n in FlintPrefs.hearthHidden(context)) FlintPrefs.setHearthHidden(context, FlintPrefs.hearthHidden(context) - n)
         hiddenVersion++
-        say(if (hide) "Hidden. Show it again from Settings, Library" else "Shown again")
+        say(if (hide) "Hidden. Show it again from Settings, Library" else "Shown again", ok = true)
     }
 
     /** Plays the splash once Cauldron opens; the setup animation once after the setup. */
@@ -836,7 +862,7 @@ class FlintState(
                     val names = listOf("${game.fileName}.state") + (1..4).map { "${game.fileName}.slot$it" }
                     names.flatMap { listOf(java.io.File(base, it), java.io.File(base, "$it.metadata")) }.count { it.exists() && it.delete() }
                 }
-            say(if (n == 0) "There were no saves" else "Saves deleted")
+            say(if (n == 0) "There were no saves" else "Saves deleted", ok = if (n == 0) null else true)
         }
     }
 
@@ -860,7 +886,7 @@ class FlintState(
 
     /** After the Hearth folder was chosen (Settings, the Hearth step, or Use Hearth's folders in the setup). */
     fun hearthFolderTaken() {
-        say("Connected the Hearth folder")
+        say("Connected the Hearth folder", ok = true)
         scope.launch {
             if (kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.newestBackup(context) } != null) applyHearth(announce = true)
             syncShared()
@@ -918,18 +944,27 @@ class FlintState(
             fun go() =
                 scope.launch {
                     val n = kotlinx.coroutines.withContext(Dispatchers.IO) { SuiteFolder.restore(context, plan) }
-                    say(if (n == 0) "Nothing to restore: the saves here are the same" else "Restored $n save file" + (if (n == 1) "" else "s"))
+                    say(if (n == 0) "Nothing to restore: the saves here are the same" else "Restored $n save file" + (if (n == 1) "" else "s"), ok = if (n == 0) null else true)
                 }
             when {
                 plan.isEmpty() -> say("Nothing to restore: the saves here are the same")
-                conflicts == 0 -> go()
+                conflicts == 0 ->
+                    dialog =
+                        Dlg.Confirm(
+                            "Restore " + plan.size + " save file" + (if (plan.size == 1) "" else "s") + "?",
+                            "They come back from the Hearth folder. No save on this device is replaced.",
+                            "Restore",
+                            danger = true,
+                            up = true,
+                        ) { go() }
                 else ->
                     dialog =
                         Dlg.Confirm(
                             "Replace $conflicts save" + (if (conflicts == 1) "" else "s") + " on this device?",
-                            "They differ from the backup in the Hearth folder. The ones here are replaced by the backup and can't be brought back.",
-                            "Replace",
+                            "They differ from the backup in the Hearth folder. The ones here are replaced by the backup and can't be brought back. All others stay.",
+                            "Restore",
                             danger = true,
+                            up = true,
                         ) { go() }
             }
         }
@@ -968,7 +1003,7 @@ class FlintState(
             if (look.keys.isNotEmpty() && Scrapers.all.filter { it.needsKey() }.all { FlintPrefs.key(context, it.name).isBlank() }) {
                 takeOverKeys(look.keys)
             }
-            if (announce) say("Read Hearth's backup" + if (marked > 0) ", $marked favorites" else "")
+            if (announce) say("Read Hearth's backup" + if (marked > 0) ", $marked favorites" else "", ok = true)
         }
     }
 
@@ -980,12 +1015,12 @@ class FlintState(
             val file = kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.newestBackup(context) }
             val shared = file?.let { kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.readBackup(context, it) } }
             when {
-                shared == null -> say("No Hearth backup found. In Hearth: Settings, Back up now")
+                shared == null -> say("No Hearth backup found. In Hearth: Settings, Back up now", ok = false)
                 shared.keys.none { it in Scrapers.all.map { s -> s.name } } ->
                     dialog = Dlg.Info("No keys in this backup", "Hearth only saves the API keys in a backup when Include API keys is on. Turn it on in Hearth, back up again, then try here.")
                 else -> {
                     val n = takeOverKeys(shared)
-                    say("Took over $n key" + (if (n == 1) "" else "s") + " from Hearth")
+                    say("Took over $n key" + (if (n == 1) "" else "s") + " from Hearth", ok = true)
                 }
             }
         }
@@ -998,7 +1033,7 @@ class FlintState(
         scope.launch {
             val file = kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.newestBackup(context) }
             hearthFolders = file?.let { kotlinx.coroutines.withContext(Dispatchers.IO) { HearthLink.readFolders(context, it) } }
-            if (file == null) say("No Hearth backup found. In Hearth: Settings, Back up now")
+            if (file == null) say("No Hearth backup found. In Hearth: Settings, Back up now", ok = false)
         }
     }
 
@@ -1081,6 +1116,19 @@ class FlintState(
     /** How far the download is, 0 to 1, or null while that isn't known (the server gave no size). */
     var updateProgress by mutableStateOf<Float?>(null)
 
+    /** "Install apps" is being allowed in Android's settings: the update goes on once Cauldron is in front again ([cameBack]). */
+    private var waitsForInstall = false
+
+    /** Cauldron is in front again. Came the player back from Android's setting with the permission, the update goes on by itself. */
+    fun cameBack() {
+        if (!waitsForInstall) return
+        waitsForInstall = false
+        if (Updates.canInstall(context)) installUpdate()
+    }
+
+    /** A press on the update's row, or on Update, while it loads: nothing starts a second time. */
+    fun stillDownloading() = say(com.swordfish.lemuroid.app.flint.ui.firelight.fireStillDownloading(updateProgress))
+
     /**
      * As Hearth's: downloads the update inside Cauldron into its cache (update.apk, never more than one), checks it against
      * the release's SHA-256 and only then opens Android's installer, which asks before installing. A file that doesn't match
@@ -1088,14 +1136,26 @@ class FlintState(
      */
     fun installUpdate() {
         val u = update ?: return
-        if (updating) return
+        // a second one would start into the same file
+        if (updating) {
+            stillDownloading()
+            return
+        }
+        waitsForInstall = false
         if (!Updates.canInstall(context)) {
             dialog =
                 Dlg.Confirm(
                     "Allow Cauldron to install updates?",
-                    "Android hands an update to its installer only once you allow Cauldron to install apps. Turn on \"Allow from this source\", then come back and choose Update again.",
+                    "Android hands an update to its installer only once you allow Cauldron to install apps. Turn on \"Allow from this source\", then come back: the update goes on by itself.",
                     "Open Android settings",
-                ) { runCatching { Updates.installSettings(context) }.onFailure { say("Android's setting could not be opened") } }
+                ) {
+                    waitsForInstall = true
+                    runCatching { Updates.installSettings(context) }.onFailure {
+                        waitsForInstall = false
+                        logged("Install apps: Android's setting", it)
+                        say("Android's setting did not open. Look for Install unknown apps there", ok = false)
+                    }
+                }
             return
         }
         updating = true
@@ -1122,25 +1182,29 @@ class FlintState(
             updating = false
             updateProgress = null
             r.onSuccess { apk ->
-                val install = { runCatching { Updates.install(context, apk) }.onFailure { e -> say("Android's installer could not be opened: " + (e.message ?: "error")) } }
+                val install = { runCatching { Updates.install(context, apk) }.onFailure { e ->
+                    logged("Update: Android's installer", e)
+                    say("Android's installer did not open. Try Update again", ok = false)
+                } }
                 val question = backup?.question
                 if (question == null) {
-                    if (backup != null && backup.failed > 0) say("Backup saved. " + picturesOf(backup.failed) + " could not be copied", 5000)
+                    if (backup != null && backup.failed > 0) say("Backup saved. " + picturesOf(backup.failed) + " could not be copied", 5000, ok = false)
                     install()
                 } else {
                     dialog = withoutBackup(question) { install() }
                 }
             }
                 .onFailure { e ->
+                    logged("Update", e)
                     if (e is Updates.DownloadFailed) {
                         dialog =
                             Dlg.Confirm(
                                 "The update could not be downloaded",
-                                (e.message ?: "") + ". Nothing was installed. The release page in the browser has the file too.",
+                                "Nothing was installed. Look whether the internet works, then try again. The release page in the browser has the file too.",
                                 "Open the release page",
-                            ) { runCatching { Updates.openPage(context, u.pageUrl) }.onFailure { say("The browser could not be opened") } }
+                            ) { runCatching { Updates.openPage(context, u.pageUrl) }.onFailure { b -> logged("Update: browser", b); say("No browser opened. The page is on GitHub", ok = false) } }
                     } else {
-                        say(e.message ?: "The update failed. Nothing was installed.")
+                        say(if (e is Updates.NotChecked) "The file did not pass its check. Nothing was installed" else "The update did not work. Nothing was installed", 5000, ok = false)
                     }
                 }
         }

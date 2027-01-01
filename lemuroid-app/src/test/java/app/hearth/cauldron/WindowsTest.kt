@@ -84,12 +84,12 @@ class WindowsTest : FirelightShots() {
             win("artwork", Dlg.Covers(game), "Done"),
             win("artwork, the covers", Dlg.Covers(game), "Upload my own", "Remove", "Done"),
             // sideways the text has a page of its own
-            win("a text", Dlg.Text("SteamGridDB key", "0123456789abcdef".repeat(4), long.take(200), key = true) {}, *(if (sideways) arrayOf("Done", "Paste") else arrayOf("Cancel", "Save"))),
+            win("a text", Dlg.Text("SteamGridDB key", "0123456789abcdef".repeat(4), long.take(200), key = true) {}, *(if (sideways) arrayOf("Done", "Paste") else arrayOf("Cancel", "Done"))),
             win("a choice", Dlg.Pick("Which core plays these games?", rows, 0, subs = rows.map { "What this choice means, in a line of its own" }) {}),
             win("a question", Dlg.Confirm("Get artwork and details again?", long, "Start", second = "Only for some" to {}) {}, "Cancel", "Only for some", "Start"),
             win("a message", Dlg.Info("Nothing found for this game", long), "Close"),
             win("a button to press", Dlg.Capture("Press a button for Select", long) {}, "Cancel"),
-            win("a number", Dlg.Slider("Background blur of the Showcase", 0, 100, 40, "%", 5) {}, "Cancel", "Save"),
+            win("a number", Dlg.Slider("Background blur of the Showcase", 0, 100, 40, "%", 5) {}, "Cancel", "Done"),
             win("the Start menu", Dlg.StartMenu),
             win("go on or start again", Dlg.Resume(game, 1_766_000_000_000L), "Continue", "Start fresh"),
             win("the notification", Dlg.Notifications {}, "Not now", "Continue"),
@@ -98,9 +98,9 @@ class WindowsTest : FirelightShots() {
             win("about", Dlg.About, "Close"),
             win("the view", Dlg.View),
             win("replace artwork", Dlg.Replace(), "Cancel", "Choose platforms"),
-            win("for which platforms", Dlg.ReplacePlatforms(2, false), "Back", "Replace ("),
+            win("for which platforms", Dlg.ReplacePlatforms(2, false), "Back", "Done"),
             Win("another game is open", LibrarySwitch.javaClass, listOf("Cancel", "Start")) { LibrarySwitch.ask("Donkey Kong Country 2: Diddy's Kong Quest", "The Legend of Zelda: A Link to the Past") {} },
-            Win("the open game wasn't saved", LibrarySwitch.javaClass, listOf("OK")) { LibrarySwitch.state.value = StillRunning.Failed("Donkey Kong Country 2: Diddy's Kong Quest") },
+            Win("the open game wasn't saved", LibrarySwitch.javaClass, listOf("Close")) { LibrarySwitch.state.value = StillRunning.Failed("Donkey Kong Country 2: Diddy's Kong Quest") },
         )
     }
 
@@ -123,6 +123,9 @@ class WindowsTest : FirelightShots() {
                 w.buttons.forEach { b -> wrong(a, b)?.let { bad += "${w.name}: \"$b\" $it" } }
                 if (w.name == "a choice" && "Choice number 1" !in onScreen(a)) bad += "a choice: its rows are not there"
                 if (!hasFocus(a)) bad += "${w.name}: nothing has the focus"
+                val glass = com.swordfish.lemuroid.app.flint.ui.TestImages.glass
+                if (glass.isNotEmpty()) bad += "${w.name}: with the glass look: $glass"
+                glass.clear()
                 st.dialog = null
                 LibrarySwitch.state.value = null
                 frames(6)
@@ -146,8 +149,9 @@ class WindowsTest : FirelightShots() {
                         "the Start menu", "artwork", "artwork, the covers" -> page
                         "a message", "what changed", "about" -> setOf("A, Close")
                         "a button to press" -> emptySet()
-                        "another game is open" -> setOf("A, Select", "B, Cancel")
-                        "the open game wasn't saved" -> setOf("A, OK")
+                        "the open game wasn't saved" -> setOf("A, Close")
+                        "a number" -> setOf("A, Done", "B, Cancel")
+                        "for which platforms" -> setOf("A, Select", "B, Back", "Start, Done")
                         // a page of its own, with its own bar
                         "a text" -> null
                         else -> setOf("A, Select", "B, Back")
@@ -285,12 +289,15 @@ class WindowsTest : FirelightShots() {
             listOf(
                 Dlg.Pick("Which core plays these games?", rows, 0) {} to emptyList<String>(),
                 Dlg.Confirm("Delete the save in slot 2?", long, "Delete", danger = true) {} to listOf("Cancel", "Delete"),
-                Dlg.Slider("Volume of the game", 0, 100, 40, "%", 5) {} to listOf("Cancel", "Save"),
+                Dlg.Slider("Volume of the game", 0, 100, 40, "%", 5) {} to listOf("Cancel", "Done"),
                 Dlg.Capture("Press a button for Select", long) {} to listOf("Cancel"),
             ).forEach { (d, buttons) ->
                 nav.pick = d
                 frames(16)
                 buttons.forEach { b -> wrong(a, b)?.let { bad += "${d.javaClass.simpleName} in the game: \"$b\" $it" } }
+                val glass = com.swordfish.lemuroid.app.flint.ui.TestImages.glass
+                if (glass.isNotEmpty()) bad += "${d.javaClass.simpleName} in the game, with the glass look: $glass"
+                glass.clear()
                 nav.pick = null
                 frames(6)
             }

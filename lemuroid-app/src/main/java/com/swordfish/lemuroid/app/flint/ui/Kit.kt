@@ -162,7 +162,6 @@ val accentColors =
         // Flare, the kit's FireFlare: the surfaces around it are grey
         Color(0xFFFF7A1F),
     )
-val Danger = Color(0xFFD93B3B)
 
 /** The text on the accent: the kit's with Flare (near-black, white on Light), else [own]. */
 private fun onAccentOf(accent: Color, dark: Boolean, own: Color): Color = if (isFlare(accent)) firePal(if (dark) FireMode.Dark else FireMode.Light, accent).onAccent else own
@@ -178,23 +177,10 @@ fun palette(
     accent: Int,
 ): Pal {
     val base = accentColors[accent.coerceIn(0, accentColors.size - 1)]
-    return when (theme) {
-        FlintPrefs.THEME_LIGHT ->
-            Pal(
-                Color(0xFFF4F1EA), Color(0xFFFFFFFF), Color(0xFFDDD8CB), Color(0xFF1B1C1F), Color(0xFF6A6D74),
-                Color(0x22000000), lerp(base, Color.Black, 0.22f), onAccentOf(base, false, Color(0xFF1B1409)), false, Color(0xFFDDD8CB),
-            )
-        FlintPrefs.THEME_AMOLED ->
-            Pal(
-                Color(0xFF000000), Color(0xFF0B0C0E), Color(0xFF16181C), Color(0xFFF2F3F5), Color(0xFF8D919A),
-                Color(0x22FFFFFF), base, onAccentOf(base, true, Color(0xFF101114)), true, Color(0xFF16181C),
-            )
-        else ->
-            Pal(
-                Color(0xFF14161B), Color(0xFF1D2026), Color(0xFF2A2E36), Color(0xFFF2F3F5), Color(0xFF9AA0AA),
-                Color(0x22FFFFFF), base, onAccentOf(base, true, Color(0xFF101114)), true, Color(0xFF2A2E36),
-            )
-    }
+    val mode = if (theme == FlintPrefs.THEME_LIGHT) FireMode.Light else if (theme == FlintPrefs.THEME_AMOLED) FireMode.Amoled else FireMode.Dark
+    // the accent as it is saved, darker on Light; every other colour is the kit's
+    val own = if (mode == FireMode.Light) lerp(base, Color.Black, 0.22f) else base
+    return firePal(mode, own).let { Pal(if (mode == FireMode.Amoled) Color.Black else it.bg, it.solid, lerp(it.solid, it.text, 0.08f), it.text, it.sub, it.line, own, it.onAccent, it.isDark, it.solid) }
 }
 
 val LocalPal = staticCompositionLocalOf { palette(FlintPrefs.THEME_DARK, 0) }
@@ -352,6 +338,9 @@ object TestImages {
 
     /** How often a finger on "A" has pressed the item with the focus. */
     @Volatile var presses = 0
+
+    /** Every button with the glass look in a window, a tour's card or a tip: there must be none. */
+    val glass: MutableSet<String> = java.util.Collections.synchronizedSet(LinkedHashSet())
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -492,8 +481,11 @@ internal fun InWindow(content: @Composable () -> Unit) {
         LastFocus.focused = null
         onDispose { LastFocus.focused = before }
     }
-    CompositionLocalProvider(LocalInWindow provides true, content = content)
+    CompositionLocalProvider(LocalInWindow provides true, LocalNoGlass provides true, content = content)
 }
+
+/** In a window, a tour's card or a tip no button has the glass look (the guide, "Dialogs"). */
+internal val LocalNoGlass = staticCompositionLocalOf { false }
 
 /**
  * The row of a settings page that gets the focus when the page opens: the one a search has found, or the one that was left for a page
@@ -744,6 +736,7 @@ fun HButton(
     val p = LocalPal.current
     // Firelight: the accent only for a main action; deleting keeps the normal look (red is only for switching off)
     val main = kind == BtnKind.Primary || kind == BtnKind.Page
+    if (TestImages.controller && LocalNoGlass.current && kind == BtnKind.Normal) SideEffect { TestImages.glass += label ?: "a round button" }
     val f = LocalFire.current
     val quiet = kind == BtnKind.Quiet
     val fill = if (main) p.accent else if (quiet) f.text.copy(alpha = 0.08f) else p.btn
@@ -850,7 +843,7 @@ fun SettingRow(
             // as in the other apps: the colour of the row's words, the accent only with the focus
             val iconInk = com.swordfish.lemuroid.app.flint.ui.firelight.fireInk(on, f.onFocusAccent, f.text, com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current)
             if (mark != null) {
-                com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(mark, f.markAsIcon(iconInk), 24.dp, label = null)
+                com.swordfish.lemuroid.app.flint.ui.firelight.FireMark(mark, f.markAsIcon(iconInk), 20.dp, label = null)
             } else if (icon != null) {
                 Icon(icon, null, tint = iconInk, modifier = Modifier.size(20.dp))
             }
@@ -933,6 +926,9 @@ fun Modifier.onlyRead(): Modifier {
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { LockedFocus.set(me, false) } }
     return this.onFocusChanged { LockedFocus.set(me, it.hasFocus) }.onPreviewKeyEvent { it.key in pressKeys }
 }
+
+/** What a tap on a row that Hearth sets says; A does nothing there. */
+internal const val HEARTH_SETS = "Hearth sets this. See Settings, Hearth"
 
 /**
  * A setting that Hearth decides right now (the guide, "Every row of a list is a focus stop"): greyed until it has the focus, with
@@ -1104,7 +1100,7 @@ fun MatchHearthRow(
     val ctx = LocalContext.current
     ThemeVersion.value // read here: the parameters stay the same when the switch changes
     val on = FlintPrefs.followHearth(ctx)
-    ToggleRow("Match Hearth", if (on && HearthTheme.answer == HearthTheme.Answer.MISSING) HEARTH_MISSING else "Theme, accent and sound volume come from Hearth", on, focusRequester) {
+    ToggleRow(com.swordfish.lemuroid.app.flint.ui.firelight.FireHearthWords.MATCH, if (on && HearthTheme.answer == HearthTheme.Answer.MISSING) HEARTH_MISSING else com.swordfish.lemuroid.app.flint.ui.firelight.FireHearthWords.matchSub(), on, focusRequester) {
         FlintPrefs.setFollowHearth(ctx, it)
         // the player's own press: a backup restored in the setup leaves it as it is
         FlintPrefs.setMatchByHand(ctx, true)
@@ -1125,7 +1121,7 @@ fun HearthButtonsRow(
     val ctx = LocalContext.current
     ThemeVersion.value
     val on = FlintPrefs.hearthButtons(ctx)
-    ToggleRow("Use Hearth's button layout", if (on && HearthTheme.answer == HearthTheme.Answer.MISSING) HEARTH_MISSING else "The same button confirms in both apps", on, focusRequester) {
+    ToggleRow(com.swordfish.lemuroid.app.flint.ui.firelight.FireHearthWords.LAYOUT, if (on && HearthTheme.answer == HearthTheme.Answer.MISSING) HEARTH_MISSING else com.swordfish.lemuroid.app.flint.ui.firelight.FireHearthWords.LAYOUT_SUB, on, focusRequester) {
         FlintPrefs.setHearthButtons(ctx, it)
         FlintPrefs.markLayoutByHand(ctx)
         if (it) HearthTheme.refresh(ctx)
@@ -1422,6 +1418,7 @@ fun HintBar(
     FireBottomBar(
         LocalFire.current,
         shown,
+        Modifier.isBar(),
         side = sidePad(),
         band = false,
         item = { h -> roles.getOrNull(shown.indexOf(h))?.let { HintItem(it.key, it.label, modifier = if ("/" in it.key) Modifier.height(FireSpec.BAR) else Modifier) } },
@@ -1474,7 +1471,7 @@ fun Frame(
     Column(Modifier.fillMaxSize()) {
         // held upright the kit's strip beside the camera takes the system's status bar's place: the time and the battery
         if (status && upright()) StatusStrip()
-        Row(Modifier.fillMaxWidth().height(if (upright()) FireSpec.HEADER else 64.dp).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(FireSpec.HEADER).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
             if (back != null) {
                 // shut for a moment while a page is swapped, so the focus never stops on it on the way (see FocusPark)
                 HButton(back, Modifier.focusProperties { canFocus = !FocusPark.headerShut }, icon = KitIcons.back, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
@@ -1625,11 +1622,17 @@ fun Modifier.panelScroll(
     /** How far the list is, when the page needs to know it. */
     state: androidx.compose.foundation.ScrollState = androidx.compose.foundation.rememberScrollState(),
 ): Modifier {
-    val p = remember(state) { PanelScroll(state) }
-    return this.onGloballyPositioned { p.coords = it }
-        .modifierLocalProvider(ModifierLocalPanel) { p }
+    return this.panelMark(state)
         .fireListFade(state)
         .verticalScroll(state)
+}
+
+/** For a part of the kit that scrolls with [state] by itself: its rows know their panel, as in [panelScroll]. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+internal fun Modifier.panelMark(state: androidx.compose.foundation.ScrollState): Modifier {
+    val p = remember(state) { PanelScroll(state) }
+    return this.onGloballyPositioned { p.coords = it }.modifierLocalProvider(ModifierLocalPanel) { p }
 }
 
 /** The popups that hold the focus, the newest last (see [holdFocus]). */
@@ -1751,21 +1754,6 @@ fun StatusBar() {
 fun StatusStrip() {
     val (time, battery) = rememberStatus()
     com.swordfish.lemuroid.app.flint.ui.firelight.FireCameraStrip(time, battery, LocalFire.current)
-}
-
-@Composable
-private fun BatteryIcon(
-    level: Int,
-    color: Color,
-) {
-    val frac = (level / 100f).coerceIn(0f, 1f)
-    val fill = if (level <= 15) Color(0xFFFF6B6B) else color
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 26.dp, height = 13.dp).border(1.5.dp, color, RoundedCornerShape(3.dp)).padding(2.dp)) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(frac).background(fill, RoundedCornerShape(1.dp)))
-        }
-        Box(Modifier.size(width = 2.dp, height = 6.dp).background(color, RoundedCornerShape(topEnd = 1.dp, bottomEnd = 1.dp)))
-    }
 }
 
 private fun batteryLevel(ctx: Context): Int {

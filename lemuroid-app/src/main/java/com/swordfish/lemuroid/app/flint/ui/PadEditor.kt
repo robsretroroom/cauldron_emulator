@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireButton
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireButtonStyle
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import android.view.KeyEvent
 import androidx.compose.foundation.background
@@ -954,11 +956,11 @@ fun PadEditor(
                                 BarTitle(title, Modifier.weight(1f))
                                 BarSwitch("Only this game", onlyGame, controller && options && optionsIndex == 0) { Sounds.tap(null) { barDo("only") } }
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 EditorChip("Snap", null, snap, controller && options && optionsIndex == 1) { Sounds.tap(null) { barDo("snap") } }
                                 EditorChip("Undo", null, false, controller && options && optionsIndex == 2) { Sounds.tap(null) { barDo("undo") } }
                                 EditorChip("Reset", null, false, controller && options && optionsIndex == 3) { Sounds.tap(null) { barDo("reset") } }
-                                Spacer(Modifier.weight(1f))
                                 EditorChip("Done", null, false, controller && options && optionsIndex == 4) { Sounds.tap(null) { barDo("done") } }
                             }
                         } else {
@@ -1076,35 +1078,22 @@ private fun BarSwitch(
 @Composable
 private fun EditorChip(
     label: String,
-    icon: ImageVector?,
+    icon: List<String>?,
     on: Boolean,
     focused: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val f = LocalFire.current
-    val anim = LocalFireAnimate.current
-    val shape = RoundedCornerShape(20.dp)
-    val ringPal = if (on) f.copy(innerRing = f.focusFill) else f
-    Row(
-        Modifier.heightIn(min = if (focused || on) 40.dp else 34.dp)
-            .fireFocus(focused, FireFocusKind.Dense, 20.dp, ringPal, anim)
-            .clip(shape)
-            .then(
-                when {
-                    on -> Modifier.background(f.accent, shape)
-                    focused -> Modifier.fireFocusFill(true, f, shape, anim)
-                    else -> Modifier.background(f.text.copy(alpha = 0.08f), shape).border(1.dp, f.line, shape)
-                },
-            )
-            .pointerInput(label) { detectTapGestures { onClick() } }
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        val ink = if (on) f.onAccent else fireInk(focused, f.onFocus, f.text, anim)
-        if (icon != null) Icon(icon, null, tint = ink, modifier = Modifier.size(16.dp))
-        Label(label, size = FireType.HINT, color = ink, weight = FontWeight.SemiBold)
-    }
+    // the kit's button: the accent for the main one (and for Snap while it is on), quiet for the others; the focus is the editor's own
+    FireButton(
+        label,
+        LocalFire.current,
+        focused,
+        style = if (on) FireButtonStyle.Accent else FireButtonStyle.Quiet,
+        icon = icon,
+        animate = LocalFireAnimate.current,
+        height = 40.dp,
+        onTap = onClick,
+    )
 }
 
 /** The selected part: the accent ring, and a glow that stays outside it (never under its fill). */
@@ -1179,7 +1168,7 @@ private fun EditWindow(
             }
         }
         val tools: @Composable () -> Unit = {
-            if (hidden != null) EditorChip(if (hidden) "Show" else "Hide", KitIcons.hide, false, focused == "hide") { Sounds.tap(null) { onDo("hide") } }
+            if (hidden != null) EditorChip(if (hidden) "Show" else "Hide", com.swordfish.lemuroid.app.flint.ui.firelight.FireIcons.hide, false, focused == "hide") { Sounds.tap(null) { onDo("hide") } }
         }
         val actions: @Composable () -> Unit = {
             EditorChip("Cancel", null, false, focused == "cancel") { Sounds.tap(FireSound.Back) { onDo("cancel") } }
@@ -1251,7 +1240,8 @@ private fun SmallDialog(
         ) {
             androidx.compose.foundation.text.BasicText(title, style = fireTitle(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.DIALOG_TITLE, f.text))
             SubLabel(body, size = FireType.BODY, maxLines = 4)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 buttons.forEachIndexed { i, b ->
                     EditorChip(b, null, i == buttons.size - 1, focused == i) { Sounds.tap(if (i == 0) FireSound.Back else null) { onChoose(i) } }
                 }

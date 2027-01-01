@@ -72,6 +72,7 @@ object KitIcons {
     /** A view of the library, the kit's icon for it. */
     fun view(v: com.swordfish.lemuroid.app.flint.ui.firelight.FireView) = kit("view" + v.name, v.icon)
     val play get() = kit("play", fire.play)
+    val stop get() = kit("stop", fire.stop)
 
     /** The sign of "Play" and "Continue" on a game's page and in Showcase. */
     val playFilled get() = kit("playFilled", fire.play, filled = true)

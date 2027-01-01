@@ -118,7 +118,8 @@ fun CoresList(
                 }
             busy = null
             version++
-            st.say(if (r.isSuccess) core.coreDisplayName + " is ready" else "Could not download " + core.coreDisplayName + ": " + (r.exceptionOrNull()?.message ?: "error"))
+            r.exceptionOrNull()?.let { st.logged("Core " + core.coreDisplayName, it) }
+            st.say(core.coreDisplayName + if (r.isSuccess) " is ready" else " did not download. Does the internet work?", ok = r.isSuccess)
         }
     }
 
@@ -171,6 +172,7 @@ fun CoresList(
                 } else {
                     "Used by all of this system's games. There is no other core to choose."
                 },
+                Modifier.padding(horizontal = 14.dp),
                 size = FireType.SMALL,
                 maxLines = 2,
             )
@@ -235,13 +237,14 @@ fun CoresList(
         GroupTitle("BIOS files")
         SubLabel(
             "Some systems need BIOS files. Copy them into the bios folder of your games folder (Hearth/Roms/bios) and look for new games: Cauldron finds and keeps the ones it knows.",
+            Modifier.padding(horizontal = 14.dp),
             size = FireType.SMALL,
             maxLines = 3,
         )
         val b = bios
         if (b != null) {
             val files = (b.detected + b.notDetected).filter { only == null || it.systemID.dbname in only }
-            if (only != null && files.isEmpty()) SubLabel("This system needs none.", size = FireType.SMALL)
+            if (only != null && files.isEmpty()) SubLabel("This system needs none.", Modifier.padding(horizontal = 14.dp), size = FireType.SMALL)
             files.forEachIndexed { i, f ->
                 val ok = f in b.detected
                 val own = remember { androidx.compose.ui.focus.FocusRequester() }

@@ -254,6 +254,9 @@ abstract class FirelightShots {
         com.swordfish.lemuroid.app.flint.ui.RowFocus.wanted = emptyList()
         com.swordfish.lemuroid.app.flint.ui.RowFocus.last = null
         com.swordfish.lemuroid.app.flint.ui.SetupButtonsAt.forget()
+        com.swordfish.lemuroid.app.flint.ui.BarAt.forget()
+        com.swordfish.lemuroid.app.flint.GameNote.now = null
+        com.swordfish.lemuroid.app.flint.ui.TestImages.glass.clear()
         // no finger yet, and the volume of the library
         com.swordfish.lemuroid.app.flint.LastInput.finger = false
         controllerInUse(false)
@@ -599,12 +602,15 @@ abstract class FirelightShots {
         name: String,
         title: String = "Super Metroid",
         theme: Int = 0,
+        /** With a controller in use, as on a 4:3 handheld: the hints are there. */
+        pad: Boolean = false,
         setUp: (android.content.Context, com.swordfish.lemuroid.lib.library.db.entity.Game) -> Unit = { _, _ -> },
     ) = real(name, com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = {
         seedLibrary(theme = theme)
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         setUp(app, sampleGame(title))
     }, then = {
+        if (pad) controllerInUse(true)
         it.open(com.swordfish.lemuroid.app.flint.Screen.GamePage(sampleId(title)))
     })
 

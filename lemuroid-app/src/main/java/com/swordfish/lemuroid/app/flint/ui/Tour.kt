@@ -1,5 +1,7 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireMark
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireBarFade
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireSolid
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
@@ -226,7 +228,7 @@ fun TourOverlay(
                 .onSizeChanged { cardH = it.height }
                 .holdFocus(step).focusGroup(),
         ) {
-            TourCard(st, step, demo, showcase, narrow, onClose = ::close)
+            androidx.compose.runtime.CompositionLocalProvider(LocalNoGlass provides true) { TourCard(st, step, demo, showcase, narrow, onClose = ::close) }
         }
         // the hints over the veil: Start skips the tour
         if (showHints()) {
@@ -284,13 +286,13 @@ private fun TourCard(
                     "A game",
                     when {
                         pad && showcase && FlintPrefs.gamePageFirst(ctx) ->
-                            "[A] opens its page: background, logo, Continue or Start fresh. [X] opens its sheet, [Y] marks a favorite. The game you played last comes first."
+                            "[A] opens its page: background, logo, Continue or Start fresh. [X] opens its menu, [Y] marks a favorite. The game you played last comes first."
                         narrow && pad -> "[A] plays it. [X] opens its menu. [Y] marks a favorite. [L2] and [R2] jump by letter."
                         narrow -> "Tap a game to pick it, tap it again to play. Hold it for its menu."
-                        pad -> "[A] plays it. [X] opens its sheet: core, shader, pictures, hide, delete saves. [Y] marks a favorite. [L2] and [R2] jump by letter."
+                        pad -> "[A] plays it. [X] opens its menu: how it plays, artwork, hide, delete saves. [Y] marks a favorite. [L2] and [R2] jump by letter."
                         showcase && FlintPrefs.gamePageFirst(ctx) ->
-                            "Tap a game to pick it, tap it again for its page: background, logo, Continue or Start fresh. Hold it for its sheet. The game you played last comes first."
-                        else -> "Tap a game to pick it, tap it again to play. Hold it for its sheet: core, shader, pictures, hide, delete saves."
+                            "Tap a game to pick it, tap it again for its page: background, logo, Continue or Start fresh. Hold it for its menu. The game you played last comes first."
+                        else -> "Tap a game to pick it, tap it again to play. Hold it for its menu: how it plays, artwork, hide, delete saves."
                     },
                     if (demo) "Demo" else null,
                 )
@@ -349,7 +351,7 @@ private fun TourCard(
                 HButton({
                     onClose()
                     FolderActions.createHearthFolders(st)
-                }, label = "Make Hearth\u2019s folders")
+                }, label = "Make Hearth\u2019s folders", kind = BtnKind.Quiet)
                 HButton({
                     onClose()
                     FolderActions.rescan(st)
@@ -360,7 +362,7 @@ private fun TourCard(
                 step == 0 -> {
                     if (byTouch) HButton({ onClose() }, label = "Skip tour", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                     Spacer(Modifier.weight(1f))
-                    HButton({ st.tour = 1 }, focusRequester = next, label = "Start the tour", kind = BtnKind.Primary)
+                    HButton({ st.tour = 1 }, focusRequester = next, label = "Next", kind = BtnKind.Primary)
                 }
                 else -> {
                     HButton({ st.tour = step - 1 }, label = "Back", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
@@ -395,28 +397,29 @@ private val demoGames =
 /** What the library shows behind the tour when it is empty: a few systems and seven Demo covers. Never saved, never started. */
 @Composable
 fun DemoLibrary() {
-    val p = LocalPal.current
+    val f = LocalFire.current
     val compact = LocalCompact.current
+    val systems = listOf("SNES" to 4, "GBA" to 2, "PSX" to 1).map { (t, n) -> com.swordfish.lemuroid.app.flint.ui.firelight.FireScrollTab(t, t, n) }
+
+    // the library's own row of tabs, only to be looked at
+    @Composable
+    fun DemoTabs() =
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireScrollTabs(
+            systems, "SNES", f, Modifier.tourTarget("tabs"),
+            maxWidth = if (compact) null else com.swordfish.lemuroid.app.flint.ui.firelight.FireScrollTabsSpec.MAX_WIDTH,
+            keys = showHints(), animate = false,
+        )
     Frame(
         "Cauldron",
-        listOf("A" to "Play", "X" to "Options", "Y" to "Favorite", "Start" to "Menu"),
+        emptyList(),
         headerCenter = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FlintMark(30.dp)
-                Spacer(Modifier.width(6.dp))
-                Row(Modifier.tourTarget("tabs"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (showHints()) HintKey("L1")
-                    listOf("SNES" to "4", "GBA" to "2", "PSX" to "1").forEach { (t, n) ->
-                        val on = t == "SNES"
-                        Row(
-                            Modifier.height(40.dp).clip(RoundedCornerShape(50)).background(if (on) p.accent else Color.Transparent).padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Label(t, size = FireType.BODY, color = if (on) p.onAccent else p.text, weight = if (on) FontWeight.SemiBold else FontWeight.Medium)
-                            if (n != null) Label(" $n", size = FireType.SMALL, color = if (on) p.onAccent else p.sub)
-                        }
-                    }
-                    if (showHints()) HintKey("R1")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FireMark(com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron, f, 34.dp, label = null)
+                Spacer(Modifier.width(12.dp))
+                if (compact && !upright()) {
+                    androidx.compose.foundation.text.BasicText("Cauldron", style = fireTitle(FireType.CARD_TITLE, f.text), maxLines = 1)
+                } else {
+                    DemoTabs()
                 }
             }
         },
@@ -425,22 +428,30 @@ fun DemoLibrary() {
             LibraryBar(listOf("A" to "Play", "X" to "Options", "Y" to "Favorite", "Start" to "Menu"), {}, {}, {})
         },
     ) {
-        val cols = if (compact) 3 else 7
-        Column(Modifier.fillMaxSize().padding(horizontal = sidePad(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            demoGames.chunked(cols).forEachIndexed { r, row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    row.forEachIndexed { c, (t, a, b) ->
-                        Box(
-                            Modifier.weight(1f).aspectRatio(2f / 3f).then(if (r == 0 && c == 0) Modifier.tourTarget("game") else Modifier)
-                                .clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(a, b))),
-                        ) {
-                            Box(Modifier.padding(8.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xD9F2F3F5)).padding(horizontal = 7.dp, vertical = 2.dp)) {
-                                Label("DEMO", size = FireType.CAPS, color = Color(0xFF14161B), weight = FontWeight.Bold)
+        Column(Modifier.fillMaxSize()) {
+            if (compact && !upright()) Box(Modifier.padding(horizontal = 12.dp)) { DemoTabs() }
+            // the library's own grid
+            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                coverColumns(),
+                Modifier.weight(1f).fillMaxWidth().fireBarFade(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
+                horizontalArrangement = Arrangement.spacedBy(coverGap()),
+                verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
+                userScrollEnabled = false,
+            ) {
+                items(demoGames.size) { i ->
+                    val (t, a, b) = demoGames[i]
+                    com.swordfish.lemuroid.app.flint.ui.firelight.FireCover(
+                        t, f, false,
+                        Modifier.fillMaxWidth().aspectRatio(LocalCoverRatio.current).then(if (i == 0) Modifier.tourTarget("game") else Modifier),
+                        animate = false,
+                        art = {
+                            Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(a, b))))
+                            Box(Modifier.padding(8.dp).clip(RoundedCornerShape(50)).background(f.solid).padding(horizontal = 9.dp, vertical = 3.dp)) {
+                                Label("DEMO", size = FireType.CAPS, color = f.text, weight = FontWeight.SemiBold, maxLines = 1)
                             }
-                            Label(t, Modifier.align(Alignment.BottomStart).padding(10.dp), FireType.HINT, Color.White, FontWeight.SemiBold, maxLines = 2)
-                        }
-                    }
-                    repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                        },
+                    )
                 }
             }
         }
@@ -461,8 +472,8 @@ fun TipBar(
     val p = LocalPal.current
     val compact = LocalCompact.current
     // above the hint bar (or the bar of touch buttons), on a solid card: one look for every overlay
-    Box(Modifier.fillMaxSize().padding(bottom = (if (compact && !LocalController.current) 76.dp else com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.BAR) + com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
-        val card = Modifier.widthIn(max = 600.dp).fillMaxWidth()
+    androidx.compose.runtime.CompositionLocalProvider(LocalNoGlass provides true) { Box(Modifier.fillMaxSize().padding(bottom = (if (compact && !LocalController.current) com.swordfish.lemuroid.app.flint.ui.firelight.FireTouchSpec.HEIGHT else com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.BAR) + com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
+        val card = Modifier.widthIn(max = 640.dp).fillMaxWidth()
             .clip(RoundedCornerShape(18.dp)).fireSolid(com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current, RoundedCornerShape(18.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp)
         if (compact) {
@@ -471,7 +482,7 @@ fun TipBar(
                 Label(title, size = FireType.ROW, weight = FontWeight.SemiBold, maxLines = 2)
                 SubLabel(body, size = FireType.BODY, maxLines = 4)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    HButton(onLater, label = "Later", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+                    HButton(onLater, label = "Later", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                     HButton(onAction, label = action, kind = BtnKind.Primary)
                 }
             }
@@ -481,9 +492,9 @@ fun TipBar(
                     Label(title, size = FireType.ROW, weight = FontWeight.SemiBold, maxLines = 2)
                     SubLabel(body, size = FireType.BODY, maxLines = 3)
                 }
-                HButton(onLater, label = "Later", sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+                HButton(onLater, label = "Later", kind = BtnKind.Quiet, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                 HButton(onAction, label = action, kind = BtnKind.Primary)
             }
         }
-    }
+    } }
 }

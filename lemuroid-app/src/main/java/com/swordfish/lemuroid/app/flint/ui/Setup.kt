@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireHearthWords
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.focusGroup
@@ -267,9 +268,9 @@ private fun Welcome(
     ThemeVersion.value
     if (!here) {
         // without Hearth the button stands alone: a card, not a row. Once it is answered it says the letter, in words, without an ember
-        val letter = com.swordfish.lemuroid.app.flint.ButtonLetters.of(ctx)?.value
+        val letter = com.swordfish.lemuroid.app.flint.ButtonLetters.of(ctx)?.confirm
         StepCards(
-            StepCard("Confirm button", if (letter == null) CONFIRM_ASK else "$letter. Press to change") { st.askConfirmButton(changed) },
+            StepCard(FireHearthWords.CONFIRM, if (letter == null) FireHearthWords.CONFIRM_SUB else FireHearthWords.confirmSet(letter)) { st.askConfirmButton(changed) },
             first = fr,
         )
     } else {
@@ -284,6 +285,7 @@ private fun Welcome(
                 "Connect Hearth's folder",
                 "Favorites, hidden games, artwork keys and save backups",
                 focusRequester = if (live) null else fr,
+                mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth,
                 trailing = { EmberValue(if (connected) "Connected" else "Not connected", connected) },
             ) {
                 st.connectHearth {
@@ -299,23 +301,21 @@ private fun Welcome(
                 // Hearth sets the button; the letter only once somebody has answered there
                 if (com.swordfish.lemuroid.app.flint.ButtonLetters.hearth(ctx) == null) ButtonLetterRow({}, null, changed)
             } else {
-                val letter = com.swordfish.lemuroid.app.flint.ButtonLetters.of(ctx)?.value
-                SettingRow("Confirm button", if (letter == null) CONFIRM_ASK else "$letter. Press to change") { st.askConfirmButton(changed) }
+                val letter = com.swordfish.lemuroid.app.flint.ButtonLetters.of(ctx)?.confirm
+                SettingRow(FireHearthWords.CONFIRM, if (letter == null) FireHearthWords.CONFIRM_SUB else FireHearthWords.confirmSet(letter)) { st.askConfirmButton(changed) }
             }
         }
     }
     Buttons { WideButton("Next", next, main = true) }
 }
 
-/** The boards' setup panel: the rows in one glass card, without icons. */
+/** Rows in one box, the kit's ([FireSetupRows]): it scrolls where they don't fit, and never ends between two of them. */
 @Composable
-private fun StepPanel(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) =
+private fun StepPanel(content: @Composable () -> Unit) =
     androidx.compose.runtime.CompositionLocalProvider(LocalDenseRows provides true) {
-        // the board's rows: three fit above the step's buttons
-        Column(Modifier.fillMaxWidth().fireGlass(LocalFire.current, RoundedCornerShape(FireSpec.CARD_RADIUS)).clip(RoundedCornerShape(FireSpec.CARD_RADIUS)).panelScroll().padding(6.dp), verticalArrangement = Arrangement.spacedBy(0.dp), content = content)
+        val scroll = androidx.compose.foundation.rememberScrollState()
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupRows(LocalFire.current, Modifier.panelMark(scroll), scroll) { content() }
     }
-
-private const val CONFIRM_ASK = "Press here, then press the button you use to confirm"
 
 /** A choice of a step that stands without Hearth's rows. [done], for one of the setup's tasks: a coal before its title until it is done, then a lit ember. */
 private class StepCard(val title: String, val sub: String, val done: Boolean? = null, val act: () -> Unit)
@@ -451,9 +451,12 @@ private fun Games(
         StepPanel {
             backup?.let { b ->
                 SettingRow("Restore a backup", "Found: " + b.day, trailing = { if (restored) EmberValue("Restored", true) }) {
-                    restored = st.restoreInSetup(b)
-                    if (restored) restores++
-                    changed()
+                    st.dialog =
+                        st.asksToRestore("of " + b.day, inSetup = true) {
+                            restored = st.restoreInSetup(b)
+                            if (restored) restores++
+                            changed()
+                        }
                 }
             }
             // below Hearth's rows it is a row like them
@@ -469,12 +472,12 @@ private fun Games(
                 }
             }
             if (hearthChosen) {
-                SettingRow("Hearth's folders chosen", current + ". Press to change", focusRequester = fr, trailing = { EmberValue("Chosen", true) }) {
+                SettingRow("Hearth's folders chosen", current + ". Press to change", focusRequester = fr, mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth, trailing = { EmberValue("Chosen", true) }) {
                     FolderActions.useHearthFolders(st) { took(); changed() }
                 }
             } else {
                 // one choice in Android's picker gives both: Hearth's folder and its games
-                SettingRow("Use Hearth's folders", "The same games in both apps", focusRequester = fr, trailing = { EmberValue("Found", true) }) {
+                SettingRow("Use Hearth's folders", "The same games in both apps", focusRequester = fr, mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth, trailing = { EmberValue("Found", true) }) {
                     FolderActions.useHearthFolders(st) { took(); changed() }
                 }
             }
@@ -511,7 +514,7 @@ private fun Artwork(
         if (missing.isEmpty()) return@LaunchedEffect
         st.takeOverKeys(shared.filterKeys { it in missing || it == "order" })
         fromHearth.value = missing.toSet()
-        st.say("Took over " + missing.size + " key" + (if (missing.size == 1) "" else "s") + " from Hearth")
+        st.say("Took over " + missing.size + " key" + (if (missing.size == 1) "" else "s") + " from Hearth", ok = true)
         changed()
     }
     StepPanel {

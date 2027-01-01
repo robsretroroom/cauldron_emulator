@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Height
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.RotateLeft
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -327,6 +326,22 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
             } }
         }
 
+        // the undo note comes first: only one at a time
+        val said = com.swordfish.lemuroid.app.flint.GameNote.now
+        if (said != null) {
+            LaunchedEffect(said) {
+                kotlinx.coroutines.delay(3000)
+                if (com.swordfish.lemuroid.app.flint.GameNote.now === said) com.swordfish.lemuroid.app.flint.GameNote.now = null
+            }
+            if (undo == null) {
+                com.swordfish.lemuroid.app.flint.ui.FlintTheme { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire(surface = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.FireSurface.Solid) {
+                    Box(Modifier.fillMaxSize().padding(bottom = 28.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
+                        com.swordfish.lemuroid.app.flint.ui.firelight.FireMessage(said.text, com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current, ok = said.ok)
+                    }
+                } }
+            }
+        }
+
         if (editing && padId != null) {
             val ctxEdit = androidx.compose.ui.platform.LocalContext.current
             val systemName =
@@ -361,11 +376,14 @@ fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {
                 .value
 
         if (isLoading) {
+            // the kit's line with the moving light: nobody knows how long it takes
+            val ctxLoading = androidx.compose.ui.platform.LocalContext.current
+            val fire = remember(com.swordfish.lemuroid.app.flint.ui.ThemeVersion.value) { com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.fireOf(ctxLoading) }
             Box(
                 modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
+                contentAlignment = Alignment.TopCenter,
             ) {
-                CircularProgressIndicator()
+                com.swordfish.lemuroid.app.flint.ui.firelight.FireLoadingLine(fire, animate = com.swordfish.lemuroid.app.flint.FlintPrefs.moves(ctxLoading))
             }
         }
     }
