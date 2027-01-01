@@ -307,6 +307,8 @@ fun UndoNote(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // it only stands here after a save or a load that worked
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(true, LocalFire.current)
         Label(text, size = FireType.BODY)
         if (com.swordfish.lemuroid.app.flint.controllerInUse(LocalContext.current)) HintItem("Select", "Undo") else Label("Tap to undo", size = FireType.HINT, color = p.sub)
     }

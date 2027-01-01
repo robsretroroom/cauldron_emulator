@@ -16,7 +16,7 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
             val tiltConfigurations: List<TiltConfiguration>,
         ) : UiEffect
 
-        data class ShowToast(val message: String) : UiEffect
+        data class ShowToast(val message: String, val ok: Boolean?) : UiEffect
 
         data object SuccessfulFinish : UiEffect
 
@@ -38,10 +38,14 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
         return uiEffects
     }
 
-    fun showToast(message: String) {
+    fun showToast(
+        message: String,
+        /** Done, failed, or null where it only explains. */
+        ok: Boolean? = null,
+    ) {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.emit(UiEffect.ShowToast(message))
+                uiEffects.emit(UiEffect.ShowToast(message, ok))
             }
         }
     }

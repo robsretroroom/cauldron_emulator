@@ -170,9 +170,7 @@ class GameShotsTest : FirelightShots() {
     /** The crash screen, as the board "Crash screen". */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realCrash() =
-        cauldronShot("real_crash") {
-            com.swordfish.lemuroid.app.shared.gamecrash.CrashScreen("Super Metroid", "Snes9x", onBack = {}, onCopy = {})
-        }
+        crashPage("real_crash")
 
     /** The on-screen layout editor over a game, as the board "On-screen layout editor" (SNES, the d-pad picked). */
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)

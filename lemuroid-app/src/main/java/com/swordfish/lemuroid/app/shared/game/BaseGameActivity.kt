@@ -269,7 +269,7 @@ abstract class BaseGameActivity : ImmersiveActivity() {
                             it.currentTiltConfiguration,
                             it.tiltConfigurations,
                         )
-                    is GameViewModelSideEffects.UiEffect.ShowToast -> com.swordfish.lemuroid.app.flint.GameNote.say(it.message)
+                    is GameViewModelSideEffects.UiEffect.ShowToast -> com.swordfish.lemuroid.app.flint.GameNote.say(it.message, it.ok)
                     is GameViewModelSideEffects.UiEffect.SuccessfulFinish -> performSuccessfulActivityFinish()
                     is GameViewModelSideEffects.UiEffect.FailureFinish -> performErrorFinish(it.message)
                     is GameViewModelSideEffects.UiEffect.SaveQuickSave -> performSaveQuickSave()

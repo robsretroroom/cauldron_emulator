@@ -454,6 +454,8 @@ private fun HomePage(
     }
     // held sideways on a wide screen everything fits at once: the four slots two by two, the quick tiles in two columns beside them
     val sideBySide = !compact && !upright()
+    // on 4:3 two columns would cut the names, so the tiles stand below each other there, as rows; only where all seven fit above the bar
+    val oneColumn = sideBySide && LocalScreenSize.current.let { it.width < 768.dp && it.height >= 492.dp }
     Column(Modifier.fillMaxSize()) {
         // PAUSED · 14 H PLAYED and the game's logo (or its name in the serif); the clock, the battery and Cauldron's logo at the top right
         // as on the board "Pause menu": 14 from the top, the name in the serif 30 (or the game's logo as high)
@@ -513,7 +515,7 @@ private fun HomePage(
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         BlockTitle("This game")
-                        TileRows(quick, 2, gap = 8.dp)
+                        CompositionLocalProvider(LocalWholeName provides oneColumn) { if (oneColumn) TileRows(quick, 1, gap = 4.dp) else TileRows(quick, 2, gap = 8.dp) }
                     }
                 }
             } else {
@@ -529,7 +531,7 @@ private fun HomePage(
                 // two tiles a row held sideways, one on a phone held upright
                 TileRows(quick, if (upright()) 1 else 2)
             }
-            Spacer(Modifier.height(4.dp))
+            if (!oneColumn) Spacer(Modifier.height(4.dp))
         }
         if (showHints()) {
             // over the game the bar keeps its warm band, so the hints stay readable
@@ -853,6 +855,9 @@ private fun SpeedTip(req: GameMenuActivity.GameMenuRequest) {
     }
 }
 
+/** The tiles stand in one column: the name whole at the left, the value at the right. */
+private val LocalWholeName = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 /**
  * A quick tile of the pause menu: icon, name, and below it its state, with a lit ember when it is on. Tiles stand close
  * together in their two columns, so their focus is the dense one, inside the tile.
@@ -873,9 +878,18 @@ private fun QuickTile(
         val f = LocalFire.current
         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(icon, null, tint = com.swordfish.lemuroid.app.flint.ui.firelight.fireInk(LocalItemFocused.current, f.onFocusAccent, f.text, com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current), modifier = Modifier.size(16.dp))
-            Label(title, Modifier.weight(1f), FireType.HINT, weight = FontWeight.SemiBold)
-            if (on) FireEmberDot(true, f)
-            Label(value, size = FireType.SMALL, color = inside.sub, maxLines = 1)
+            if (LocalWholeName.current) {
+                // the name is always whole; only a very long value (a controller's name) gives way
+                Label(title, size = FireType.HINT, weight = FontWeight.SemiBold, maxLines = 1)
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
+                    if (on) FireEmberDot(true, f)
+                    Label(value, Modifier.weight(1f, fill = false), size = FireType.SMALL, color = inside.sub, maxLines = 1)
+                }
+            } else {
+                Label(title, Modifier.weight(1f), FireType.HINT, weight = FontWeight.SemiBold)
+                if (on) FireEmberDot(true, f)
+                Label(value, size = FireType.SMALL, color = inside.sub, maxLines = 1)
+            }
         }
     }
 }

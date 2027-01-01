@@ -18,10 +18,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
 import com.swordfish.lemuroid.R
 import com.swordfish.lemuroid.app.flint.KeyRouter
@@ -43,7 +46,6 @@ import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireStateScreen
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire
-import com.swordfish.lemuroid.app.flint.ui.rememberAutoFocus
 import com.swordfish.lemuroid.app.flint.ui.sidePad
 import kotlinx.coroutines.delay
 
@@ -144,7 +146,18 @@ fun CrashScreen(
     onCopy: () -> Unit,
 ) {
     val f = LocalFire.current
-    val first = rememberAutoFocus()
+    val first = remember { FocusRequester() }
+    var had by remember { mutableStateOf(false) }
+    // asked again and again (for about four seconds) until the button really has it: right after a crash the page is often not ready yet
+    LaunchedEffect(Unit) {
+        var tries = 0
+        while (!had && tries++ < 30) {
+            delay(if (tries < 8) 80 else 200)
+            if (had) break
+            Sounds.quiet()
+            runCatching { first.requestFocus() }
+        }
+    }
     var copied by remember { mutableIntStateOf(0) }
     LaunchedEffect(copied) {
         if (copied > 0) {
@@ -172,7 +185,7 @@ fun CrashScreen(
                         f,
                         mark = { if (com.swordfish.lemuroid.app.flint.ui.LocalScreenSize.current.height > 400.dp) FireDimMark(FireApp.Cauldron, f) },
                     ) {
-                        HButton(onBack, label = "Back to library", focusRequester = first, kind = BtnKind.Page, size = 44.dp, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
+                        HButton(onBack, Modifier.onFocusChanged { if (it.hasFocus) had = true }, label = "Back to library", focusRequester = first, kind = BtnKind.Page, size = 44.dp, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                         HButton({
                             onCopy()
                             copied++

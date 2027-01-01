@@ -913,6 +913,7 @@ class FlintState(
                     n == 0 -> "The saves in the Hearth folder are up to date"
                     else -> "Backed up $n save file" + (if (n == 1) "" else "s")
                 },
+                ok = if (n < 0) false else if (n == 0) null else true,
             )
         }
     }

@@ -76,7 +76,7 @@ class GameViewModelSaves(
                     }
 
                 if (!loaded) {
-                    sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed))
+                    sideEffects.showToast(appContext.getString(R.string.game_toast_load_state_failed), ok = false)
                 }
             }
         } catch (e: Throwable) {
@@ -85,7 +85,7 @@ class GameViewModelSaves(
                     is IncompatibleStateException -> R.string.error_message_incompatible_state
                     else -> R.string.game_toast_load_state_failed
                 }
-            sideEffects.showToast(appContext.getString(errorMessageId))
+            sideEffects.showToast(appContext.getString(errorMessageId), ok = false)
         }
     }
 
@@ -179,11 +179,11 @@ class GameViewModelSaves(
 
     fun saveQuickSave() {
         currentQuickSave = getCurrentSaveState()
-        sideEffects.showToast(appContext.getString(R.string.game_toast_quick_save_saved))
+        sideEffects.showToast(appContext.getString(R.string.game_toast_quick_save_saved), ok = true)
     }
 
     fun loadQuickSave() {
         loadSaveState(currentQuickSave ?: return)
-        sideEffects.showToast(appContext.getString(R.string.game_toast_quick_save_loaded))
+        sideEffects.showToast(appContext.getString(R.string.game_toast_quick_save_loaded), ok = true)
     }
 }

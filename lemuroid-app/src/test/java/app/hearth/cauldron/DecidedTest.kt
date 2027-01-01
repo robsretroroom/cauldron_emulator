@@ -90,7 +90,17 @@ class DecidedTest : FirelightShots() {
 
     // ---- the page after a crash ----
 
-    private fun crash(name: String) = cauldronShot(name) { com.swordfish.lemuroid.app.shared.gamecrash.CrashScreen("Super Metroid", "Snes9x", onBack = {}, onCopy = {}) }
+    private fun crash(name: String) = crashPage(name)
+
+    @Test fun aGoesBackAfterACrash() = crashPage("", KeyEvent.KEYCODE_BUTTON_A)
+
+    @Test fun bGoesBackAfterACrash() = crashPage("", KeyEvent.KEYCODE_BUTTON_B)
+
+    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun realCrashPhoneSideways() = crash("real_crash_phone_sideways")
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realCrashSquare() = crash("real_crash_square")
 
     @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
     @Test fun realCrash43() = crash("real_crash_43")
@@ -418,6 +428,11 @@ class DecidedTest : FirelightShots() {
     }, then = { if (pad) controllerInUse(true) else LastInput.finger = true }, after = listOf { a ->
         assertTrue("" + onScreen(a), "Better covers and backgrounds" in onScreen(a))
         assertTrue("with the glass look: " + com.swordfish.lemuroid.app.flint.ui.TestImages.glass, com.swordfish.lemuroid.app.flint.ui.TestImages.glass.isEmpty())
+        // the card's lower edge: 12 of its own air below the buttons, then 12 to the bar
+        val later = nodes(a, true).first { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && "Later" in n.said() }.boundsInWindow
+        val words = box(a, "Later")
+        val inside = (BarAt.top!! - maxOf(later.bottom, words.bottom)) / unit
+        assertTrue("$inside above the bar", inside in 23f..38f)
     })
 
     @Test fun realTip() = tip("real_tip", true)
@@ -452,7 +467,102 @@ class DecidedTest : FirelightShots() {
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")
     @Test fun realRestoreAsksUpright() = restoreAsks("real_restore_asks_upright")
 
+    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun realTipPhoneSideways() = tip("real_tip_phone_sideways", true)
+
+    // ---- messages that say something worked or failed ----
+
+    /** Each has its ember or its coal: [ok] is given wherever the words say so. */
+    @Test fun everyMessageHasItsEmber() {
+        val bad = ArrayList<String>()
+        var seen = 0
+        val told = Regex("(?i)could not|did not|can't be|cannot|out of reach|no browser|backed up|\\bsaved\\b|restored|deleted|updated|is ready|created|took over|connected|copied|added to|took|\\bset\\b|reset")
+        java.io.File("src/main/java/com/swordfish/lemuroid/app").walkTopDown().filter { it.extension == "kt" }.forEach { f ->
+            val s = f.readText()
+            Regex("(?<!fun )\\b(say|showToast)\\(").findAll(s).forEach { m ->
+                var i = m.range.last + 1
+                var open = 1
+                while (open > 0) {
+                    if (s[i] == '(') open++ else if (s[i] == ')') open--
+                    i++
+                }
+                val call = s.substring(m.range.first, i)
+                val words = Regex("\"([^\"]*)\"").findAll(call).joinToString(" ") { it.groupValues[1] }
+                if (told.containsMatchIn(words)) {
+                    seen++
+                    if ("ok =" !in call && !Regex(", (ok|false|true)\\)$").containsMatchIn(call)) bad += f.name + ": " + call.take(140)
+                }
+            }
+        }
+        assertTrue(bad.joinToString("\n"), bad.isEmpty())
+        assertTrue("$seen messages", seen >= 30)
+    }
+
+    /** "Back up saves now" without the folder in reach: a coal. */
+    @Test fun savesOutOfReach() =
+        real("", MainActivity::class.java, prepare = { seedLibrary(); FlintPrefs.p(app).edit().putString("flint_suite_folder", "content://nowhere/tree/x").commit() }, then = { it.backUpSaves() }, after = listOf { a ->
+            val st = flint(a)
+            if (st.toast == "Could not reach the Hearth folder") assertEquals(false, st.toastOk) else assertTrue("" + st.toast, st.toast == null || st.toastOk != true)
+        })
+
     // ---- the pause menu in the other shapes ----
+
+    private fun at43(a: Activity) = listOf("Fast forward" to "On", "Sound" to "On", "Show frame rate" to "Off", "Touch controls" to "Auto", "Picture" to "Shader: Default", "Controller" to "None connected", "Core options" to "Snes9x").map { (n, v) ->
+        nodes(a, true).first { r -> r.config.getOrNull(SemanticsActions.OnClick) != null && n in r.said() && v in r.said() }
+    }
+
+    /** On 4:3 "This game" is one column: all seven above the bar with nothing to scroll, names and values whole, and the focus goes there and back. */
+    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Test fun thisGameOn43() =
+        real("", GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots(); controllerInUse(true) }, intent = { pauseIntent() }, onActivity = { await(it, "Slot 2") }, after = listOf(
+            { a ->
+                val rows = at43(a)
+                val bar = nodes(a, false).first { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == "Resume" } && n.boundsInWindow.top > a.window.decorView.height * 0.8f }.boundsInWindow.top
+                rows.forEach { r ->
+                    assertEquals("${r.said()} is cut", r.size.height.toFloat(), r.boundsInWindow.height, 1.5f)
+                    assertTrue("${r.said()} under the bar", r.boundsInWindow.bottom < bar)
+                    assertEquals("one column", rows[0].boundsInWindow.left, r.boundsInWindow.left, 1f)
+                }
+                rows.zipWithNext().forEach { (x, y) -> assertEquals("4 apart", 4f, (y.boundsInWindow.top - x.boundsInWindow.bottom) / unit, 1f) }
+                nodes(a, false).filter { n -> n.config.getOrNull(SemanticsProperties.Text) != null && rows.any { it.boundsInWindow.contains(n.boundsInWindow.center) } }.forEach { n ->
+                    val out = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+                    n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(out)
+                    out.forEach { t -> assertFalse("${n.said()} is cut", (0 until t.lineCount).any { t.isLineEllipsized(it) }) }
+                }
+                nodes(a, false).mapNotNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) }.forEach { assertEquals("nothing scrolls", 0f, it.maxValue(), 0.5f) }
+                key(a, KeyEvent.KEYCODE_DPAD_DOWN)
+            },
+            { a -> assertTrue("" + focused(a), "Slot 1" in focused(a)); key(a, KeyEvent.KEYCODE_DPAD_RIGHT) },
+            { a -> assertTrue("" + focused(a), "Slot 2" in focused(a)); key(a, KeyEvent.KEYCODE_DPAD_RIGHT) },
+            { a ->
+                assertTrue("into the column: " + focused(a), at43(a).any { focused(a).firstOrNull() in it.said() })
+                key(a, KeyEvent.KEYCODE_DPAD_LEFT)
+            },
+            { a -> assertTrue("and back: " + focused(a), focused(a).any { it.startsWith("Slot ") }) },
+        ))
+
+    /** A square screen, scrolled down to "This game". */
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realPauseSquareThisGame() =
+        real("real_pause_square_this_game", GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots(); controllerInUse(true) }, intent = { pauseIntent() }, onActivity = { await(it, "Slot 2") },
+            keys = List(7) { KeyEvent.KEYCODE_DPAD_DOWN }, after = listOf { a -> assertTrue("" + focused(a), "Core options" in focused(a)) })
+
+    private fun slow(name: String) =
+        real(name, GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots(); controllerInUse(true); gameIsSlow(true) }, intent = { pauseIntent() }, onActivity = { await(it, "Slot 2") }, after = listOf { a ->
+            assertTrue("" + onScreen(a), onScreen(a).containsAll(listOf("This game runs slowly with Snes9x", "Not for this game")))
+            assertTrue("with the glass look: " + com.swordfish.lemuroid.app.flint.ui.TestImages.glass, "Not for this game" !in com.swordfish.lemuroid.app.flint.ui.TestImages.glass)
+        })
+
+    @Test fun realPauseTip() = slow("real_pause_tip")
+
+    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Test fun realPauseTip43() = slow("real_pause_tip_43")
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realPauseTipSquare() = slow("real_pause_tip_square")
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun realPauseTipUpright() = slow("real_pause_tip_upright")
 
     private fun pause(name: String) = real(name, GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots() }, intent = { pauseIntent() }, then = null)
 

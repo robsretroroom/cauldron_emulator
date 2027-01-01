@@ -471,8 +471,13 @@ fun TipBar(
 ) {
     val p = LocalPal.current
     val compact = LocalCompact.current
-    // above the hint bar (or the bar of touch buttons), on a solid card: one look for every overlay
-    androidx.compose.runtime.CompositionLocalProvider(LocalNoGlass provides true) { Box(Modifier.fillMaxSize().padding(bottom = (if (compact && !LocalController.current) com.swordfish.lemuroid.app.flint.ui.firelight.FireTouchSpec.HEIGHT else com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.BAR) + com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
+    // 12 above whatever bar is there, measured as for a message: some pages end at the bar, others go on below it. On a solid card: one look for
+    // every overlay
+    var end by remember { mutableStateOf(0f) }
+    val top = BarAt.top
+    val below = if (top == null) 0.dp else with(androidx.compose.ui.platform.LocalDensity.current) { (end - top).toDp() }
+    val air = (below + com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.EDGE).coerceAtLeast(0.dp)
+    androidx.compose.runtime.CompositionLocalProvider(LocalNoGlass provides true) { Box(Modifier.onGloballyPositioned { end = it.positionInWindow().y + it.size.height }.fillMaxSize().padding(bottom = air, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
         val card = Modifier.widthIn(max = 640.dp).fillMaxWidth()
             .clip(RoundedCornerShape(18.dp)).fireSolid(com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current, RoundedCornerShape(18.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp)

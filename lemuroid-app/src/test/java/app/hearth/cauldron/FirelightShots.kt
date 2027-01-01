@@ -256,6 +256,7 @@ abstract class FirelightShots {
         com.swordfish.lemuroid.app.flint.ui.SetupButtonsAt.forget()
         com.swordfish.lemuroid.app.flint.ui.BarAt.forget()
         com.swordfish.lemuroid.app.flint.GameNote.now = null
+        gameIsSlow(false)
         com.swordfish.lemuroid.app.flint.ui.TestImages.glass.clear()
         // no finger yet, and the volume of the library
         com.swordfish.lemuroid.app.flint.LastInput.finger = false
@@ -475,6 +476,26 @@ abstract class FirelightShots {
     }
 
     /** The pause menu over Super Metroid, as the game opens it: four empty slots, fast forward and sound. */
+    /** The real page after a crash: its button has the focus, and A (or B) goes back to the library. */
+    protected fun crashPage(
+        name: String,
+        press: Int? = null,
+    ) = real(
+        name, com.swordfish.lemuroid.app.shared.gamecrash.GameCrashActivity::class.java, prepare = { controllerInUse(true) },
+        intent = {
+            android.content.Intent(org.robolectric.RuntimeEnvironment.getApplication(), com.swordfish.lemuroid.app.shared.gamecrash.GameCrashActivity::class.java)
+                .putExtra("EXTRA_MESSAGE", "Game crashed: core error 3 (snes9x_libretro.so)").putExtra("EXTRA_GAME_TITLE", "Super Metroid").putExtra("EXTRA_CORE_NAME", "Snes9x")
+        },
+        after = listOfNotNull(
+            { a ->
+                org.junit.Assert.assertEquals("the focus", listOf("Back to library"), focused(a))
+                org.junit.Assert.assertTrue("the raw error shows", nodes(a, false).none { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text).orEmpty().any { "core error" in it.text } })
+            },
+            press?.let { k -> { a: android.app.Activity -> org.junit.Assert.assertFalse(a.isFinishing); key(a, k) } },
+            press?.let { { a: android.app.Activity -> org.junit.Assert.assertTrue("it goes back to the library", a.isFinishing) } },
+        ),
+    )
+
     protected fun pauseIntent(): android.content.Intent {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val game = com.swordfish.lemuroid.lib.library.db.entity.Game(
@@ -940,6 +961,12 @@ abstract class FirelightShots {
     }
 
     /** Two used save slots of Super Metroid, saved at a fixed time. */
+    /** The game ran slowly: the pause menu shows its tip. */
+    protected fun gameIsSlow(on: Boolean) {
+        @Suppress("UNCHECKED_CAST")
+        (com.swordfish.lemuroid.app.flint.SpeedWatch::class.java.getDeclaredField("slow\$delegate").apply { isAccessible = true }.get(null) as androidx.compose.runtime.MutableState<Boolean>).value = on
+    }
+
     protected fun seedSlots(count: Int = 2) {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val core = com.swordfish.lemuroid.lib.library.GameSystem.findById("snes").systemCoreConfigs.first().coreID.coreName
