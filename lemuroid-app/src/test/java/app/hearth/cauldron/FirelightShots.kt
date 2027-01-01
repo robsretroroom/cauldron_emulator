@@ -186,14 +186,26 @@ abstract class FirelightShots {
         taps: List<Pair<Float, Float>> = emptyList(),
         /** Done one after the other after everything else: pressing a button by its name, looking where the focus is. */
         after: List<(android.app.Activity) -> Unit> = emptyList(),
+        /** The items themselves take the focus, as on a device with a controller, so a real A presses the one that has it. */
+        realKeys: Boolean = false,
     ) {
         freshInstall()
         prepare()
+        if (realKeys) com.swordfish.lemuroid.app.flint.ui.TestImages.controller = false
         val a = (if (intent != null) org.robolectric.Robolectric.buildActivity(activity, intent()) else org.robolectric.Robolectric.buildActivity(activity)).setup().get()
         // as on a handheld once a button is pressed: out of touch mode, so the screens can give an item the focus and it shows
         runCatching {
             val info = android.view.View::class.java.getDeclaredField("mAttachInfo").apply { isAccessible = true }.get(a.window.decorView)
             info.javaClass.getDeclaredField("mInTouchMode").apply { isAccessible = true }.setBoolean(info, false)
+        }
+        if (realKeys) {
+            // Android tells Compose when a button is pressed; this machine doesn't
+            roots(a.window.decorView).forEach { r ->
+                val modes = r.javaClass.methods.first { it.name == "getInputModeManager" }.apply { isAccessible = true }.invoke(r)
+                val set = (modes.javaClass.methods + modes.javaClass.declaredMethods).first { it.name.startsWith("setInputMode") }.apply { isAccessible = true }
+                // 2 is InputMode.Keyboard, a value class
+                set.invoke(modes, 2)
+            }
         }
         showing = a
         val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
@@ -494,6 +506,7 @@ abstract class FirelightShots {
             press?.let { k -> { a: android.app.Activity -> org.junit.Assert.assertFalse(a.isFinishing); key(a, k) } },
             press?.let { { a: android.app.Activity -> org.junit.Assert.assertTrue("it goes back to the library", a.isFinishing) } },
         ),
+        realKeys = press != null,
     )
 
     protected fun pauseIntent(): android.content.Intent {
