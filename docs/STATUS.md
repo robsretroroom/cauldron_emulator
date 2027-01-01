@@ -2,13 +2,18 @@
 
 Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc29** (version code 36, commit `1f32d89f`, kit 43 `e81ab4d`), a pre-release. Before it: rc28 (`afb2bb66`, kit 43). Last full version: 0.2.1 on `master`. `docs/GUIDE-CHECK.md` stays until the guide chat has checked rc28 against it.
+**Newest test version: 0.3.0-rc29** (version code 36, commit `1f32d89f`, kit 43 `e81ab4d`), a pre-release. Before it: rc28 (`afb2bb66`, kit 43). Last full version: 0.2.1 on `master`. The guide chat has checked rc29. `docs/GUIDE-CHECK.md` stays until its big check of all seven apps is done.
 
 ## List for the next version
 
-From Paul, 1 January. Not before his "start". The guide on `main` has the words; Hearth gets exactly the same.
+From Paul, 1 January. Not before his "start". When it is built: compare every changed screen in 16:9, 4:3, square and on a phone, upright and sideways, also with large letters. Check all of them
+to the end first. If something is cut off, overlaps, or starts to scroll that didn't before, stop once and show him all of it together, with a proposal for each.
 
-- **Clearer words for a game's artwork.** Only words change: what the rows do, their order, icons, the focus and the player's own pictures stay.
+- **The lowest line of a game's page is always whole** (the guide chat's check of rc29). On a page with a picture it ends with "…" beside the hints on 3:2 and 4:3 ("Core: … · Shader: …", or a long
+  "Played … · Auto save …" where no core stands below it). Measure it: where the lowest line doesn't fit whole beside the hints, all the words end above the hints, as they do without a picture. The description
+  gives way for it first, then the logo, as now. Where it fits, everything stays as it is. If a line alone is wider than the whole screen, only that one may end with "…".
+  - Test: the longest "Played … · Auto save …" and the longest names of a core and a shader, with "Continue" and with "Play", in 16:9, 16:10, 3:2, 4:3, square and on a phone held sideways. New pictures of 3:2 and 4:3.
+- **Clearer words for a game's artwork.** The guide on `main` has the words; Hearth gets exactly the same. Only words change: what the rows do, their order, icons, the focus and the player's own pictures stay.
   1. A game's menu: "Artwork and name" becomes "Artwork and details".
   2. Its small window has that title too, below it the game's name, small and quiet, in one line, with "…" where it is too long. "How it plays" gets the name below its title in the same way. Rows:
      "Choose artwork" becomes "Change artwork" (below it "Cover, background and logo"); "Get again" becomes "Download again" ("Replaces artwork, details or both"); "Rename" becomes "Change name"
@@ -22,6 +27,11 @@ From Paul, 1 January. Not before his "start". The guide on `main` has the words;
 
 - **The core's name in a game's menu** ("How it plays", `produceState` in `GameSheet`, `Dialogs.kt`) is taken on the thread it was read on, as the auto save of a game's page was before rc29.
   No harm on a device, but a test could fail at random. Take it with `Dispatchers.Main.immediate`, as in `Showcase.kt`. (Found by the chat; Paul wants it on the list.)
+
+**With kit 44** (planned, not built; wait for Paul's message):
+
+- The Start menu and the menu on X become the same blurred glass, 82% solid, fully solid on AMOLED and over a game.
+- A tap on a row that Hearth locks says "Hearth sets this".
 
 ## Open faults
 
@@ -73,7 +83,7 @@ None.
 - **The pause menu on 4:3** has "This game" in one column, rows 4 apart; 16:9 keeps two (Paul, 1 January).
 - **The pause menu on 3:2** has one column too, which scrolls; its tiles stand up to 10 apart, so the edge goes through one that can still be read (`TileColumn`). 16:10 keeps two (Paul asked for 3:2 only).
 - **A game's page held sideways** never scrolls. What gives way, in this order: the description to two lines, the logo down to two thirds, the description to one line and to none (Paul, 1 January);
-  last of all "Core" and "Shader" go into the last line. The lowest line ends in "…" before the hints, the one above the bar runs on. A cover gets narrower where a button beside it would be cut (`PageWords` in `Showcase.kt`, `FitsTest`).
+  last of all "Core" and "Shader" go into the last line. In rc29 the lowest line ends in "…" before the hints; that changes with the next version (list). A cover gets narrower where a button beside it would be cut (`PageWords` in `Showcase.kt`, `FitsTest`).
 - **Messages** that say something worked or failed have an ember or a coal; "nothing to do" and "up to date" have neither. `everyMessageHasItsEmber` checks it.
 - **After a crash** the first button stays "Back to library". Only missing BIOS files and the like have a sentence of their own.
 - **Setup, cards or rows:** cards without Hearth; below Hearth's rows "Confirm button" and "Choose a folder" are rows like them.
@@ -89,7 +99,7 @@ None.
 ## Later, only on Paul's word
 
 - **The full 0.3.0,** in this order: Ember, Wildfire and Woodpile, then Cauldron and Skewer, then Hearth, Roost last. Each only when Paul says so. `CLAUDE.md` and this file reach `master` with it, and the README's section on building changes then.
-- **Google's check of developers from 2027 on** concerns all seven apps. The guide chat takes care of it; nothing to do here.
+- **Google's check of developers from 2027 on** concerns all seven apps. Paul decides about it before the full versions.
 - **The second copy of backups and shared files in Documents/Hearth** stops, in the same round as in Hearth.
 - **0.3.5 "Bellows", all undecided:** more shaders (a fork of LibretroDroid), touch controls shaped like each console's pad, rewind, RetroAchievements, cheats, a second screen. Hearth shows which games are still running.
 - **Ideas:** Showcase's covers tell a screen reader the game's name and the focus.
