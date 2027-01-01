@@ -680,6 +680,7 @@ private fun ShaderRow(
     focusRequester: FocusRequester?,
     back: () -> Dlg,
 ) {
+    readsSettings()
     val ctx = LocalContext.current
     val values = ctx.resources.getStringArray(com.swordfish.lemuroid.R.array.pref_key_shader_filter_values).toList()
     val names = ctx.resources.getStringArray(com.swordfish.lemuroid.R.array.pref_key_shader_filter_display_names).toList()

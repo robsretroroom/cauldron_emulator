@@ -64,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -224,6 +225,18 @@ fun ratioValue(r: String): Float {
 /** Bumped when a setting that changes the look is saved, so the theme is read again. */
 object ThemeVersion {
     var value by mutableIntStateOf(0)
+}
+
+/**
+ * For everything that shows a saved setting and can change it. Compose draws a part of a page again only when something it has read itself
+ * has changed, and a saved setting is nothing it knows of: a part that doesn't read one of these counts keeps showing the old value
+ * until the page is opened anew (HD mode in the pause menu, rc29). Called first in such a part.
+ */
+internal fun readsSettings() {
+    ThemeVersion.value
+    SettingsVersion.value
+    PadStyleVersion.value.intValue
+    MenuVersion.value
 }
 
 /**
@@ -942,7 +955,8 @@ val LocalPicker = staticCompositionLocalOf<((com.swordfish.lemuroid.app.flint.Dl
 
 @Composable
 fun Switch(checked: Boolean) {
-    FireSwitch(checked, LocalFire.current, onFocusFill = LocalItemFocused.current)
+    // on or off in words too, for a screen reader
+    FireSwitch(checked, LocalFire.current, Modifier.semantics { stateDescription = if (checked) "On" else "Off" }, onFocusFill = LocalItemFocused.current)
 }
 
 @Composable
@@ -1170,6 +1184,7 @@ fun MatchHearthRow(
     focusRequester: FocusRequester? = null,
     changed: () -> Unit,
 ) {
+    readsSettings()
     val ctx = LocalContext.current
     ThemeVersion.value // read here: the parameters stay the same when the switch changes
     val on = FlintPrefs.followHearth(ctx)
@@ -1193,6 +1208,7 @@ fun HearthButtonsRow(
     focusRequester: FocusRequester? = null,
     changed: () -> Unit,
 ) {
+    readsSettings()
     val ctx = LocalContext.current
     ThemeVersion.value
     val on = FlintPrefs.hearthButtons(ctx)
@@ -1252,6 +1268,7 @@ fun ButtonLayoutRow(
     focusRequester: FocusRequester? = null,
     changed: () -> Unit,
 ) {
+    readsSettings()
     val ctx = LocalContext.current
     ThemeVersion.value
     SegRow(FireSettingWords.LAYOUT, FireSettingWords.LAYOUT_SUB, BUTTON_LAYOUTS, layoutIndex(ctx), more = BUTTON_LAYOUT_ABOUT, focusRequester = focusRequester) {
@@ -1268,6 +1285,7 @@ fun ButtonLetterRow(
     focusRequester: FocusRequester? = null,
     changed: () -> Unit,
 ) {
+    readsSettings()
     val ctx = LocalContext.current
     val picker = LocalPicker.current
     ThemeVersion.value

@@ -352,6 +352,7 @@ private fun TabPage(
 /** The three styles of the on-screen controls as tiles (the guide; one setting for all games). */
 @Composable
 internal fun ButtonStyleTiles(changed: () -> Unit) {
+    readsSettings()
     val ctx = LocalContext.current
     val f = LocalFire.current
     val anim = LocalFireAnimate.current

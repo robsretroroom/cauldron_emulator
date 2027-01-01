@@ -12,6 +12,7 @@
 - **A game's page:** the lowest line is always whole
 - **The chime** is for news: something was found, is finished or didn't work. After a press that only gets an explanation it stays silent.
 - **Notifications** under "Access" say "Allowed" or "Not allowed", and Cauldron says why before Android asks.
+- **Every switch and choice shows its change at once,** HD mode, the shaders, Rumble and the core options in the pause menu too
 - **The pause menu on Light:** a light logo has a soft dark shade around it.
 - **The tour:** "Skip tour" stands beside "Back", "Next" at the far right.
 - **On Light** the accent colours are the same in every app, and small words in them are easier to read.

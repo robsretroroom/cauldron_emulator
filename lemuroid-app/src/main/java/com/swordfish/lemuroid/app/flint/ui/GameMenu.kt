@@ -1010,7 +1010,7 @@ private fun SidePanel(
 }
 
 /** Bumped after a change inside the game settings, so every row shows its new value. */
-private object MenuVersion {
+internal object MenuVersion {
     var value by mutableIntStateOf(0)
 }
 
@@ -1234,6 +1234,7 @@ private fun PicturePage(
     ctx: android.content.Context,
     first: androidx.compose.ui.focus.FocusRequester,
 ) {
+    readsSettings()
     val key = ctx.getString(R.string.pref_key_shader_filter)
     val values = ctx.resources.getStringArray(R.array.pref_key_shader_filter_values).toList()
     val names = ctx.resources.getStringArray(R.array.pref_key_shader_filter_display_names).toList()
@@ -1292,6 +1293,7 @@ private fun GameButtonsSection(
     ctx: android.content.Context,
     first: androidx.compose.ui.focus.FocusRequester?,
 ) {
+    readsSettings()
     val picker = LocalPicker.current
     val GB = com.swordfish.lemuroid.app.flint.GameButtons
     GroupTitle("Game buttons")
@@ -1387,6 +1389,7 @@ private fun ControllerSection(
     first: androidx.compose.ui.focus.FocusRequester?,
     onResult: (Intent.() -> Unit) -> Unit,
 ) {
+    readsSettings()
     val picker = LocalPicker.current
     GroupTitle("Controller")
     val rumble = ctx.getString(R.string.pref_key_enable_rumble)
@@ -1483,6 +1486,7 @@ private fun OnScreenSection(
     withController: Boolean,
     onResult: (Intent.() -> Unit) -> Unit,
 ) {
+    readsSettings()
     val picker = LocalPicker.current
     val modes = listOf("auto", "always", "never")
     GroupTitle("Touch controls")
@@ -1548,6 +1552,7 @@ private fun CorePage(
     ctx: android.content.Context,
     first: androidx.compose.ui.focus.FocusRequester,
 ) {
+    readsSettings()
     val all = req.coreOptions + req.advancedCoreOptions
     if (all.isEmpty()) return
     if (LocalScreenSize.current.width < 700.dp) SubLabel("Settings of the " + req.coreConfig.coreID.coreDisplayName + " core. They apply as soon as you go back to the game.", Modifier.padding(6.dp), FireType.SMALL, 2)

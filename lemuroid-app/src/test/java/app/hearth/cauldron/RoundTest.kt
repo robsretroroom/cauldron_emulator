@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import com.swordfish.lemuroid.app.flint.Backup
@@ -420,4 +421,116 @@ class RoundTest : FirelightShots() {
 
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")
     @Test fun realLibraryUprightAmoled() = library("real_library_upright_amoled", FlintPrefs.THEME_AMOLED, pad = false)
+
+    // ---- a change shows at once ----
+
+    /** What a row shows: its words, and "On" or "Off" of a switch. */
+    private fun shows(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + listOfNotNull(n.config.getOrNull(SemanticsProperties.StateDescription))
+
+    private fun rowsOf(a: Activity) = nodes(a, true).filter { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && shows(n).isNotEmpty() && generateSequence(n.parent) { it.parent }.any { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null } }
+
+    /**
+     * Presses every row of the page that is open: a switch has to turn, and a row that opens a choice has to show the next one, without
+     * leaving the page. [window] is the open choice, [close] closes it. Gives how many rows could be changed, and adds to [bad] what stayed as it was.
+     */
+    private fun everyChange(
+        a: Activity,
+        page: String,
+        window: () -> Dlg?,
+        close: () -> Unit,
+        bad: MutableList<String>,
+        skip: Set<String> = emptySet(),
+    ): Int {
+        var changed = 0
+        rowsOf(a).map { shows(it).first() }.distinct().filter { it !in skip }.forEach { title ->
+            fun row() = rowsOf(a).firstOrNull { shows(it).first() == title }
+            val n = row() ?: return@forEach
+            val before = shows(n)
+            val switch = n.config.getOrNull(SemanticsProperties.StateDescription)
+            if (switch == null && "\u203A" !in before) return@forEach
+            n.config.getOrNull(SemanticsActions.OnClick)!!.action!!.invoke()
+            frames(12)
+            val d = window()
+            val chosen = if (d is Dlg.Pick && d.index >= 0 && d.options.size > 1) (d.index + 1) % d.options.size else null
+            if (d != null) {
+                close()
+                if (chosen != null) (d as Dlg.Pick).onPick(chosen)
+                frames(20)
+                // what a choice asks next ("Restart now")
+                if (window() != null) close()
+                frames(12)
+            }
+            if (switch == null && chosen == null) return@forEach
+            changed++
+            val after = row()?.let { shows(it) }
+            if (after != null && after == before) bad += "$page: \"$title\" still shows $before"
+            // on and off again, for the next row
+            if (switch != null) { row()?.config?.getOrNull(SemanticsActions.OnClick)?.action?.invoke(); frames(12) }
+        }
+        return changed
+    }
+
+    /** In the pause menu: Picture, Controller and Core options. */
+    @Test fun everyChangeInTheGameShowsAtOnce() {
+        val bad = ArrayList<String>()
+        real("", com.swordfish.lemuroid.app.mobile.feature.gamemenu.GameMenuActivity::class.java, prepare = { seedLibrary() }, intent = {
+            val key = com.swordfish.lemuroid.lib.library.GameSystem.all().flatMap { it.systemCoreConfigs }.flatMap { it.exposedSettings }.filter { it.values.isEmpty() }.distinctBy { it.key }.distinctBy { app.getString(it.titleId) }.take(2)
+
+            fun option(
+                i: Int,
+                name: String,
+                values: List<String>,
+            ) = com.swordfish.lemuroid.app.shared.coreoptions.LemuroidCoreOption(key[i], com.swordfish.lemuroid.app.shared.coreoptions.CoreOption(com.swordfish.lemuroid.lib.core.CoreVariable(key[i].key, values[0]), name, values))
+            pauseIntent().putExtra(com.swordfish.lemuroid.app.shared.GameMenuContract.EXTRA_CORE_OPTIONS, arrayOf(option(0, "A switch", listOf("disabled", "enabled")), option(1, "A choice", listOf("a", "b", "c"))))
+        }, after = listOf { a ->
+            val nav = a.javaClass.getDeclaredField("flintNav").apply { isAccessible = true }.get(a) as com.swordfish.lemuroid.app.flint.ui.GameMenuNav
+            // the tiles of the menu itself: those that don't go back to the game
+            listOf("Show frame rate", "Touch controls").forEach { title ->
+                fun tile() = nodes(a, true).first { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && title in shows(n) }
+                val before = shows(tile())
+                tile().config.getOrNull(SemanticsActions.OnClick)!!.action!!.invoke()
+                frames(12)
+                if (shows(tile()) == before) bad += "the tile \"$title\" still shows $before"
+            }
+            nav.page = "settings"
+            listOf("Picture" to 3, "Controller" to 6, "Core options" to 2).forEachIndexed { i, (page, least) ->
+                nav.tab = i
+                frames(20)
+                val n = everyChange(a, page, { nav.pick }, { nav.pick = null }, bad)
+                if (n < least) bad += "only $n rows on $page"
+            }
+        })
+        assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    /** In the settings, every page, and on a platform's own page. */
+    @Test fun everyChangeInTheSettingsShowsAtOnce() {
+        val bad = ArrayList<String>()
+        real("", MainActivity::class.java, prepare = { seedLibrary() }, then = { controllerInUse(true) }, after = listOf { a ->
+            val st = flint(a)
+            var all = 0
+            val pages = listOf("Library" to SettingsPage.LIBRARY, "Artwork" to SettingsPage.ARTWORK, "Playing" to SettingsPage.PLAYING, "Hearth" to SettingsPage.HEARTH, "Look and sound" to SettingsPage.LOOK, "Controls" to SettingsPage.CONTROLS, "Controllers" to SettingsPage.CONTROLLERS, "System" to SettingsPage.SYSTEM)
+            (pages.map { (n, p) -> n to Screen.Settings(p) } + ("SNES" to Screen.SystemPage("SNES"))).forEach { (name, page) ->
+                st.open(page)
+                frames(30)
+                all += everyChange(a, name, { st.dialog }, { st.dialog = null }, bad)
+                st.back()
+                frames(20)
+            }
+            assertTrue("only $all rows", all >= 25)
+        })
+        assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    /** "How it plays" of a game: its shader. */
+    @Test fun theShaderOfAGameShowsAtOnce() =
+        real("", MainActivity::class.java, prepare = { seedLibrary() }, then = { controllerInUse(true); it.dialog = Dlg.HowItPlays(sampleGame("Super Metroid")) }, after = listOf(
+            { a -> press(a, "Shader") },
+            { a -> val d = flint(a).dialog as Dlg.Pick; flint(a).dialog = null; d.onPick(2) },
+            { a ->
+                assertTrue("" + flint(a).dialog, flint(a).dialog is Dlg.HowItPlays)
+                val row = nodes(a, true).first { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && "Shader" in n.said() }
+                assertFalse("" + shows(row), "Default" in shows(row))
+            },
+        ))
 }

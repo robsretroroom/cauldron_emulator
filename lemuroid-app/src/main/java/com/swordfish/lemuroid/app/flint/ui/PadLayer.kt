@@ -317,6 +317,7 @@ fun UndoNote(
 /** Fade when not touched (the board "Pause menu Controls page"): Off, or after 3, 5 or 10 seconds; a touch brings them back. */
 @Composable
 fun FadeRow(changed: () -> Unit) {
+    readsSettings()
     val ctx = LocalContext.current
     val picker = LocalPicker.current
     val secs = listOf(0, 3, 5, 10)
@@ -336,6 +337,7 @@ fun FadeRow(changed: () -> Unit) {
 /** Game buttons in Settings: which of the controller's buttons is the game's A, in every game. */
 @Composable
 fun GameButtonsRow(changed: () -> Unit) {
+    readsSettings()
     val ctx = LocalContext.current
     val picker = LocalPicker.current
     val gb = com.swordfish.lemuroid.app.flint.GameButtons
