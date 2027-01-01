@@ -1,13 +1,14 @@
 # Status
 
-Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
+Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
 **Newest test version: 0.3.0-rc27** (version code 34, commit `2198b7b1`, kit 42 `cbb11ad`), a pre-release. Before it: rc26 (`66feaf1e`, kit 41). Last full version: 0.2.1 on `master`.
 
+**Built and checked, not released: 0.3.0-rc28** (version code 35, commit `d4243645`, kit 43 `e81ab4d`). It waits for Paul's word, because the backup before an update changed. `docs/GUIDE-CHECK.md` stays until the guide chat has checked rc28 against it.
+
 ## List for the next version
 
-- **The search on the Classic and on square screens** shows only one result below the keys, and the fade darkens the lower edge of the row with the focus. Paul has seen it and
-  released rc27 as it is (31 December). The keys and the fade are the kit's, so it is a question for the guide chat.
+- **The pause menu on 4:3** cuts the names of its tiles ("Fast f…", "Show fra…") and leaves out "Picture" and "Controller"; picture `real_pause_43`, the first one of this screen. rc28 didn't change their width.
 
 ## Open faults
 
@@ -28,6 +29,7 @@ Up to date on 31 December 2026. How we work is in `CLAUDE.md`.
 - **rc25:** a finger on "A" in the bar presses the item with the focus, also in a window; the camera's room held upright on a real phone; the setup by touch and with a controller.
 - **rc26:** "L1/R1" by finger in the settings, the licences and the pause menu; "Choose a folder" and "Create a Hearth folder" as cards, with Android's picker.
 - **rc27:** closing with B and with Android's back gesture; the new menus and their small windows; "L1" and "R1" by finger, each on its own; the tour on the Classic; a scan that goes on after closing.
+- **rc28:** allow "Install apps" in Android and come back, the update goes on by itself; a value's window by finger, with its one sound; the setup's first step with a real Hearth; the page after a real crash and with a BIOS file missing; "Restore" from the settings; messages over a running game.
 - **In a game:** undo a save, "Restart now", "Save and restart", a real update from one test version to the next, the volume in a game started from Hearth.
 
 ## Questions for Paul
@@ -36,8 +38,8 @@ None.
 
 ## Decisions that stand neither in the guide nor in the code
 
-- **The backup before an update** is also made when "Weekly backup" is off. **Notifications** stand under System, Access.
-- **Restoring:** the backup's picture and name replace a newer choice right after a restore. For a game found later, what was chosen meanwhile stays.
+- **The backup before an update** is also made when "Weekly backup" is off. Without a Hearth folder Cauldron asks first, "Not now" has the focus. **Notifications** stand under System, Access.
+- **Restoring** asks first everywhere, in the settings, in the setup and for saves. The backup's picture and name replace a newer choice right after a restore. For a game found later, what was chosen meanwhile stays.
 - **Weekly backup:** only with the Hearth folder and only when something changed; the newest ten stay, also counting those made by hand. While the card with the folder is out, nothing is written anywhere else.
 - **API keys** are in a backup only when the player switches it on.
 - **Artwork:** a search never replaces a picture the player chose; only "Get again" for one game does, and says so. New games get their artwork by themselves.
@@ -50,7 +52,11 @@ None.
 - **The artwork window** may cover the bar on low screens, so its buttons stay in view (Paul, 31 December).
 - **The tour's card about a game** points at the cover beside "Continue" on 4:3 and square screens, and is narrower with a shorter text (Paul, 31 December).
 - **A game's menu:** "Description" goes back to the menu when it closes, "Delete saves" closes to the page (the chat's own choice).
-- **B and Android's back** first stop a running artwork search ("Stop (B)"), before the message for closing comes.
+- **B and Android's back** always go back one step, also while artwork is searched. "Stop" is in the header for a finger and in the Start menu.
+- **The library's list view** opens every tab on its first row, the grid and Showcase on the game played last.
+- **"Choose platforms":** "Done" with the number beside the buttons, Start is Done, "Back" stays.
+- **Rows of buttons on narrow tour cards** stay as they are, although the guide has another order.
+- **After a crash** the first button stays "Back to library". Only missing BIOS files and the like have a sentence of their own.
 - **Setup, cards or rows:** cards without Hearth; below Hearth's rows "Confirm button" and "Choose a folder" are rows like them.
 - **Setup:** down from a step always leads to its main button ("Next", "Skip"), never to "Back". Windows in the setup show no hints, as the setup has none.
 - **"What changed"** comes from the changelog inside the app, without the internet.
