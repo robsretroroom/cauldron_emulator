@@ -283,7 +283,7 @@ private fun Welcome(
             val connected = FlintPrefs.suiteFolder(ctx) != null
             SettingRow(
                 "Connect Hearth's folder",
-                "Favorites, hidden games, artwork keys and save backups",
+                "Favorites, artwork keys and backups",
                 focusRequester = if (live) null else fr,
                 mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth,
                 trailing = { EmberValue(if (connected) "Connected" else "Not connected", connected) },

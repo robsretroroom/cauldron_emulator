@@ -2,6 +2,7 @@
 
 package com.swordfish.lemuroid.app.flint.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireMenuRows
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireTouchSpec
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
@@ -152,7 +153,10 @@ private fun TextHost(
 ) {
     val which = rememberWhichKeys()
     val text = remember(d) { mutableStateOf(d.value) }
-    if (!which.android && !upright()) TextPage(st, d, text) else DialogCard(st, d, which, text)
+    if (!which.android && !upright()) {
+        // a page over the whole screen with a header of its own, no window: its buttons look as on every page
+        CompositionLocalProvider(LocalNoGlass provides false) { TextPage(st, d, text) }
+    } else DialogCard(st, d, which, text)
 }
 
 @Composable

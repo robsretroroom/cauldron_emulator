@@ -375,8 +375,10 @@ class DecidedTest : FirelightShots() {
 
     // ---- restoring asks ----
 
-    @Test fun realRestoreAsks() =
-        real("real_restore_asks", MainActivity::class.java, prepare = { seedLibrary() }, then = {
+    @Test fun realRestoreAsks() = restoreAsks("real_restore_asks")
+
+    private fun restoreAsks(name: String) =
+        real(name, MainActivity::class.java, prepare = { seedLibrary() }, then = {
             controllerInUse(true)
             it.open(Screen.Settings(SettingsPage.SYSTEM))
             it.dialog = it.asksToRestore("of 24 December 2026") { throw AssertionError("not without asking") }
@@ -422,6 +424,33 @@ class DecidedTest : FirelightShots() {
 
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")
     @Test fun realTipUpright() = tip("real_tip_upright", false)
+
+    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Test fun realTip43() = tip("real_tip_43", true)
+
+    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Test fun realContinue43() = window("real_continue_43") { Dlg.Resume(game, System.currentTimeMillis() - 2 * 3_600_000L) }
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realTipSquare() = tip("real_tip_square", true)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realContinueSquare() = window("real_continue_square") { Dlg.Resume(game, System.currentTimeMillis() - 2 * 3_600_000L) }
+
+    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Test fun realReplacePlatforms43() = window("real_replace_platforms_43") { Dlg.ReplacePlatforms(2, false) }
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun realReplacePlatformsUpright() = window("real_replace_platforms_upright") { Dlg.ReplacePlatforms(2, false) }
+
+    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Test fun realRestoreAsks43() = restoreAsks("real_restore_asks_43")
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realRestoreAsksSquare() = restoreAsks("real_restore_asks_square")
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun realRestoreAsksUpright() = restoreAsks("real_restore_asks_upright")
 
     // ---- the pause menu in the other shapes ----
 
