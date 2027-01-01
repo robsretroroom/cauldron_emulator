@@ -28,8 +28,25 @@ to the end first. If something is cut off, overlaps, or starts to scroll that di
 - **The core's name in a game's menu** ("How it plays", `produceState` in `GameSheet`, `Dialogs.kt`) is taken on the thread it was read on, as the auto save of a game's page was before rc29.
   No harm on a device, but a test could fail at random. Take it with `Dispatchers.Main.immediate`, as in `Showcase.kt`. (Found by the chat; Paul wants it on the list.)
 
-**With kit 44** (planned, not built; wait for Paul's message):
+**From the big check** (Paul, 1 January). Words and pictures: `mockups/README.md` in the kit's repo, branch `main`, with these numbers. Where a picture and the guide differ, the guide counts; the words in the pictures are meant exactly.
 
+- **11, first:** the 4:3 tests use 960 x 720, not 1024 x 768. Paul looks at the new pictures before anything is released, above all the pause menu. What is cut there becomes a point of its own.
+- **8:** settings rows keep their second line, in one line, beside "About this setting", the four themes too (`Kit.kt`).
+- **9:** the setup on a phone: 9 above and below the text of a row, not 4 (`LocalDenseRows`).
+- **10:** the row "Vibration" under "Sound and feel", between "Sound volume" and "Animations", off at first; the rumble rows stay under Controls. It needs a new saved setting, which goes into the backup (`IN_BACKUP`): report before the release.
+- **15:** "Notifications" under "Access": ember or coal, "Allowed" or "Not allowed", below the name "Allow in Android settings" after a no; our own window says why before Android asks.
+- **18:** the pause menu on Light: a light logo gets a soft dark halo, nothing moves (`GameMenu.kt`).
+- **21:** the chime is for news: the last column of the picture's table counts.
+- **23:** the tour's cards: "Back" with "Skip tour" right beside it, "Next" at the far right; where they don't fit, "Next" alone below at the right.
+- **The sign after a value:** "›" on a row that opens a choice, as the kit draws it.
+
+**Waits for kit 44** (not built yet; the kit brings it, never build it here; wait for Paul's message):
+
+- **1:** "Starting": a name in two lines is centred, 24 free at each side.
+- **2:** the kit darkens the accent on Light; Cauldron then takes out its own darkening, or it is done twice.
+- **16:** the menu on X is the kit's small card, 300 wide, beside the game.
+- **19:** one second line for each shared setting, from the kit.
+- **22:** a preview of the theme in "Look and sound".
 - The Start menu and the menu on X become the same blurred glass, 82% solid, fully solid on AMOLED and over a game.
 - A tap on a row that Hearth locks says "Hearth sets this".
 
@@ -79,7 +96,7 @@ None.
 - **B and Android's back** always go back one step, also while artwork is searched. "Stop" is in the header for a finger and in the Start menu.
 - **The library's list view** opens every tab on its first row, the grid and Showcase on the game played last.
 - **"Choose platforms":** "Done" with the number beside the buttons, Start is Done, "Back" stays.
-- **Rows of buttons on narrow tour cards** stay as they are, although the guide has another order.
+- **Rows of buttons on the tour's cards** follow the guide, also on narrow cards (Paul, 1 January; it replaces "stay as they are"). In rc29 still the old way; point 23 of the list.
 - **The pause menu on 4:3** has "This game" in one column, rows 4 apart; 16:9 keeps two (Paul, 1 January).
 - **The pause menu on 3:2** has one column too, which scrolls; its tiles stand up to 10 apart, so the edge goes through one that can still be read (`TileColumn`). 16:10 keeps two (Paul asked for 3:2 only).
 - **A game's page held sideways** never scrolls. What gives way, in this order: the description to two lines, the logo down to two thirds, the description to one line and to none (Paul, 1 January);
