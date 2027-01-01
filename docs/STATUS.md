@@ -2,17 +2,7 @@
 
 Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
 
-**Built, not released: 0.3.0-rc31** (version code 37, kit alpha `283e6b6`). It stops before the release, because of the backup (the new setting "Vibration"), the keys and the new 4:3 pictures: Paul shows the report to the guide chat first.
-Newest released test version: 0.3.0-rc29 (version code 36, commit `1f32d89f`, kit 43 `e81ab4d`). There is no rc30. Last full version: 0.2.1 on `master`.
-
-## Waits for Paul's word: a real 4:3 screen (960 x 720)
-
-The tests used 1024 x 768 before, so nobody had seen this. It is the same in rc29; nothing of it is built.
-
-1. **The pause menu** shows none of "This game" whole with a controller, and "Slot 2" is cut ("Slo…"). Proposal: the saves two by two at the left and all seven rows at the right, as on larger 4:3 screens, a little closer together
-   (saves 280 wide; 8 between the blocks, 6 above, 6 below the headings). Tried out: everything fits. Changing it means changing `compact` in the pause menu only.
-2. **The library:** of the covers below "Continue" only a hairline is in view. Proposal: the "Continue" row a little lower on 4:3, so the tops of the next covers show.
-3. **The setup's first step with Hearth** scrolls: the line under "Confirm button" is cut by the edge. Proposal: on 4:3 no cauldron above the title.
+**Newest test version: 0.3.0-rc31** (version code 37, commit `b0ef6ebd`, kit alpha `283e6b6`), a pre-release. The guide chat has read its code for the backup and the keys. Before it: rc29 (`1f32d89f`, kit 43); there is no rc30. Last full version: 0.2.1 on `master`.
 
 ## List for the version after 0.3.0-rc31
 
@@ -28,6 +18,14 @@ From Paul, 1 January, in the evening. Nothing of it goes into rc31. Point 1 also
 2. **The window "Artwork for …":** on every tab at least one whole row of pictures, with the edge of its focus, is in view above the buttons. Where the height isn't enough, as perhaps on a phone held
    sideways, the pictures get smaller, never the letters.
    - New pictures of the tabs "Cover" and "Logo" in every shape (there is none of a phone held sideways yet), and a test for the whole row.
+
+**4:3, on a real 960 x 720 screen** (Paul, 1 January, late). Not before his "start". All three are the same in rc29; the tests used 1024 x 768 until then.
+
+3. **The pause menu on 4:3** gets the layout of 3:2: the saves two by two at the left, "This game" in one column at the right that scrolls, with the same distances as there, not 4 (it replaces "rows 4 apart"). The next row shows in part at the lower edge.
+   The row with the focus is always whole, clear of the bar and of the rows beside it. Show Paul a picture with the focus on a row in the middle and one on the last row.
+   - To ask at the start: also on a larger 4:3 screen (1024 x 768), where all seven rows fit today without scrolling?
+4. **The library on 4:3:** the "Continue" row is lower, so about a quarter of the next covers shows, as on a square screen. Its words stay whole.
+5. **The setup on 4:3:** the kit does that in its next version. Change nothing there.
 
 ## Open faults
 
@@ -77,7 +75,7 @@ None.
 - **The library's list view** opens every tab on its first row, the grid and Showcase on the game played last.
 - **"Choose platforms":** "Done" with the number beside the buttons, Start is Done, "Back" stays.
 - **Rows of buttons on the tour's cards** follow the guide, also on narrow cards (Paul, 1 January; it replaces "stay as they are").
-- **The pause menu on 4:3** (from 1024 x 768 on, see "Waits for Paul's word") has "This game" in one column, rows 4 apart; 16:9 keeps two (Paul, 1 January).
+- **The pause menu on 4:3** (from 1024 x 768 on; the list has what comes next) has "This game" in one column, rows 4 apart; 16:9 keeps two (Paul, 1 January).
 - **The pause menu on 3:2** has one column too, which scrolls; its tiles stand up to 10 apart, so the edge goes through one that can still be read (`TileColumn`). 16:10 keeps two (Paul asked for 3:2 only).
 - **A game's page held sideways** never scrolls. What gives way, in this order: the description to two lines, the logo down to two thirds, the description to one line and to none (Paul, 1 January);
   last of all "Core" and "Shader" go into the last line. The lowest line goes above the hints where it has no room beside them, whole. A cover gets narrower where a button beside it would be cut (`PageWords` in `Showcase.kt`, `FitsTest`).
