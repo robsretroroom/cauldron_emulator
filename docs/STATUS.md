@@ -50,6 +50,21 @@ to the end first. If something is cut off, overlaps, or starts to scroll that di
 - The Start menu and the menu on X become the same blurred glass, 82% solid, fully solid on AMOLED and over a game.
 - A tap on a row that Hearth locks says "Hearth sets this".
 
+## List for the version after 0.3.0-rc31
+
+From Paul, 1 January, in the evening. Nothing of it goes into rc31. Point 1 also waits for his next message: the sign may become a part of the kit first.
+
+1. **One small sign for running work,** the same in every app. Picture: `mockups/24-work-sign.jpg`; rule: "Work that is counted" in `FIRELIGHT.md`; both on `main` of the kit's repo.
+   - Out go the loading line over the whole width and the pill "Artwork 3 of 20 Stop", also the one in the wide header (`BusyLine` and `BusyPill` in `Library.kt`).
+   - In their place a breathing ember with a few words in the header, beside the search and the time: "Artwork 48 of 112", "Details 48 of 112".
+   - Where the words don't fit beside the title or the tabs, and on a phone held upright: only the ember and "43%". Work without a number shows its words, or the ember alone.
+   - It covers nothing and stays behind every window.
+   - A tap on it opens a small window with what is going on and "Stop". With a controller it is stopped where it is today (the Start menu).
+   - The thin line stays only where a page itself is loading and shows nothing yet.
+2. **The window "Artwork for …":** on every tab at least one whole row of pictures, with the edge of its focus, is in view above the buttons. Where the height isn't enough, as perhaps on a phone held
+   sideways, the pictures get smaller, never the letters.
+   - New pictures of the tabs "Cover" and "Logo" in every shape (there is none of a phone held sideways yet), and a test for the whole row.
+
 ## Open faults
 
 - **Grey screen (#4E515A) for a moment on the way back to Hearth.** Probably Android's own. Leave it alone unless Paul asks.
