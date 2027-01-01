@@ -2,6 +2,7 @@
 
 package com.swordfish.lemuroid.app.flint.ui
 
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireMenuRows
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireTouchSpec
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireListFade
@@ -751,7 +752,7 @@ internal fun androidx.compose.foundation.layout.ColumnScope.MenuRows(
 ) {
     val rows = MenuRowList().apply(build).rows
     val scroll = androidx.compose.foundation.rememberScrollState()
-    com.swordfish.lemuroid.app.flint.ui.firelight.FireMenuRows(rows.size, modifier.panelMark(scroll), scroll) { i -> rows.getOrNull(i)?.invoke() }
+    FireMenuRows(rows.size, modifier.panelMark(scroll), scroll) { i -> rows.getOrNull(i)?.invoke() }
 }
 
 /**

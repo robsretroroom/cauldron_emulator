@@ -1,5 +1,6 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.sp
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireListFade
