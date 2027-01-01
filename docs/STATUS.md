@@ -20,6 +20,9 @@ From Paul, 1 January. Not before his "start". The guide on `main` has the words;
   6. Everything else that says "Get again", "Rename" or "Choose artwork" for this follows (messages, TalkBack, button help, the settings' search). The old words still find the rows.
   - Test: no word cut, no line below a row breaks, in 16:9, 4:3, square, phone upright and sideways, for the small menu too. New pictures of both windows in every shape.
 
+- **The core's name in a game's menu** ("How it plays", `produceState` in `GameSheet`, `Dialogs.kt`) is taken on the thread it was read on, as the auto save of a game's page was before rc29.
+  No harm on a device, but a test could fail at random. Take it with `Dispatchers.Main.immediate`, as in `Showcase.kt`. (Found by the chat; Paul wants it on the list.)
+
 ## Open faults
 
 - **Grey screen (#4E515A) for a moment on the way back to Hearth.** Probably Android's own. Leave it alone unless Paul asks.
