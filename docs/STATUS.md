@@ -4,9 +4,22 @@ Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
 **Newest test version: 0.3.0-rc31** (version code 37, commit `b0ef6ebd`, kit alpha `283e6b6`), a pre-release. The guide chat has read its code for the backup and the keys. Before it: rc29 (`1f32d89f`, kit 43); there is no rc30. Last full version: 0.2.1 on `master`.
 
-## List for the version after 0.3.0-rc31
+## List for the next version: 0.3.0-rc32 with kit beta
 
-From Paul, 1 January, in the evening. Nothing of it goes into rc31. Point 1 also waits for his next message: the sign may become a part of the kit first.
+**Not before Paul's "start".** Everything stands in `rounds/rc32.md` on `main` of the kit's repo ("For every app", "See-through menus", the sign, "Cauldron"); read it again at the start, it can change. Kit beta: `19a74001`.
+The new switch goes into the backup, so **stop before the release and report.** The points below were on this list before and are all in the round too; 1 is in the kit now (`FireWorkSign.kt`).
+
+**Found in the code on 2 January, before the start:**
+- **See-through menus, glass:** the Start menu, the menu on X, "How it plays", "Artwork and details", "View" and every `Dlg.Pick` outside a game, also over the setup, but for the three below. Solid: all else.
+- **Solid although they are `Dlg.Pick`:** "Restore settings", "Restore saves" and "Download again" (it replaces; the table says solid, Cauldron's part doesn't name it: asked).
+- **Fits no line:** the big letter of L2/R2 (`LetterBubble`). Stays solid.
+- **A fault to expect in the kit, asked:** a menu that comes back after a solid window ("Change artwork", "Description", "Change name") takes a new still while that window is still on the screen, so its blurred picture would lie in the glass (`FireStills`, `KEEP_MS`). Not tried on a device.
+- **B** acts on every letting go, without its press: `KeyRouter.handle` and the question about an open game in `MainActivity`. Both need the round's rule.
+- **The bar:** every `FireScrim` with `windowBar()` ends above the bar today, in the library and in the pause menu. The pause menu draws its bar itself, with a band (`GameMenu.kt`).
+- **The sign:** "Updating cores" and "Looking for new games" can't be stopped, so no "Stop" there. Today "Updating cores" has one that only hides the pill. Asked: a core's own download stays in its row on "Cores and BIOS".
+- **The pause menu:** the new rule is for 4:3 only; 16:9 and 16:10 keep two columns, and square and phones stay as they are (asked, as the round's words could mean them too).
+
+**The points from before** (Paul, 1 January, in the evening):
 
 1. **One small sign for running work,** the same in every app. Picture: `mockups/24-work-sign.jpg`; rule: "Work that is counted" in `FIRELIGHT.md`; both on `main` of the kit's repo.
    - Out go the loading line over the whole width and the pill "Artwork 3 of 20 Stop", also the one in the wide header (`BusyLine` and `BusyPill` in `Library.kt`).
@@ -19,7 +32,7 @@ From Paul, 1 January, in the evening. Nothing of it goes into rc31. Point 1 also
    sideways, the pictures get smaller, never the letters.
    - New pictures of the tabs "Cover" and "Logo" in every shape (there is none of a phone held sideways yet), and a test for the whole row.
 
-**4:3, on a real 960 x 720 screen** (Paul, 1 January, late). Not before his "start". All three are the same in rc29; the tests used 1024 x 768 until then.
+**4:3, on a real 960 x 720 screen** (Paul, 1 January, late). All three are the same in rc29; the tests used 1024 x 768 until then.
 
 3. **The pause menu on a 4:3 handheld (960 x 720)** gets the layout of 3:2: the saves two by two at the left, "This game" in one column at the right that scrolls, with the same distances as there, not 4. The next row shows in part at the lower edge.
    The row with the focus is always whole, clear of the bar and of the rows beside it. Show Paul a picture with the focus on a row in the middle and one on the last row.
@@ -53,7 +66,7 @@ From Paul, 1 January, in the evening. Nothing of it goes into rc31. Point 1 also
 
 ## Questions for Paul
 
-None.
+The four marked "asked" in the list for rc32, sent on 2 January.
 
 ## Decisions that stand neither in the guide nor in the code
 
