@@ -2,43 +2,13 @@
 
 Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc31** (version code 37, commit `b0ef6ebd`, kit alpha `283e6b6`), a pre-release. The guide chat has read its code for the backup and the keys. Before it: rc29 (`1f32d89f`, kit 43); there is no rc30. Last full version: 0.2.1 on `master`.
+**Built, not released: 0.3.0-rc32** (version code 38, kit beta `d27003c`). It waits for Paul's yes, because "See-through menus" goes into the backup. Everything in `rounds/rc32.md` is in it. To release: push the checked commit to `release-0.3.0`.
 
-## List for the next version: 0.3.0-rc32 with kit beta
+**Newest test version: 0.3.0-rc31** (version code 37, commit `b0ef6ebd`, kit alpha `283e6b6`), a pre-release. Last full version: 0.2.1 on `master`.
 
-**Not before Paul's "start".** Everything stands in `rounds/rc32.md` on `main` of the kit's repo ("For every app", "See-through menus", the sign, "Cauldron"); read it again at the start, it can change. Kit beta: `19a74001`.
-The new switch goes into the backup, so **stop before the release and report.** The points below were on this list before and are all in the round too; 1 is in the kit now (`FireWorkSign.kt`).
+## List for the next version
 
-**Found in the code on 2 January, before the start:**
-- **See-through menus, glass:** the Start menu, the menu on X, "How it plays", "Artwork and details", "View" and every `Dlg.Pick` outside a game, also over the setup, but for the three below. Solid: all else.
-- **Solid although they are `Dlg.Pick`:** "Restore settings", "Restore saves" and "Download again" (it replaces; the table says solid, Cauldron's part doesn't name it: asked).
-- **Fits no line:** the big letter of L2/R2 (`LetterBubble`). Stays solid.
-- **A fault to expect in the kit, asked:** a menu that comes back after a solid window ("Change artwork", "Description", "Change name") takes a new still while that window is still on the screen, so its blurred picture would lie in the glass (`FireStills`, `KEEP_MS`). Not tried on a device.
-- **B** acts on every letting go, without its press: `KeyRouter.handle` and the question about an open game in `MainActivity`. Both need the round's rule.
-- **The bar:** every `FireScrim` with `windowBar()` ends above the bar today, in the library and in the pause menu. The pause menu draws its bar itself, with a band (`GameMenu.kt`).
-- **The sign:** "Updating cores" and "Looking for new games" can't be stopped, so no "Stop" there. Today "Updating cores" has one that only hides the pill. Asked: a core's own download stays in its row on "Cores and BIOS".
-- **The pause menu:** the new rule is for 4:3 only; 16:9 and 16:10 keep two columns, and square and phones stay as they are (asked, as the round's words could mean them too).
-
-**The points from before** (Paul, 1 January, in the evening):
-
-1. **One small sign for running work,** the same in every app. Picture: `mockups/24-work-sign.jpg`; rule: "Work that is counted" in `FIRELIGHT.md`; both on `main` of the kit's repo.
-   - Out go the loading line over the whole width and the pill "Artwork 3 of 20 Stop", also the one in the wide header (`BusyLine` and `BusyPill` in `Library.kt`).
-   - In their place a breathing ember with a few words in the header, beside the search and the time: "Artwork 48 of 112", "Details 48 of 112".
-   - Where the words don't fit beside the title or the tabs, and on a phone held upright: only the ember and "43%". Work without a number shows its words, or the ember alone.
-   - It covers nothing and stays behind every window.
-   - A tap on it opens a small window with what is going on and "Stop". With a controller it is stopped where it is today (the Start menu).
-   - The thin line stays only where a page itself is loading and shows nothing yet.
-2. **The window "Artwork for …":** on every tab at least one whole row of pictures, with the edge of its focus, is in view above the buttons. Where the height isn't enough, as perhaps on a phone held
-   sideways, the pictures get smaller, never the letters.
-   - New pictures of the tabs "Cover" and "Logo" in every shape (there is none of a phone held sideways yet), and a test for the whole row.
-
-**4:3, on a real 960 x 720 screen** (Paul, 1 January, late). All three are the same in rc29; the tests used 1024 x 768 until then.
-
-3. **The pause menu on a 4:3 handheld (960 x 720)** gets the layout of 3:2: the saves two by two at the left, "This game" in one column at the right that scrolls, with the same distances as there, not 4. The next row shows in part at the lower edge.
-   The row with the focus is always whole, clear of the bar and of the rows beside it. Show Paul a picture with the focus on a row in the middle and one on the last row.
-   - Where all seven rows of "This game" fit without scrolling, as on 1024 x 768, the menu stays as it is, rows 4 apart. So the room there is decides, not the name of the screen's shape (Paul, 2 January).
-4. **The library on 4:3:** the "Continue" row is lower, so about a quarter of the next covers shows, as on a square screen. Its words stay whole.
-5. **The setup on 4:3:** the kit does that in its next version. Change nothing there.
+Empty.
 
 ## Open faults
 
@@ -62,11 +32,12 @@ The new switch goes into the backup, so **stop before the release and report.** 
 - **rc28:** allow "Install apps" in Android and come back, the update goes on by itself; a value's window by finger, with its one sound; the setup's first step with a real Hearth; the page after a real crash and with a BIOS file missing; "Restore" from the settings; messages over a running game.
 - **rc29:** learning the confirm button on a real controller, with Start and with a finger; a game's page on the G2 with long texts; the pause menu on a 3:2 handheld.
 - **rc31:** Vibration, how the tick feels; the blurred glass of the menus on the G2; HD mode, the shaders and Rumble in the pause menu show their change at once; "Accounts and keys" with your own keys, also one that SteamGridDB refuses; notifications after a no; the chime next to a real download.
+- **rc32:** the see-through menus on the G2, also going back from "Change artwork" to the list; the sign with real artwork, a real core and "Stop"; closing with B towards Hearth; the pause menu and the library on a 4:3 handheld.
 - **In a game:** undo a save, "Restart now", "Save and restart", a real update from one test version to the next, the volume in a game started from Hearth.
 
 ## Questions for Paul
 
-The four marked "asked" in the list for rc32, sent on 2 January.
+Whether rc32 is released.
 
 ## Decisions that stand neither in the guide nor in the code
 
@@ -88,7 +59,12 @@ The four marked "asked" in the list for rc32, sent on 2 January.
 - **The library's list view** opens every tab on its first row, the grid and Showcase on the game played last.
 - **"Choose platforms":** "Done" with the number beside the buttons, Start is Done, "Back" stays.
 - **Rows of buttons on the tour's cards** follow the guide, also on narrow cards (Paul, 1 January; it replaces "stay as they are").
-- **The pause menu on 4:3** (from 1024 x 768 on; the list has what comes next) has "This game" in one column, rows 4 apart; 16:9 keeps two (Paul, 1 January).
+- **The pause menu on 4:3** has the saves two by two and "This game" in one column: rows 4 apart where all seven fit, as on 1024 x 768, else as on 3:2 (Paul, 2 January); 16:9 keeps two columns.
+  By touch alone a 4:3 handheld keeps the saves in a row, because each slot needs its round button there (the chat's own choice).
+- **The library on a 4:3 handheld:** the cover beside "Continue" is as low as the card, so its top and bottom are cropped.
+- **Solid although they are lists:** "Download again", "Restore settings", "Restore saves", "Which letter is on that button?" (`Dlg.Pick.solid`).
+- **The artwork window** stands over the bar on every screen that isn't held upright and is low, and the page's hints don't show around it.
+- **The sign** also shows Cauldron's own update while it loads, except on the page System, where its row is.
 - **The pause menu on 3:2** has one column too, which scrolls; its tiles stand up to 10 apart, so the edge goes through one that can still be read (`TileColumn`). 16:10 keeps two (Paul asked for 3:2 only).
 - **A game's page held sideways** never scrolls. What gives way, in this order: the description to two lines, the logo down to two thirds, the description to one line and to none (Paul, 1 January);
   last of all "Core" and "Shader" go into the last line. The lowest line goes above the hints where it has no room beside them, whole. A cover gets narrower where a button beside it would be cut (`PageWords` in `Showcase.kt`, `FitsTest`).

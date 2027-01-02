@@ -874,7 +874,7 @@ abstract class FirelightShots {
     protected fun flareLook(
         name: String,
         theme: Int,
-    ) = flareScreen(name, theme, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.LOOK)) }, keys = List(5) { android.view.KeyEvent.KEYCODE_DPAD_DOWN })
+    ) = flareScreen(name, theme, then = { it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.LOOK)) }, keys = List(6) { android.view.KeyEvent.KEYCODE_DPAD_DOWN })
 
     protected fun flarePause(
         name: String,

@@ -305,7 +305,7 @@ class LibraryShotsTest : FirelightShots() {
         }, then = {
             hearthFound()
             it.open(com.swordfish.lemuroid.app.flint.Screen.Settings(com.swordfish.lemuroid.app.flint.ui.SettingsPage.LOOK))
-        }, keys = listOf(android.view.KeyEvent.KEYCODE_DPAD_DOWN))
+        }, keys = List(2) { android.view.KeyEvent.KEYCODE_DPAD_DOWN })
 
     /** What the heading over the colours says. */
     @Test fun theHeadingOverTheColours() {
