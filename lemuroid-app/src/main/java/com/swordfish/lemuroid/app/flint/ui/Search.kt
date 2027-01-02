@@ -226,6 +226,15 @@ internal fun <T : Any> SearchPage(
     val top = remember { FocusRequester() }
     var at by remember { mutableStateOf<T?>(null) }
     var onResult by remember { mutableStateOf(false) }
+    // while a game's menu is open the page's hints stay as they are, so the results count as if they still had the focus; it comes back a moment after the menu closed
+    val inResults = remember { booleanArrayOf(false) }
+    val away = st.dialog != null
+    LaunchedEffect(away) {
+        if (!away) {
+            delay(400)
+            onResult = inResults[0]
+        }
+    }
     val list = rememberLazyListState()
     LaunchedEffect(query) { list.scrollToItem(0) }
 
@@ -315,6 +324,7 @@ internal fun <T : Any> SearchPage(
         }
     val back = LocalBack.current
     var onBack by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         if (upright()) StatusStrip()
         FireSearchScreen(
@@ -341,16 +351,18 @@ internal fun <T : Any> SearchPage(
             animate = LocalFireAnimate.current,
             bar = { HintBar(hints) },
         ) {
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().onFocusChanged { onResult = it.hasFocus }) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().onFocusChanged { inResults[0] = it.hasFocus; if (st.dialog == null) onResult = it.hasFocus }) {
                 val narrow = maxWidth < 200.dp
                 Column(Modifier.fillMaxSize()) {
-                    LazyColumn(Modifier.weight(1f).fillMaxWidth().fireListFade(list), list, contentPadding = PaddingValues(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth().fireListFade(list), list, contentPadding = PaddingValues(bottom = 4.dp + pillRoom()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         itemsIndexed(found, key = { _, t -> id(t) }) { i, t -> row(t, if (i == 0) top else if (takes == id(t)) taker else null, { at = t }, narrow) }
                     }
                     if (narrow && foot != null) foot(at?.takeIf { onResult })
                 }
             }
         }
+    }
+        WorkPill()
     }
 }
 
@@ -419,7 +431,7 @@ fun SearchScreen(st: FlintState) {
         found, { it.id }, count,
         title = "Search your games", nothing = { "No game has \"$it\" in its name." },
         open = st.openWord(),
-        options = { st.dialog = Dlg.Options(it) },
+        options = { st.optionsByX(it) },
         ready = answer.first == query.trim(),
         // very narrow results (Retroid Classic) have only the names; the system of the one with the focus stands under them
         foot = { SubLabel(if (it == null) count else system(it), Modifier.padding(top = 6.dp, start = 16.dp), FireType.SMALL, 1) },

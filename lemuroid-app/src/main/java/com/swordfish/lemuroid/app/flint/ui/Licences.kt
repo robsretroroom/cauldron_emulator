@@ -191,7 +191,9 @@ fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
     val backMod =
         Modifier.focusProperties { canFocus = licences.isNotEmpty() && !FocusPark.headerShut }
             .then(focusStop(back, { backFocused = it }, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back))
+    val endRoom = pillRoom()
     // held upright the kit's strip beside the camera comes first, as on Cauldron's other screens
+    Box(Modifier.fillMaxSize()) {
     androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
     if (upright()) StatusStrip()
     Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -206,6 +208,7 @@ fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
             headerRight = { if (!upright()) StatusBar() },
             rowModifier = { i ->
                 Modifier
+                    .padding(bottom = if (i == licences.lastIndex) endRoom else 0.dp)
                     .focusRequester(if (i == start) first else rows.getOrPut(i) { FocusRequester() })
                     .onFocusChanged { s ->
                         if (s.isFocused && at != i) {
@@ -219,9 +222,10 @@ fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
                         if (narrow) com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select) { reading = true }
                     }
             },
-            hints = kitHints(if (narrow) listOf("A" to "Open", "B" to "Back") else listOf("L1/R1" to "Scroll", "B" to "Back")),
+            hints = emptyList(),
             narrow = narrow,
-            bar = showHints(),
+            // the kit's bar has no sign for running work: Cauldron's stands below
+            bar = false,
             // "Settings" beside the title, as on the settings pages
             sub = "Settings",
             textScroll = text,
@@ -230,6 +234,9 @@ fun LicencesScreen(st: com.swordfish.lemuroid.app.flint.FlintState) {
             backModifier = backMod,
         )
     }
+    if (showHints()) KitBar(kitHints(if (narrow) listOf("A" to "Open", "B" to "Back") else listOf("L1/R1" to "Scroll", "B" to "Back")))
+    }
+    WorkPill()
     }
 }
 
@@ -255,6 +262,7 @@ private fun LicenceText(
         }
     }
     val sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back
+    Box(Modifier.fillMaxSize()) {
     Column(
         Modifier.fillMaxSize().onPreviewKeyEvent { e ->
             val by = if (e.key == Key.DirectionDown) step else if (e.key == Key.DirectionUp) -step else return@onPreviewKeyEvent false
@@ -266,16 +274,20 @@ private fun LicenceText(
         com.swordfish.lemuroid.app.flint.ui.firelight.FireLicencePage(
             licence,
             f,
-            Modifier.weight(1f),
+            // the kit's text takes no room at its end, so the whole page ends above the corner of the sign for running work
+            Modifier.weight(1f).padding(bottom = pillRoom()),
             side = sidePad(),
             animate = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current,
             headerRight = { if (!upright()) StatusBar() },
-            hints = kitHints(listOf("L1/R1" to "Scroll", "B" to "Back")),
+            hints = emptyList(),
             textScroll = text,
             onBack = { com.swordfish.lemuroid.app.flint.Sounds.tap(sound) { back() } },
             backFocused = backFocused,
             backModifier = focusStop(back, { backFocused = it }, fr, sound = sound),
-            bar = showHints(),
+            bar = false,
         )
+        if (showHints()) KitBar(kitHints(listOf("L1/R1" to "Scroll", "B" to "Back")))
+    }
+    WorkPill()
     }
 }

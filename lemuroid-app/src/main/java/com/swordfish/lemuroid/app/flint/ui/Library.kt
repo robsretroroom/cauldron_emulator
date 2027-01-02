@@ -317,7 +317,7 @@ fun LibraryScreen(st: FlintState) {
             Pad.L1 -> moveTab(-1)
             Pad.R1 -> moveTab(1)
             Pad.L2, Pad.R2 -> if (alphabetical) jump.letter(games, focused, if (pad == Pad.R2) 1 else -1)
-            Pad.X -> focused?.let { st.dialog = Dlg.Options(it) }
+            Pad.X -> focused?.let { st.optionsByX(it) }
             Pad.Y -> focused?.let { st.games.onFavoriteToggle(it, !it.isFavorite) }
             // opening the menu sounds as A does on a row that opens one (Select); closing it plays Back
             Pad.START -> {
@@ -344,8 +344,8 @@ fun LibraryScreen(st: FlintState) {
     Frame(
         title = "Cauldron",
         hints = emptyList(),
-        // on a narrow screen held sideways they have a row of their own
-        tabs = tabs.isNotEmpty() && (!compact || upright()),
+        // over Random, Search and Menu ([LibraryBar])
+        pill = com.swordfish.lemuroid.app.flint.ui.firelight.FireTouchSpec.HEIGHT - 10.dp,
         headerCenter = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FireMark(FireApp.Cauldron, fire, 34.dp, label = null)
@@ -919,7 +919,7 @@ private fun GameGrid(
         columns = coverColumns(),
         state = state,
         modifier = Modifier.fillMaxSize().fireBarFade(),
-        contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
+        contentPadding = PaddingValues(start = sidePad(), end = sidePad(), top = FireSpec.EDGE, bottom = FireSpec.EDGE + pillRoom()),
         horizontalArrangement = Arrangement.spacedBy(coverGap()),
         verticalArrangement = Arrangement.spacedBy(FireSpec.GAP),
     ) {
@@ -1016,7 +1016,7 @@ private fun GameList(
         LazyColumn(
             Modifier.weight(1f).fillMaxHeight().fireGlass(f, panel).clip(panel).fireListFade(state),
             state = state,
-            contentPadding = PaddingValues(10.dp),
+            contentPadding = PaddingValues(start = 10.dp, top = 10.dp, end = 10.dp, bottom = 10.dp + pillRoom()),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             itemsIndexed(games, key = { _, g -> g.id }) { i, g ->

@@ -107,7 +107,7 @@ fun StillRunningScreen(
         }
         if (alone && hints.isNotEmpty()) {
             androidx.compose.runtime.CompositionLocalProvider(LocalBack provides back) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) { HintBar(hints) }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) { HintBar(hints, work = false) }
             }
         }
     }

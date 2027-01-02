@@ -542,19 +542,24 @@ private fun GameSheetHost(
     d: Dlg.Options,
 ) {
     val f = LocalFire.current
-    WindowHints(SELECT_BACK)
+    PadEffect {
+        // closed a moment later, so the page doesn't take the same press for opening it again
+        if (it == com.swordfish.lemuroid.app.flint.Pad.X) st.scope.launch { com.swordfish.lemuroid.app.flint.Sounds.back(); st.dialog = null }
+    }
     Box(Modifier.fillMaxSize()) {
-        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null }, light = true)
+        // the page's bar stays, dimmed; "X Options" in it stays lit where that opened the menu
+        MenuScrim(if (st.menuByX && showHints()) "X" else null) { st.dialog = null }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             val density = androidx.compose.ui.platform.LocalDensity.current
             var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
             var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-            // between the header and the bar, 12 from every edge
+            // from the header down to the Start menu's line, 12 from the sides
+            val line = if (st.current == com.swordfish.lemuroid.app.flint.Screen.Library && touchBar()) MENU_OVER_BUTTONS + FireSpec.EDGE else com.swordfish.lemuroid.app.flint.ui.firelight.FireMenuSpec.LOW
             val room =
                 with(density) {
                     val edge = FireSpec.EDGE.toPx()
                     val top = FireSpec.HEADER.toPx()
-                    androidx.compose.ui.geometry.Rect(edge, top, constraints.maxWidth - edge, maxOf(top + 1f, constraints.maxHeight - FireSpec.BAR.toPx() - edge))
+                    androidx.compose.ui.geometry.Rect(edge, top, constraints.maxWidth - edge, maxOf(top + 1f, constraints.maxHeight - line.toPx()))
                 }
             val at =
                 com.swordfish.lemuroid.app.flint.ui.firelight.firePopupPlace(
@@ -817,6 +822,38 @@ internal fun androidx.compose.foundation.layout.ColumnScope.MenuRows(
     FireMenuRows(rows.size, modifier.panelMark(scroll), scroll) { i -> rows.getOrNull(i)?.invoke() }
 }
 
+/** The library has Random, Search and Menu at the bottom in place of the hints ([LibraryBar]). */
+@Composable
+internal fun touchBar(): Boolean = LocalCompact.current && !LocalController.current
+
+/** From the screen's lower edge to the upper edge of those buttons. */
+private val MENU_OVER_BUTTONS = FireTouchSpec.HEIGHT - 10.dp
+
+/**
+ * The dimmed layer behind the Start menu and behind the menu on X. The page's bar stays as it is under it; what opened the menu stays lit,
+ * with a ring: the hint of [key] in the bar, or the [button] of that name. Both null: nothing is lit. A tap anywhere closes the menu.
+ */
+@Composable
+private fun MenuScrim(
+    key: String?,
+    button: String? = null,
+    close: () -> Unit,
+) {
+    var at by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    val opener = (if (button != null) button else if (key != null) "hint-$key" else null)?.let { TourTargets.map[it] }?.translate(-at)
+    val ring = if (button != null) opener else if (key != null) TourTargets.map["key-$key"]?.translate(-at) else null
+    // the word beside a key gets a little air at its end
+    val air = if (button != null) 0f else with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
+    FireMenuScrim(
+        LocalFire.current,
+        opener?.let { it.copy(right = it.right + air) },
+        ring,
+        Modifier.fillMaxSize()
+            .onGloballyPositioned { at = it.positionInWindow() }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() },
+    )
+}
+
 /**
  * The Start menu of the library, opened where it is opened from: at the bottom right, right above "Start Menu" in the hint
  * bar (or the Menu button on a phone used by touch), growing upwards at most to the header. The dimmed layer leaves "Start
@@ -826,27 +863,15 @@ internal fun androidx.compose.foundation.layout.ColumnScope.MenuRows(
 private fun StartMenuHost(st: FlintState) {
     val f = LocalFire.current
     // what opened it: the Menu button on a phone used by touch, "Start Menu" in the hints everywhere else
-    val byButton = LocalCompact.current && !LocalController.current
+    val byButton = touchBar()
     PadEffect {
         // closed a moment later, so the library doesn't take the same press for opening it again
         if (it == com.swordfish.lemuroid.app.flint.Pad.START) st.scope.launch { com.swordfish.lemuroid.app.flint.Sounds.back(); st.dialog = null }
     }
     Box(Modifier.fillMaxSize()) {
-        var at by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-        val opener = TourTargets.map[if (byButton) "menu" else "hint-Start"]?.translate(-at)
-        val key = if (byButton) opener else TourTargets.map["key-Start"]?.translate(-at)
-        // the word beside the Start key gets a little air at its end
-        val air = if (byButton) 0f else with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
-        FireMenuScrim(
-            f,
-            opener?.let { it.copy(right = it.right + air) },
-            key,
-            Modifier.fillMaxSize()
-                .onGloballyPositioned { at = it.positionInWindow() }
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null },
-        )
+        MenuScrim(if (byButton) null else "Start", button = if (byButton) "menu" else null) { st.dialog = null }
         // right above what opened it, in line with the right edge of the content
-        val below = if (byButton) FireTouchSpec.HEIGHT - 10.dp else (FireSpec.BAR + FireSpec.HINT_KEY) / 2
+        val below = if (byButton) MENU_OVER_BUTTONS else com.swordfish.lemuroid.app.flint.ui.firelight.FireMenuSpec.LOW - FireSpec.EDGE
         Box(
             Modifier.fillMaxSize().padding(top = FireSpec.HEADER - FireSpec.EDGE, bottom = below, end = sidePad() - FireSpec.EDGE),
             contentAlignment = Alignment.BottomEnd,

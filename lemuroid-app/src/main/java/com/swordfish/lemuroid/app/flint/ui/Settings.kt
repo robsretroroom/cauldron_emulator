@@ -202,6 +202,7 @@ private fun SettingsHome(st: FlintState) {
             Modifier.focusProperties { canFocus = !FocusPark.headerShut }
                 .then(focusStop(back, { backFocused = it }, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back))
         }
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         if (upright()) StatusStrip()
         com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingsHome(
@@ -213,7 +214,9 @@ private fun SettingsHome(st: FlintState) {
             Modifier.weight(1f),
             animate = anim,
             headerRight = { if (!upright()) StatusBar() },
-            hints = kitHints(listOf("A" to "Open", "Y" to "Search", "B" to "Back", "L1/R1" to "Page")),
+            // the kit's bar has no sign for running work: Cauldron's stands below ([KitBar])
+            bar = !showHints(),
+            hints = emptyList(),
             cardModifier = { cardMods[it] },
             onCard = { i -> com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select) { open(i) } },
             onBack = back?.let { b -> { com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { b() } } },
@@ -231,6 +234,10 @@ private fun SettingsHome(st: FlintState) {
                 }
             },
         )
+        if (showHints()) KitBar(kitHints(listOf("A" to "Open", "Y" to "Search", "B" to "Back", "L1/R1" to "Page")))
+    }
+        // in the corner that the round button leaves free
+        WorkPill()
     }
 }
 
@@ -282,6 +289,7 @@ private fun TabPage(
     val own = setCards.size - com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingsBottomRow.size
     val tabs = com.swordfish.lemuroid.app.flint.ui.firelight.fireSettingsTabs(setCards.take(own).map { com.swordfish.lemuroid.app.flint.ui.firelight.FireCardSpec(it.icon, it.title, it.sub) })
     val list = rememberScrollState()
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         if (upright()) StatusStrip()
         com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingsPage(
@@ -296,9 +304,9 @@ private fun TabPage(
             animate = anim,
             headerRight = { if (!upright()) StatusBar() },
             keys = showHints(),
-            // without hints the bar would be empty: the page gets its room
-            bar = showHints(),
-            hints = kitHints(whileItWorks(listOf("A" to "Select") + more + listOf("B" to "Back", "L1/R1" to "Page"))),
+            // without hints there is no bar at all: the page gets its room. With them Cauldron's stands below ([KitBar]), which has the sign for running work
+            bar = false,
+            hints = emptyList(),
             tabModifier = { t ->
                 // the line between the groups is an entry of its own: it takes no taps
                 val i = if (t < own) t else t - 1
@@ -343,9 +351,12 @@ private fun TabPage(
         ) {
             CompositionLocalProvider(LocalAbout provides if (wide) sink else null) {
                 content()
-                Spacer(Modifier.size(12.dp))
+                Spacer(Modifier.size(12.dp + pillRoom()))
             }
         }
+        if (showHints()) KitBar(kitHints(whileItWorks(listOf("A" to "Select") + more + listOf("B" to "Back", "L1/R1" to "Page"))))
+    }
+        WorkPill()
     }
 }
 
@@ -441,7 +452,7 @@ private fun Page(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             content()
-            Spacer(Modifier.size(12.dp))
+            Spacer(Modifier.size(12.dp + pillRoom()))
         }
     }
 }
@@ -685,15 +696,30 @@ private fun HearthPage(st: FlintState) {
 
 private const val ACCENT_ABOUT = "Tints the glow of the focused item, the embers and the main buttons. The whole look follows it."
 
-/** "See-through menus", right below the theme: Cauldron's own, also where Hearth sets the theme. AMOLED stays solid, and the line says so. */
+/** "See-through menus", right below the theme: Hearth's value and locked while Hearth is matched and says it, else Cauldron's own switch. AMOLED stays solid, and the line says so. */
 @Composable
-private fun SeeThroughRow(changed: () -> Unit) {
+private fun SeeThroughRow(
+    st: FlintState,
+    changed: () -> Unit,
+) {
     readsSettings()
     val ctx = LocalContext.current
     val amoled = LocalFire.current.mode == com.swordfish.lemuroid.app.flint.ui.firelight.FireMode.Amoled
+    val line = if (amoled) FireSettingWords.SEE_THROUGH_AMOLED else FireSettingWords.SEE_THROUGH_SUB
+    val theirs = hearthSeeThrough(ctx)
+    if (theirs != null) {
+        SetInHearthRow(
+            FireSettingWords.SEE_THROUGH,
+            if (theirs) "On" else "Off",
+            "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's choice. Turn Match Hearth off in Settings, Hearth, to choose here.",
+            line = line,
+            onTap = { st.say(HEARTH_SETS) },
+        )
+        return
+    }
     ToggleRow(
         FireSettingWords.SEE_THROUGH,
-        if (amoled) FireSettingWords.SEE_THROUGH_AMOLED else FireSettingWords.SEE_THROUGH_SUB,
+        line,
         FlintPrefs.seeThrough(ctx),
         more = FireSettingWords.SEE_THROUGH_ABOUT,
     ) {
@@ -715,7 +741,7 @@ private fun LookPage(st: FlintState) {
         if (follow) {
             val mode = mapOf("light" to "Light", "dark" to "Dark", "amoled" to "AMOLED", "system" to "Follow system")[hearthRow?.mode.orEmpty()]
             SetInHearthRow("Theme", mode, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's theme. Turn Match Hearth off in Settings, Hearth, to choose here.", onTap = locked, focusRequester = first)
-            SeeThroughRow { changed() }
+            SeeThroughRow(st) { changed() }
             // the colours stay to be seen, locked; the heading says who sets them, so "About this setting" names Hearth's
             val about = LocalAbout.current
             val theirs = accentNamed(hearthRow?.accentName)
@@ -744,7 +770,7 @@ private fun LookPage(st: FlintState) {
                     changed()
                 }
             }
-            SeeThroughRow { changed() }
+            SeeThroughRow(st) { changed() }
             // as Hearth's Look page: the colours on the page itself, a check on the one in use
             val about = LocalAbout.current
             if (about != null) AboutSink.watch?.invoke(about, "Accent colour", ACCENT_ABOUT)

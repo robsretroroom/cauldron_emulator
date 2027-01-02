@@ -24,8 +24,8 @@ val firelight = providers.gradleProperty("firelight").orNull == "true"
 android {
     defaultConfig {
         // Flint keeps its own version numbers. The cores version lives in CoreUpdaterImpl.
-        versionCode = 38
-        versionName = System.getenv("VERSION_NAME") ?: "0.3.0-rc32"
+        versionCode = 39
+        versionName = System.getenv("VERSION_NAME") ?: "0.3.0-rc33"
         buildConfigField("String", "UPDATE_NAME", "\"$updateName\"")
         applicationId = "app.hearth.cauldron"
         if (firelight) {

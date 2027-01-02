@@ -7,7 +7,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
-import com.swordfish.lemuroid.app.flint.ui.firelight.fireWorkRoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireText
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireInOrder
@@ -1242,6 +1241,12 @@ private const val HEARTH_MISSING = "Hearth not found. It needs Hearth 0.2.0 or n
 /** Hearth decides the theme right now. False when it doesn't answer, so the choices here open up again. */
 fun hearthSetsTheme(ctx: Context) = FlintPrefs.followHearth(ctx) && HearthTheme.answer != HearthTheme.Answer.MISSING
 
+/** Hearth's "See-through menus" while Cauldron matches Hearth; null where the own switch counts: without Match Hearth, without Hearth, or with an older one that doesn't say. */
+fun hearthSeeThrough(ctx: Context): Boolean? = if (hearthSetsTheme(ctx)) HearthTheme.last(ctx)?.seeThrough else null
+
+/** "See-through menus" as it counts right now. Never asked over a running game: there every menu is solid. */
+fun seeThroughNow(ctx: Context): Boolean = hearthSeeThrough(ctx) ?: FlintPrefs.seeThrough(ctx)
+
 /** Hearth decides the confirm button right now. */
 fun hearthSetsButtons(ctx: Context) = FlintPrefs.hearthButtons(ctx) && HearthTheme.answer != HearthTheme.Answer.MISSING && HearthTheme.last(ctx)?.right != null
 
@@ -1486,8 +1491,8 @@ fun HintItem(
     val middle = androidx.compose.ui.Alignment { size, space, _ -> androidx.compose.ui.unit.IntOffset(0, (space.height - size.height) / 2) }
     Box((if (known) modifier.tourTarget("hint-$role") else modifier).then(tap), contentAlignment = middle) {
         FireHintItem(FireHint(letters.joinToString("/"), word), f)
-        // where the key itself is: the ring around it while the Start menu is open. Never seen or read
-        if (role == "Start" && known) Box(Modifier.alpha(0f).clearAndSetSemantics { }) { FireHintKey(role, f, Modifier.tourTarget("key-$role")) }
+        // where the key itself is: the ring around it while its menu is open. Never seen or read
+        if ((role == "Start" || role == "X") && known) Box(Modifier.alpha(0f).clearAndSetSemantics { }) { FireHintKey(role, f, Modifier.tourTarget("key-$role")) }
     }
 }
 
@@ -1529,6 +1534,8 @@ private fun Modifier.beginsAt(): Modifier {
 @Composable
 fun HintBar(
     hints: List<Pair<String, String>>,
+    /** Whether the sign for running work can stand in it: on every page but those without a place for it. */
+    work: Boolean = true,
     left: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
     if (!showHints()) return
@@ -1543,7 +1550,7 @@ fun HintBar(
                 awaitPointerEventScope { while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() } }
             }
         }
-    BarOfHints(hints, Modifier.isBar().then(unseen), left = left)
+    BarOfHints(hints, Modifier.isBar().then(unseen), work = work, left = left)
 }
 
 /** The hints of a screen's bar, or of the open [window] in the same place. */
@@ -1552,6 +1559,7 @@ private fun BarOfHints(
     hints: List<Pair<String, String>>,
     modifier: Modifier,
     window: Boolean = false,
+    work: Boolean = false,
     left: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
     val roles = hintsInOrder(hints)
@@ -1570,6 +1578,9 @@ private fun BarOfHints(
                 HintItem(it.key, it.label, modifier = (if (window) Modifier else Modifier.beginsAt()).then(if ("/" in it.key) Modifier.height(FireSpec.BAR) else Modifier), known = !window)
             }
         },
+        // its room is kept whether work runs or not, so no hint moves when it begins. Held upright the strip has the sign
+        work = if (work) workInBar() else null,
+        workRoom = work && !upright(),
         left = left,
     )
 }
@@ -1597,33 +1608,27 @@ fun Frame(
     onArt: Boolean = false,
     /** The app's own button at the left of the bar. */
     barLeft: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
-    /** The tabs stand in the header ([headerCenter]): the sign for running work never takes room from them. */
-    tabs: Boolean = false,
+    /** What the page has at its bottom where there is no bar with hints: the sign for running work stands over it ([WorkPill]). Null: something of the page is in that corner, so there is no sign in that shape. */
+    pill: Dp? = 0.dp,
+    /** Whether the sign for running work can stand at the left of the bar. */
+    signInBar: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val back = LocalBack.current
     val side = sidePad()
     val compact = LocalCompact.current
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         // held upright the kit's strip beside the camera takes the system's status bar's place: the time and the battery
-        val runs = com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireWork.current
-        if (status && upright()) StatusStrip(runs.takeIf { tabs })
-        // the sign for running work: the kit asks how wide this row wants to be, and shows as much of it as has room. Beside tabs it is no
-        // part of the row at all
-        val work = runs.takeUnless { tabs }
-        val room = remember { com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkRoom() }
-        val at = remember { HeaderPlaces() }
-        Box {
-        Row(Modifier.fillMaxWidth().height(FireSpec.HEADER).padding(horizontal = side).fireWorkRoom(room, work != null), verticalAlignment = Alignment.CenterVertically) {
+        if (status && upright()) StatusStrip()
+        Row(Modifier.fillMaxWidth().height(FireSpec.HEADER).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
             if (back != null) {
                 // shut for a moment while a page is swapped, so the focus never stops on it on the way (see FocusPark)
                 HButton(back, Modifier.focusProperties { canFocus = !FocusPark.headerShut }, icon = KitIcons.back, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
                 Spacer(Modifier.width(12.dp))
             }
             if (headerCenter != null) {
-                Box(Modifier.weight(1f)) {
-                    if (tabs) Box(Modifier.onGloballyPositioned { at.tabs = it.positionInWindow().x + it.size.width }) { headerCenter() } else headerCenter()
-                }
+                Box(Modifier.weight(1f)) { headerCenter() }
             } else {
                 // screen titles in the serif
                 TitleAndWord(Modifier.weight(1f)) {
@@ -1642,35 +1647,21 @@ fun Frame(
                     }
                 }
             }
-            if (work != null) {
-                Spacer(Modifier.width(12.dp))
-                val sign = @Composable { com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkSign(work, room) }
-                if (onArt) com.swordfish.lemuroid.app.flint.ui.firelight.FireArtLabel(LocalFire.current) { sign() } else sign()
-                Spacer(Modifier.width(12.dp))
-            }
-            if (tabs) {
-                Box(Modifier.onGloballyPositioned { at.buttons = it.positionInWindow().x; at.buttonsEnd = at.buttons + it.size.width }) { trailing() }
-            } else {
-                trailing()
-            }
+            trailing()
             // the clock and battery on every screen held sideways (a narrow handheld too), not on a phone held upright
             if (status && !upright()) {
                 Spacer(Modifier.width(16.dp))
                 if (onArt) com.swordfish.lemuroid.app.flint.ui.firelight.FireArtLabel(LocalFire.current) { Box(Modifier.offset(x = (-4).dp)) { StatusBar() } } else StatusBar()
             }
         }
-        if (tabs && runs != null && !upright()) {
-            Box(Modifier.matchParentSize().padding(horizontal = side).onGloballyPositioned { at.right = it.positionInWindow().x + it.size.width }) {
-                if (at.right > 0f) SignBesideTabs(runs, at)
-            }
-        }
-        }
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-        if (bar != null) bar() else HintBar(hints, barLeft)
+        if (bar != null) bar() else HintBar(hints, signInBar, barLeft)
+    }
+        if (pill != null) WorkPill(pill)
     }
 }
 
-/** A screen's title and, 12 beside it, the quiet word: only where the whole word has room, and the first thing that goes for the sign of running work. */
+/** A screen's title and, 12 beside it, the quiet word: only where the whole word has room. */
 @Composable
 private fun TitleAndWord(
     modifier: Modifier,
@@ -1692,11 +1683,6 @@ private object TitlePolicy : androidx.compose.ui.layout.MeasurePolicy {
             w?.placeRelative(t.width + gap, Alignment.CenterVertically.align(w.height, h))
         }
     }
-
-    override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicWidth(
-        measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>,
-        height: Int,
-    ): Int = measurables[0].maxIntrinsicWidth(height)
 }
 
 /** Gives a controller something to be on as soon as a screen appears. */
@@ -1938,89 +1924,44 @@ fun StatusBar() {
     FireStatus(time, battery, LocalFire.current)
 }
 
-/** The kit's strip beside the camera, for screens held upright (the board "Library held upright"). */
+/** The kit's strip beside the camera, for screens held upright (the board "Library held upright"). Work that goes on has its sign here, right after the time. */
 @Composable
-fun StatusStrip(
-    /** Work that goes on, where the header below has no room for its sign (tabs): only its ember, left of the battery. */
-    work: com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkNow? = null,
-) {
+fun StatusStrip() {
     val (time, battery) = rememberStatus()
-    val f = LocalFire.current
-    if (work == null) {
-        com.swordfish.lemuroid.app.flint.ui.firelight.FireCameraStrip(time, battery, f)
-        return
-    }
-    androidx.compose.foundation.layout.Box {
-        com.swordfish.lemuroid.app.flint.ui.firelight.FireCameraStrip(time, battery, f)
-        // where the kit's strip has the battery: 28 from the edge, or beside a camera in that corner
-        val camera = com.swordfish.lemuroid.app.flint.ui.firelight.rememberFireCamera()
-        val measure = androidx.compose.ui.text.rememberTextMeasurer()
-        val style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.SMALL, f.sub, FontWeight.SemiBold)
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
-            val end = if (camera != null && camera.right > maxWidth * 3 / 4) maxWidth - camera.left + com.swordfish.lemuroid.app.flint.ui.firelight.FIRE_CAMERA_GAP else 28.dp
-            val wide = with(androidx.compose.ui.platform.LocalDensity.current) { (if (battery == null) 0 else measure.measure("$battery%", style, softWrap = false, maxLines = 1).size.width).toDp() }
-            // as high as the strip and no higher, so no finger for a tab or a button below lands on it
-            WorkEmber(work, Modifier.fillMaxHeight().padding(end = if (end > 28.dp) end - 4.dp else 0.dp), before = 20.dp, after = 10.dp + wide + if (end > 28.dp) 4.dp else end)
-        }
-    }
+    com.swordfish.lemuroid.app.flint.ui.firelight.FireCameraStrip(time, battery, LocalFire.current, work = com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireWork.current)
+}
+
+/** A narrow screen used only by touch that isn't held upright (a square or a 4:3 one): there is neither the strip nor a bar with hints. */
+@Composable
+internal fun noStripNoBar(): Boolean = !upright() && !showHints()
+
+/** So much more room has the end of a list or a page where the sign for running work can lie over its corner ([WorkPill]): always, whether work runs or not. */
+@Composable
+internal fun pillRoom(): Dp = if (noStripNoBar()) PILL_ROOM else 0.dp
+
+private val PILL_ROOM = 44.dp
+
+/** The sign for running work where there is neither strip nor bar: a pill at the bottom left, 12 over what is [below] it (the library's buttons) or over the edge. */
+@Composable
+internal fun androidx.compose.foundation.layout.BoxScope.WorkPill(below: Dp = 0.dp) {
+    val work = com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireWork.current ?: return
+    // a finger has 44, the pill is 32 high
+    if (noStripNoBar()) com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkPill(work, Modifier.align(Alignment.BottomStart).padding(start = sidePad(), bottom = below + FireSpec.EDGE - 6.dp))
 }
 
 /**
- * The sign for running work as its ember alone, for a place between other things: [before] of room at its left and [after] at its right belong to
- * it for a finger (the time or the battery stands there). Read out it says all its words.
+ * The bar of a page the kit draws (the settings, the licences): the kit's own bar there knows no sign for running work, so the page gets
+ * `bar = false` and this below it. [hints] as [kitHints] gives them: none while a window shows its own, and then the sign is gone too.
  */
 @Composable
-private fun WorkEmber(
-    work: com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkNow,
-    modifier: Modifier,
-    before: Dp,
-    after: Dp,
-) {
-    val tap by rememberUpdatedState(work.onTap)
-    Box(
-        modifier.pointerInput(Unit) { detectTapGestures { tap?.invoke() } }
-            .clearAndSetSemantics {
-                contentDescription = work.words
-                role = androidx.compose.ui.semantics.Role.Button
-                onClick { tap?.invoke(); true }
-            }.padding(start = before, end = after),
-        contentAlignment = Alignment.Center,
-    ) { com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkEmber(com.swordfish.lemuroid.app.flint.ui.firelight.FireWork.Working, work.pal, animate = work.animate) }
-}
+internal fun KitBar(
+    hints: List<com.swordfish.lemuroid.app.flint.ui.firelight.FireHint>,
+    left: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
+) = FireBottomBar(LocalFire.current, hints, side = sidePad(), work = workInBar(), workRoom = showHints() && !upright(), left = left)
 
-/** Where things stand in a header with tabs, in the window's pixels: what the sign for running work goes by. Known before any work begins. */
-private class HeaderPlaces {
-    var right by mutableStateOf(0f)
-
-    /** Where the tabs end, where the buttons after them begin and end. */
-    var tabs by mutableStateOf(0f)
-    var buttons by mutableStateOf(0f)
-    var buttonsEnd by mutableStateOf(0f)
-}
-
-/**
- * The sign in a header with tabs. It lies over the free room and takes none: between the tabs and the buttons where it fits there, as its ember
- * and the percentage; else the ember alone in the gap between the last button and the time, and a finger on the time opens it too.
- */
+/** The sign for running work, where it belongs into the bar: not held upright, where the strip has it, and not while a window's hints stand there. */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.SignBesideTabs(
-    work: com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkNow,
-    at: HeaderPlaces,
-) {
-    val measure = androidx.compose.ui.text.rememberTextMeasurer()
-    val style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.BODY, work.pal.text, FontWeight.Medium)
-    with(androidx.compose.ui.platform.LocalDensity.current) {
-        // the kit's sign: 4 of room at both sides, the ember 8, and 8 beside it the percentage
-        val wide = 16.dp.toPx() + if (work.share == null) 0f else 8.dp.toPx() + measure.measure("100%", style, softWrap = false, maxLines = 1).size.width
-        if (at.buttons - at.tabs >= wide + 24.dp.toPx()) {
-            val room = remember { com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkRoom().also { it.size = com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkSize.Percent } }
-            Box(Modifier.align(Alignment.CenterEnd).padding(end = (at.right - at.buttons).toDp() + 12.dp)) { com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkSign(work, room) }
-        } else {
-            // in the middle of the 24 between the button and the time
-            WorkEmber(work, Modifier.align(Alignment.CenterEnd).height(44.dp).width((at.right - at.buttonsEnd).toDp()), before = 8.dp, after = ((at.right - at.buttonsEnd).toDp() - 16.dp).coerceAtLeast(0.dp))
-        }
-    }
-}
+private fun workInBar() = com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireWork.current.takeIf { showHints() && !upright() && LocalWindowHints.current?.now == null }
 
 private fun batteryLevel(ctx: Context): Int {
     val i: Intent = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return -1

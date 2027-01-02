@@ -147,6 +147,7 @@ internal fun TextPage(
                 Frame(
                     d.title,
                     hints,
+                    pill = null,
                     // a long name still fits beside the clock
                     headerCenter = if (d.title.length <= 20) null else ({ androidx.compose.foundation.text.BasicText(d.title, style = fireTitle(FireType.SCREEN_TITLE_LONG, f.text), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }),
                 ) {

@@ -149,7 +149,8 @@ class WindowsTest : FirelightShots() {
                 frames(16)
                 val want =
                     when (w.name) {
-                        "the Start menu" -> page
+                        // the page's bar stays behind both menus
+                        "the Start menu", "a game's sheet" -> page
                         // it stands over the bar
                         "artwork", "artwork, the covers" -> emptySet()
                         "a message", "what changed", "about" -> setOf("A, Close")

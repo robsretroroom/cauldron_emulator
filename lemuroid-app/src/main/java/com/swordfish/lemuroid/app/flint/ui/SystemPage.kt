@@ -80,7 +80,7 @@ fun SystemPageScreen(
                         } else {
                             Rows(st, meta, first) { onCore = it }
                         }
-                        Spacer(Modifier.size(12.dp))
+                        Spacer(Modifier.size(12.dp + pillRoom()))
                     }
                 }
             }

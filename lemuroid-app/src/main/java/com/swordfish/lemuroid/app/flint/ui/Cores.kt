@@ -57,7 +57,7 @@ fun CoresScreen(st: FlintState) {
         LazyColumn(
             Modifier.fillMaxSize().fireListFade(at),
             at,
-            contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp),
+            contentPadding = PaddingValues(start = sidePad(), end = sidePad(), top = 8.dp, bottom = 8.dp + pillRoom()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { CoresList(st, first) }

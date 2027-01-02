@@ -30,13 +30,12 @@ import com.swordfish.lemuroid.app.flint.ui.firelight.fireDownloadPercent
 import kotlinx.coroutines.delay
 
 /**
- * What goes on behind the screen. [words] and [longest] are for the small sign in the header; [title] and [text] for the window behind it.
+ * What goes on behind the screen. [words] are what the small sign says to a screen reader; [title] and [text] are for the window behind it.
  * [stop] only where it can really be stopped.
  */
 internal class Running(
     val words: String,
     val share: Float?,
-    val longest: String,
     val title: String,
     val text: String,
     val stop: (() -> Unit)? = null,
@@ -51,7 +50,7 @@ private fun downloading(
 ): Running {
     val percent = fireDownloadPercent(share)
     val words = if (percent.isEmpty()) "Downloading" else "Downloading $percent"
-    return Running(words, share, if (percent.isEmpty()) words else "Downloading 100%", title, words)
+    return Running(words, share, title, words)
 }
 
 /** One sign at a time: first what was asked for, then the search for new games. */
@@ -62,24 +61,24 @@ internal fun running(
     val search = st.activity
     if (search != null) {
         // "Artwork and details 48 of 112": the sign has the first word, the window all of them
-        val m = Regex("^(.+) (\\d+) of (\\d+)$").find(search) ?: return Running(search, null, search, search, "", st::stopScrape)
+        val m = Regex("^(.+) (\\d+) of (\\d+)$").find(search) ?: return Running(search, null, search, "", st::stopScrape)
         val (what, at, all) = m.destructured
         val word = what.substringBefore(" and ")
         val share = (at.toFloatOrNull() ?: 0f) / (all.toFloatOrNull() ?: 1f).coerceAtLeast(1f)
-        return Running("$word $at of $all", share, "$word $all of $all", what, "$at of $all games", st::stopScrape)
+        return Running("$word $at of $all", share, what, "$at of $all games", st::stopScrape)
     }
-    if (st.updatingCores) return Running("Updating cores", null, "Updating cores", "Updating cores", "The newest build of every core you have.")
+    if (st.updatingCores) return Running("Updating cores", null, "Updating cores", "The newest build of every core you have.")
     val core = st.coreLoading
     // while its own row is on the page, that one shows it
     if (core != null && !st.coreRowSeen) return downloading(st.coreShare, core.coreDisplayName)
     if (st.updating && !st.updateSeen) return downloading(st.updateProgress, "Cauldron " + st.update?.version.orEmpty())
-    if (scanning) return Running("Looking for new games", null, "Looking for new games", "Looking for new games", "They show up in the library by themselves.")
+    if (scanning) return Running("Looking for new games", null, "Looking for new games", "They show up in the library by themselves.")
     return null
 }
 
 /**
- * Around all of Cauldron's screens: names the running work once, and every header shows the kit's sign for it. Not in the setup, not while a
- * game starts or the window behind it is open, and not for work that is over within 0.3 seconds.
+ * Around all of Cauldron's screens: names the running work once. Its sign stands in the strip held upright, else in the bar, or in a pill where there is neither ([StatusStrip],
+ * [HintBar], [KitBar], [WorkPill]). Not in the setup, not while a game starts, and not for work that is over within 0.3 seconds.
  */
 @Composable
 internal fun WithRunningWork(
@@ -93,12 +92,12 @@ internal fun WithRunningWork(
         if (now != null) delay(300)
         lasts = now != null
     }
-    val hidden = !lasts || st.current == Screen.Setup || st.dialog == Dlg.Work || GameStarting.seen.value && GameStarting.active
+    val hidden = !lasts || st.current == Screen.Setup || GameStarting.seen.value && GameStarting.active
     val sign =
         if (now == null || hidden) {
             null
         } else {
-            FireWorkNow(now.words, LocalFire.current, now.share, now.longest, LocalFireAnimate.current) { st.dialog = Dlg.Work }
+            FireWorkNow(now.words, LocalFire.current, now.share, LocalFireAnimate.current) { st.dialog = Dlg.Work }
         }
     CompositionLocalProvider(LocalRunning provides now, LocalFireWork provides sign, content = content)
 }

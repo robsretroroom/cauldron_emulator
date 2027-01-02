@@ -71,7 +71,9 @@ class MenusTest : FirelightShots() {
         FlintPrefs.p(app).edit().putInt("flint_theme", theme).commit()
     }, then = {
         controllerInUse(true)
-        it.dialog = d()
+        // as with X on the game: "X Options" in the bar stays lit
+        val w = d()
+        if (w is Dlg.Options) it.optionsByX(w.game) else it.dialog = w
     }, after = listOf(look))
 
     private fun metroid() = sampleGame("Super Metroid")
@@ -88,7 +90,7 @@ class MenusTest : FirelightShots() {
             assertEquals("how many hold it", listOf("1"), r["Collections"])
             assertEquals(listOf<String>(), r["Artwork and details"])
             assertEquals(listOf<String>(), r["Description"])
-            assertEquals(listOf("A, Select", "B, Back"), hints(a))
+            assertTrue("the page's hints stay: " + hints(a), hints(a).containsAll(listOf("A, Play", "X, Options", "Start, Menu")))
         }
 
     @Config(qualifiers = "w960dp-h720dp-land-mdpi")
@@ -150,21 +152,21 @@ class MenusTest : FirelightShots() {
             { a -> listOf("s", "u", "p", "e", "r").forEach { press(a, it); frames(4) } },
             { a -> key(a, KeyEvent.KEYCODE_BUTTON_R1) },
             { a -> key(a, x) },
-            { a -> assertTrue("" + flint(a).dialog, flint(a).dialog is Dlg.Options); assertEquals("from the search", gameMenu.first(), menu(a).first()); assertEquals(listOf("A, Select", "B, Back"), hints(a)); key(a, b) },
+            { a -> assertTrue("" + flint(a).dialog, flint(a).dialog is Dlg.Options); assertEquals("from the search", gameMenu.first(), menu(a).first()); assertTrue("the results' hints stay: " + hints(a), "X, Options" in hints(a)); key(a, b) },
             { a -> assertTrue("back on the result: " + focused(a), focused(a).any { it.startsWith("Super") }) },
         ))
 
     @Test fun oneMenuFromShowcaseAndThePage() =
         real("", MainActivity::class.java, prepare = { seed(showcase = true) }, after = listOf(
             { a -> key(a, x) },
-            { a -> assertEquals("from Showcase", gameMenu, menu(a)); assertEquals(listOf("A, Select", "B, Back"), hints(a)); key(a, b) },
+            { a -> assertEquals("from Showcase", gameMenu, menu(a)); assertTrue("" + hints(a), "X, Options" in hints(a) && "Start, Menu" in hints(a)); key(a, b) },
             { a -> assertTrue("the row has the focus again", rowHasFocus(a)); flint(a).open(Screen.GamePage(metroid().id)) },
             { a ->
                 assertEquals("A, X, Y, B", listOf("A, Play", "X, Options", "Y, Favorite", "B, Back"), hints(a))
                 assertTrue("Play has the focus: " + focused(a), "Play" in focused(a))
                 key(a, x)
             },
-            { a -> assertEquals("from the page", gameMenu, menu(a)); assertEquals(listOf("A, Select", "B, Back"), hints(a)); key(a, b) },
+            { a -> assertEquals("from the page", gameMenu, menu(a)); assertEquals("the page's hints stay", listOf("A, Play", "X, Options", "Y, Favorite", "B, Back"), hints(a)); key(a, b) },
             { a -> assertEquals(null, flint(a).dialog); assertTrue("the page has a focus: " + focused(a), hasFocus(a)) },
         ))
 

@@ -1,0 +1,455 @@
+package app.hearth.cauldron
+
+import android.app.Activity
+import android.view.KeyEvent
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import com.swordfish.lemuroid.app.flint.Backup
+import com.swordfish.lemuroid.app.flint.Dlg
+import com.swordfish.lemuroid.app.flint.FlintPrefs
+import com.swordfish.lemuroid.app.flint.HearthTheme
+import com.swordfish.lemuroid.app.flint.Screen
+import com.swordfish.lemuroid.app.flint.ui.SettingsPage
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireMenuSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingWords
+import com.swordfish.lemuroid.app.flint.ui.seeThroughNow
+import com.swordfish.lemuroid.app.mobile.feature.main.MainActivity
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
+
+/** What came with the round 0.3.0-rc33: the page's bar behind the menu on X, the one place of the sign for running work, see-through menus from Hearth. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w1280dp-h720dp-land-mdpi", application = com.swordfish.lemuroid.app.LemuroidApplication::class)
+class Round33Test : FirelightShots() {
+    private val b = KeyEvent.KEYCODE_BUTTON_B
+    private val x = KeyEvent.KEYCODE_BUTTON_X
+    private val start = KeyEvent.KEYCODE_BUTTON_START
+
+    private fun shot(
+        name: String,
+        theme: Int = FlintPrefs.THEME_DARK,
+        pad: Boolean = true,
+        showcase: Boolean = false,
+        prepare: () -> Unit = {},
+        vararg after: (Activity) -> Unit,
+    ) = real(name, MainActivity::class.java, prepare = { seedLibrary(theme = theme, showcase = showcase); prepare() }, then = { if (pad) controllerInUse(true) }, after = after.toList())
+
+    private fun picture(a: Activity): android.graphics.Bitmap {
+        val v = a.window.decorView
+        val bmp = android.graphics.Bitmap.createBitmap(v.width, v.height, android.graphics.Bitmap.Config.ARGB_8888)
+        v.draw(android.graphics.Canvas(bmp))
+        return bmp
+    }
+
+    /** The hints of the bar with their places. */
+    private fun bar(a: Activity) = hints(a).map { h -> h to nodes(a, true).last { h in it.said() }.boundsInWindow }
+
+    // ---- the menu on X ----
+
+    /** The lower edge of the open menu: from the bar upwards the first point that has the menu's own colour, at its left, where no row reaches. */
+    private fun lowerEdge(a: Activity): Int {
+        val rows = nodes(a, true).filter { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && generateSequence(n.parent) { it.parent }.any { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null } }
+        val row = rows.last().boundsInWindow
+        val p = picture(a)
+        val at = (row.left - 4 * unit).toInt()
+        val own = p.getPixel(at, (rows.first().boundsInWindow.top + 2 * unit).toInt())
+        return (p.height - 1 downTo 0).first { y -> p.getPixel(at, y) == own && p.getPixel(at, y - 3) == own }
+    }
+
+    private fun grey(c: Int) = android.graphics.Color.red(c) + android.graphics.Color.green(c) + android.graphics.Color.blue(c)
+
+    /** How bright the ground of a hint's key is: a point in the key above its letter. */
+    private fun key(
+        a: Activity,
+        p: android.graphics.Bitmap,
+        hint: String,
+    ): Int = nodes(a, true).last { hint in it.said() }.boundsInWindow.let { grey(p.getPixel((it.left + 20 * unit).toInt(), (it.center.y - 14 * unit).toInt())) }
+
+    private fun menuOnX(
+        name: String = "",
+        showcase: Boolean = false,
+        open: List<(Activity) -> Unit> = emptyList(),
+        startMenu: Boolean = true,
+    ) = shot(name, showcase = showcase, after = (open + listOf<(Activity) -> Unit>({ a ->
+        val st = flint(a)
+        val before = bar(a)
+        assertTrue("" + before, before.any { it.first == "X, Options" })
+        val page = picture(a)
+        val lit = key(a, page, "X, Options")
+        key(a, x)
+        frames(2)
+        // from the first picture on it stands in its place
+        val first = lowerEdge(a)
+        frames(16)
+        assertTrue("X opens: " + st.dialog, st.dialog is Dlg.Options)
+        assertEquals("the page's hints stay, each in its place", before, bar(a))
+        val edge = lowerEdge(a)
+        assertEquals("it doesn't move", first, edge)
+        assertEquals("60 over the screen's edge", a.window.decorView.height - FireMenuSpec.LOW.value * unit, edge.toFloat(), 2f)
+        val p = picture(a)
+        assertTrue("X Options stays lit: " + key(a, p, "X, Options") + " of " + lit, key(a, p, "X, Options") > lit * 0.95f)
+        val other = before.first { it.first != "X, Options" }.first
+        assertTrue("$other is dimmed", key(a, p, other) < key(a, page, other) * 0.85f)
+        key(a, x)
+        frames(24)
+        assertEquals("X closes", null, st.dialog)
+        assertEquals("and the page is as before", before, bar(a))
+        key(a, x)
+        frames(16)
+        assertTrue("and opens again", st.dialog is Dlg.Options)
+        key(a, b)
+        frames(20)
+        assertEquals("B closes", null, st.dialog)
+        if (startMenu) {
+            key(a, start)
+            frames(16)
+            assertEquals(Dlg.StartMenu, st.dialog)
+            assertEquals("both menus end on one line", edge.toFloat(), lowerEdge(a).toFloat(), 1f)
+            key(a, start)
+            frames(20)
+            assertEquals(null, st.dialog)
+        }
+        // a finger on a dimmed hint, on the lit one and beside the menu only closes it
+        listOf(other, "X, Options").forEach { h ->
+            key(a, x)
+            frames(16)
+            bar(a).first { it.first == h }.second.center.let { finger(a, it.x, it.y) }
+            frames(24)
+            assertEquals("a finger on $h", null, st.dialog)
+        }
+        // not opened with X: nothing in the bar is lit
+        st.dialog = Dlg.Options(sampleGame("Super Metroid"))
+        frames(16)
+        val q = picture(a)
+        assertTrue("nothing is lit", key(a, q, "X, Options") < lit * 0.85f)
+        st.dialog = null
+        frames(20)
+        key(a, x)
+        frames(16)
+    })).toTypedArray())
+
+    @Test fun theMenuOnX() = menuOnX()
+
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun theMenuOnX43() = menuOnX()
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun theMenuOnXSquare() = menuOnX()
+
+    @Config(qualifiers = "w720dp-h480dp-land-mdpi")
+    @Test fun realMenuOnX32() = menuOnX("real_menu_on_x_32")
+
+    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun theMenuOnXSideways() = menuOnX()
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun theMenuOnXUpright() = menuOnX()
+
+    @Test fun realMenuOnXShowcase() = menuOnX("real_menu_on_x_showcase", showcase = true)
+
+    @Test fun realMenuOnXPage() = menuOnX("real_menu_on_x_page", open = listOf { a -> flint(a).open(Screen.GamePage(sampleId("Super Metroid"))) }, startMenu = false)
+
+    @Test fun realMenuOnXSearch() =
+        menuOnX("real_menu_on_x_search", startMenu = false, open = listOf(
+            { a -> flint(a).open(Screen.Search) },
+            { a -> listOf("s", "u", "p", "e", "r").forEach { press(a, it); frames(4) } },
+            { a -> key(a, KeyEvent.KEYCODE_BUTTON_R1) },
+        ))
+
+    /** On a phone used by touch both menus stand 12 over Random, Search and Menu. */
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun realMenuOnXTouch() =
+        shot("real_menu_on_x_touch", pad = false, after = arrayOf({ a ->
+            val st = flint(a)
+            st.dialog = Dlg.Options(sampleGame("Super Metroid"))
+            frames(16)
+            val edge = lowerEdge(a)
+            val buttons = nodes(a, true).first { "Random" in it.said() }.boundsInWindow.top
+            assertTrue("over the buttons: $edge, $buttons", edge < buttons && edge > buttons - 20 * unit)
+            st.dialog = null
+            frames(20)
+            st.dialog = Dlg.StartMenu
+            frames(16)
+            assertEquals("both on one line", edge.toFloat(), lowerEdge(a).toFloat(), 1f)
+            st.dialog = null
+            frames(20)
+            st.dialog = Dlg.Options(sampleGame("Super Metroid"))
+        }))
+
+    // ---- the sign for running work ----
+
+    private fun signs(a: Activity) = nodes(a, true).filter { n -> n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { it == "Artwork 48 of 112" } }
+
+    private val pages =
+        listOf(
+            Screen.Library, Screen.Search, Screen.Settings(SettingsPage.HOME), Screen.Settings(SettingsPage.LOOK), Screen.Settings(SettingsPage.SYSTEM), Screen.Settings(SettingsPage.SEARCH),
+            Screen.Cores, Screen.SystemPage(com.swordfish.lemuroid.lib.library.MetaSystemID.SNES.name), Screen.Licences,
+        )
+
+    /** Every page with and without work: nothing but the sign differs, not by a pixel; there is one, never two, and no button or word of the page lies under it. */
+    private fun everywhere(
+        pad: Boolean,
+        /** How many signs a game's page has. */
+        onGame: Int,
+    ) = shot("", pad = pad, after = arrayOf({ a ->
+        val st = flint(a)
+        val v = a.window.decorView
+        val upright = v.height > v.width * 1.05f
+        val bad = ArrayList<String>()
+        (pages + Screen.GamePage(sampleId("Super Metroid"))).forEach { page ->
+            st.open(page)
+            frames(20)
+            Thread.sleep(150)
+            frames(20)
+            val before = picture(a)
+            st.activity = "Artwork and details 48 of 112"
+            frames(16)
+            val s = signs(a)
+            val want = if (page is Screen.GamePage) onGame else 1
+            if (s.size != want) bad += "$page: ${s.size} signs"
+            val busy = picture(a)
+            val box = s.firstOrNull()?.boundsInWindow
+            var out = 0
+            for (y in 0 until v.height) for (px in 0 until v.width) {
+                if (before.getPixel(px, y) != busy.getPixel(px, y) && (box == null || px < box.left - 12 * unit || px > box.right + 12 * unit || y < box.top - 2 * unit || y > box.bottom + 2 * unit)) out++
+            }
+            if (out > 0) bad += "$page: $out points beside the sign changed"
+            if (box != null) {
+                if (upright && (box.bottom > 30 * unit || box.left > v.width / 3f)) bad += "$page: not in the strip, $box"
+                if (!upright && (box.top < v.height - 140 * unit || box.right > v.width / 2f)) bad += "$page: not at the bottom left, $box"
+                nodes(a, true).filter { it.id != s[0].id && it.config.getOrNull(SemanticsActions.OnClick) != null && it.config.getOrNull(SemanticsActions.ScrollBy) == null && hints(a).any { h -> h in it.said() } && it.boundsInWindow.overlaps(box.deflate(4 * unit)) }
+                    .forEach { bad += "$page: over ${it.said()}" }
+                finger(a, box.center.x, box.center.y)
+                frames(12)
+                if (st.dialog != Dlg.Work) bad += "$page: a finger on it gives ${st.dialog}"
+                val open = signs(a).size
+                if (upright && open != 1) bad += "$page: in the strip it stays, $open"
+                if (!upright && hints(a).isNotEmpty() && open != 0) bad += "$page: with a window open the bar has none, $open"
+                st.dialog = null
+                frames(12)
+            }
+            st.activity = null
+            frames(16)
+        }
+        assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }))
+
+    @Test fun everyPage() = everywhere(true, 0)
+
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun everyPage43() = everywhere(true, 1)
+
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun everyPage43Touch() = everywhere(false, 0)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun everyPageSquareTouch() = everywhere(false, 0)
+
+    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun everyPageSideways() = everywhere(false, 0)
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun everyPageUpright() = everywhere(false, 1)
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun everyPageUprightPad() = everywhere(true, 1)
+
+    private fun work(
+        name: String,
+        page: Screen?,
+        pad: Boolean = true,
+        showcase: Boolean = false,
+        menu: Boolean = false,
+        toTheEnd: Boolean = false,
+        game: Boolean = false,
+    ) = shot(name, pad = pad, showcase = showcase, after = arrayOf(
+        { a -> if (game) flint(a).open(Screen.GamePage(sampleId("Super Metroid"))) else if (page != null) flint(a).open(page) },
+        { a ->
+            if (toTheEnd) {
+                nodes(a, true).filter { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null }.forEach { n -> repeat(6) { n.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 4000f); frames(8) } }
+            }
+            flint(a).activity = "Artwork and details 48 of 112"
+            frames(16)
+            if (menu) {
+                key(a, x)
+                frames(12)
+                assertEquals("with a menu open it stays", 1, signs(a).size)
+            }
+        },
+    ))
+
+    @Test fun realWorkMenu() = work("real_work_menu", null, menu = true)
+
+    @Test fun realWorkHome() = work("real_work_settings_home", Screen.Settings(SettingsPage.HOME))
+
+    @Test fun realWorkSearch() = work("real_work_search", Screen.Search)
+
+    @Test fun realWorkLicences() = work("real_work_licences", Screen.Licences)
+
+    @Test fun realWorkShowcase() = work("real_work_showcase", null, showcase = true)
+
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun realWorkPage43() = work("real_work_game_page_43", null, game = true)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realWorkTouchLibrary() = work("real_work_touch_library", null, pad = false)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realWorkTouchLibraryEnd() = work("real_work_touch_library_end", null, pad = false, toTheEnd = true)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realWorkTouchShowcase() = work("real_work_touch_showcase", null, pad = false, showcase = true)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realWorkTouchHome() = work("real_work_touch_home", Screen.Settings(SettingsPage.HOME), pad = false, toTheEnd = true)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realWorkTouchLook() = work("real_work_touch_look", Screen.Settings(SettingsPage.LOOK), pad = false, toTheEnd = true)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realWorkTouchSystem() = work("real_work_touch_platform", Screen.SystemPage(com.swordfish.lemuroid.lib.library.MetaSystemID.SNES.name), pad = false, toTheEnd = true)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realWorkTouchLicences() = work("real_work_touch_licences", Screen.Licences, pad = false, toTheEnd = true)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realWorkTouchSearch() = work("real_work_touch_search", Screen.Search, pad = false)
+
+    // ---- see-through menus from Hearth ----
+
+    /** Hearth, answering with these values. */
+    private class Hearth : android.content.ContentProvider() {
+        val says = LinkedHashMap<String, String>()
+
+        override fun onCreate() = true
+
+        override fun query(u: android.net.Uri, p: Array<String>?, s: String?, sa: Array<String>?, o: String?): android.database.Cursor =
+            android.database.MatrixCursor(says.keys.toTypedArray()).apply { addRow(says.values.toTypedArray()) }
+
+        override fun getType(u: android.net.Uri): String? = null
+
+        override fun insert(u: android.net.Uri, v: android.content.ContentValues?): android.net.Uri? = null
+
+        override fun delete(u: android.net.Uri, s: String?, sa: Array<String>?) = 0
+
+        override fun update(u: android.net.Uri, v: android.content.ContentValues?, s: String?, sa: Array<String>?) = 0
+    }
+
+    private fun hearth(seeThrough: String?): Hearth {
+        val h = Hearth()
+        listOf(
+            "format=1", "mode=dark", "isDark=1", "accentName=Orange", "confirm=bottom", "bg=#FF140B08", "surface=#FF1F120C", "surface2=#FF2A1810", "text=#FFFFF3E6", "sub=#FFE8C9AE",
+            "line=#24FFC496", "accent=#FFFFA24D", "onAccent=#FF2A1208", "btn=#FF2A1810",
+        ).forEach { h.says[it.substringBefore("=")] = it.substringAfter("=") }
+        if (seeThrough != null) h.says["seeThrough"] = seeThrough
+        org.robolectric.shadows.ShadowContentResolver.registerProviderInternal(com.swordfish.lemuroid.BuildConfig.HEARTH_PACKAGE + ".theme", h)
+        return h
+    }
+
+    private fun says(
+        a: Activity,
+        want: Boolean,
+        what: String,
+    ) {
+        repeat(40) {
+            if (seeThroughNow(a) == want) return
+            Thread.sleep(50)
+            frames(4)
+        }
+        assertEquals(what, want, seeThroughNow(a))
+    }
+
+    private fun locked(a: Activity) = onScreen(a).any { "Set in Hearth" in it && (it.startsWith("On") || it.startsWith("Off")) }
+
+    private fun fromHearth(
+        name: String,
+        value: String,
+        theme: String = "dark",
+        pad: Boolean = true,
+    ) = shot(name, pad = pad, prepare = {
+        FlintPrefs.p(app).edit().putBoolean("flint_follow_hearth", true).commit()
+        hearth(value).says["mode"] = theme
+    }, after = arrayOf(
+        { a -> says(a, value == "1", "from Hearth"); flint(a).open(Screen.Settings(SettingsPage.LOOK)) },
+        { a -> frames(20); assertTrue("" + onScreen(a), FireSettingWords.SEE_THROUGH in onScreen(a)) },
+    ))
+
+    @Test fun realSeeThroughHearthOn() = fromHearth("real_see_through_hearth_on", "1")
+
+    @Test fun realSeeThroughHearthOff() = fromHearth("real_see_through_hearth_off", "0")
+
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun realSeeThroughHearth43() = fromHearth("real_see_through_hearth_43", "1")
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realSeeThroughHearthSquare() = fromHearth("real_see_through_hearth_square", "1")
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun realSeeThroughHearthUpright() = fromHearth("real_see_through_hearth_upright", "1", pad = false)
+
+    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun realSeeThroughHearthSideways() = fromHearth("real_see_through_hearth_sideways", "1")
+
+    @Test fun realSeeThroughHearthAmoled() = fromHearth("real_see_through_hearth_amoled", "1", theme = "amoled")
+
+    /** Hearth changes it while Cauldron is open; an older Hearth says nothing; matching ends; and a backup has the own choice. */
+    @Test fun seeThroughFollowsHearth() {
+        lateinit var h: Hearth
+        shot("", prepare = {
+            FlintPrefs.p(app).edit().putBoolean("flint_follow_hearth", true).commit()
+            h = hearth("1")
+        }, after = arrayOf({ a ->
+            val st = flint(a)
+            says(a, true, "Hearth says on")
+            assertFalse("the own choice stays", FlintPrefs.seeThrough(a))
+            st.open(Screen.Settings(SettingsPage.LOOK))
+            frames(20)
+            assertTrue("locked: " + onScreen(a), locked(a))
+            press(a, FireSettingWords.SEE_THROUGH)
+            frames(12)
+            assertFalse("a press changes nothing", FlintPrefs.seeThrough(a))
+            assertFalse("a backup has the own choice", Backup.write(a, emptyList()).getJSONObject("settings").optBoolean("cauldron_see_through", false))
+            h.says["seeThrough"] = "0"
+            HearthTheme.refresh(a)
+            says(a, false, "changed while Cauldron is open")
+            FlintPrefs.setSeeThrough(a, true)
+            assertFalse("Hearth's counts, not the own", seeThroughNow(a))
+            assertTrue("and the backup has the own", Backup.write(a, emptyList()).getJSONObject("settings").getBoolean("cauldron_see_through"))
+            h.says.remove("seeThrough")
+            HearthTheme.refresh(a)
+            says(a, true, "an older Hearth: the own choice")
+            com.swordfish.lemuroid.app.flint.ui.SettingsVersion.value++
+            frames(12)
+            assertFalse("and the row isn't locked: " + onScreen(a), FireSettingWords.SEE_THROUGH in onScreen(a) && onScreen(a).any { it == "On \u00B7 Set in Hearth" })
+            h.says["seeThrough"] = "0"
+            HearthTheme.refresh(a)
+            says(a, false, "Hearth again")
+            FlintPrefs.setFollowHearth(a, false)
+            assertTrue("without Match Hearth the own choice", seeThroughNow(a))
+        }))
+    }
+
+    /** "About this setting" at 800 x 400: the long text whole. */
+    @Config(qualifiers = "w800dp-h400dp-land-mdpi")
+    @Test fun realSeeThroughAbout() =
+        real("real_see_through_about", MainActivity::class.java, prepare = { seedLibrary() }, then = { controllerInUse(true); it.open(Screen.Settings(SettingsPage.LOOK)) }, realKeys = true, after = listOf(
+            { a -> repeat(4) { key(a, KeyEvent.KEYCODE_DPAD_DOWN); frames(8) } },
+            { a ->
+                val n = nodes(a, false).last { FireSettingWords.SEE_THROUGH_ABOUT in it.said() }
+                val r = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+                n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(r)
+                assertFalse("whole", r.any { it.hasVisualOverflow })
+                assertTrue("" + n.boundsInWindow, abs(n.boundsInWindow.height - n.size.height) < 2f)
+            },
+        ))
+}

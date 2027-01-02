@@ -57,7 +57,7 @@ fun FlintApp(st: FlintState) {
             val back: (() -> Unit)? = if (st.canGoBack()) ({ st.back(); Unit }) else null
             val windowHints = remember { WindowHintsHolder() }
             readsSettings()
-            val seeThrough = FlintPrefs.seeThrough(st.context)
+            val seeThrough = seeThroughNow(st.context)
             // the setup has no hints, so its windows have none either and dim all of it
             CompositionLocalProvider(LocalBack provides back, LocalPicker provides { st.dialog = it }, LocalWindowHints provides windowHints.takeIf { st.current != Screen.Setup }, com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireSeeThrough provides seeThrough) {
              WithRunningWork(st, scanning) {

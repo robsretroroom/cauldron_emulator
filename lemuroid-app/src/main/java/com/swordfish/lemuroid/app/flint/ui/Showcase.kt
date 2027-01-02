@@ -665,7 +665,7 @@ fun GamePageScreen(
 
     PadEffect(enabled = st.dialog == null) { pad ->
         when (pad) {
-            Pad.X -> st.dialog = Dlg.Options(g)
+            Pad.X -> st.optionsByX(g)
             Pad.Y -> st.games.onFavoriteToggle(g, !g.isFavorite)
             else -> {}
         }
@@ -748,6 +748,9 @@ fun GamePageScreen(
                 }
             },
             onArt = onArt,
+            // the page never scrolls, and its words stand in that corner; on a wide screen also beside the hints
+            pill = null,
+            signInBar = !(onArt && !compact),
         ) {
             // logos come in every shape and often have empty margins: trim them, then the kit says how big (fireLogoSize); it starts
             // where the Play button does

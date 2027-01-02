@@ -81,7 +81,7 @@ class GameShotsTest : FirelightShots() {
     @Config(application = com.swordfish.lemuroid.app.LemuroidApplication::class)
     @Test fun realGameSheet() =
         real("real_game_sheet", com.swordfish.lemuroid.app.mobile.feature.main.MainActivity::class.java, prepare = { seedLibrary() }, then = {
-            it.dialog = com.swordfish.lemuroid.app.flint.Dlg.Options(sampleGame("Super Metroid"))
+            it.optionsByX(sampleGame("Super Metroid"))
         })
 
     @Test fun borderBlackFill() = borderShot("border_black_fill", com.swordfish.lemuroid.app.flint.GameScreen.Border.BLACK, false)

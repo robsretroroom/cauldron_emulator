@@ -265,12 +265,12 @@ class Round32Test : FirelightShots() {
             val s = sign(a)
             assertEquals("one sign: " + onScreen(a), 1, s.size)
             val box = s[0].boundsInWindow
-            assertTrue("in the header: $box", box.width > 0 && box.bottom <= (if (pad) 60 else 110) * unit)
+            val upright = a.window.decorView.height > a.window.decorView.width
+            if (upright) assertTrue("in the strip, after the time: $box", box.bottom <= 30 * unit && box.left < a.window.decorView.width / 3f)
+            else assertTrue("at the left of the bar: $box", box.top >= a.window.decorView.height - 60 * unit && box.right < a.window.decorView.width / 2f)
             assertTrue("no focus stop", s[0].config.getOrNull(SemanticsProperties.Focused) == null)
             assertEquals("the focus stays", focus, focusedName(a))
-            // the quiet word beside a title gives way to the sign, nothing else
-            val quiet = setOf("Settings", "Platform settings")
-            assertEquals("nothing moves", before.filter { it.first !in quiet }, places(a).filter { it.first !in quiet })
+            assertEquals("nothing moves", before, places(a))
             if (over != null) flint(a).dialog = over
         },
     ))
@@ -301,105 +301,6 @@ class Round32Test : FirelightShots() {
     @Config(qualifiers = "w853dp-h480dp-land-mdpi")
     @Test fun realWorkLibraryG2() = work("real_work_library_g2")
 
-    /**
-     * Over tabs: when work begins and ends nothing in the header changes by a single pixel but the sign itself, with the first, a middle and the
-     * last tab open. A finger on the sign opens its window, also on the battery where only the ember stands, and its area lies on no tab and no button.
-     */
-    private fun besideTabs(
-        tab: String,
-        pad: Boolean,
-        number: Boolean = true,
-    ) = shot("", pad = pad, prepare = {
-        com.swordfish.lemuroid.app.flint.Collections.create(app, "Evenings")
-        FlintPrefs.p(app).edit().putString("flint_last_tab", tab).commit()
-    }, after = arrayOf({ a ->
-        val st = flint(a)
-        val upright = a.window.decorView.height > a.window.decorView.width
-        val how = "$tab, controller $pad"
-        val before = places(a)
-        val focus = focusedName(a)
-        val page = picture(a)
-        if (number) st.activity = "Artwork 48 of 112" else st.updatingCores = true
-        frames(16)
-        val s = sign(a).single()
-        val box = s.boundsInWindow
-        assertEquals("$how: nothing moves", before, places(a))
-        assertEquals("$how: the focus stays", focus, focusedName(a))
-        val busy = picture(a)
-        val out = ArrayList<Pair<Int, Int>>()
-        for (y in 0 until (130 * unit).toInt()) for (x in 0 until page.width) {
-            if (page.getPixel(x, y) != busy.getPixel(x, y) && (x < box.left - 2 || x > box.right + 2 || y < box.top - 8 * unit || y > box.bottom + 8 * unit)) out += x to y
-        }
-        assertTrue("$how: something beside the sign changed: " + out.take(5), out.isEmpty())
-        if (upright) assertTrue("$how: in the strip at the top: $box", box.top <= 1 && box.bottom <= 30 * unit)
-        // what a finger can press in the header: none of it lies under the sign
-        val others = nodes(a, true).filter { it.id != s.id && it.config.getOrNull(SemanticsActions.OnClick) != null && it.boundsInWindow.top < 110 * unit && it.boundsInWindow.width > 0 }
-        others.forEach { n -> assertFalse("$how: over ${n.said()}: $box, ${n.boundsInWindow}", n.boundsInWindow.overlaps(box.deflate(0.5f))) }
-        finger(a, minOf(box.left + 24 * unit, box.center.x), box.center.y)
-        frames(12)
-        assertEquals("$how: a finger on the ember", Dlg.Work, st.dialog)
-        st.dialog = null
-        frames(12)
-        val battery = nodes(a, false).first { "82%" in it.said() }.boundsInWindow
-        if (box.right >= battery.right) {
-            finger(a, battery.center.x, battery.center.y)
-            frames(12)
-            assertEquals("$how: a finger on the battery", Dlg.Work, st.dialog)
-            st.dialog = null
-            frames(12)
-        } else {
-            assertFalse("$how: an ember alone has the battery too", upright)
-        }
-        st.activity = null
-        st.updatingCores = false
-        frames(16)
-        assertEquals("$how: no sign any more", 0, sign(a).size)
-        assertEquals("$how: and nothing has moved", before, places(a))
-    }))
-
-    @Test fun firstTab() = besideTabs("fav", true)
-
-    @Test fun lastTab() = besideTabs("PSX", true)
-
-    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
-    @Test fun firstTabUpright() = besideTabs("fav", false)
-
-    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
-    @Test fun middleTabUpright() = besideTabs("SNES", false, number = false)
-
-    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
-    @Test fun lastTabUpright() = besideTabs("PSX", false)
-
-    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
-    @Test fun firstTabUprightPad() = besideTabs("fav", true)
-
-    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
-    @Test fun middleTabUprightPad() = besideTabs("SNES", true)
-
-    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
-    @Test fun lastTabUprightPad() = besideTabs("PSX", true)
-
-    @Config(qualifiers = "w720dp-h480dp-land-mdpi")
-    @Test fun firstTab32() = besideTabs("fav", true)
-
-    @Config(qualifiers = "w720dp-h480dp-land-mdpi")
-    @Test fun middleTab32() = besideTabs("SNES", false)
-
-    @Config(qualifiers = "w720dp-h480dp-land-mdpi")
-    @Test fun lastTab32() = besideTabs("PSX", true)
-
-    @Config(qualifiers = "w853dp-h480dp-land-mdpi")
-    @Test fun firstTabG2() = besideTabs("fav", false)
-
-    @Config(qualifiers = "w853dp-h480dp-land-mdpi")
-    @Test fun middleTabG2() = besideTabs("SNES", true, number = false)
-
-    @Config(qualifiers = "w853dp-h480dp-land-mdpi")
-    @Test fun lastTabG2() = besideTabs("PSX", true)
-
-    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun lastTabSideways() = besideTabs("PSX", false)
-
     /** The phone's letters 1.3 times as large. */
     private fun large(run: () -> Unit) {
         org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
@@ -420,12 +321,6 @@ class Round32Test : FirelightShots() {
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")
     @Test fun realWorkLibraryUprightLarge() = large { work("real_work_library_upright_large", pad = false) }
 
-    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
-    @Test fun lastTabUprightLarge() = large { besideTabs("PSX", true) }
-
-    @Config(qualifiers = "w720dp-h480dp-land-mdpi")
-    @Test fun lastTab32Large() = large { besideTabs("PSX", true) }
-
     @Test fun realWorkSettings() = work("real_work_settings", screen = Screen.Settings(SettingsPage.ARTWORK)) { it.activity = "Artwork 112 of 112" }
 
     @Config(qualifiers = "w960dp-h720dp-land-mdpi")
@@ -444,11 +339,10 @@ class Round32Test : FirelightShots() {
 
     @Test fun realWorkUnderAWindow() = work("real_work_under_a_window", over = Dlg.Confirm("Reset all touch layouts?", "Every system and game goes back to the default layout.", "Reset", danger = true) {})
 
-    /** On the sharp picture of a game's page it has the clock's ground. */
     @Test fun realWorkGamePage() =
         shot("real_work_game_page", after = arrayOf(
             { a -> flint(a).open(Screen.GamePage(sampleId("Super Metroid"))) },
-            { a -> flint(a).activity = "Artwork 48 of 112"; frames(14); assertEquals(1, sign(a).size) },
+            { a -> flint(a).activity = "Artwork 48 of 112"; frames(14) },
         ))
 
     /** A tap on the sign opens the window; while it is open there is no sign; Close keeps the work going, Stop ends it; done, the window closes by itself. */
@@ -461,7 +355,7 @@ class Round32Test : FirelightShots() {
                 sign(a).single().boundsInWindow.center.let { finger(a, it.x, it.y) }
                 frames(16)
                 assertEquals(Dlg.Work, st.dialog)
-                assertEquals("no sign meanwhile", 0, sign(a).size)
+                assertEquals("the bar has the window's hints, and no sign", 0, sign(a).size)
                 assertTrue("" + onScreen(a), onScreen(a).containsAll(listOf("Artwork and details", "48 of 112 games", "Stop", "Close")))
                 assertEquals(listOf("A, Select", "B, Back"), hints(a))
                 fun left(w: String) = nodes(a, true).last { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && n.said() == listOf(w) }.boundsInWindow

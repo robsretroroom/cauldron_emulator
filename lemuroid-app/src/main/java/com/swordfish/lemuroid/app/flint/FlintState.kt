@@ -199,6 +199,7 @@ class FlintState(
             }
             if (dialogState == null) under.clear()
             if (v != null && dialogState == null) {
+                menuByX = openingByX
                 if (v is Dlg.Options) menuAt = if (current is Screen.GamePage) null else com.swordfish.lemuroid.app.flint.ui.LastFocus.place()
                 dialogOpener = com.swordfish.lemuroid.app.flint.ui.LastFocus.focused
                 screenBeforeDialog = current
@@ -224,6 +225,19 @@ class FlintState(
         dialog = d
         byItself = false
         if (inFront) Sounds.message()
+    }
+
+    private var openingByX = false
+
+    /** The open menu of a game was opened with X, or with a finger on "X Options" in the bar: that hint stays lit. Not by holding the game or by its "…" button. */
+    var menuByX by mutableStateOf(false)
+        private set
+
+    /** X on a game. */
+    fun optionsByX(game: Game) {
+        openingByX = true
+        dialog = Dlg.Options(game)
+        openingByX = false
     }
 
     /** Where the game lies that the small menu on X belongs to, in the window; null puts the menu in the middle (a game's own page). */

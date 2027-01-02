@@ -375,7 +375,7 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("cauldron_vibration", v).apply()
 
-    /** "See-through menus": off at first, Cauldron's own; Hearth never sets it. */
+    /** "See-through menus", Cauldron's own choice, off at first. While Hearth is matched its value counts instead ([com.swordfish.lemuroid.app.flint.ui.seeThroughNow]) and this one stays saved. */
     fun seeThrough(ctx: Context) = p(ctx).getBoolean("cauldron_see_through", false)
 
     fun setSeeThrough(
