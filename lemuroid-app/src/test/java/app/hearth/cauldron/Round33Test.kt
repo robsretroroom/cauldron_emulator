@@ -56,7 +56,7 @@ class Round33Test : FirelightShots() {
 
     // ---- the menu on X ----
 
-    /** The lower edge of the open menu: from the bar upwards the first point that has the menu's own colour, at its left, where no row reaches. */
+    /** The lower edge of the open menu: from the bar upwards the first point that has the menu's own colour, below the middle of the last row. */
     private fun lowerEdge(a: Activity): Int {
         fun list(n: androidx.compose.ui.semantics.SemanticsNode) = generateSequence(n.parent) { it.parent }.firstOrNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null }?.id
         val all = nodes(a, true).filter { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && list(n) != null }
@@ -65,7 +65,7 @@ class Round33Test : FirelightShots() {
         val rows = all.filter { list(it) == menu && it.boundsInWindow.height > 0 }
         val row = rows.last().boundsInWindow
         val p = picture(a)
-        val at = (row.left - 3 * unit).toInt()
+        val at = row.center.x.toInt()
         val own = p.getPixel(at, (rows.first().boundsInWindow.top + 2 * unit).toInt())
         return (p.height - 1 downTo 0).first { y -> p.getPixel(at, y) == own && p.getPixel(at, y - 3) == own }
     }
@@ -225,10 +225,12 @@ class Round33Test : FirelightShots() {
                 before = next
                 if (same && i > 2) break
             }
+            val said = hints(a)
             st.activity = "Artwork and details 48 of 112"
             frames(16)
             val s = signs(a)
             val want = if (page is Screen.GamePage) onGame else 1
+            if (hints(a) != said) bad += "$page: $said, with work ${hints(a)}"
             if (s.size != want) bad += "$page: ${s.size} signs"
             val busy = picture(a)
             val box = s.firstOrNull()?.boundsInWindow
@@ -262,6 +264,12 @@ class Round33Test : FirelightShots() {
 
     @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun everyPage43() = everywhere(true, 1)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun everyPageSquare() = everywhere(true, 1)
+
+    @Config(qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun everyPageClassic() = everywhere(true, 1)
 
     @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun everyPage43Touch() = everywhere(false, 0)
@@ -314,6 +322,9 @@ class Round33Test : FirelightShots() {
 
     @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realWorkPage43() = work("real_work_game_page_43", null, game = true)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realWorkPageSquare() = work("real_work_game_page_square", null, game = true)
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
     @Test fun realWorkTouchLibrary() = work("real_work_touch_library", null, pad = false)
