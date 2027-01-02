@@ -35,6 +35,7 @@ class CoreUpdaterImpl(
     override suspend fun downloadCores(
         context: Context,
         coreIDs: List<CoreID>,
+        onProgress: (Float) -> Unit,
     ) {
         val installManager = SplitInstallManagerFactory.create(context)
         val installSession = installCores(installManager, coreIDs, context)

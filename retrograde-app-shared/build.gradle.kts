@@ -22,7 +22,6 @@ dependencies {
     implementation(deps.libs.arch.work.runtime)
     implementation(deps.libs.arch.work.runtimeKtx)
     implementation(deps.libs.androidx.appcompat.appcompat)
-    implementation(deps.libs.androidx.leanback.leanbackPreference)
     implementation(deps.libs.androidx.ktx.collection)
     implementation(deps.libs.androidx.ktx.core)
     implementation(deps.libs.androidx.ktx.coreKtx)
@@ -49,6 +48,8 @@ dependencies {
     implementation(deps.libs.material)
     implementation(deps.libs.kotlinxCoroutinesAndroid)
     implementation(deps.libs.flowPreferences)
+    // PreferenceManager (it came with the TV preference library before)
+    implementation(deps.libs.androidx.preferences.preferencesKtx)
 
     kapt(deps.libs.androidx.room.compiler)
 }

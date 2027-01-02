@@ -14,6 +14,8 @@ object GameMenuContract {
     const val EXTRA_TILT_ALL_CONFIGS = "EXTRA_TILT_ALL_CONFIGS"
 
     const val RESULT_RESET = "RESULT_RESET"
+    /** Save, close the game and start it again (a changed controller), not the reset of [RESULT_RESET]. */
+    const val RESULT_START_AGAIN = "RESULT_START_AGAIN"
     const val RESULT_SAVE = "RESULT_SAVE"
     const val RESULT_LOAD = "RESULT_LOAD"
     const val RESULT_QUIT = "RESULT_QUIT"

@@ -77,7 +77,7 @@ interface GameDao {
     @Query("SELECT * FROM games WHERE lastPlayedAt IS NOT NULL ORDER BY lastPlayedAt DESC LIMIT 60")
     fun flintRecents(): Flow<List<Game>>
 
-    @Query("SELECT * FROM games WHERE COALESCE(customName, title) LIKE '%' || :query || '%' ORDER BY COALESCE(customName, title) COLLATE NOCASE ASC LIMIT 300")
+    @Query("SELECT * FROM games WHERE COALESCE(customName, title) LIKE '%' || :query || '%' ORDER BY CASE WHEN COALESCE(customName, title) LIKE :query || '%' THEN 0 ELSE 1 END, COALESCE(customName, title) COLLATE NOCASE ASC LIMIT 300")
     fun flintSearch(query: String): Flow<List<Game>>
 
     @Query("SELECT * FROM games")

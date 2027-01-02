@@ -16,7 +16,7 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
             val tiltConfigurations: List<TiltConfiguration>,
         ) : UiEffect
 
-        data class ShowToast(val message: String) : UiEffect
+        data class ShowToast(val message: String, val ok: Boolean?) : UiEffect
 
         data object SuccessfulFinish : UiEffect
 
@@ -27,6 +27,9 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
         data object SaveQuickSave : UiEffect
 
         data object ToggleFastForward : UiEffect
+
+        /** Cauldron: one of the other actions a button combination starts (slots, screenshot, mute). */
+        data class Shortcut(val type: com.swordfish.lemuroid.app.shared.settings.GameShortcutType) : UiEffect
     }
 
     private val uiEffects = MutableSharedFlow<UiEffect>()
@@ -35,10 +38,14 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
         return uiEffects
     }
 
-    fun showToast(message: String) {
+    fun showToast(
+        message: String,
+        /** Done, failed, or null where it only explains. */
+        ok: Boolean? = null,
+    ) {
         scope.launch {
             withContext(Dispatchers.Main) {
-                uiEffects.emit(UiEffect.ShowToast(message))
+                uiEffects.emit(UiEffect.ShowToast(message, ok))
             }
         }
     }
@@ -85,6 +92,14 @@ class GameViewModelSideEffects(private val scope: CoroutineScope) {
         scope.launch {
             withContext(Dispatchers.Main) {
                 uiEffects.emit(UiEffect.SaveQuickSave)
+            }
+        }
+    }
+
+    fun shortcut(type: com.swordfish.lemuroid.app.shared.settings.GameShortcutType) {
+        scope.launch {
+            withContext(Dispatchers.Main) {
+                uiEffects.emit(UiEffect.Shortcut(type))
             }
         }
     }

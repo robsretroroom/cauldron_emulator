@@ -22,7 +22,6 @@ package com.swordfish.lemuroid.lib.storage.local
 import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
-import androidx.leanback.preference.LeanbackPreferenceFragment
 import com.swordfish.lemuroid.common.kotlin.extractEntryToFile
 import com.swordfish.lemuroid.common.kotlin.isZipped
 import com.swordfish.lemuroid.lib.R
@@ -50,12 +49,18 @@ class LocalStorageProvider(
 
     override val uriSchemes = listOf("file")
 
-    override val prefsFragmentClass: Class<LeanbackPreferenceFragment>? = null
 
     override val enabledByDefault = true
 
     override fun listBaseStorageFiles(): Flow<List<BaseStorageFile>> =
         walkDirectory(getExternalFolder() ?: directoriesManager.getInternalRomsDirectory())
+
+    /** Cauldron: the folder of the games is there and can be listed (an SD card that is out cannot). */
+    override fun canReadRoot(): Boolean =
+        runCatching {
+            val root = getExternalFolder() ?: directoriesManager.getInternalRomsDirectory()
+            root.isDirectory && root.canRead() && root.listFiles() != null
+        }.getOrDefault(false)
 
     override fun getStorageFile(baseStorageFile: BaseStorageFile): StorageFile? {
         return DocumentFileParser.parseDocumentFile(context, baseStorageFile)

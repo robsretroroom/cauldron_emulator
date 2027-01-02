@@ -71,9 +71,11 @@ class StorageFrameworkPickerLauncher : RetrogradeActivity() {
     }
 
     private fun updatePersistableUris(uri: Uri) {
+        // Cauldron: never the Hearth folder's access, which it keeps for favorites, keys and save backups
+        val keep = setOfNotNull(com.swordfish.lemuroid.app.flint.FlintPrefs.suiteFolder(this), com.swordfish.lemuroid.app.flint.FlintPrefs.hearthFolder(this))
         contentResolver.persistedUriPermissions
             .filter { it.isReadPermission }
-            .filter { it.uri != uri }
+            .filter { it.uri != uri && it.uri.toString() !in keep }
             .forEach {
                 contentResolver.releasePersistableUriPermission(
                     it.uri,

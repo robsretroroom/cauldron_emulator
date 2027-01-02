@@ -20,6 +20,8 @@ import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelRetroGameVi
 fun BaseGameScreen(
     viewModel: BaseGameScreenViewModel,
     title: String = "",
+    /** Returns once Android's change to this window is over. */
+    entered: suspend () -> Unit = {},
     gameScreen: @Composable (BaseGameScreenViewModel) -> Unit,
 ) {
     val gameState =
@@ -31,12 +33,16 @@ fun BaseGameScreen(
         gameState is GameViewModelRetroGameView.GameState.Loaded ||
             gameState is GameViewModelRetroGameView.GameState.Ready
 
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // a game started from Roost: the lockscreen's card, which fades away over the game once it shows
+    val roost = androidx.compose.runtime.remember { com.swordfish.lemuroid.app.flint.RoostStart.last(ctx) }
     if (isGameReady) {
         gameScreen(viewModel)
-    } else {
+    }
+    if (isGameReady && roost == null) return
+    run {
         // Cauldron: the same Starting screen as when Hearth hands a game over, with a bar while the core and game load
         val message = if (gameState is GameViewModelRetroGameView.GameState.Loading) gameState.message.ifBlank { null } else null
-        val ctx = androidx.compose.ui.platform.LocalContext.current
         // started by Hearth: keep the title Hearth showed, so the words don't change between the two screens
         val shown =
             androidx.compose.runtime.remember {
@@ -47,7 +53,15 @@ fun BaseGameScreen(
                 }
             }
         com.swordfish.lemuroid.app.flint.ui.FlintTheme(hearth = true) {
-            com.swordfish.lemuroid.app.flint.ui.HearthScale { com.swordfish.lemuroid.app.flint.ui.StartingScreen(shown, message, fromHearth = false, showBar = true) }
+            com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire {
+                if (roost == null) {
+                    com.swordfish.lemuroid.app.flint.ui.HearthScale { com.swordfish.lemuroid.app.flint.ui.StartingScreen(shown, message, fromHearth = false, showBar = true) }
+                } else {
+                    com.swordfish.lemuroid.app.flint.ui.RoostOverGame(roost, shown, message, isGameReady, entered) {
+                        viewModel.retroGameView.waitGLEvent<com.swordfish.libretrodroid.GLRetroView.GLRetroEvents.FrameRendered>()
+                    }
+                }
+            }
         }
     }
 }

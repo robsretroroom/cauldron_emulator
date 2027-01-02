@@ -20,7 +20,6 @@
 package com.swordfish.lemuroid.lib.storage
 
 import android.net.Uri
-import androidx.leanback.preference.LeanbackPreferenceFragment
 import com.swordfish.lemuroid.lib.library.db.entity.DataFile
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.flow.Flow
@@ -33,11 +32,19 @@ interface StorageProvider {
 
     val uriSchemes: List<String>
 
-    val prefsFragmentClass: Class<out LeanbackPreferenceFragment>?
 
     val enabledByDefault: Boolean
 
     fun listBaseStorageFiles(): Flow<List<BaseStorageFile>>
+
+    /**
+     * Cauldron: whether the folder of the games can be read now. False when, for example, the SD card it is on is out:
+     * then the scan changes nothing, so no game and no cover is removed.
+     */
+    fun canReadRoot(): Boolean = true
+
+    /** Cauldron: true when the last listing could not read a folder inside; the scan then removes nothing. */
+    val listingFailed: Boolean get() = false
 
     fun getInputStream(uri: Uri): InputStream?
 

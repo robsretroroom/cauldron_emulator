@@ -54,12 +54,14 @@ object Net {
     }
 
     /** Downloads to [dest] and returns the SHA-256 of what was written. */
-    fun download(url: String, dest: File, headers: Map<String, String> = emptyMap()): String {
+    fun download(url: String, dest: File, headers: Map<String, String> = emptyMap(), progress: ((Long, Long) -> Unit)? = null): String {
         val c = open(url, headers)
         try {
             if (c.responseCode !in 200..299) throw IOException("HTTP " + c.responseCode)
             val md = MessageDigest.getInstance("SHA-256")
             dest.parentFile?.mkdirs()
+            val total = c.contentLengthLong
+            var done = 0L
             c.inputStream.use { input ->
                 dest.outputStream().use { out ->
                     val buf = ByteArray(64 * 1024)
@@ -68,6 +70,8 @@ object Net {
                         if (n < 0) break
                         md.update(buf, 0, n)
                         out.write(buf, 0, n)
+                        done += n
+                        progress?.invoke(done, total)
                     }
                 }
             }

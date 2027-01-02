@@ -2,3 +2,6 @@
 	path = lemuroid-cores
 	url = https://github.com/Swordfish90/LemuroidCores
 	branch = master
+[submodule "firelight_kit"]
+	path = firelight_kit
+	url = https://github.com/robsretroroom/firelight_kit

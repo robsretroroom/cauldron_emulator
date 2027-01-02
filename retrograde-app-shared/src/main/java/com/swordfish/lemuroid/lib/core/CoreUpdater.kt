@@ -13,6 +13,8 @@ interface CoreUpdater {
     suspend fun downloadCores(
         context: Context,
         coreIDs: List<CoreID>,
+        /** How far the core that downloads is, 0 to 1. Not called while its size is not known. Comes from any thread. */
+        onProgress: (Float) -> Unit = {},
     )
 
     interface CoreManagerApi {

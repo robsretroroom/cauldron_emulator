@@ -46,7 +46,9 @@ object CoverUtils {
                     .addNetworkInterceptor(ThrottleFailedThumbnailsInterceptor)
                     .build()
             }
-            .crossfade(true)
+            // Cauldron: the picture tests draw in software and take their pictures without waiting for a fade
+            .crossfade(!com.swordfish.lemuroid.app.flint.ui.TestImages.software)
+            .allowHardware(!com.swordfish.lemuroid.app.flint.ui.TestImages.software)
             .interceptorDispatcher(Dispatchers.IO)
             .diskCachePolicy(CachePolicy.ENABLED)
             .memoryCachePolicy(CachePolicy.ENABLED)

@@ -1,11 +1,20 @@
 package com.swordfish.lemuroid.app.flint.ui
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireHearthWords
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +27,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalItemFocused
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,16 +41,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.unit.sp
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireBarFade
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireGlass
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import com.swordfish.lemuroid.app.flint.Dlg
 import com.swordfish.lemuroid.app.flint.FlintPrefs
 import com.swordfish.lemuroid.app.flint.FlintState
@@ -46,26 +64,57 @@ import com.swordfish.lemuroid.app.flint.HearthTheme
 import com.swordfish.lemuroid.app.flint.Screen
 import com.swordfish.lemuroid.app.flint.Scrapers
 
-private val steps = listOf("Welcome", "Games", "Hearth", "Done")
+/**
+ * The steps: everything about Hearth is on the first one (kit 32). [saved] is the number a setup that was left is noted with.
+ * It never changes, so an update in the middle of the setup goes on at the right step: Look came later and has a new one.
+ */
+enum class SetupStep(val saved: Int, val title: String) {
+    WELCOME(0, "Welcome"),
+    GAMES(1, "Games"),
+    ARTWORK(2, "Artwork"),
+    LOOK(4, "Look"),
+    DONE(3, "Done"),
+    ;
 
+    companion object {
+        /** The steps there are now: Look only while Cauldron's look is its own. */
+        fun shown(hearthSetsTheme: Boolean) = entries.filter { it != LOOK || !hearthSetsTheme }
+
+        /** The step noted as [saved], or the one after it when it isn't there now. */
+        fun of(
+            saved: Int,
+            shown: List<SetupStep>,
+        ): SetupStep = (entries.firstOrNull { it.saved == saved } ?: WELCOME).let { if (it in shown) it else DONE }
+    }
+}
+
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun SetupScreen(st: FlintState) {
     val ctx = LocalContext.current
     val p = LocalPal.current
     val compact = LocalCompact.current
-    var step by remember { mutableIntStateOf(FlintPrefs.setupStep(ctx).coerceIn(0, steps.size - 1)) }
-    androidx.compose.runtime.LaunchedEffect(step) { FlintPrefs.setSetupStep(ctx, step) }
+    var saved by remember { mutableIntStateOf(FlintPrefs.setupStep(ctx)) }
+    // read again for every press: Match Hearth on the first step, or a backup, changes which steps there are
+    fun shown() = SetupStep.shown(hearthSetsTheme(ctx))
+    fun at() = SetupStep.of(saved, shown())
+    fun go(by: Int) {
+        val all = shown()
+        saved = all[(all.indexOf(at()) + by).coerceIn(0, all.size - 1)].saved
+    }
+    ThemeVersion.value
+    val steps = shown()
+    val now = at()
+    val step = steps.indexOf(now)
+    androidx.compose.runtime.LaunchedEffect(now) { FlintPrefs.setSetupStep(ctx, now.saved) }
     var version by remember { mutableIntStateOf(0) }
-    // the third step is about Hearth when it is on this device; without Hearth it sets up covers instead. Hearth is asked
-    // directly: right after installing both, its folder may not exist yet
+    // Hearth is asked directly: right after installing both, its folder may not exist yet
     androidx.compose.runtime.LaunchedEffect(Unit) { HearthTheme.refresh(ctx) }
-    val folderHere = remember { FolderActions.hearthFolderExists() || FlintPrefs.hearthFolder(ctx) != null }
-    val hearthHere = folderHere || HearthTheme.answer == HearthTheme.Answer.FOUND
-    val back: () -> Unit = { if (step > 0) step-- else if (st.canGoBack()) st.back() }
+    val back: () -> Unit = { if (at() != SetupStep.WELCOME) go(-1) else if (st.canGoBack()) st.back() }
     androidx.compose.runtime.DisposableEffect(Unit) {
         st.backHandler = {
-            if (step > 0) {
-                step--
+            if (at() != SetupStep.WELCOME) {
+                go(-1)
                 true
             } else {
                 false
@@ -75,149 +124,372 @@ fun SetupScreen(st: FlintState) {
     }
 
     fun finish() {
-        val firstTime = !FlintPrefs.setupDone(ctx)
         FlintPrefs.setSetupDone(ctx, true)
         FlintPrefs.setSetupStep(ctx, 0)
-        // the setup animation picks up the stone where the Done step leaves it, then fades into the library
-        if (firstTime && FlintPrefs.animations(ctx)) st.setupAnimation = true
+        // the setup animation picks up the stone where the Done step leaves it, then fades into the library: each time the setup
+        // is finished, also after "Run the setup again" (kit 38)
+        if (FlintPrefs.moves(ctx)) st.setupAnimation = true
         st.replace(Screen.Library)
         st.setupFinished()
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalBack provides back) {
-        Row(Modifier.fillMaxSize()) {
-            if (!compact) {
-                // like Hearth's setup: the pot is there from the start, and the flame under it grows with every step
-                val flame by androidx.compose.animation.core.animateFloatAsState(
-                    0.32f + 0.68f * step / (steps.size - 1),
-                    androidx.compose.animation.core.tween(if (FlintPrefs.animations(ctx)) 500 else 0),
-                    label = "setupFlame",
-                )
-                Column(
-                    Modifier.width(setupPanelWidth()).fillMaxHeight()
-                        .background(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.10f + 0.05f * step), Color.Transparent))),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    CauldronMark(150.dp, flame = flame, bubbles = if (step == steps.size - 1) logoBubbles else emptyList())
-                    Spacer(Modifier.height(22.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        steps.indices.forEach { i ->
-                            Box(Modifier.size(width = if (i == step) 26.dp else 8.dp, height = 8.dp).clip(RoundedCornerShape(4.dp)).background(if (i <= step) p.accent else p.line))
+    // the kit's setup frame (kit 25), at Hearth's sizes: the glass panel at the left with the logo, which grows with each
+    // step, and the steps as embers; "STEP n OF m", the step's title and sentence, the step, then its buttons. On a
+    // narrow screen no panel, the logo small above the first step's title
+    val buttons = remember { androidx.compose.runtime.mutableStateOf<Pair<Any, @Composable () -> Unit>?>(null) }
+    val words = remember { androidx.compose.runtime.mutableStateOf<Pair<String, String>?>(null) }
+    val mainButton = remember { FocusRequester() }
+    val mainThere = remember { booleanArrayOf(false) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalSetupMain provides (mainButton to mainThere), LocalBack provides back, LocalSetupButtons provides buttons, LocalSetupText provides words) {
+        // the last line stands clear of Android's own bar, where that shows, and above an open keyboard
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).only(WindowInsetsSides.Bottom))) {
+            // held upright the kit's strip beside the camera comes first, as Hearth's setup
+            if (upright()) StatusStrip()
+            com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupFrame(
+                com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron,
+                LocalFire.current,
+                steps.map { it.title },
+                step,
+                words.value?.first ?: "",
+                modifier = Modifier.weight(1f),
+                text = words.value?.second,
+                compact = compact,
+                // held upright: the logo at the top, the words near the thumb
+                upright = upright(),
+                // the kit grows the logo from step to step: the fire, and a bubble with each step
+                animate = FlintPrefs.moves(ctx),
+                content = {
+                    // the step takes what the title and the buttons leave: its rows scroll before a button is lost
+                    // down from the step leads to its main button, as before the two were equally wide: never by chance to "Back"
+                    Box(
+                        Modifier.weight(1f, fill = false)
+                            .focusProperties { exit = { if (it == androidx.compose.ui.focus.FocusDirection.Down && mainThere[0]) mainButton else FocusRequester.Default } }
+                            .focusGroup(),
+                    ) {
+                        when (now) {
+                            SetupStep.WELCOME -> Welcome(st, version, { version++ }) { go(1) }
+                            SetupStep.GAMES -> Games(st, version, { version++ }) { go(1) }
+                            SetupStep.ARTWORK -> Artwork(st, version, { version++ }) { go(1) }
+                            SetupStep.LOOK -> Look { go(1) }
+                            SetupStep.DONE -> Done(st) { finish() }
                         }
                     }
-                }
-            }
-            Column(Modifier.weight(1f).fillMaxHeight()) {
-                Column(
-                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = if (compact) 20.dp else 12.dp, end = if (compact) 20.dp else 44.dp, top = 24.dp),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    if (compact) CauldronMark(64.dp, flame = 0.32f + 0.68f * step / (steps.size - 1), bubbles = emptyList())
-                    Label("STEP ${step + 1} OF ${steps.size}", size = 13, color = p.accent, weight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
-                    when (step) {
-                        0 -> Welcome { step = 1 }
-                        1 -> Games(st) { step = 2 }
-                        2 -> if (hearthHere) HearthStep(st, version, { version++ }) { step = 3 } else Artwork(st, version, { version++ }) { step = 3 }
-                        else -> Done(st) { finish() }
-                    }
-                }
-                HintBar(listOf("A" to "Select", "B" to "Back"))
-            }
+                },
+                // a step names its buttons a moment after it is there
+                buttons = { buttons.value?.second?.invoke() },
+            )
         }
     }
 }
+
+/** Where a step's title and sentence go: the kit's frame draws them above the step. */
+private val LocalSetupText =
+    androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableState<Pair<String, String>?>?> { null }
 
 @Composable
 private fun StepText(
     title: String,
     body: String,
 ) {
-    Label(title, size = 30, weight = FontWeight.SemiBold, maxLines = 2)
-    Spacer(Modifier.height(8.dp))
-    SubLabel(body, size = 15, maxLines = 6)
-    Spacer(Modifier.height(16.dp))
+    // the kit's frame draws them (FireSetupFrame's title and text)
+    val slot = LocalSetupText.current
+    androidx.compose.runtime.SideEffect { slot?.value = title to body }
 }
+
+/** The button that goes on ("Next", "Skip" and the last step's own), and whether it is there. */
+private val LocalSetupMain = androidx.compose.runtime.staticCompositionLocalOf<Pair<FocusRequester, BooleanArray>?> { null }
+
+/** Where a step's buttons go: the large row at the bottom, never scrolled away. */
+private val LocalSetupButtons =
+    androidx.compose.runtime.staticCompositionLocalOf<androidx.compose.runtime.MutableState<Pair<Any, @Composable () -> Unit>?>?> { null }
 
 @Composable
 private fun Buttons(content: @Composable () -> Unit) {
-    Spacer(Modifier.height(16.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+    val slot = LocalSetupButtons.current ?: return
+    val token = remember { Any() }
+    androidx.compose.runtime.SideEffect { slot.value = token to content }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (slot.value?.first === token) slot.value = null } }
+}
+
+/** One of the large buttons at the bottom of every step. [main]: in the accent. */
+@Composable
+private fun WideButton(
+    label: String,
+    onClick: () -> Unit,
+    main: Boolean = false,
+    key: String? = null,
+    back: Boolean = false,
+    focusRequester: FocusRequester? = null,
+    sound: com.swordfish.lemuroid.app.flint.ui.firelight.FireSound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Select,
+) {
+    var on by remember { mutableStateOf(false) }
+    val goesOn = LocalSetupMain.current?.takeIf { !back }
+    if (goesOn != null) {
+        androidx.compose.runtime.DisposableEffect(goesOn) {
+            goesOn.second[0] = true
+            onDispose { goesOn.second[0] = false }
+        }
+    }
+    // where the row begins, for the messages above it: the highest of its buttons
+    val me = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { SetupButtonsAt.gone(me) } }
+    com.swordfish.lemuroid.app.flint.ui.firelight.FireWideButton(
+        label,
+        LocalFire.current,
+        on,
+        Modifier.onGloballyPositioned { SetupButtonsAt.put(me, it.positionInWindow().y) }.then(if (goesOn != null) Modifier.focusRequester(goesOn.first) else Modifier).then(focusStop(onClick, { on = it }, focusRequester, sound)),
+        main = main,
+        key = key,
+        animate = com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current,
+    )
+}
+
+/** "Back" beside "Next", from the second step on. While a controller is in use it shows the key that goes back, with the printed letter. */
+@Composable
+private fun BackButton() {
+    val back = LocalBack.current ?: return
+    WideButton("Back", back, key = if (LocalController.current) keyShown("B") else null, back = true, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
 }
 
 @Composable
-private fun Welcome(next: () -> Unit) {
+private fun Welcome(
+    st: FlintState,
+    version: Int,
+    changed: () -> Unit,
+    next: () -> Unit,
+) {
     val ctx = LocalContext.current
-    fun granted() =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { next() }
-    val fr = rememberAutoFocus()
-    val folder = remember { FolderActions.hearthFolderExists() }
-    val hearth = folder || HearthTheme.answer == HearthTheme.Answer.FOUND
-    var layoutVersion by remember { mutableIntStateOf(0) }
-    StepText("Welcome to Cauldron", "Plays your games with the look of Hearth. Three short steps, all changeable later in Settings.")
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        layoutVersion
-        val swapped = FlintPrefs.nintendoLayout(ctx)
-        SegRow("Button layout", confirmText(ctx), listOf("Standard", "Swapped"), if (swapped) 1 else 0, FlintIcons.confirm, focusRequester = fr) {
-            chooseConfirm(ctx, it == 1)
-            layoutVersion++
-        }
-        SettingRow("Learn the confirm button", "Press the button you use to confirm", icon = FlintIcons.learn) {
-            com.swordfish.lemuroid.app.flint.ConfirmLearn.onKey = { code ->
-                chooseConfirm(ctx, code == android.view.KeyEvent.KEYCODE_BUTTON_B)
-                layoutVersion++
+    // an older Hearth has no live theme: then only its folder is offered
+    val live = HearthTheme.answer == HearthTheme.Answer.FOUND
+    val here = remember { FolderActions.hearthFolderExists() } || live
+    val fr = rememberAutoFocus(live)
+    StepText("Welcome to Cauldron", "A few short steps, all changeable later in Settings.")
+    version
+    ThemeVersion.value
+    if (!here) {
+        // without Hearth the button stands alone: a card, not a row. Once it is answered it says the letter, in words, without an ember
+        val letter = com.swordfish.lemuroid.app.flint.ButtonLetters.of(ctx)?.confirm
+        StepCards(
+            StepCard(FireHearthWords.CONFIRM, if (letter == null) FireHearthWords.CONFIRM_SUB else FireHearthWords.confirmSet(letter)) { st.askConfirmButton(changed) },
+            first = fr,
+        )
+    } else {
+        StepPanel {
+            // everything about Hearth, when it is on the device
+            if (live) {
+                MatchHearthRow(fr, changed)
+                HearthButtonsRow(null, changed)
+            }
+            val connected = FlintPrefs.suiteFolder(ctx) != null
+            SettingRow(
+                "Connect Hearth's folder",
+                "Favorites, artwork keys and backups",
+                focusRequester = if (live) null else fr,
+                mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth,
+                trailing = { EmberValue(if (connected) "Connected" else "Not connected", connected) },
+            ) {
+                st.connectHearth {
+                    st.importHearthBackupFromFolder()
+                    // its games too, unless a folder is chosen already
+                    st.scope.launch {
+                        FolderActions.takeHearthGames(st)
+                        changed()
+                    }
+                }
+            }
+            if (live && hearthSetsButtons(ctx)) {
+                // Hearth sets the button; the letter only once somebody has answered there
+                if (com.swordfish.lemuroid.app.flint.ButtonLetters.hearth(ctx) == null) ButtonLetterRow({}, null, changed)
+            } else {
+                val letter = com.swordfish.lemuroid.app.flint.ButtonLetters.of(ctx)?.confirm
+                SettingRow(FireHearthWords.CONFIRM, if (letter == null) FireHearthWords.CONFIRM_SUB else FireHearthWords.confirmSet(letter)) { st.askConfirmButton(changed) }
             }
         }
-        if (hearth) SettingRow("Hearth is on this device", "Cauldron can use the same folders, look and covers", trailing = { Pill("Found", true) }) {}
     }
-    SubLabel("About two minutes. Nothing is downloaded until you start a game. Android asks once to allow notifications: a running game shows one.", Modifier.padding(top = 10.dp), 13, 3)
-    Buttons {
-        HButton({
-            if (!granted() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) launcher.launch(Manifest.permission.POST_NOTIFICATIONS) else next()
-        }, label = "Start", kind = BtnKind.Primary)
+    Buttons { WideButton("Next", next, main = true) }
+}
+
+/** Rows in one box, the kit's ([FireSetupRows]): it scrolls where they don't fit, and never ends between two of them. */
+@Composable
+private fun StepPanel(content: @Composable () -> Unit) =
+    // on a phone the kit's 9 above and below the words of a row; held sideways the step has less height
+    androidx.compose.runtime.CompositionLocalProvider(LocalDenseRows provides !upright(), LocalAiryRows provides upright()) {
+        val scroll = androidx.compose.foundation.rememberScrollState()
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupRows(LocalFire.current, Modifier.panelMark(scroll), scroll) { content() }
+    }
+
+/** A choice of a step that stands without Hearth's rows. [done], for one of the setup's tasks: a coal before its title until it is done, then a lit ember. */
+private class StepCard(val title: String, val sub: String, val done: Boolean? = null, val act: () -> Unit)
+
+/** The kit's option cards: two per row, also when there is only one, and one per row held upright. [first] is the first card's. */
+@Composable
+private fun StepCards(
+    vararg cards: StepCard,
+    first: FocusRequester? = null,
+) {
+    val f = LocalFire.current
+    val perRow = if (upright()) 1 else 2
+    Column(
+        Modifier
+            // the air Hearth leaves under the step's sentence, for the card that grows
+            .padding(top = 6.dp)
+            // a card with the focus grows and glows over its edge, and the edge of a list would cut that off
+            .layout { m, c ->
+                val b = CARD_BLEED.roundToPx()
+                val pl = m.measure(c.copy(minWidth = 0, minHeight = 0, maxWidth = c.maxWidth + 2 * b, maxHeight = if (c.hasBoundedHeight) c.maxHeight + 2 * b else c.maxHeight))
+                layout((pl.width - 2 * b).coerceIn(c.minWidth, c.maxWidth), (pl.height - 2 * b).coerceAtLeast(c.minHeight)) { pl.place(-b, -b) }
+            }
+            .panelScroll()
+            .padding(CARD_BLEED),
+        // rows of cards 12 apart, two cards beside each other 24, in every shape
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        cards.toList().chunked(perRow).forEachIndexed { r, row ->
+            // two cards beside each other are equally high
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP)) {
+                row.forEachIndexed { c, card ->
+                    FocusBox(card.act, Modifier.weight(1f).fillMaxHeight(), plain = true, focusRequester = first.takeIf { r == 0 && c == 0 }) {
+                        com.swordfish.lemuroid.app.flint.ui.firelight.FireOptionCard(
+                            card.title,
+                            card.sub,
+                            f,
+                            LocalItemFocused.current,
+                            Modifier.fillMaxSize(),
+                            com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate.current,
+                            task = card.done?.let { com.swordfish.lemuroid.app.flint.ui.firelight.FireSetupTask(done = it, next = true) },
+                        )
+                    }
+                }
+                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** How far the cards' list reaches over its own room on every side, for the glow of a card. As Hearth's. */
+private val CARD_BLEED = 14.dp
+
+/** A row's value with an ember before it: lit for what is ready (Found, Set, Connected), a coal for what is not. */
+@Composable
+private fun EmberValue(
+    text: String,
+    lit: Boolean,
+) {
+    val f = LocalFire.current
+    val p = LocalPal.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // "Set" with a lit ember, "Not set" with nothing, not even a coal (the guide's Embers)
+        if (lit) FireEmberDot(true, f)
+        Label(text, size = FireType.BODY, color = p.sub, maxLines = 1)
     }
 }
 
 @Composable
 private fun Games(
     st: FlintState,
+    version: Int,
+    changed: () -> Unit,
     next: () -> Unit,
 ) {
+    val ctx = LocalContext.current
     val fr = rememberAutoFocus()
+    val nextFr = remember { FocusRequester() }
     val found = remember { FolderActions.hearthFolderExists() }
     var current by remember { mutableStateOf(FolderActions.currentFolder(st)) }
-    StepText("Where are your games?", "Cauldron asks for access once you pick, then uses the same layout as Hearth: Hearth/roms with one folder per system.")
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SettingRow(
-            "Use Hearth's folders",
-            "Opens the folder picker at Hearth/roms. Tap Use this folder, then Allow.",
-            icon = FlintIcons.folder,
-            focusRequester = fr,
-            trailing = { if (found) Pill("Found", true) },
-        ) {
-            FolderActions.useHearthFolders(st) {
-                current = FolderActions.currentFolder(st)
-                next()
-            }
-        }
-        SettingRow("Create the Hearth folder structure", "Makes Hearth/roms with a folder per system, exactly like Hearth's setup does", icon = FlintIcons.newFolder) {
-            FolderActions.createHearthFolders(st) {
-                current = FolderActions.currentFolder(st)
-                next()
-            }
-        }
-        SettingRow("Pick another folder", "Cauldron looks inside every folder below it", icon = FlintIcons.folder) {
-            FolderActions.chooseFolder(st) {
-                current = FolderActions.currentFolder(st)
-                next()
-            }
+    // the guide's setup rule: an answered question shows its answer, and the focus goes on to Next. The choice is read
+    // again when Android's folder picker hands back, so it shows even when the picker's answer arrives after the step
+    // was drawn again
+    var answered by remember { mutableIntStateOf(0) }
+    fun took() {
+        val now = FolderActions.currentFolder(st)
+        if (now != null && now != current) answered++
+        current = now
+    }
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) took() }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    androidx.compose.runtime.LaunchedEffect(answered) {
+        if (answered > 0) {
+            kotlinx.coroutines.delay(120)
+            com.swordfish.lemuroid.app.flint.Sounds.quiet()
+            runCatching { nextFr.requestFocus() }
         }
     }
-    if (current != null) {
-        Buttons { HButton(next, label = "Continue with $current", kind = BtnKind.Primary) }
+    // a restored backup is an answer too: the focus goes on to what comes next, the folder of the games or Next
+    var restores by remember { mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(restores) {
+        if (restores > 0) {
+            kotlinx.coroutines.delay(120)
+            com.swordfish.lemuroid.app.flint.Sounds.quiet()
+            runCatching { (if (current == null) fr else nextFr).requestFocus() }
+        }
+    }
+    val hearthChosen = current?.trim('/')?.equals("Hearth/Roms", ignoreCase = true) == true
+    val connected = version >= 0 && FlintPrefs.suiteFolder(ctx) != null
+    // a backup of Cauldron's own in the connected folder comes before anything it would replace; it appears as soon as the
+    // folder is connected, also on this step
+    var backup by remember { mutableStateOf<FlintState.OwnBackup?>(null) }
+    var restored by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(connected, answered, version) { backup = if (FlintPrefs.suiteFolder(ctx) != null) st.newestOwnBackup() else null }
+    StepText("Where are your games?", "Android asks once if Cauldron may read the folder you choose.")
+    // the folder of the player's own, once it is chosen
+    val own = current?.takeIf { !hearthChosen }
+    if (!hearthChosen && !found && !connected) {
+        // without Hearth there are two ways, side by side
+        StepCards(
+            if (own != null) {
+                StepCard("Folder chosen", "$own. Press to change", done = true) { FolderActions.chooseFolder(st) { took() } }
+            } else {
+                StepCard("Choose a folder", "Cauldron looks in every folder inside it", done = false) { FolderActions.chooseFolder(st) { took() } }
+            },
+            StepCard("Create a Hearth folder", "No games yet? One empty folder for every system") { FolderActions.createHearthFolders(st) { took() } },
+            first = fr,
+        )
+    } else {
+        StepPanel {
+            backup?.let { b ->
+                SettingRow("Restore a backup", "Found: " + b.day, trailing = { if (restored) EmberValue("Restored", true) }) {
+                    st.dialog =
+                        st.asksToRestore("of " + b.day, inSetup = true) {
+                            restored = st.restoreInSetup(b)
+                            if (restored) restores++
+                            changed()
+                        }
+                }
+            }
+            // below Hearth's rows it is a row like them
+            val chooseRow: @Composable () -> Unit = {
+                if (own != null) {
+                    SettingRow("Folder chosen", "$own. Press to change", trailing = { EmberValue("Chosen", true) }) {
+                        FolderActions.chooseFolder(st) { took() }
+                    }
+                } else {
+                    SettingRow("Choose a folder", "Cauldron looks in every folder inside it") {
+                        FolderActions.chooseFolder(st) { took() }
+                    }
+                }
+            }
+            if (hearthChosen) {
+                SettingRow("Hearth's folders chosen", current + ". Press to change", focusRequester = fr, mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth, trailing = { EmberValue("Chosen", true) }) {
+                    FolderActions.useHearthFolders(st) { took(); changed() }
+                }
+            } else {
+                // one choice in Android's picker gives both: Hearth's folder and its games
+                SettingRow("Use Hearth's folders", "The same games in both apps", focusRequester = fr, mark = com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Hearth, trailing = { EmberValue("Found", true) }) {
+                    FolderActions.useHearthFolders(st) { took(); changed() }
+                }
+            }
+            chooseRow()
+        }
+    }
+    Buttons {
+        BackButton()
+        // without a folder the setup goes on too; its last step says what is missing
+        val has = current != null
+        WideButton(com.swordfish.lemuroid.app.flint.ui.firelight.fireSetupNext(skippable = true, allDone = has), next, main = has, focusRequester = nextFr)
     }
 }
 
@@ -230,102 +502,101 @@ private fun Artwork(
 ) {
     val ctx = LocalContext.current
     val fr = rememberAutoFocus()
-    val shared = remember { HearthLink.read(ctx) }
     StepText(
         "Artwork and details",
-        "Cauldron gets covers in 2:3 and game details from the same sources as Hearth, in the same fallback order. Without keys it uses libretro's free covers.",
+        "Covers come by themselves. With a free key, Cauldron finds more and better ones.",
     )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (shared != null) {
-            SettingRow("Use Hearth's keys and order", "Found in Hearth's settings", focusRequester = fr, trailing = { Pill("Found", true) }) {
-                val n = st.takeOverKeys(shared)
-                st.say("Took over $n key" + (if (n == 1) "" else "s") + " from Hearth")
-                changed()
-            }
-        }
-        SettingRow(
-            "Take over Hearth's keys",
-            "Pick a Hearth backup from Documents/Hearth. It needs Include API keys on in Hearth's backup settings.",
-            icon = FlintIcons.key,
-            focusRequester = if (shared == null) fr else null,
-        ) { st.importHearthBackup { changed() } }
-        KeyRows(st, version, changed)
+    // one key first, the others behind one row. Hearth's keys come over by themselves when Hearth shares them and Cauldron has none of
+    // its own yet ("From Hearth" under them); connecting Hearth's folder also brings them from Hearth's backup
+    val fromHearth = remember { mutableStateOf(emptySet<String>()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val shared = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.swordfish.lemuroid.app.flint.HearthLink.read(ctx) } ?: return@LaunchedEffect
+        val missing = Scrapers.all.filter { it.needsKey() && FlintPrefs.key(ctx, it.name).isBlank() && !shared[it.name].isNullOrBlank() }.map { it.name }
+        if (missing.isEmpty()) return@LaunchedEffect
+        st.takeOverKeys(shared.filterKeys { it in missing || it == "order" })
+        fromHearth.value = missing.toSet()
+        st.say("Took over " + missing.size + " key" + (if (missing.size == 1) "" else "s") + " from Hearth", ok = true)
+        changed()
     }
+    StepPanel {
+        KeyRows(st, version, changed, fr, fromHearth.value)
+    }
+    // a step that can be skipped: "Skip" until the key that matters most is set, then "Next" (fireSetupNext). Skip goes
+    // forward, so it sounds like Select. `version` changes with every key set, so the word follows.
+    val set = remember(version) { FlintPrefs.key(ctx, Scrapers.SteamGridDb.name).isNotBlank() }
     Buttons {
-        HButton(next, label = "Continue", kind = BtnKind.Primary)
-        HButton(next, label = "Set up later")
+        BackButton()
+        WideButton(com.swordfish.lemuroid.app.flint.ui.firelight.fireSetupNext(skippable = true, allDone = set), next, main = set)
     }
 }
 
-/** One row for each source that needs a key. [version] is read so a row shows its key as set right after it is entered. */
+/** SteamGridDB's key, and "More sources", which opens the others in its place. [version] is read so a row shows its key as set right after it is entered. */
 @Composable
 private fun KeyRows(
     st: FlintState,
     version: Int,
     changed: () -> Unit,
+    first: FocusRequester,
+    fromHearth: Set<String>,
 ) {
     val ctx = LocalContext.current
-    Scrapers.all.filter { it.needsKey() }.forEachIndexed { i, s ->
-        val set = version >= 0 && FlintPrefs.key(ctx, s.name).isNotBlank()
+    val main = Scrapers.SteamGridDb.name
+    var more by remember { mutableStateOf(false) }
+    val moreFr = remember { FocusRequester() }
+
+    val rows = version.let { keyRows(ctx) }
+
+    // Hearth's rows and words; here the first one says what the key is for
+    @Composable
+    fun row(
+        r: KeyRow,
+        focus: FocusRequester?,
+    ) {
+        val set = r.state == "Set"
         SettingRow(
-            s.name + " key",
-            when (s.name) {
-                "SteamGridDB" -> "Covers in 2:3, best first"
-                "TheGamesDB" -> "Descriptions and details"
-                "IGDB" -> "clientId:clientSecret of a free Twitch app"
-                else -> "devid|devpassword|user|password"
-            },
-            focusRequester = null,
-            trailing = { Pill(if (set) "Set" else "Not set", set) },
-        ) {
-            st.dialog =
-                Dlg.Text(s.name + " key", FlintPrefs.key(ctx, s.name)) {
-                    st.saveKey(s.name, it)
-                    changed()
-                }
+            r.part.title,
+            (if (r.part.source.name in fromHearth && set) "From Hearth · " else "") + (if (r.part.source.name == main && r.state != "Not accepted") "The most covers. Free at steamgriddb.com" else r.sub),
+            focusRequester = focus,
+            trailing = { EmberValue(r.state, r.lit) },
+        ) { st.dialog = keyText(st, r.part, changed) }
+    }
+    row(rows.first(), first)
+    val others = rows.drop(1)
+    if (!more) {
+        val ready = others.any { it.lit }
+        SettingRow("More sources", "TheGamesDB, IGDB and ScreenScraper", trailing = { if (ready) EmberValue("Set", true) else Label("\u203A", size = FireType.ARROW, color = LocalPal.current.sub) }) { more = true }
+    } else {
+        others.forEachIndexed { i, r -> row(r, if (i == 0) moreFr else null) }
+        // the row that opened them is gone: the focus goes on to the first of them
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(60)
+            com.swordfish.lemuroid.app.flint.Sounds.quiet()
+            runCatching { moreFr.requestFocus() }
         }
     }
 }
 
+/** Theme and accent colour, only while Hearth doesn't set them. A takes one at once; the words of the colours are the heading's. */
 @Composable
-private fun HearthStep(
-    st: FlintState,
-    version: Int,
-    changed: () -> Unit,
-    next: () -> Unit,
-) {
+private fun Look(next: () -> Unit) {
     val ctx = LocalContext.current
-    // older versions of Hearth have no live theme: then only the folder is offered
-    val live = HearthTheme.answer == HearthTheme.Answer.FOUND
-    val fr = rememberAutoFocus(live)
-    val connected = version >= 0 && FlintPrefs.hearthFolder(ctx) != null
-    StepText(
-        "Hearth is on this device",
-        (if (live) "Cauldron can look and feel the same. " else "") + "Connecting Hearth's folder is optional: it shares favorites, hidden games and artwork keys.",
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (live) {
-            MatchHearthRow(fr, changed)
-            HearthButtonsRow(changed = changed)
+    ThemeVersion.value
+    val fr = rememberAutoFocus()
+    StepText("Make it yours", "You find both in Settings too.")
+    Column(Modifier.fillMaxWidth().panelScroll(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        Segmented(themeChoices.map { it.second }, themeChoices.indexOfFirst { it.first == FlintPrefs.theme(ctx) }, focusRequester = fr) {
+            FlintPrefs.setTheme(ctx, themeChoices[it].first)
+            choseOwnTheme(ctx)
         }
-        SettingRow(
-            if (connected) "Hearth's folder is connected" else "Connect Hearth's folder",
-            "Favorites, hidden games, artwork keys. Android asks once to open Documents/Hearth",
-            icon = FlintIcons.hearth,
-            focusRequester = if (live) null else fr,
-            trailing = { if (connected) Pill("Done", true) },
-        ) {
-            st.connectHearth {
-                st.importHearthBackupFromFolder()
-                changed()
-            }
-        }
-        if (!connected) {
-            SectionTitle("Or enter artwork keys here")
-            KeyRows(st, version, changed)
+        AccentColours(FlintPrefs.accent(ctx).coerceIn(0, accentNames.size - 1), heading = { SectionTitle(it) }) {
+            FlintPrefs.setAccent(ctx, it)
+            choseOwnTheme(ctx)
         }
     }
-    Buttons { HButton(next, label = "Continue", kind = BtnKind.Primary) }
+    Buttons {
+        BackButton()
+        WideButton("Next", next, main = true)
+    }
 }
 
 @Composable
@@ -334,25 +605,19 @@ private fun Done(
     finish: () -> Unit,
 ) {
     val ctx = LocalContext.current
-    val p = LocalPal.current
-    val fr = rememberAutoFocus()
-    val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = emptyList())
-    val keys = Scrapers.all.count { it.needsKey() && FlintPrefs.key(ctx, it.name).isNotBlank() }
-    val games = counts.sumOf { it.count }
-    val systems = counts.count { it.count > 0 }
-    StepText("All set", "Covers keep loading in the background. You can start playing now.")
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf(
-            games.toString() to "games in $systems systems",
-            (if (keys == 0) "Libretro" else "$keys") to (if (keys == 0) "covers, no keys" else "scraper keys"),
-            (FolderActions.currentFolder(st) ?: "Later") to "game folder",
-        ).forEach { (n, l) ->
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(p.surface).padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Label(n, size = 22, color = p.accent, weight = FontWeight.Bold)
-                SubLabel(l, size = 13, maxLines = 1)
-            }
-        }
+    var folder by remember { mutableStateOf(FolderActions.currentFolder(st)) }
+    val fr = rememberAutoFocus(folder == null)
+    if (folder == null) {
+        StepText("Almost ready", "No games folder yet. Cauldron needs one to find your games; Settings, Library has it too.")
+        StepCards(StepCard("Choose a folder", "Cauldron looks in every folder inside it", done = false) { FolderActions.chooseFolder(st) { folder = FolderActions.currentFolder(st) } }, first = fr)
+    } else {
+        StepText("All set", "Covers keep loading in the background. You can start playing now.")
     }
-    SubLabel("Each system's core downloads the first time you start one of its games.", Modifier.padding(top = 10.dp), 13, 2)
-    Buttons { HButton(finish, label = "Open the library", kind = BtnKind.Primary, focusRequester = fr) }
+    Buttons {
+        BackButton()
+        // the notification question in Cauldron's own dialog first, then Android's (guide: Permissions); either answer goes on
+        WideButton(if (folder == null) "Open the library" else "Start playing", {
+            if (!FlintPrefs.notificationsAllowed(ctx)) st.dialog = Dlg.Notifications(finish) else finish()
+        }, main = true, focusRequester = if (folder == null) null else fr)
+    }
 }

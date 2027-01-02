@@ -55,15 +55,18 @@ object FolderActions {
     ) {
         val ctx = st.context
         val resolver = ctx.contentResolver
+        // only an older games folder's access goes: never the Hearth folder's (the suite folder, or the old Documents/Hearth),
+        // which Cauldron keeps for favorites, keys and save backups
+        val keep = setOfNotNull(com.swordfish.lemuroid.app.flint.FlintPrefs.suiteFolder(ctx), com.swordfish.lemuroid.app.flint.FlintPrefs.hearthFolder(ctx))
         resolver.persistedUriPermissions
-            .filter { it.isReadPermission && it.uri != uri }
+            .filter { it.isReadPermission && it.uri != uri && it.uri.toString() !in keep }
             .forEach { runCatching { resolver.releasePersistableUriPermission(it.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
         runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         val prefs = SharedPreferencesHelper.getLegacySharedPreferences(ctx)
         val key = ctx.getString(com.swordfish.lemuroid.lib.R.string.pref_key_extenral_folder)
         prefs.edit().putString(key, uri.toString()).apply()
         LibraryIndexScheduler.scheduleLibrarySync(ctx.applicationContext)
-        st.say("Scanning your games")
+        st.say("Looking for new games")
     }
 
     fun chooseFolder(
@@ -77,14 +80,63 @@ object FolderActions {
     }
 
     /** Opens the folder picker right at Hearth/Roms, so one tap on "Use this folder" is enough. */
+    /**
+     * "Use Hearth's folders": one choice in Android's picker gives both. The Hearth folder is chosen (or is already
+     * connected), and the games come from its Roms folder through the same access, so the Hearth step needs no second
+     * pick. Where Android doesn't let the Roms folder be read that way, its picker opens at Hearth/Roms as before.
+     */
     fun useHearthFolders(
         st: FlintState,
         then: () -> Unit = {},
     ) {
-        st.pickFolder(DocumentsContract.buildDocumentUri(STORAGE, hearthRomsDocId())) {
-            save(st, it)
+        val ctx = st.context
+        fun romsAgain() =
+            st.pickFolder(DocumentsContract.buildDocumentUri(STORAGE, hearthRomsDocId())) {
+                save(st, it)
+                then()
+            }
+        fun fromSuite(): Boolean {
+            val roms = romsOfSuite(ctx) ?: return false
+            save(st, roms)
             then()
+            return true
         }
+        if (com.swordfish.lemuroid.app.flint.SuiteFolder.dir(ctx) != null) {
+            if (!fromSuite()) romsAgain()
+            return
+        }
+        st.pickFolder(DocumentsContract.buildDocumentUri(STORAGE, hearthRomsDocId().substringBefore(':') + ":" + com.swordfish.lemuroid.app.flint.ui.firelight.HearthFolder.NAME)) { uri ->
+            st.scope.launch {
+                val took = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.swordfish.lemuroid.app.flint.SuiteFolder.take(ctx, uri) }
+                if (took) {
+                    st.hearthFolderTaken()
+                    if (!fromSuite()) romsAgain()
+                } else {
+                    // a folder that isn't called Hearth (Roms itself, say) is taken as the games folder, as before
+                    save(st, uri)
+                    then()
+                }
+            }
+        }
+    }
+
+    /** The Roms folder inside the connected Hearth folder, as a folder of its own, when Android lets it be read. */
+    private fun romsOfSuite(ctx: android.content.Context): Uri? =
+        runCatching {
+            val suite = Uri.parse(com.swordfish.lemuroid.app.flint.FlintPrefs.suiteFolder(ctx) ?: return null)
+            val dir = androidx.documentfile.provider.DocumentFile.fromTreeUri(ctx, suite) ?: return null
+            val roms = dir.listFiles().firstOrNull { it.isDirectory && it.name.equals("Roms", true) } ?: return null
+            val id = DocumentsContract.getDocumentId(roms.uri)
+            val tree = DocumentsContract.buildTreeDocumentUri(suite.authority, id)
+            // readable through the Hearth folder's access (Android grants it for the folders inside)
+            androidx.documentfile.provider.DocumentFile.fromTreeUri(ctx, tree)?.takeIf { it.isDirectory && runCatching { it.listFiles() }.isSuccess }?.let { tree }
+        }.getOrNull()
+
+    /** Hearth's folder was just connected (the setup's first step): its Roms folder becomes the games folder, unless one is chosen. */
+    suspend fun takeHearthGames(st: FlintState) {
+        if (currentFolder(st) != null) return
+        val roms = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { romsOfSuite(st.context) } ?: return
+        save(st, roms)
     }
 
     /**
@@ -152,7 +204,7 @@ object FolderActions {
                         }
                     }
                 made.onSuccess { n ->
-                    st.say("Created $n system folders. Now tap Use this folder")
+                    st.say("Created $n system folders. Now tap Use this folder", ok = true)
                     val base = runCatching { DocumentsContract.getTreeDocumentId(parentUri) }.getOrNull() ?: "primary:"
                     val path = (base.substringAfter(':').trim('/') + "/Hearth/Roms").trimStart('/')
                     val start = DocumentsContract.buildDocumentUri(STORAGE, base.substringBefore(':') + ":" + path)
@@ -160,18 +212,21 @@ object FolderActions {
                         save(st, it)
                         then()
                     }
-                }.onFailure { st.say("Could not create the folders: " + (it.message ?: "unknown error")) }
+                }.onFailure {
+                    st.logged("Hearth/Roms and its folders", it)
+                    st.say("The folders could not be made there. Choose another place", ok = false)
+                }
             }
         }
     }
 
     fun rescan(st: FlintState) {
         LibraryIndexScheduler.scheduleLibrarySync(st.context.applicationContext)
-        st.say("Scanning your games")
+        st.say("Looking for new games")
     }
 
     fun stopScan(st: FlintState) {
         LibraryIndexScheduler.cancelLibrarySync(st.context.applicationContext)
-        st.say("Scan stopped")
+        st.say("Stopped looking for games")
     }
 }

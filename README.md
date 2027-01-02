@@ -16,7 +16,7 @@ Cauldron is based on [Lemuroid](https://github.com/Swordfish90/Lemuroid) and the
 - **One look.** With Match Hearth on, Cauldron follows Hearth's theme and accent live.
 - **Shared favorites and hidden games.** Mark a game in either app and the other one follows, through small files in the Hearth folder (`Hearth/Shared`).
 - **Hearth's design.** A controller-first library with system tabs, grid, list and a Showcase view with background art, Hearth's search keyboard, sounds and themes, a game page with logo and details.
-- **Artwork.** Covers, backgrounds, logos and wide capsules from SteamGridDB, TheGamesDB, IGDB, ScreenScraper and libretro, or your own pictures.
+- **Artwork.** Covers, backgrounds, logos and wide covers from SteamGridDB, TheGamesDB, IGDB, ScreenScraper and libretro, or your own pictures.
 - **Playing.** Auto save and four save slots with pictures, undo a load, fast forward, shaders, a core per system or per game.
 - **On-screen controls.** Move, resize, fade and hide every button, link buttons into groups, save a layout per game, per system or per controller shape.
 - **Hearth's folders.** Use Hearth's `Roms` folder or let Cauldron create the layout.

@@ -34,6 +34,44 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
         setSaveState(getSlotSaveFileName(game, index), coreID.coreName, saveState)
     }
 
+    /** Cauldron: what a save slot holds right now, its picture and its date too, so that saving over it can be taken back. */
+    class KeptSlot internal constructor(internal val files: List<KeptFile>)
+
+    internal class KeptFile(val file: File, val bytes: ByteArray?, val date: Long)
+
+    /** Null for an empty slot: there is nothing to bring back. */
+    suspend fun keepSlot(
+        game: Game,
+        coreID: CoreID,
+        index: Int,
+    ): KeptSlot? =
+        withContext(Dispatchers.IO) {
+            val name = getSlotSaveFileName(game, index)
+            val state = getStateFile(name, coreID.coreName)
+            if (!state.exists()) return@withContext null
+            val picture = File(File(directoriesManager.getStatesPreviewDirectory(), coreID.coreName), "$name.jpg")
+            KeptSlot(listOf(state, getMetadataStateFile(name, coreID.coreName), picture).map { KeptFile(it, if (it.exists()) it.readBytes() else null, it.lastModified()) })
+        }
+
+    /** Puts [kept] back. Each file is written beside its place first, so a slot never holds half a save. */
+    suspend fun putBack(kept: KeptSlot): Boolean =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val written =
+                    kept.files.map { k ->
+                        k to k.bytes?.let { b -> File(k.file.path + ".undo").apply { writeBytes(b) } }
+                    }
+                written.forEach { (k, f) ->
+                    if (f == null) {
+                        k.file.delete()
+                    } else {
+                        check(f.renameTo(k.file))
+                        k.file.setLastModified(k.date)
+                    }
+                }
+            }.isSuccess
+        }
+
     suspend fun getAutoSaveInfo(
         game: Game,
         coreID: CoreID,
@@ -97,12 +135,11 @@ class StatesManager(private val directoriesManager: DirectoriesManager) {
         fileName: String,
         coreName: String,
         saveState: SaveState,
-    ) {
+    ): Boolean =
         runCatchingWithRetry(FILE_ACCESS_RETRIES) {
             writeStateToDisk(fileName, coreName, saveState.state)
             writeMetadataToDisk(fileName, coreName, saveState.metadata)
-        }
-    }
+        }.isSuccess
 
     private fun writeMetadataToDisk(
         fileName: String,

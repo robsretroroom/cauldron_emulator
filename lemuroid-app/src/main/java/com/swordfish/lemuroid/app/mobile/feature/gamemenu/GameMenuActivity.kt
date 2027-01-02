@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import com.swordfish.lemuroid.app.flint.ui.standStillWithoutAnimations
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -94,6 +95,8 @@ class GameMenuActivity : RetrogradeComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // the controller's shortcuts, for the Controls page
+        com.swordfish.lemuroid.app.flint.ui.MenuInput.devices = inputDeviceManager
         com.swordfish.lemuroid.app.flint.Immersive.apply(this)
         // from the game's launch extras: this process can't rely on reading the settings live
         com.swordfish.lemuroid.app.flint.ui.ScaleOverride.sim = intent.getIntExtra("cauldron_sim", 0)
@@ -141,7 +144,10 @@ class GameMenuActivity : RetrogradeComponentActivity() {
                         ?: emptyList(),
             )
 
+        // a game that Hearth started sounds as loud as Hearth
+        com.swordfish.lemuroid.app.flint.Sounds.forRunningGame(applicationContext)
         com.swordfish.lemuroid.app.flint.Sounds.init(applicationContext)
+        standStillWithoutAnimations()
         setContent {
             val saveVm: GameMenuStatesViewModel =
                 viewModel(
@@ -173,8 +179,7 @@ class GameMenuActivity : RetrogradeComponentActivity() {
     private val flintNav = com.swordfish.lemuroid.app.flint.ui.GameMenuNav()
     private val keyRouter by lazy {
         com.swordfish.lemuroid.app.flint.KeyRouter(this) {
-            com.swordfish.lemuroid.app.flint.Sounds.back()
-            if (!flintNav.back()) onResult { }
+            if (!com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { flintNav.back() }) onResult { }
         }
     }
 

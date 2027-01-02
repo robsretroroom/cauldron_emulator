@@ -1,5 +1,9 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.sp
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireListFade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -36,11 +40,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private fun coreFile(
+internal fun coreFile(
     st: FlintState,
     core: CoreID,
 ): File? =
-    sequenceOf(File(st.context.applicationInfo.nativeLibraryDir), st.directories.getCoresDirectory())
+    // the app's own folder of libraries can be missing (the picture tests have none): then only the downloaded cores
+    sequenceOf(st.context.applicationInfo.nativeLibraryDir?.let { File(it) }, st.directories.getCoresDirectory()).filterNotNull()
         .flatMap { it.walkBottomUp() }
         .firstOrNull { it.name == core.libretroFileName }
 
@@ -48,9 +53,11 @@ private fun coreFile(
 fun CoresScreen(st: FlintState) {
     val first = rememberAutoFocus()
     Frame("Cores and BIOS", listOf("A" to "Download", "X" to "Change core", "B" to "Back")) {
+        val at = androidx.compose.foundation.lazy.rememberLazyListState()
         LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = sidePad(), vertical = 8.dp),
+            Modifier.fillMaxSize().fireListFade(at),
+            at,
+            contentPadding = PaddingValues(start = sidePad(), end = sidePad(), top = 8.dp, bottom = 8.dp + pillRoom()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item { CoresList(st, first) }
@@ -58,58 +65,60 @@ fun CoresScreen(st: FlintState) {
     }
 }
 
-/** One row per system (its core, ready or not), then the BIOS files. X changes the core of the focused system. */
+/**
+ * One row per system (its core, ready or not), then the BIOS files. X changes the core of the focused system; on a page of one
+ * system it is always that system's.
+ */
 @Composable
 fun CoresList(
     st: FlintState,
     first: androidx.compose.ui.focus.FocusRequester?,
+    /** Only these systems (database ids) and their BIOS files: a system's own page. Null: every system. */
+    only: Set<String>? = null,
+    /** Told whether the focus (or the last tap) is on a system with a choice of cores: only there X Change core is in the bar. */
+    onCoreRow: (Boolean) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
-    var busy by remember { mutableStateOf<CoreID?>(null) }
-    var focusedSystem by remember { mutableStateOf<GameSystem?>(null) }
-    val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = emptyList())
+    // the download belongs to the app, not to this page: it goes on when the page is left, and its row is here again afterwards
+    val busy = st.coreLoading
+    val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = emptyList(), context = kotlinx.coroutines.Dispatchers.Main.immediate)
     val withGames = counts.filter { it.count > 0 }.map { it.systemId }.toSet()
-    val systems = remember(withGames) { GameSystem.all().sortedBy { if (it.id.dbname in withGames) 0 else 1 } }
+    val systems = remember(withGames, only) { GameSystem.all().filter { only == null || it.id.dbname in only }.sortedBy { if (it.id.dbname in withGames) 0 else 1 } }
     var selected by remember { mutableStateOf<Map<String, CoreID>>(emptyMap()) }
     var installed by remember { mutableStateOf<Set<CoreID>>(emptySet()) }
     var bios by remember { mutableStateOf<BiosInfo?>(null) }
 
-    LaunchedEffect(version) {
-        selected =
-            withContext(Dispatchers.IO) {
-                GameSystem.all().associate { it.id.dbname to st.coresSelection.getCoreConfigForSystem(it).coreID }
-            }
-        installed = withContext(Dispatchers.IO) { CoreID.values().filter { coreFile(st, it) != null }.toSet() }
-        bios = st.biosManager.getBiosInfoAsync()
+    LaunchedEffect(version, st.coresVersion) {
+        // what was read is shown from the main thread, also in the tests, whose own way would go on where it was read
+        withContext(Dispatchers.Main.immediate) {
+            selected =
+                withContext(Dispatchers.IO) {
+                    GameSystem.all().associate { it.id.dbname to st.coresSelection.getCoreConfigForSystem(it).coreID }
+                }
+            installed = withContext(Dispatchers.IO) { CoreID.values().filter { coreFile(st, it) != null }.toSet() }
+            bios = st.biosManager.getBiosInfoAsync()
+        }
     }
 
     fun download(
         core: CoreID,
         fresh: Boolean,
     ) {
-        if (busy != null) return
-        busy = core
-        st.scope.launch {
-            val r =
-                runCatching {
-                    withContext(Dispatchers.IO) {
-                        if (fresh) coreFile(st, core)?.takeIf { it.canWrite() }?.delete()
-                        st.coreUpdater.downloadCores(ctx, listOf(core))
-                    }
-                }
-            busy = null
-            version++
-            st.say(if (r.isSuccess) core.coreDisplayName + " is ready" else "Could not download " + core.coreDisplayName + ": " + (r.exceptionOrNull()?.message ?: "error"))
-        }
+        st.downloadCore(core) { if (fresh) coreFile(st, core)?.takeIf { it.canWrite() }?.delete() }
+    }
+
+    // while the row of the core that downloads is on this page, the header needs no sign for it
+    val seen = only == null || busy != null && systems.any { selected[it.id.dbname] == busy }
+    androidx.compose.runtime.DisposableEffect(seen) {
+        if (seen) st.coreRowSeen = true
+        onDispose { if (seen) st.coreRowSeen = false }
     }
 
     fun changeCore(system: GameSystem) {
         val cores = system.systemCoreConfigs.map { it.coreID }
-        if (cores.size < 2) {
-            st.say("This system has one core")
-            return
-        }
+        // nothing to choose: X has no hint there either
+        if (cores.size < 2) return
         val cur = cores.indexOf(selected[system.id.dbname]).coerceAtLeast(0)
         val fastest = CoreSpeed.fastest(system)
         st.dialog =
@@ -128,14 +137,39 @@ fun CoresList(
             }
     }
 
+    // the row that has the focus, or that a finger tapped last; none on a BIOS file or any other row
+    val rows = remember { mutableMapOf<String, androidx.compose.ui.focus.FocusRequester>() }
+    fun rowOf(s: GameSystem) = if (first != null && s == systems.first()) first else rows.getOrPut(s.id.dbname) { androidx.compose.ui.focus.FocusRequester() }
+    val at = LastFocus.focused
+    val onSystem = systems.firstOrNull { rowOf(it) === at }
+    androidx.compose.runtime.SideEffect { onCoreRow((onSystem?.systemCoreConfigs?.size ?: 0) > 1) }
+
     PadEffect(enabled = st.dialog == null) {
-        if (it == Pad.X) focusedSystem?.let { s -> changeCore(s) }
+        // X only where its hint is: on a system with a choice of cores, or anywhere on the page of just that system. Not
+        // before it is known which core each system uses, so the pick list marks the right one
+        if (it == Pad.X && selected.isNotEmpty()) (onSystem ?: systems.singleOrNull()?.takeIf { only != null })?.let { s -> changeCore(s) }
     }
 
     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SubLabel("One core per system, used by all of its games unless a game has its own under Game settings. Cores download by themselves the first time you start a game. Each system names its fastest core; X picks another.", size = 13, maxLines = 3)
-        val p = LocalPal.current
         val controller = LocalController.current
+        // by touch there is no X: holding a system does the same
+        val how = if (controller) keyShown("X") + " picks another" else "hold a system to pick another"
+        if (only == null) {
+            SubLabel("One core per system, used by all of its games unless a game has its own under Game settings. Cores download by themselves the first time you start a game. Each system names its fastest core; $how.", size = FireType.SMALL, maxLines = 3)
+        } else {
+            GroupTitle("Core")
+            SubLabel(
+                if (systems.any { it.systemCoreConfigs.size > 1 }) {
+                    "Used by all of this system's games unless a game has its own under Game settings. " + how.replaceFirstChar { it.uppercase() } + "."
+                } else {
+                    "Used by all of this system's games. There is no other core to choose."
+                },
+                Modifier.padding(horizontal = 14.dp),
+                size = FireType.SMALL,
+                maxLines = 2,
+            )
+        }
+        val p = LocalPal.current
         val found = remember(bios) { bios?.detected?.map { it.libretroFileName }?.toSet() }
         systems.forEach { system ->
             val core = selected[system.id.dbname] ?: system.systemCoreConfigs.first().coreID
@@ -151,19 +185,22 @@ fun CoresList(
             SettingRow(
                 stringResource(system.titleResId),
                 sub,
-                focusRequester = if (system == systems.first()) first else null,
-                onFocus = { focusedSystem = system },
+                // beside the panel, which has the rest, only the core: two signs may stand at the right
+                line = core.coreDisplayName,
+                focusRequester = rowOf(system),
+                onLongClick = if (others > 0) ({ if (selected.isNotEmpty()) changeCore(system) }) else null,
+                // without a size from the server the bar's light moves, and there is no number
+                download = if (busy == core) RowDownload(st.coreShare, core.coreDisplayName, "Downloading") else null,
                 below = {
-                    // the fastest core: green when it is the one in use, amber with the way to switch when not
+                    // the fastest core: a lit ember when it is the one in use, a coal with the way to switch when not (the guide's Embers)
                     val inUse = core == fastest
-                    val c = if (inUse) p.good() else p.warn()
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(FlintIcons.bolt, null, tint = c, modifier = Modifier.size(14.dp))
-                        Spacer(Modifier.width(5.dp))
+                        com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot(inUse, com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current)
+                        Spacer(Modifier.width(8.dp))
                         Label(
-                            if (inUse) "Fastest core, in use" else "Fastest: " + fastest.coreDisplayName + if (controller) " · X to switch" else "",
-                            size = 13,
-                            color = c,
+                            if (inUse) "Fastest core, in use" else "Fastest: " + fastest.coreDisplayName + if (controller) " · " + keyShown("X") + " to switch" else "",
+                            size = FireType.SMALL,
+                            color = LocalPal.current.sub,
                             weight = FontWeight.SemiBold,
                             maxLines = 1,
                         )
@@ -173,7 +210,6 @@ fun CoresList(
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (noBios) Pill("BIOS missing", false)
                         when {
-                            busy == core -> Pill("Downloading")
                             ready -> Pill("Ready", true)
                             else -> Pill("Download", false)
                         }
@@ -192,17 +228,23 @@ fun CoresList(
                 }
             }
         }
-        SectionTitle("BIOS files")
+        GroupTitle("BIOS files")
         SubLabel(
-            "Some systems need BIOS files. Copy them into the bios folder of your games folder (Hearth/Roms/bios) and scan again: Cauldron finds and keeps the ones it knows.",
-            size = 13,
+            "Some systems need BIOS files. Copy them into the bios folder of your games folder (Hearth/Roms/bios) and look for new games: Cauldron finds and keeps the ones it knows.",
+            Modifier.padding(horizontal = 14.dp),
+            size = FireType.SMALL,
             maxLines = 3,
         )
         val b = bios
         if (b != null) {
-            (b.detected + b.notDetected).forEach { f ->
+            val files = (b.detected + b.notDetected).filter { only == null || it.systemID.dbname in only }
+            if (only != null && files.isEmpty()) SubLabel("This system needs none.", Modifier.padding(horizontal = 14.dp), size = FireType.SMALL)
+            files.forEachIndexed { i, f ->
                 val ok = f in b.detected
-                SettingRow(f.displayName(), f.description + " · " + f.systemID.dbname.uppercase(), icon = FlintIcons.bios, trailing = { Pill(if (ok) "Found" else "Missing", ok) }) {}
+                val own = remember { androidx.compose.ui.focus.FocusRequester() }
+                if (i == 0) TakesRowFocus("BIOS files", own)
+                // (a file's name is one long word, which the panel's title would break: there its description stands on top)
+                SettingRow(f.displayName(), f.description + " · " + f.systemID.dbname.uppercase(), panelTitle = f.description, more = f.displayName() + " · " + f.systemID.dbname.uppercase(), focusRequester = own, modifier = Modifier.onlyRead(), icon = null, sound = null, trailing = { Pill(if (ok) "Found" else "Missing", ok) }) {}
             }
         }
     }

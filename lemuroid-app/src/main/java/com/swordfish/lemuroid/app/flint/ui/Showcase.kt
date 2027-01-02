@@ -1,6 +1,23 @@
 package com.swordfish.lemuroid.app.flint.ui
 
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireGameTitle
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireType
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireSideFade
+import com.swordfish.lemuroid.app.flint.ui.firelight.onArt
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,21 +41,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -67,6 +85,25 @@ import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import kotlinx.coroutines.delay
 import java.io.File
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.combinedClickable
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireBackdrop
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireEmberDot
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireFact
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireGameUpright
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireGameWords
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireLogoBox
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireLogoSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireBanner
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireBannerSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireGlow
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireFocusKind
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireCaps
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireFocus
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
+import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFireAnimate
 
 // Hearth's Showcase style and game page, rebuilt for Cauldron's library.
 
@@ -83,58 +120,91 @@ fun ShowcaseBackdrop(
     hero: File?,
     blur: Int,
 ) {
-    val p = LocalPal.current
+    val f = LocalFire.current
     val ctx = LocalContext.current
-    Box(Modifier.fillMaxSize().background(p.bg)) {
-        if (hero != null) {
-            val req = coil.request.ImageRequest.Builder(ctx).data(hero).allowHardware(false).size(coil.size.Size.ORIGINAL)
-            val model = if (blur <= 0) req.build() else req.transformations(BlurTransformation(blur)).build()
-            AsyncImage(
-                model = model,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                filterQuality = FilterQuality.High,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        // stronger on Light: dark text needs more of the light layer over a dark picture than light text needs of a dark one
-        Box(Modifier.fillMaxSize().background(p.bg.copy(alpha = if (p.dark) 0.5f else 0.74f)))
-    }
+    // without a picture this is the plain warm room
+    FireBackdrop(
+        f,
+        art =
+            if (hero == null) {
+                null
+            } else {
+                {
+                    // the same request as long as the picture and the blur are the same: a new one would load the picture again
+                    val model =
+                        remember(hero, blur) {
+                            val req = coil.request.ImageRequest.Builder(ctx).data(hero).allowHardware(false).size(coil.size.Size.ORIGINAL)
+                            if (blur <= 0) req.build() else req.transformations(BlurTransformation(blur)).build()
+                        }
+                    AsyncImage(
+                        model = model,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        filterQuality = FilterQuality.High,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    // one even veil over the whole picture, so text reads on any artwork; stronger on Light
+                    Box(Modifier.fillMaxSize().background(f.bg.copy(alpha = if (f.isDark) 0.42f else 0.72f)))
+                }
+            },
+    )
 }
 
 /** Behind the whole library screen while Showcase is the style: follows the focused game after a short pause. */
 @Composable
 fun ShowcaseBackground(game: Game?) {
     val ctx = LocalContext.current
-    Meta.artVersion
     var bgId by remember { mutableStateOf<Int?>(null) }
     var bgGame by remember { mutableStateOf<Game?>(null) }
     LaunchedEffect(game?.id) {
         // scrolling quickly does not flicker: the background changes once the focus rests
         delay(300)
-        bgId = game?.id
+        // the game before its number: the new page looks it up as soon as the number changes
         bgGame = game
+        bgId = game?.id
     }
     val blur = FlintPrefs.showcaseBlur(ctx)
-    Crossfade(bgId, label = "showcaseBg") { id ->
-        val g = if (id == bgGame?.id) bgGame else null
-        ShowcaseBackdrop(g?.let { fileOf(Meta.art(ctx, it).hero) }, blur)
+    Crossfade(bgId, animationSpec = tween(if (LocalFireAnimate.current) 300 else 0), label = "showcaseBg") { id ->
+        // each page keeps its own game as long as it is there, so the old picture stays while the new one fades in over it
+        val g = remember(id) { bgGame }
+        // read here, so new artwork for the game shown appears at once
+        val hero = remember(g, Meta.artVersion) { g?.let { fileOf(Meta.art(ctx, it).hero) } }
+        ShowcaseBackdrop(hero, blur)
     }
 }
 
 @Composable
-private fun LastPlayedChip(modifier: Modifier = Modifier) {
-    val p = LocalPal.current
-    Box(modifier.clip(RoundedCornerShape(50)).background(p.accent).padding(horizontal = 10.dp, vertical = 3.dp)) {
-        Label("Last played", size = 12, color = p.onAccent, weight = FontWeight.SemiBold)
+internal fun LastPlayedChip(modifier: Modifier = Modifier) {
+    val f = LocalFire.current
+    // as Hearth's own chip: the accent, its words 12 semibold with 10 and 3 around them, so they sit in the middle
+    Box(modifier.clip(RoundedCornerShape(50)).background(f.accent).padding(horizontal = 10.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
+        Label("Last played", size = FireType.CAPS, color = f.onAccent, weight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
+/**
+ * A game's wide picture, as Hearth's WidePicture: its wide picture, else its background, else the cover sharp in the middle over
+ * a blurred copy of itself, else its name.
+ */
 @Composable
-private fun FavStar(modifier: Modifier = Modifier) {
-    val p = LocalPal.current
-    Box(modifier.size(28.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0x99000000)), contentAlignment = Alignment.Center) {
-        androidx.compose.material3.Icon(FlintIcons.favorite, contentDescription = "Favorite", tint = p.accent, modifier = Modifier.size(16.dp))
+fun WidePicture(
+    g: Game,
+    modifier: Modifier = Modifier,
+) {
+    val ctx = LocalContext.current
+    Meta.artVersion
+    val art = remember(g.fileUri, Meta.artVersion) { Meta.art(ctx, g) }
+    val picture = remember(art) { listOfNotNull(art.wide, art.hero).map { java.io.File(it) }.firstOrNull { it.exists() } }
+    val cover = g.displayCoverUrl()
+    Box(modifier.clipToBounds()) {
+        when {
+            picture != null -> AsyncImage(picture, g.displayName(), Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            cover != null -> {
+                BlurredCover(cover, Modifier.matchParentSize())
+                Box(Modifier.fillMaxHeight().aspectRatio(coverRatioOf(g)).align(Alignment.Center)) { CoverArt(g, 34) }
+            }
+            else -> Label(g.displayName(), Modifier.align(Alignment.Center).padding(16.dp), size = FireType.MENU_TITLE, color = LocalPal.current.sub, maxLines = 3)
+        }
     }
 }
 
@@ -150,6 +220,8 @@ fun ShowcaseRow(
     onAt: (Int) -> Unit,
     lastId: Int?,
     fr: FocusRequester,
+    /** Favorites and Recent: covers of every system in one shape, by Hearth's rule (CoverArt). */
+    uniform: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val p = LocalPal.current
@@ -166,81 +238,92 @@ fun ShowcaseRow(
             (at + 1).toString() + " / " + games.size,
             systemName(g),
             g.lastPlayedAt?.let { playedLine(ctx, g) },
-        ).joinToString("  ·  ")
+        ).joinToString(" \u00B7 ")
 
+    val f = LocalFire.current
+    val anim = LocalFireAnimate.current
+    val input = androidx.compose.ui.platform.LocalInputModeManager.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val boxH = maxHeight
-        val rowH = (boxH * 0.5f).coerceIn(120.dp, 210.dp)
-        Column(Modifier.fillMaxSize().padding(vertical = 6.dp), verticalArrangement = Arrangement.Bottom) {
-            Column(Modifier.padding(horizontal = sidePad())) {
-                Label(g.displayName(), size = 28, weight = FontWeight.SemiBold, maxLines = 1)
-                SubLabel(info, Modifier.padding(bottom = 4.dp), 14, 1)
+        // the board: the words just under the header, the covers (160 high on the test screen) under them
+        val rowH = (boxH * 0.46f).coerceIn(120.dp, 210.dp)
+        Column(Modifier.fillMaxSize().padding(top = 14.dp, bottom = 6.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.padding(horizontal = sidePad()).fillMaxWidth(0.78f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // the name in words: the cover right below already carries the logo
+                androidx.compose.foundation.text.BasicText(
+                    g.displayName(),
+                    style = fireTitle(FireType.SHOWCASE_TITLE, f.text).copy(lineHeight = FireType.SHOWCASE_TITLE * 1.09f),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                SubLabel(info, size = FireType.BODY, maxLines = 1)
                 val summary = details?.summary
-                if (!summary.isNullOrBlank() && boxH > 330.dp) {
-                    Label(summary, Modifier.fillMaxWidth(0.7f).padding(bottom = 8.dp), 14, p.text.copy(alpha = 0.85f), maxLines = 2)
-                } else {
-                    Spacer(Modifier.height(6.dp))
-                }
+                if (!summary.isNullOrBlank() && boxH > 300.dp) Label(summary, size = FireType.BODY, color = p.text, maxLines = 1)
             }
             Box(
                 Modifier.fillMaxWidth()
                     .focusRequester(fr)
-                    .onFocusChanged { rowFocused = it.hasFocus }
+                    .onFocusChanged {
+                        rowFocused = it.hasFocus
+                        // a window that opens here (the Start menu) gives the focus back to the row
+                        if (it.hasFocus) LastFocus.focused = fr
+                    }
                     .onPreviewKeyEvent { e ->
                         val left = e.key == Key.DirectionLeft
                         val right = e.key == Key.DirectionRight
                         if (!left && !right) return@onPreviewKeyEvent false
                         if (e.type == KeyEventType.KeyDown) {
-                            if (right && at < games.lastIndex) {
-                                onAt(at + 1)
+                            val next = at + if (right) 1 else -1
+                            if (next in games.indices) {
+                                onAt(next)
                                 com.swordfish.lemuroid.app.flint.Sounds.move()
-                            }
-                            if (left && at > 0) {
-                                onAt(at - 1)
-                                com.swordfish.lemuroid.app.flint.Sounds.move()
+                            } else {
+                                com.swordfish.lemuroid.app.flint.Sounds.edge()
                             }
                         }
                         true
                     }
                     .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {
-                        com.swordfish.lemuroid.app.flint.Sounds.select()
+                        // one press, one sound: a game that starts sounds like a start, a page that opens like A
+                        val before = com.swordfish.lemuroid.app.flint.Sounds.count
                         st.openGame(g)
+                        if (com.swordfish.lemuroid.app.flint.Sounds.count == before) com.swordfish.lemuroid.app.flint.Sounds.select()
                     }
+                    .semantics { contentDescription = g.displayName() }
                     .focusable(),
             ) {
                 LazyRow(
-                    Modifier.fillMaxWidth().height(rowH + 8.dp),
+                    // as wide as the margin, so the game in front is never dimmed
+                    Modifier.fillMaxWidth().height(rowH + FireSpec.EDGE * 2).fireSideFade({ if (rowState.canScrollBackward) 1f else 0f }, { if (rowState.canScrollForward) 1f else 0f }, sidePad()),
                     state = rowState,
-                    contentPadding = PaddingValues(horizontal = sidePad(), vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(horizontal = sidePad(), vertical = FireSpec.EDGE),
+                    horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP),
                 ) {
                     itemsIndexed(games, key = { _, x -> x.id }) { i, x ->
                         val on = i == at
-                        val shape = RoundedCornerShape(12.dp)
-                        val ring = if (on && rowFocused) Modifier.border(3.dp, p.accent, shape) else Modifier
-                        val tap = Modifier.clickable { if (on) st.openGame(x) else onAt(i) }.then(if (i == 0) Modifier.tourTarget("game") else Modifier)
+                        val shape = RoundedCornerShape(14.dp)
+                        val ring = Modifier.fireFocus(on && rowFocused, FireFocusKind.Grow, 14.dp, f, anim)
+                        // a finger selects and opens a game in one tap
+                        val tap =
+                            Modifier.clickable {
+                                val touch = input.inputMode == androidx.compose.ui.input.InputMode.Touch
+                                if (!on) onAt(i)
+                                if (on || touch) st.openGame(x)
+                            }.semantics { contentDescription = x.displayName() }.then(if (i == 0) Modifier.tourTarget("game") else Modifier)
+                        // as Hearth: the game played last is the wide card (its wide picture, about two covers wide), the others
+                        // their covers. One rule for the marks: the star at the top right (18, 8 from the edge), "Last played"
+                        // at the bottom left (8 from the edge), never in one corner
                         if (x.id == lastId && i == 0) {
-                            // the wide capsule of the game played last; without one the cover sits on its own blurred copy
-                            val a = Meta.art(ctx, x)
-                            val wide = fileOf(a.wide) ?: fileOf(a.hero)
-                            Box(Modifier.height(rowH).aspectRatio(WIDE).lift(4.dp, shape).clip(shape).background(p.surface2).then(ring).then(tap)) {
-                                if (wide != null) {
-                                    AsyncImage(wide, x.displayName(), Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                } else {
-                                    val url = x.displayCoverUrl()
-                                    if (url != null) {
-                                        val req = coil.request.ImageRequest.Builder(ctx).data(url).allowHardware(false).transformations(BlurTransformation(20)).build()
-                                        AsyncImage(req, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                    }
-                                    Cover(x, Modifier.fillMaxHeight().align(Alignment.Center))
-                                }
-                                LastPlayedChip(Modifier.align(Alignment.BottomStart).padding(10.dp))
-                                if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(10.dp))
+                            Box(Modifier.height(rowH).aspectRatio(WIDE).then(ring).clip(shape).background(p.surface2).then(tap)) {
+                                WidePicture(x, Modifier.fillMaxSize())
+                                CoverMarks(x, lastId)
                             }
                         } else {
-                            Box(Modifier.height(rowH).then(ring.clip(shape)).then(tap)) {
-                                Cover(x, Modifier.fillMaxHeight())
-                                if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
+                            Box(Modifier.height(rowH).then(ring).clip(shape).then(tap)) {
+                                Box(Modifier.fillMaxHeight().aspectRatio(LocalCoverRatio.current)) {
+                                    CoverArt(x, 34, uniform = uniform)
+                                    CoverMarks(x, lastId)
+                                }
                             }
                         }
                     }
@@ -251,7 +334,11 @@ fun ShowcaseRow(
     }
 }
 
-/** Showcase in portrait: a carousel of covers only. The focused one is large in the middle, the next ones peek out dimmed. */
+/**
+ * Showcase held upright: a carousel of covers and the game's page in one. The selected cover is large in the middle, the
+ * next ones peek out dimmed, and below it stands all there is about the game (FireGameWords). So A, or a tap on the cover in
+ * the middle, starts it; held, it opens the game's menu. A tap on a cover at the side only brings it to the middle.
+ */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ShowcasePortrait(
@@ -261,23 +348,48 @@ fun ShowcasePortrait(
     onAt: (Int) -> Unit,
     lastId: Int?,
     fr: FocusRequester,
+    /** Favorites and Recent: covers of every system in one shape, by Hearth's rule (CoverArt). */
+    uniform: Boolean = false,
 ) {
     val ctx = LocalContext.current
-    val p = LocalPal.current
+    val f = LocalFire.current
     val g = games[at]
     st.detailsVersion
     LaunchedEffect(g.id) { Meta.ensureArt(ctx, st.scope, g) }
     val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = at) { games.size }
-    LaunchedEffect(pager.currentPage) { if (pager.currentPage != at) onAt(pager.currentPage) }
-    LaunchedEffect(at) { if (pager.currentPage != at) runCatching { pager.animateScrollToPage(at) } }
+    // On its way to another game the row passes the ones between. They must not count as selected: that stopped the row
+    // halfway, on the wrong game. Only a finger's swipe selects what comes to the middle (Hearth's fix).
+    var jumping by remember { mutableStateOf(false) }
+    LaunchedEffect(pager.currentPage, jumping) { if (!jumping && pager.currentPage != at) onAt(pager.currentPage) }
+    LaunchedEffect(at) {
+        if (pager.currentPage != at) {
+            jumping = true
+            try {
+                if (kotlin.math.abs(pager.currentPage - at) > 2) pager.scrollToPage(at) else pager.animateScrollToPage(at)
+            } finally {
+                jumping = false
+            }
+        }
+    }
     val ratio = LocalCoverRatio.current
+    val details = Meta.details(ctx, g)
+    val facts = listOfNotNull(details?.released, details?.genre, details?.developer).filter { it.isNotBlank() }.joinToString("  ·  ")
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val boxW = maxWidth
-        val coverH = (maxHeight * 0.40f).coerceIn(190.dp, 340.dp)
+        // the cover takes the room there is, the words below it always the same: so the cover keeps its size from game to game
+        val tall = maxHeight >= 560.dp
+        val coverH =
+            if (tall) {
+                minOf(maxHeight - FireLogoSpec.WORDS - 126.dp, boxW * FireLogoSpec.SHOWCASE_COVER / ratio)
+            } else {
+                (maxHeight * 0.40f).coerceIn(190.dp, 340.dp)
+            }
         val coverW = coverH * ratio
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                Modifier.fillMaxWidth().focusRequester(fr).onPreviewKeyEvent { e ->
+        Column((if (tall) Modifier.fillMaxSize() else Modifier.fillMaxSize().panelScroll()).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (tall) Spacer(Modifier.weight(1f))
+            FocusBox(
+                { st.play(g) },
+                Modifier.fillMaxWidth().semantics { contentDescription = g.displayName() }.onPreviewKeyEvent { e ->
                     val left = e.key == Key.DirectionLeft
                     val right = e.key == Key.DirectionRight
                     if (!left && !right) return@onPreviewKeyEvent false
@@ -286,8 +398,11 @@ fun ShowcasePortrait(
                         if (left && at > 0) onAt(at - 1)
                     }
                     true
-                }.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { st.openGame(g) }
-                    .focusable(),
+                },
+                RoundedCornerShape(0.dp),
+                focusRequester = fr,
+                onLongClick = { st.dialog = Dlg.Options(g) },
+                plain = true,
             ) {
                 androidx.compose.foundation.pager.HorizontalPager(
                     pager,
@@ -296,39 +411,48 @@ fun ShowcasePortrait(
                     pageSize = androidx.compose.foundation.pager.PageSize.Fixed(coverW),
                     pageSpacing = 14.dp,
                     verticalAlignment = Alignment.CenterVertically,
-                    key = { games[it].id },
+                    // the row can ask for a game a moment before the longer or shorter list is here
+                    key = { games.getOrNull(it)?.id ?: -1 - it },
                 ) { page ->
-                    val x = games[page]
+                    val x = games.getOrNull(page) ?: return@HorizontalPager
                     val off = kotlin.math.abs((pager.currentPage - page) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
                     Box(
-                        Modifier.graphicsLayer {
+                        (if (page == 0) Modifier.tourTarget("game") else Modifier).graphicsLayer {
                             val sc = 1f - 0.14f * off
                             scaleX = sc
                             scaleY = sc
                             alpha = 1f - 0.45f * off
-                        }.clickable { if (page == at) st.openGame(x) else onAt(page) },
+                        }.combinedClickable(onLongClick = { if (page == at) st.dialog = Dlg.Options(x) else onAt(page) }) {
+                            if (page != at) {
+                                onAt(page)
+                            } else if (pager.currentPage == page && !pager.isScrollInProgress) {
+                                st.play(x)
+                            }
+                        },
                     ) {
-                        Cover(x, Modifier.height(coverH).then(if (page == 0) Modifier.tourTarget("game") else Modifier))
-                        if (x.id == lastId) LastPlayedChip(Modifier.align(Alignment.TopStart).padding(8.dp))
-                        if (x.isFavorite) FavStar(Modifier.align(Alignment.TopEnd).padding(8.dp))
+                        Box(Modifier.height(coverH).aspectRatio(ratio).clip(RoundedCornerShape(FireSpec.TILE_RADIUS))) {
+                            CoverArt(x, 34, uniform = uniform)
+                            CoverMarks(x, lastId)
+                        }
                     }
                 }
             }
-            Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                val from = (at - 3).coerceAtLeast(0)
-                val to = (at + 3).coerceAtMost(games.lastIndex)
-                for (i in from..to) Box(Modifier.size(if (i == at) 8.dp else 6.dp).clip(CircleShape).background(if (i == at) p.accent else p.sub.copy(alpha = 0.5f)))
-            }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Label(g.displayName(), size = 22, weight = FontWeight.SemiBold, maxLines = 2)
-                SubLabel((at + 1).toString() + " / " + games.size + "  ·  " + playedLine(ctx, g), Modifier.padding(top = 2.dp), 13, 1)
-                val summary = Meta.details(ctx, g)?.summary
-                if (!summary.isNullOrBlank()) Label(summary, Modifier.padding(top = 10.dp), 15, p.text.copy(alpha = 0.88f), maxLines = 3)
-                Row(Modifier.padding(top = 14.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HButton({ st.openGame(g) }, Modifier.weight(1f), icon = FlintIcons.play, label = if (FlintPrefs.gamePageFirst(ctx)) "Open" else "Play", kind = BtnKind.Primary, size = 50.dp)
-                    HButton({ st.games.onFavoriteToggle(g, !g.isFavorite) }, icon = if (g.isFavorite) FlintIcons.favorite else FlintIcons.favoriteOff, size = 50.dp)
-                    HButton({ st.dialog = Dlg.Options(g) }, icon = FlintIcons.more, size = 50.dp)
-                }
+            if (tall) Spacer(Modifier.weight(1f))
+            FireGameWords(
+                g.displayName(),
+                at,
+                games.size,
+                if (g.lastPlayedAt != null) playedLine(ctx, g) else "Not played yet",
+                facts,
+                details?.summary,
+                f,
+                Modifier.padding(horizontal = 28.dp),
+                lit = g.lastPlayedAt != null,
+            )
+            Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                HButton({ st.play(g) }, Modifier.weight(1f), icon = KitIcons.playFilled, label = "Play", kind = BtnKind.Page, size = 50.dp)
+                HButton({ st.games.onFavoriteToggle(g, !g.isFavorite) }, icon = KitIcons.star, size = 50.dp)
+                HButton({ st.dialog = Dlg.Options(g) }, icon = KitIcons.more, size = 50.dp)
             }
         }
     }
@@ -340,6 +464,174 @@ private fun systemName(g: Game): String? =
 
 // ======================= game page =======================
 
+/** A shader by the name the lists have for it. */
+private fun shaderName(
+    ctx: android.content.Context,
+    value: String,
+): String {
+    val at = ctx.resources.getStringArray(com.swordfish.lemuroid.R.array.pref_key_shader_filter_values).indexOf(value)
+    return ctx.resources.getStringArray(com.swordfish.lemuroid.R.array.pref_key_shader_filter_display_names).getOrNull(at) ?: value
+}
+
+/** The facts of a game, each a quiet name over its value: beside each other, two by two where they don't fit. */
+@Composable
+private fun Facts(
+    facts: List<Pair<String, String>>,
+    sub: androidx.compose.ui.graphics.Color,
+) = androidx.compose.ui.layout.Layout({
+    facts.forEach { (k, v) ->
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Label(k, size = FireType.CAPS, color = sub, maxLines = 1)
+            Label(v, size = FireType.BODY, weight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}) { parts, c ->
+    val gap = 26.dp.roundToPx()
+    val between = 8.dp.roundToPx()
+    val wanted = parts.map { it.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity) }
+    val inRow = wanted.sum() + gap * (parts.size - 1) <= c.maxWidth
+    val half = ((c.maxWidth - gap) / 2).coerceAtLeast(0)
+    val all = parts.map { it.measure(androidx.compose.ui.unit.Constraints(maxWidth = if (inRow) c.maxWidth else half)) }
+    if (inRow) {
+        layout(c.maxWidth, all.maxOfOrNull { it.height } ?: 0) {
+            var x = 0
+            all.forEach { it.placeRelative(x, 0); x += it.width + gap }
+        }
+    } else {
+        val rows = all.chunked(2)
+        val second = (rows.maxOfOrNull { it[0].width } ?: 0) + gap
+        layout(c.maxWidth, rows.sumOf { r -> r.maxOf { it.height } } + between * (rows.size - 1)) {
+            var y = 0
+            rows.forEach { r ->
+                r[0].placeRelative(0, y)
+                r.getOrNull(1)?.placeRelative(second, y)
+                y += r.maxOf { it.height } + between
+            }
+        }
+    }
+}
+
+/**
+ * The words of a game's page held sideways, standing at its bottom: the name or logo, the buttons, the facts, the description, the line when
+ * it was last played and the game's own core and shader. The buttons and the last line are always whole. Where not all of it fits, the
+ * lowest line goes above the hints when it has no room beside them, and the
+ * description gives way first (three lines, then two), then the logo (down to two thirds), then the rest of the description, a whole line
+ * at a time; at the very last the core and the shader go into the last line.
+ */
+@Composable
+private fun PageWords(
+    modifier: Modifier,
+    /** Between the name, the buttons and the details. */
+    gap: androidx.compose.ui.unit.Dp,
+    /** How far below its own room the last line stands, beside the hints. */
+    down: androidx.compose.ui.unit.Dp,
+    /** How much of the width the details take. */
+    share: Float,
+    /** The logo's size, null for a written name. */
+    logo: androidx.compose.ui.unit.DpSize?,
+    title: @Composable (androidx.compose.ui.unit.DpSize?) -> Unit,
+    actions: @Composable () -> Unit,
+    onWide: (Int) -> Unit,
+    facts: (@Composable () -> Unit)?,
+    about: String,
+    lines: Int,
+    /** The last line; true: with the core and the shader in it. */
+    last: @Composable (Boolean) -> Unit,
+    /** The game's own core and shader; true: each on a line of its own, where one line is too long for the page. */
+    info: (@Composable (Boolean) -> Unit)?,
+    /** Where the hints begin, when the last line stands beside them. */
+    hints: TopOf?,
+) {
+    val words = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(FireType.BODY, LocalFire.current.text.copy(alpha = 0.88f), FontWeight.Medium)
+        .let { if (lines > 2) it.copy(lineHeight = FireType.BODY * 1.45f) else it }
+    var left by remember { mutableStateOf(0f) }
+    androidx.compose.ui.layout.SubcomposeLayout(modifier.onGloballyPositioned { left = it.positionInWindow().x }) { c ->
+        val all = androidx.compose.ui.unit.Constraints(maxWidth = c.maxWidth)
+        val wide = (c.maxWidth * share).roundToInt()
+        val part = androidx.compose.ui.unit.Constraints(maxWidth = wide)
+        // the lowest line stands beside the hints and ends before them, where it fits there whole. Else all the words end above the hints
+        val beside = if (hints == null) wide else minOf(wide, hints.top?.let { (it - left).toInt() - 20.dp.roundToPx() } ?: (c.maxWidth - 290.dp.roundToPx())).coerceAtLeast(0)
+        val g = gap.roundToPx()
+        val between = 12.dp.roundToPx()
+
+        // how wide they are when nothing is in their way: a cover beside them leaves them that much
+        val buttons = subcompose("actions", actions).map { onWide(it.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity)); it.measure(all) }
+        val own = facts?.let { subcompose("facts", it) }.orEmpty().map { it.measure(part) }
+        val endless = androidx.compose.ui.unit.Constraints.Infinity
+        val one = info?.let { subcompose("info") { it(false) } }.orEmpty()
+        val under = if (one.any { it.maxIntrinsicWidth(endless) > c.maxWidth }) subcompose("info on two lines") { info?.invoke(true) } else one
+        val underWide = under.maxOfOrNull { it.maxIntrinsicWidth(endless) } ?: 0
+        val name = if (logo == null) subcompose("title") { title(null) }.map { it.measure(all) } else emptyList()
+        // only for its height, which is the same with the core and the shader in it: never placed, never read
+        val alone = subcompose("high") { Box(Modifier.clearAndSetSemantics { }) { last(false) } }
+        val aloneWide = alone.maxOfOrNull { it.maxIntrinsicWidth(endless) } ?: 0
+        val line = alone.maxOfOrNull { it.measure(all).height } ?: 0
+        val togetherWide = if (under.isEmpty()) 0 else subcompose("together") { Box(Modifier.clearAndSetSemantics { }) { last(true) } }.maxOfOrNull { it.maxIntrinsicWidth(endless) } ?: 0
+        // a line has the whole width where nothing stands beside it
+        val extra = under.map { it.measure(all) }
+
+        fun high(p: List<androidx.compose.ui.layout.Placeable>) = p.maxOfOrNull { it.height } ?: 0
+        val top = logo?.height?.roundToPx() ?: high(name)
+
+        // how high the description is with that many lines at most, and how many it has
+        fun text(n: Int) = words.measure(about, style, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, maxLines = n, constraints = part)
+
+        fun rest(
+            n: Int,
+            merged: Boolean,
+        ): Int {
+            val d = listOfNotNull(high(own).takeIf { own.isNotEmpty() }, if (n > 0) text(n).size.height else null, line, high(extra).takeIf { extra.isNotEmpty() && !merged })
+            return g + high(buttons) + g + d.sum() + between * (d.size - 1)
+        }
+        var n = 0
+        var size = 1f
+        var merged = false
+
+        fun fit(room: Int) {
+            n = if (about.isBlank()) 0 else text(lines).lineCount
+            size = 1f
+            merged = false
+            if (top + rest(n, false) <= room) return
+            n = minOf(n, 2)
+            if (logo != null) size = ((room - rest(n, false)).toFloat() / top).coerceIn(LOGO_LEAST, 1f)
+            while (n > 0 && top * size + rest(n, false) > room + 1) n--
+            merged = extra.isNotEmpty() && top * size + rest(n, false) > room + 1
+            // a screen lower than any we know: the buttons and the last line stay, the logo gets as small as it must
+            if (logo != null && top * size + rest(n, merged) > room + 1) size = ((room - rest(n, merged)).toFloat() / top).coerceIn(0.3f, size)
+        }
+        var low = down > 0.dp && (if (under.isEmpty()) aloneWide else underWide) <= beside
+        fit(c.maxHeight + if (low) down.roundToPx() else 0)
+        // the core and the shader went into the last line, which is too long now
+        if (low && merged && togetherWide > beside) {
+            low = false
+            fit(c.maxHeight)
+        }
+        val room = c.maxHeight + if (low) down.roundToPx() else 0
+        val head = if (logo != null) subcompose("title") { title(if (size < 1f) androidx.compose.ui.unit.DpSize(logo.width * size, logo.height * size) else logo) }.map { it.measure(all) } else name
+        val said = if (n == 0) emptyList() else subcompose("about") {
+            androidx.compose.foundation.text.BasicText(about, style = style, maxLines = n, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }.map { it.measure(part) }
+        val end = subcompose("last") { last(merged) }.map { it.measure(all) }
+        val details = listOf(own, said, end, if (merged) emptyList() else extra).filter { it.isNotEmpty() }
+        val sum = high(head) + g + high(buttons) + g + details.sumOf { high(it) } + between * (details.size - 1)
+        layout(c.maxWidth, c.maxHeight) {
+            var y = room - sum
+            head.forEach { it.placeRelative(0, y) }
+            y += high(head) + g
+            buttons.forEach { it.placeRelative(0, y) }
+            y += high(buttons) + g
+            details.forEach { d ->
+                d.forEach { it.placeRelative(0, y) }
+                y += high(d) + between
+            }
+        }
+    }
+}
+
+/** The smallest a logo gets on a game's page, before the description goes. */
+private const val LOGO_LEAST = 2f / 3f
+
 /** The page of one game, as in Hearth's Showcase: hero picture sharp, logo, Continue / Start fresh, favorite, the game's sheet and its details. */
 @Composable
 fun GamePageScreen(
@@ -349,13 +641,14 @@ fun GamePageScreen(
     val ctx = LocalContext.current
     val p = LocalPal.current
     val compact = LocalCompact.current
-    val all by remember { st.db.gameDao().flintAllFlow() }.collectAsState(initial = null)
+    val all by remember { st.db.gameDao().flintAllFlow() }.collectAsState(initial = null, context = kotlinx.coroutines.Dispatchers.Main.immediate)
     val g = all?.firstOrNull { it.id == gameId }
     if (all != null && g == null) {
         LaunchedEffect(gameId) { st.back() }
         return
     }
     if (g == null) return
+    val lastId = remember(all) { all?.filter { it.lastPlayedAt != null }?.maxByOrNull { it.lastPlayedAt ?: 0L }?.id }
     Meta.artVersion
     st.detailsVersion
     LaunchedEffect(g.id) { Meta.ensureArt(ctx, st.scope, g) }
@@ -364,14 +657,15 @@ fun GamePageScreen(
     val logo = fileOf(art.logo)
     val details = Meta.details(ctx, g)
     // the auto save decides between Continue and Play
-    val autoSave by produceState<Long?>(null, g.id) { value = st.autoSaveAt(g) }
+    // (taken on the main thread, as everything else that was read: in the tests it would stay on the thread it was read on)
+    val autoSave by produceState<Long?>(null, g.id) { withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { value = st.autoSaveAt(g) } }
     val fr = rememberAutoFocus(g.id)
     var actionsPx by remember { mutableStateOf(0) }
     val actionsDp = with(LocalDensity.current) { if (actionsPx > 0) actionsPx.toDp().value else 300f }
 
     PadEffect(enabled = st.dialog == null) { pad ->
         when (pad) {
-            Pad.X -> st.dialog = Dlg.Options(g)
+            Pad.X -> st.optionsByX(g)
             Pad.Y -> st.games.onFavoriteToggle(g, !g.isFavorite)
             else -> {}
         }
@@ -385,96 +679,267 @@ fun GamePageScreen(
             details?.publisher?.let { "Publisher" to it },
         )
     val shader = FlintPrefs.gameShader(ctx, g.id)
-    val info = listOfNotNull(systemName(g), FlintPrefs.gameCore(ctx, g.id).ifBlank { null }, shader.ifBlank { null }?.let { "$it shader" }).joinToString("  ·  ")
+    // the system stands in the header already: here only what this game has of its own (a core, a shader)
+    val info = listOfNotNull(
+            FlintPrefs.gameCore(ctx, g.id).ifBlank { null }?.let { id -> "Core: " + (com.swordfish.lemuroid.lib.library.CoreID.values().firstOrNull { it.name == id }?.coreDisplayName ?: id) },
+            shader.ifBlank { null }?.let { "Shader: " + shaderName(ctx, it) },
+        ).joinToString("  ·  ")
     val last =
         listOfNotNull(
-            g.lastPlayedAt?.let { playedLine(ctx, g) } ?: "Never played",
+            g.lastPlayedAt?.let { playedLine(ctx, g) } ?: "Not played yet",
             autoSave?.let { "Auto save " + agoText(it) },
         ).joinToString("  ·  ")
     val canContinue = autoSave != null
 
+    val played = g.lastPlayedAt != null
+    // as Hearth's game page held sideways: the words lie right on the sharp picture, in the kit's palette for that (onArt)
+    val onArt = hero != null && !upright()
+    val room = LocalPal.current
+    val f = if (onArt) LocalFire.current.onArt() else LocalFire.current
+    val artPal = if (onArt) Pal(room.bg, f.glass, room.surface2, room.text, f.sub, room.line, room.accent, room.onAccent, room.dark, f.glass) else room
+    val hintsAt = remember { TopOf() }
+    var buttonsWide by remember { mutableIntStateOf(0) }
+    // where the name or the logo begins, as a share of the height: the fade over the picture starts just above it
+    var nameTop by remember(g.id) { mutableStateOf(0.46f) }
+    val atName = Modifier.onGloballyPositioned { nameTop = it.positionInRoot().y / it.findRootCoordinates().size.height.coerceAtLeast(1) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalPal provides artPal, LocalFire provides f, LocalHintsAt provides hintsAt) {
     Box(Modifier.fillMaxSize()) {
-        // the game page shows its picture sharp
-        ShowcaseBackdrop(hero, 0)
-        Frame("", listOf((if (canContinue) "A" to "Continue" else "A" to "Play"), "X" to "Game", "Y" to "Favorite", "B" to "Back"), headerCenter = { }, status = !compact) {
-            @Composable
-            fun Title() {
-                if (logo != null) {
-                    // logos come in every shape and often have empty margins: trim them, then size by area so a wide
-                    // wordmark and a tall emblem look about equally big (Hearth's rule)
-                    val ratio = remember(logo) { logoRatio(logo) }.coerceIn(0.4f, 8f)
-                    val k = if (compact) 0.75f else 1f
-                    val area = 30000f * (if (ratio > 1.5f) Math.pow((1.5f / ratio).toDouble(), 0.4).toFloat() else 1f)
-                    val h = (kotlin.math.sqrt(area / ratio) * k).coerceIn(36f * k, 150f * k)
-                    val edge = 7f
-                    val w = (h * ratio).coerceAtMost(actionsDp + 2 * edge)
+        // held upright only a narrow strip of the wide picture would show, blown up to pixels: there it is the soft one of Showcase
+        if (upright()) {
+            ShowcaseBackdrop(hero, FlintPrefs.showcaseBlur(ctx))
+        } else {
+            // held sideways, as Hearth's game page: the kit's banner. The picture sharp and in its own colours at the top, more
+            // transparent on its way down from just above the name or logo, its colours shining on behind the words (the glow);
+            // the plain room behind it. A game without a wide picture keeps the plain room
+            ShowcaseBackdrop(null, 0)
+            if (hero != null) {
+                val dark = room.dark
+                FireBanner(
+                    nameTop = { nameTop },
+                    glow = {
+                        AsyncImage(
+                            remember(hero, dark) { coil.request.ImageRequest.Builder(ctx).data(hero).allowHardware(false).size(640).transformations(GlowTransformation(dark)).build() },
+                            null,
+                            Modifier.fillMaxSize(),
+                            contentScale = ContentScale.FillBounds,
+                            filterQuality = FilterQuality.High,
+                        )
+                    },
+                ) {
                     AsyncImage(
-                        coil.request.ImageRequest.Builder(ctx).data(logo).transformations(TrimTransformation).build(),
-                        g.displayName(),
-                        Modifier.offset(x = (-edge).dp).height((w / ratio).dp).width(w.dp),
-                        contentScale = ContentScale.Fit,
-                        alignment = Alignment.CenterStart,
+                        remember(hero) { coil.request.ImageRequest.Builder(ctx).data(hero).allowHardware(false).size(coil.size.Size.ORIGINAL).build() },
+                        null,
+                        Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop,
+                        alignment = FireBannerSpec.ALIGN,
+                        filterQuality = FilterQuality.High,
                     )
-                } else {
-                    Label(g.displayName(), size = if (compact) 26 else 34, weight = FontWeight.SemiBold, maxLines = 2)
                 }
+            }
+        }
+        Frame(
+            "",
+            // X opens the game's menu, as the more button does
+            listOf((if (canContinue) "A" to "Continue" else "A" to "Play"), "X" to "Options", "Y" to "Favorite", "B" to "Back"),
+            // on the picture the system's name and the clock each sit on a label of their own (FireArtLabel)
+            headerCenter = {
+                Row {
+                    if (onArt) com.swordfish.lemuroid.app.flint.ui.firelight.FireArtLabel(f) { Label(systemName(g) ?: "", size = FireType.BODY, maxLines = 1) } else Label(systemName(g) ?: "", size = FireType.BODY, maxLines = 1)
+                }
+            },
+            onArt = onArt,
+            // the sign for running work only in the strip, held upright: the page never scrolls, and its words stand in that corner, on a wide screen beside the hints
+            pill = null,
+            signInBar = false,
+        ) {
+            // logos come in every shape and often have empty margins: trim them, then the kit says how big (fireLogoSize); it starts
+            // where the Play button does
+            val logoSize = logo?.let { l -> com.swordfish.lemuroid.app.flint.ui.firelight.fireLogoSize(remember(l) { logoRatio(l) }, actionsDp.dp, compact) }
+
+            @Composable
+            fun Title(sized: androidx.compose.ui.unit.DpSize?) {
+                if (logo != null && sized != null) {
+                    Box(atName.size(sized), contentAlignment = Alignment.Center) {
+                        // the same soft halo as behind a written name, in the logo's own shape (Hearth's HaloTransformation)
+                        if (onArt) {
+                            val lh = sized.height.value
+                            val tint = f.bg.toArgb()
+                            AsyncImage(
+                                remember(logo, tint) { coil.request.ImageRequest.Builder(ctx).data(logo).transformations(TrimTransformation, HaloTransformation(tint)).build() },
+                                null,
+                                Modifier.requiredSize((sized.width.value + 2 * HaloTransformation.PAD * lh).dp, (lh * (1 + 2 * HaloTransformation.PAD)).dp),
+                                contentScale = ContentScale.Fit,
+                            )
+                        }
+                        AsyncImage(
+                            coil.request.ImageRequest.Builder(ctx).data(logo).transformations(TrimTransformation).build(),
+                            g.displayName(),
+                            Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit,
+                            alignment = Alignment.CenterStart,
+                        )
+                    }
+                } else {
+                    // the name with the kit's soft halo on the picture, drawn twice: first only for its wide halo (fireHalos)
+                    val halos = if (onArt) com.swordfish.lemuroid.app.flint.ui.firelight.fireHalos(f) else null
+                    val style = fireTitle(fireGameTitle(g.displayName(), compact), f.text)
+                    Box(atName) {
+                        if (halos != null) {
+                            androidx.compose.foundation.text.BasicText(
+                                g.displayName(),
+                                Modifier.clearAndSetSemantics { },
+                                style = style.copy(shadow = halos.first),
+                                maxLines = 2,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                        }
+                        androidx.compose.foundation.text.BasicText(
+                            g.displayName(),
+                            style = style.copy(shadow = halos?.second),
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            @Composable
+            fun FavButton(size: androidx.compose.ui.unit.Dp) {
+                HButton({ st.games.onFavoriteToggle(g, !g.isFavorite) }, icon = KitIcons.star, size = size)
             }
 
             @Composable
             fun Actions() {
-                Row(Modifier.onSizeChanged { actionsPx = it.width }, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HButton({ st.playNow(g, fresh = false) }, focusRequester = fr, icon = FlintIcons.play, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Primary, size = 52.dp)
-                    if (canContinue) HButton({ st.playNow(g, fresh = true) }, icon = FlintIcons.restart, label = if (compact) null else "Start fresh", size = 52.dp)
-                    HButton({ st.games.onFavoriteToggle(g, !g.isFavorite) }, icon = if (g.isFavorite) FlintIcons.favorite else FlintIcons.favoriteOff, size = 52.dp)
-                    HButton({ st.dialog = Dlg.Options(g) }, icon = FlintIcons.more, size = 52.dp)
+                Row(Modifier.onSizeChanged { actionsPx = it.width }, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // as Hearth's game page: buttons 48 high, Play as a cream pill, the star and more as round buttons
+                    HButton({ st.playNow(g, fresh = false) }, focusRequester = fr, icon = KitIcons.playFilled, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Page, size = 48.dp)
+                    if (canContinue) HButton({ st.playNow(g, fresh = true) }, icon = KitIcons.restart, label = if (compact) null else "Start fresh", size = 48.dp)
+                    FavButton(48.dp)
+                    HButton({ st.dialog = Dlg.Options(g) }, icon = KitIcons.more, size = 48.dp)
                 }
             }
 
             @Composable
-            fun Details(modifier: Modifier) {
-                Column(modifier) {
-                    Label(last, size = 14, color = p.sub)
-                    if (meta.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
-                        if (upright()) {
-                            meta.forEach { (k, v) ->
-                                Label(k, size = 12, color = p.sub)
-                                Label(v, size = 15, maxLines = 2)
-                            }
-                        } else {
-                            Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                                meta.forEach { (k, v) ->
-                                    Column {
-                                        Label(k, size = 12, color = p.sub)
-                                        Label(v, size = 15, maxLines = 1)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (!details?.summary.isNullOrBlank()) Label(details?.summary ?: "", Modifier.padding(top = 10.dp), 15, p.text.copy(alpha = 0.88f), maxLines = if (compact) 6 else 3)
-                    if (info.isNotBlank()) SubLabel(info, Modifier.padding(top = 10.dp), 14, 1)
+            fun Status(all: Boolean) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FireEmberDot(played, f)
+                    SubLabel(if (all && info.isNotBlank()) "$last  \u00B7  $info" else last, size = FireType.SMALL, maxLines = 1)
                 }
             }
 
             if (upright()) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    if (hero == null) Cover(g, Modifier.height(170.dp))
-                    Title()
-                    Actions()
-                    Details(Modifier.fillMaxWidth())
+                // a way in from another screen (the search): the cover at the same size for every game, then all about it
+                FireGameUpright(
+                    g.displayName(),
+                    meta.map { (k, v) -> FireFact(k, v) },
+                    details?.summary,
+                    last,
+                    f,
+                    lit = played,
+                    aspect = coverRatioOf(g),
+                    bottom = if (compact && !LocalController.current) 96.dp else 14.dp,
+                    cover = { mod -> Box(mod.clip(RoundedCornerShape(FireSpec.TILE_RADIUS))) { CoverArt(g, 34); CoverMarks(g, lastId) } },
+                    logoBox = { w, h ->
+                        FireLogoBox(g.displayName(), f, w, h, titleSize = 46f, logoAspect = if (logo == null) null else 1f, center = true) {
+                            AsyncImage(
+                                coil.request.ImageRequest.Builder(ctx).data(logo).transformations(TrimTransformation).build(),
+                                g.displayName(),
+                                Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Fit,
+                                alignment = Alignment.Center,
+                            )
+                        }
+                    },
+                ) {
+                    HButton({ st.playNow(g, fresh = false) }, Modifier.weight(1f), focusRequester = fr, icon = KitIcons.playFilled, label = if (canContinue) "Continue" else "Play", kind = BtnKind.Page, size = 50.dp)
+                    if (canContinue) HButton({ st.playNow(g, fresh = true) }, icon = KitIcons.restart, size = 50.dp)
+                    FavButton(50.dp)
+                    HButton({ st.dialog = Dlg.Options(g) }, icon = KitIcons.more, size = 50.dp)
                 }
             } else {
-                Row(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Bottom) {
-                    if (hero == null) Cover(g, Modifier.fillMaxHeight(0.7f).align(Alignment.Bottom))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Title()
-                        Actions()
-                        Details(Modifier.fillMaxWidth(0.8f))
+                Row(Modifier.fillMaxSize().padding(horizontal = sidePad(), vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(if (compact) 20.dp else 28.dp), verticalAlignment = Alignment.Bottom) {
+                    if (hero == null) {
+                        // the game's own system shape; a 4:3 cover a little lower than the others (0.62 of the height, as Hearth),
+                        // so the words beside it keep their room
+                        val pageRatio = coverRatioOf(g)
+                        // and on a narrow screen no wider than a third of it
+                        val most = LocalScreenSize.current.let { it.width.value / 3f / pageRatio / (it.height.value - 136f).coerceAtLeast(1f) }
+                        val high = (if (kotlin.math.abs(pageRatio - 4f / 3f) < 0.01f) 0.62f else 0.8f).let { if (compact) minOf(it, most) else it }
+                        // nor so wide that a button beside it is cut (Continue on a square screen)
+                        val left = LocalScreenSize.current.width - sidePad() * 2 - (if (compact) 20.dp else 28.dp) - with(LocalDensity.current) { buttonsWide.toDp() }
+                        val beside = left.value / pageRatio / (LocalScreenSize.current.height.value - if (showHints()) 136f else 80f).coerceAtLeast(1f)
+                        Box(Modifier.fillMaxHeight(minOf(high, beside).coerceAtLeast(0.2f)).aspectRatio(pageRatio).align(Alignment.Bottom).clip(RoundedCornerShape(20.dp))) { CoverArt(g, 34); CoverMarks(g, lastId) }
                     }
+                    // on a picture the words stand lower, down to the height of the hints, so more of it stays free (Hearth)
+                    // (a narrow screen's hints take the whole width, so there the words end above them)
+                    val beside = onArt && !compact
+                    PageWords(
+                        Modifier.weight(1f).fillMaxHeight(),
+                        gap = if (compact) 12.dp else 16.dp,
+                        down = if (beside) 36.dp else 0.dp,
+                        // no further than the picture is toned down
+                        share = if (compact) 1f else if (hero != null) 0.62f else 0.8f,
+                        logo = logoSize,
+                        title = { Title(it) },
+                        actions = { Actions() },
+                        onWide = { buttonsWide = it },
+                        facts = if (meta.isEmpty()) null else ({ Facts(meta, f.sub) }),
+                        about = details?.summary.orEmpty(),
+                        lines = if (LocalScreenSize.current.height < 440.dp) 2 else 3,
+                        last = { Status(it) },
+                        info = if (info.isBlank()) null else ({ two -> SubLabel(if (two) info.replace("  \u00B7  ", "\n") else info, size = FireType.SMALL, maxLines = if (two) 2 else 1) }),
+                        hints = hintsAt.takeIf { beside },
+                    )
                 }
             }
         }
+    }
+    }
+}
+
+/** A soft halo in the shape of a logo (Hearth's code): a wide one and a close one in [tint], around the picture. [lightOnly]: a dark logo gets none. */
+internal class HaloTransformation(private val tint: Int, private val lightOnly: Boolean = false) : coil.transform.Transformation {
+    override val cacheKey: String = "halo-v1-$tint-$lightOnly"
+
+    /** Most of what one sees of [b] is light. */
+    private fun light(b: android.graphics.Bitmap): Boolean {
+        var sum = 0.0
+        var all = 0.0
+        val step = maxOf(1, minOf(b.width, b.height) / 40)
+        for (y in 0 until b.height step step) for (x in 0 until b.width step step) {
+            val p = b.getPixel(x, y)
+            val a = (p ushr 24) / 255.0
+            sum += a * (0.2126 * ((p shr 16) and 255) + 0.7152 * ((p shr 8) and 255) + 0.0722 * (p and 255)) / 255
+            all += a
+        }
+        return all > 0 && sum / all > 0.6
+    }
+
+    override suspend fun transform(
+        input: android.graphics.Bitmap,
+        size: coil.size.Size,
+    ): android.graphics.Bitmap {
+        val pad = Math.round(input.height * PAD)
+        val out = android.graphics.Bitmap.createBitmap(input.width + 2 * pad, input.height + 2 * pad, android.graphics.Bitmap.Config.ARGB_8888)
+        if (lightOnly && !light(input)) return out
+        val c = android.graphics.Canvas(out)
+        val shape = input.extractAlpha()
+        // the wide one, then the close one
+        for ((share, strength) in listOf(0.55f to 0.75f, 0.18f to 0.45f)) {
+            c.drawBitmap(
+                shape, pad.toFloat(), pad.toFloat(),
+                android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = tint
+                    alpha = (strength * 255).toInt()
+                    maskFilter = android.graphics.BlurMaskFilter(pad * share, android.graphics.BlurMaskFilter.Blur.NORMAL)
+                },
+            )
+        }
+        return out
+    }
+
+    companion object {
+        const val PAD = 0.3f
     }
 }
 
@@ -497,6 +962,21 @@ fun agoText(at: Long): String {
  * back to its original width and height. The blur is smooth, so the stretch shows no blocks; edges are clamped, so no dark bands.
  * [level] is the Background blur setting (0 to 30).
  */
+/**
+ * A cover blurred behind itself where a game has no wide picture: as the guide says, with Coil's [BlurTransformation] and
+ * the Background blur setting (0 to 30), never with Compose's own blur.
+ */
+@Composable
+fun BlurredCover(
+    cover: Any?,
+    modifier: Modifier = Modifier,
+) {
+    val ctx = LocalContext.current
+    val blur = FlintPrefs.showcaseBlur(ctx)
+    val req = coil.request.ImageRequest.Builder(ctx).data(cover).allowHardware(false)
+    AsyncImage(if (blur <= 0) req.build() else req.transformations(BlurTransformation(blur)).build(), null, modifier, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+}
+
 class BlurTransformation(private val level: Int) : coil.transform.Transformation {
     override val cacheKey: String = "blur-v1-$level"
 
@@ -598,7 +1078,7 @@ private fun visibleBounds(bmp: android.graphics.Bitmap): IntArray {
 }
 
 /** Width over height of the visible part of a logo file. */
-private fun logoRatio(f: File): Float =
+internal fun logoRatio(f: File): Float =
     runCatching {
         val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         android.graphics.BitmapFactory.decodeFile(f.path, o)
@@ -610,7 +1090,7 @@ private fun logoRatio(f: File): Float =
     }.getOrDefault(3f)
 
 /** Cuts the empty margins off a logo. */
-private object TrimTransformation : coil.transform.Transformation {
+internal object TrimTransformation : coil.transform.Transformation {
     override val cacheKey: String = "trim-v1"
 
     override suspend fun transform(
@@ -621,4 +1101,14 @@ private object TrimTransformation : coil.transform.Transformation {
         if (v[0] == 0 && v[1] == 0 && v[2] == input.width && v[3] == input.height) return input
         return android.graphics.Bitmap.createBitmap(input, v[0], v[1], v[2] - v[0], v[3] - v[1])
     }
+}
+
+/** A picture's own colours without its shapes, see the kit's fireGlow (as Hearth's GlowTransformation). */
+private class GlowTransformation(private val dark: Boolean) : coil.transform.Transformation {
+    override val cacheKey: String = "glow-v1-$dark"
+
+    override suspend fun transform(
+        input: android.graphics.Bitmap,
+        size: coil.size.Size,
+    ): android.graphics.Bitmap = fireGlow(input, dark)
 }

@@ -1,5 +1,6 @@
 package app.hearth.cauldron
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,16 +29,14 @@ import com.swordfish.lemuroid.app.flint.PadLayouts
 import com.swordfish.lemuroid.app.flint.ui.Bubble
 import com.swordfish.lemuroid.app.flint.ui.CauldronMark
 import com.swordfish.lemuroid.app.flint.ui.CauldronPad
-import com.swordfish.lemuroid.app.flint.ui.FlintIcons
+import com.swordfish.lemuroid.app.flint.ui.KitIcons
 import com.swordfish.lemuroid.app.flint.ui.FlintTheme
 import com.swordfish.lemuroid.app.flint.ui.HearthKeyboard
-import com.swordfish.lemuroid.app.flint.ui.HintItems
+import com.swordfish.lemuroid.app.flint.ui.HintItem
 import com.swordfish.lemuroid.app.flint.ui.hearthPalette
 import com.swordfish.lemuroid.app.flint.ui.Label
-import com.swordfish.lemuroid.app.flint.ui.LicencesPopup
 import com.swordfish.lemuroid.app.flint.ui.LocalPal
 import com.swordfish.lemuroid.app.flint.ui.PadEditor
-import com.swordfish.lemuroid.app.flint.ui.SearchField
 import com.swordfish.lemuroid.app.flint.ui.SectionTitle
 import com.swordfish.lemuroid.app.flint.ui.SegRow
 import com.swordfish.lemuroid.app.flint.ui.SettingRow
@@ -65,6 +64,10 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w960dp-h540dp-land-mdpi", application = android.app.Application::class)
 class ScreensTest {
     // the release build has no test manifest, so the empty activity the compose rule opens is registered first
+    @get:Rule(order = -1) val quick = QuickClock()
+
+    @get:Rule(order = -1) val freshFrames = FreshFrames()
+
     @get:Rule(order = 0)
     val register =
         object : org.junit.rules.TestWatcher() {
@@ -96,12 +99,12 @@ class ScreensTest {
             var seg by remember { mutableStateOf(0) }
             val first = rememberAutoFocus()
             Column(Modifier.padding(horizontal = 28.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SettingRow("Games folder", "One folder per system inside it, like Hearth/Roms", "Hearth/Roms", icon = FlintIcons.folder, focusRequester = first) {}
+                SettingRow("Games folder", "One folder per system inside it, like Hearth/Roms", "Hearth/Roms", icon = KitIcons.folder, focusRequester = first) {}
                 ToggleRow("Interface sounds", "Soft ticks when you move, select or go back", on) { on = it }
-                SegRow("On-screen controls", "Auto hides them while a controller is connected", listOf("Auto", "Show", "Hide"), seg, FlintIcons.touch) { seg = it }
+                SegRow("On-screen controls", "Auto hides them while a controller is connected", listOf("Auto", "Show", "Hide"), seg, KitIcons.touch) { seg = it }
                 SectionTitle("Covers and details")
-                SettingRow("Sources and order", "Libretro, SteamGridDB", "Libretro first", icon = FlintIcons.order) {}
-                Row { HintItems(listOf("A" to "Change", "B" to "Back")) }
+                SettingRow("Sources and order", "Libretro, SteamGridDB", "Libretro first") {}
+                Row { HintItem("A", "Change"); HintItem("B", "Back") }
             }
         }
         shot("01_settings_rows_focused")
@@ -116,27 +119,15 @@ class ScreensTest {
             val first = rememberAutoFocus()
             Row(Modifier.padding(28.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 Column(Modifier.width(400.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SearchField("mega", "Type a title")
+                    com.swordfish.lemuroid.app.flint.ui.firelight.FireField("mega", "Type a title", com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire.current, false, typing = true)
                     HearthKeyboard(onType = {}, onDelete = {}, onClear = {}, first = first)
                 }
-                Label("Results show here", size = 18)
+                Label("Results show here", size = 18.sp)
             }
         }
         shot("03_search_keyboard")
     }
 
-    @Test fun licences() {
-        screen { LicencesPopup {} }
-        // the text is read from the app's files in the background
-        rule.waitUntil(5000) { rule.onAllNodesWithText("Notices").fetchSemanticsNodes().isNotEmpty() }
-        rule.mainClock.advanceTimeBy(600)
-        shot("08_licences_top")
-        // the buttons alone must reach the very last paragraph
-        rule.onRoot().performKeyInput { repeat(1200) { pressKey(androidx.compose.ui.input.key.Key.DirectionDown) } }
-        rule.waitForIdle()
-        rule.onNodeWithText("why-not-lgpl.html", substring = true).assertExists()
-        shot("08_licences_end")
-    }
 
     @Test fun marks() {
         screen {

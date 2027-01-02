@@ -17,9 +17,14 @@ class NotificationsManager(private val applicationContext: Context) {
     fun gameRunningNotification(gameIntent: Intent): Notification {
         createDefaultNotificationChannel()
 
+        // the game itself, in whichever task it runs (the library's, or its own when started from Hearth), not the library
         val intent =
-            Intent(gameIntent).apply {
-                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            Intent(applicationContext, com.swordfish.lemuroid.app.mobile.feature.game.GameFrontActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra(
+                    com.swordfish.lemuroid.app.mobile.feature.game.GameFrontActivity.EXTRA_GAME_INTENT,
+                    Intent(gameIntent).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
+                )
             }
         val contentIntent =
             PendingIntent.getActivity(
@@ -33,7 +38,7 @@ class NotificationsManager(private val applicationContext: Context) {
 
         val builder =
             NotificationCompat.Builder(applicationContext, DEFAULT_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_lemuroid_tiny)
+                .setSmallIcon(R.drawable.ic_cauldron_notification)
                 .setContentTitle(title)
                 .setContentText(applicationContext.getString(R.string.game_running_notification_message))
                 .setPriority(NotificationCompat.PRIORITY_MIN)
@@ -59,7 +64,7 @@ class NotificationsManager(private val applicationContext: Context) {
 
         val builder =
             NotificationCompat.Builder(applicationContext, DEFAULT_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_lemuroid_tiny)
+                .setSmallIcon(R.drawable.ic_cauldron_notification)
                 .setContentTitle(applicationContext.getString(R.string.library_index_notification_title))
                 .setContentText(applicationContext.getString(R.string.library_index_notification_message))
                 .setProgress(100, 0, true)
@@ -89,7 +94,7 @@ class NotificationsManager(private val applicationContext: Context) {
 
         val builder =
             NotificationCompat.Builder(applicationContext, DEFAULT_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_lemuroid_tiny)
+                .setSmallIcon(R.drawable.ic_cauldron_notification)
                 .setContentTitle(
                     applicationContext.getString(
                         com.swordfish.lemuroid.ext.R.string.installing_core_notification_title,
@@ -118,7 +123,7 @@ class NotificationsManager(private val applicationContext: Context) {
 
         val builder =
             NotificationCompat.Builder(applicationContext, DEFAULT_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_lemuroid_tiny)
+                .setSmallIcon(R.drawable.ic_cauldron_notification)
                 .setContentTitle(applicationContext.getString(R.string.save_sync_notification_title))
                 .setContentText(applicationContext.getString(R.string.save_sync_notification_message))
                 .setProgress(100, 0, true)

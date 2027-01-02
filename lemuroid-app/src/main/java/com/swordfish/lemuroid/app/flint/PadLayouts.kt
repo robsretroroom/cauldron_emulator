@@ -59,8 +59,10 @@ object PadLayouts {
         for ((scope, id) in listOf(Scope.GAME to gameId.toString(), Scope.SYSTEM to systemId, Scope.SHAPE to controller.name)) {
             val json = p.getString(key(scope, id, portrait), null) ?: continue
             val els = runCatching { decode(json) }.getOrNull()
-            // a saved layout only fits when it has the same buttons as this controller
-            if (els != null && els.map { it.id }.toSet() == defaults(controller, portrait, wDp, hDp).map { it.id }.toSet()) return els to scope
+            val now = defaults(controller, portrait, wDp, hDp).associateBy { it.id }
+            // a saved layout only fits when it has the same buttons as this controller. The pictures on them are this version's:
+            // their numbers change from version to version, and a backup may come from another one
+            if (els != null && els.map { it.id }.toSet() == now.keys) return els.map { it.copy(icon = now[it.id]?.icon) } to scope
         }
         return defaults(controller, portrait, wDp, hDp) to null
     }
@@ -150,7 +152,7 @@ object PadLayouts {
     private const val R2 = KeyEvent.KEYCODE_BUTTON_R2
     private const val SELECT = KeyEvent.KEYCODE_BUTTON_SELECT
     private const val START = KeyEvent.KEYCODE_BUTTON_START
-    private const val MENU = KeyEvent.KEYCODE_BUTTON_MODE
+    const val MENU = KeyEvent.KEYCODE_BUTTON_MODE
     private const val THUMBL = KeyEvent.KEYCODE_BUTTON_THUMBL
     private const val THUMBR = KeyEvent.KEYCODE_BUTTON_THUMBR
 
@@ -171,6 +173,34 @@ object PadLayouts {
         val cButtons: Boolean = false,
         val extras: List<F> = emptyList(),
     )
+
+    /**
+     * The buttons of a pad shape's controller that a game reads, in the console's own names and order (face buttons, then
+     * the shoulders, Select and Start), for the pause menu's "Own buttons". The microphone and the DS screen key are not
+     * buttons of the pad and are left out.
+     */
+    fun gameButtons(id: TouchControllerID): List<Pair<Int, String>> {
+        val s = spec(id)
+        fun name(f: F): String =
+            f.label?.takeIf { it.isNotBlank() } ?: when (f.icon) {
+                R.drawable.psx_circle -> "Circle"
+                R.drawable.psx_cross -> "Cross"
+                R.drawable.psx_square -> "Square"
+                R.drawable.psx_triangle -> "Triangle"
+                R.drawable.button_coin -> "Coin"
+                else -> when (f.key) {
+                    SELECT -> "Select"
+                    START -> "Start"
+                    KeyEvent.KEYCODE_BUTTON_A -> "A"
+                    KeyEvent.KEYCODE_BUTTON_B -> "B"
+                    KeyEvent.KEYCODE_BUTTON_X -> "X"
+                    KeyEvent.KEYCODE_BUTTON_Y -> "Y"
+                    else -> "Button"
+                }
+            }
+        val all = s.face + s.left + s.right + listOfNotNull(s.select, s.start)
+        return all.filter { it.key != MENU && it.key != THUMBL && it.key != THUMBR }.distinctBy { it.key }.map { it.key to name(it) }
+    }
 
     private fun spec(id: TouchControllerID): Spec =
         when (id) {

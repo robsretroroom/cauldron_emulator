@@ -59,4 +59,9 @@
     <color name="md_theme_dark_inversePrimary">#006E24</color>
     <color name="md_theme_dark_shadow">#000000</color>
     <color name="md_theme_dark_primaryInverse">#006E24</color>
+
+    <!-- Android's start screen: Firelight's backgrounds (FirePalette.kt: Dark, AMOLED, Light) -->
+    <color name="cauldron_start_dark">#140B08</color>
+    <color name="cauldron_start_amoled">#000000</color>
+    <color name="cauldron_start_light">#F4EBE1</color>
 </resources>

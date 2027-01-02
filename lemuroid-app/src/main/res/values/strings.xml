@@ -151,7 +151,7 @@
     <string name="game_menu_title">Game menu</string>
 
     <string name="notification_channel_name">All notifications</string>
-    <string name="library_index_notification_title">ROMs scanning in progress</string>
+    <string name="library_index_notification_title">Looking for new games</string>
     <string name="library_index_notification_message">This can take up to a few minutes</string>
 
     <string name="save_sync_notification_title">Cloud save Sync in progress</string>
@@ -160,7 +160,7 @@
     <string name="game_running_notification_message">Make sure to save your progress</string>
 
     <string name="game_loader_error_gl_incompatible">This Core requires an OpenGL ES version which is not supported by your device.</string>
-    <string name="game_loader_error_load_game">Something bad happened while loading your game. Make sure the ROM is supported by Cauldron and rescan your games.</string>
+    <string name="game_loader_error_load_game">Something bad happened while loading your game. Make sure the game is supported by Cauldron, then look for new games.</string>
     <string name="game_loader_error_save">Something bad happened with your save file. If the issue persists, try disabling auto-save.</string>
     <string name="game_loader_error_unsupported_architecture">This Core is not supported by your device.</string>
 
@@ -171,7 +171,7 @@
         \n\nIf none of the above works, it might be possible that this Game/Core is not supported by this device.
     </string>
 
-    <string name="game_loader_error_missing_bios">It looks like you\'re missing the required BIOS, put them in your ROMs directory and rescan. Required files: %1$s</string>
+    <string name="game_loader_error_missing_bios">BIOS files are missing. Copy them into Roms/bios and look for new games: %1$s</string>
 
     <string name="game_shortcut_error">Something bad happened while loading your game. Please make sure this game still exists in your library.</string>
 
@@ -179,29 +179,17 @@
 
     <string name="system_grid_details">%1$s games</string>
 
-    <string name="tv_folder_picker_title">Select ROMs Directory</string>
-    <string name="tv_folder_picker_action_choose">Select</string>
-    <string name="tv_folder_picker_action_cancel">Cancel</string>
-    <string name="tv_folder_storage_primary">Primary storage</string>
-    <string name="tv_folder_storage_secondary">Secondary storage %1$s</string>
-    <string name="tv_folder_storage_title">Choose storage</string>
 
-    <string name="tv_home_section_favorites">Favorites</string>
-    <string name="tv_home_section_recents">Recent</string>
-    <string name="tv_home_section_systems">Systems</string>
-    <string name="tv_home_section_settings">Settings</string>
 
     <string name="gamepad_binding_update_title">Associate \"RetroPad %1$s\"</string>
     <string name="gamepad_binding_update_description">Press a button on your \"%1$s\"</string>
     <string name="shortcut_binding_update_title">Associate \"Shortcut %1$s\"</string>
     <string name="shortcut_binding_update_description">Press the first, then second button to bind a combo on your \"%1$s\"</string>
 
-    <string name="tv_search_results">Games</string>
-    <string name="tv_game_message_missing_gamepad">Gamepads are required to play. Please connect one.</string>
 
     <string name="game_edit_touch_controls_error_not_visible">Disconnect your pad to edit your touch controls</string>
 
-    <string name="game_interactory_busy">Wait for the pending operations to complete</string>
+    <string name="game_interactory_busy">Cauldron is still busy. Try again in a moment</string>
     <string name="game_interactor_notification_permission_required">Please enable notifications from Home to continue</string>
 
     <string name="game_process_another_game_running">Please close the current game before starting another</string>

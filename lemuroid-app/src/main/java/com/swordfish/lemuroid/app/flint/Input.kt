@@ -5,88 +5,19 @@ import android.os.Handler
 import android.os.Looper
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireController
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireControllerInUse
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 /** Controller buttons that Compose does not handle by itself. */
 enum class Pad { L1, R1, L2, R2, X, Y, START, SELECT }
 
-/**
- * Whether a controller is in use, as in Hearth: a real (not virtual) gamepad device is there, or a button press came
- * from one. Handhelds with built-in buttons report a gamepad, so they count. A phone stays touch-style until one connects.
- * One per process (the game menu runs in its own); started by [com.swordfish.lemuroid.app.flint.ui.HearthScale].
- */
-object Controller {
-    var inUse by androidx.compose.runtime.mutableStateOf(false)
-        private set
+/** Whether a controller counts as in use here: the kit notices it ([FireController]), the setting "Controller" can overrule it. */
+fun controllerInUse(ctx: android.content.Context): Boolean = fireControllerInUse(FlintPrefs.controller(ctx))
 
-    /** The device that switched controller mode on, for the diagnostic row. */
-    var source by androidx.compose.runtime.mutableStateOf<String?>(null)
-        private set
-    private var started = false
-
-    /** A real (not virtual) gamepad, or a device with an A button: built-in buttons are not always reported as a gamepad. */
-    private fun gamepad(): android.view.InputDevice? =
-        (android.view.InputDevice.getDeviceIds() ?: IntArray(0)).asSequence().mapNotNull { id: Int -> android.view.InputDevice.getDevice(id) }.firstOrNull { d ->
-            !d.isVirtual &&
-                ((d.sources and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD ||
-                    d.hasKeys(KeyEvent.KEYCODE_BUTTON_A)?.firstOrNull() == true)
-        }
-
-    fun hasGamepad(): Boolean = gamepad() != null
-
-    private fun refresh(keep: Boolean) {
-        val d = gamepad()
-        if (d != null) {
-            inUse = true
-            source = d.name
-        } else if (!keep) {
-            inUse = false
-            source = null
-        }
-    }
-
-    fun start(ctx: android.content.Context) {
-        if (started) return
-        started = true
-        refresh(keep = false)
-        val im = ctx.applicationContext.getSystemService(android.content.Context.INPUT_SERVICE) as? android.hardware.input.InputManager ?: return
-        im.registerInputDeviceListener(
-            object : android.hardware.input.InputManager.InputDeviceListener {
-                override fun onInputDeviceAdded(deviceId: Int) = refresh(keep = true)
-
-                override fun onInputDeviceChanged(deviceId: Int) = refresh(keep = true)
-
-                override fun onInputDeviceRemoved(deviceId: Int) = refresh(keep = false)
-            },
-            Handler(Looper.getMainLooper()),
-        )
-    }
-
-    private val buttons =
-        setOf(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_START)
-    private val dpad =
-        setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER)
-
-    /**
-     * A key that only a controller sends means one is in use, even if it wasn't seen connecting: anything from a gamepad,
-     * A/B/X/Y/Start from any real device, and the d-pad from any real device that is not a typing keyboard (so a
-     * Bluetooth keyboard's arrow keys don't switch a phone to controller mode).
-     */
-    fun onKey(e: KeyEvent) {
-        if (inUse) return
-        val d: android.view.InputDevice = e.device ?: return
-        if (d.isVirtual) return
-        val fromPad = (e.source and android.view.InputDevice.SOURCE_GAMEPAD) == android.view.InputDevice.SOURCE_GAMEPAD
-        val ok =
-            fromPad || e.keyCode in buttons ||
-                (e.keyCode in dpad && d.keyboardType != android.view.InputDevice.KEYBOARD_TYPE_ALPHABETIC)
-        if (ok) {
-            inUse = true
-            source = d.name
-        }
-    }
+/** What was used last: a finger on the screen, or a button. It decides which keyboard a text field gets (the guide). */
+object LastInput {
+    @Volatile var finger = false
 }
 
 object InputBus {
@@ -95,6 +26,17 @@ object InputBus {
 
 /** While set, the next press of the A or B button is passed here instead (Learn the confirm button). */
 object ConfirmLearn {
+    @Volatile var onKey: ((Int) -> Unit)? = null
+
+    /** Start closes the window without an answer: A and B are both one. */
+    @Volatile var onCancel: (() -> Unit)? = null
+}
+
+/**
+ * The pause menu's "Press a button for A": while set, every button of a controller goes here (B too), as it is, before any
+ * other handling. The D-pad keeps moving the focus.
+ */
+object KeyCapture {
     @Volatile var onKey: ((Int) -> Unit)? = null
 }
 
@@ -108,9 +50,16 @@ object LongPress {
  * A clicks the focused item (held, it long-presses), B goes back, and X, Y, L1, R1, Start and Select go to [InputBus].
  * With the swapped layout the buttons labeled A and B (and X and Y) trade places.
  */
-class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) {
+class KeyRouter(
+    private val activity: Activity,
+    /** One step back: true for the controller's button, false for Android's back (its gesture or its button). */
+    private val onBack: (byController: Boolean) -> Unit,
+) {
     private val handler = Handler(Looper.getMainLooper())
     private var aDown = false
+
+    /** The button for back that went down here and is still held. Let go anywhere else it is forgotten ([forget]). */
+    private var backDown = 0
     private var aLong = false
     private val longRun =
         Runnable {
@@ -122,6 +71,35 @@ class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) 
             }
         }
 
+    init {
+        // in the back: what is held now is let go in another app, or there is none of it when this one comes back
+        (activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.addObserver(
+            androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) forget() },
+        )
+    }
+
+    /** Presses that began here no longer count. */
+    fun forget() {
+        aDown = false
+        aLong = false
+        backDown = 0
+        handler.removeCallbacks(longRun)
+    }
+
+    /**
+     * For a press of the controller's button for back, down and up: true once it is let go, if it went down in this app too and Android
+     * didn't cancel it. So one press never does something in two apps. Android's own back isn't asked here.
+     */
+    fun backPressed(e: KeyEvent): Boolean {
+        if (e.action == KeyEvent.ACTION_DOWN) {
+            if (e.repeatCount == 0) backDown = e.keyCode
+            return false
+        }
+        val here = backDown == e.keyCode
+        backDown = 0
+        return here && !e.isCanceled
+    }
+
     private fun synthetic(
         e: KeyEvent,
         code: Int,
@@ -132,7 +110,7 @@ class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) 
         e: KeyEvent,
         superDispatch: (KeyEvent) -> Boolean,
     ): Boolean? {
-        Controller.onKey(e)
+        FireController.onKey(e)
         val nintendo = FlintPrefs.nintendoLayout(activity)
         val confirmKey = if (nintendo) KeyEvent.KEYCODE_BUTTON_B else KeyEvent.KEYCODE_BUTTON_A
         val backKey = if (nintendo) KeyEvent.KEYCODE_BUTTON_A else KeyEvent.KEYCODE_BUTTON_B
@@ -140,12 +118,22 @@ class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) 
         val yKey = if (nintendo) KeyEvent.KEYCODE_BUTTON_X else KeyEvent.KEYCODE_BUTTON_Y
         val code = e.keyCode
         val down = e.action == KeyEvent.ACTION_DOWN
+        KeyCapture.onKey?.let { take ->
+            if (KeyEvent.isGamepadButton(code)) {
+                if (down && e.repeatCount == 0) take(code)
+                return true
+            }
+        }
         ConfirmLearn.onKey?.let { learn ->
             if (code == KeyEvent.KEYCODE_BUTTON_A || code == KeyEvent.KEYCODE_BUTTON_B) {
                 if (down && e.repeatCount == 0) {
                     ConfirmLearn.onKey = null
                     learn(code)
                 }
+                return true
+            }
+            if (code == KeyEvent.KEYCODE_BUTTON_START) {
+                if (down && e.repeatCount == 0) ConfirmLearn.onCancel?.invoke()
                 return true
             }
         }
@@ -182,17 +170,45 @@ class KeyRouter(private val activity: Activity, private val onBack: () -> Unit) 
                 aLong = false
                 return true
             }
-            if (wasDown) {
+            if (wasDown && !e.isCanceled) {
                 superDispatch(synthetic(KeyEvent(e.downTime, e.downTime, KeyEvent.ACTION_DOWN, code, 0), KeyEvent.KEYCODE_DPAD_CENTER))
                 superDispatch(synthetic(e, KeyEvent.KEYCODE_DPAD_CENTER))
             }
             // always handled: an unhandled B would come back from Android as a Back press and leave the screen
             return true
         }
-        if (code == backKey || code == KeyEvent.KEYCODE_BACK) {
-            if (e.action == KeyEvent.ACTION_UP) onBack()
+        if (code == backKey) {
+            if (backPressed(e)) onBack(true)
             return true
         }
+        if (code == KeyEvent.KEYCODE_BACK) {
+            if (e.action == KeyEvent.ACTION_UP) onBack(false)
+            return true
+        }
+        if (code in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT) return walk(e, superDispatch)
         return null
+    }
+
+    private var atEdge = false
+
+    /**
+     * The arrows, as ever. When a press led nowhere, neither to another item nor to anything that answered with a sound,
+     * it sounds like the end of the list: once, also while it is held.
+     */
+    private fun walk(
+        e: KeyEvent,
+        superDispatch: (KeyEvent) -> Boolean,
+    ): Boolean {
+        if (e.action != KeyEvent.ACTION_DOWN) {
+            atEdge = false
+            return superDispatch(e)
+        }
+        val answered = Sounds.count
+        val at = com.swordfish.lemuroid.app.flint.ui.LastFocus.focused
+        val used = superDispatch(e)
+        val nowhere = Sounds.count == answered && com.swordfish.lemuroid.app.flint.ui.LastFocus.focused === at && !Sounds.typing
+        if (nowhere && !atEdge) Sounds.edge()
+        atEdge = nowhere
+        return used
     }
 }
