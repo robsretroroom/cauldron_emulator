@@ -57,6 +57,9 @@ class KeyRouter(
 ) {
     private val handler = Handler(Looper.getMainLooper())
     private var aDown = false
+
+    /** The button for back that went down here and is still held. Let go anywhere else it is forgotten ([forget]). */
+    private var backDown = 0
     private var aLong = false
     private val longRun =
         Runnable {
@@ -67,6 +70,35 @@ class KeyRouter(
                 action()
             }
         }
+
+    init {
+        // in the back: what is held now is let go in another app, or there is none of it when this one comes back
+        (activity as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.addObserver(
+            androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) forget() },
+        )
+    }
+
+    /** Presses that began here no longer count. */
+    fun forget() {
+        aDown = false
+        aLong = false
+        backDown = 0
+        handler.removeCallbacks(longRun)
+    }
+
+    /**
+     * For a press of the controller's button for back, down and up: true once it is let go, if it went down in this app too and Android
+     * didn't cancel it. So one press never does something in two apps. Android's own back isn't asked here.
+     */
+    fun backPressed(e: KeyEvent): Boolean {
+        if (e.action == KeyEvent.ACTION_DOWN) {
+            if (e.repeatCount == 0) backDown = e.keyCode
+            return false
+        }
+        val here = backDown == e.keyCode
+        backDown = 0
+        return here && !e.isCanceled
+    }
 
     private fun synthetic(
         e: KeyEvent,
@@ -138,15 +170,19 @@ class KeyRouter(
                 aLong = false
                 return true
             }
-            if (wasDown) {
+            if (wasDown && !e.isCanceled) {
                 superDispatch(synthetic(KeyEvent(e.downTime, e.downTime, KeyEvent.ACTION_DOWN, code, 0), KeyEvent.KEYCODE_DPAD_CENTER))
                 superDispatch(synthetic(e, KeyEvent.KEYCODE_DPAD_CENTER))
             }
             // always handled: an unhandled B would come back from Android as a Back press and leave the screen
             return true
         }
-        if (code == backKey || code == KeyEvent.KEYCODE_BACK) {
-            if (e.action == KeyEvent.ACTION_UP) onBack(code == backKey)
+        if (code == backKey) {
+            if (backPressed(e)) onBack(true)
+            return true
+        }
+        if (code == KeyEvent.KEYCODE_BACK) {
+            if (e.action == KeyEvent.ACTION_UP) onBack(false)
             return true
         }
         if (code in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT) return walk(e, superDispatch)

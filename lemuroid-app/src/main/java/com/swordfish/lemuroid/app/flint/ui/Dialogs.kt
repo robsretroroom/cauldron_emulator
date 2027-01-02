@@ -96,6 +96,7 @@ import com.swordfish.lemuroid.app.flint.ui.firelight.FireScrim
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireFocus
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireGlass
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireFloat
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireSolid
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle
 import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalFire
@@ -106,6 +107,8 @@ import com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.LocalItemFocused
 @Composable
 fun DialogHost(st: FlintState) {
     val d = st.dialog ?: return
+    // what lies behind see-through menus is the page, also when a list comes back after a solid window
+    com.swordfish.lemuroid.app.flint.ui.firelight.FireStillKeep(LocalFire.current)
     InWindow { DialogOf(st, d) }
 }
 
@@ -163,6 +166,9 @@ private fun TextHost(
     } else DialogCard(st, d, which, text)
 }
 
+/** A window that only offers a list to choose one thing from, or what a game's row leads to: see-through with "See-through menus". Every other window is solid. */
+internal fun Dlg.isList(): Boolean = this is Dlg.HowItPlays || this is Dlg.ArtworkAndName || this is Dlg.Pick && !solid
+
 @Composable
 private fun DialogCard(
     st: FlintState,
@@ -184,14 +190,18 @@ private fun DialogCard(
                 d is Dlg.Info -> listOf("A" to d.close)
                 // on the app's own keys, as on the page for a text: see TextDialog
                 d is Dlg.Text && which?.android == false -> textHints(text?.value.orEmpty(), onKeys.value)
-                d is Dlg.ReplacePlatforms -> SELECT_BACK + ("Start" to "Done")
+                // several are chosen, and B takes the choice back
+                d is Dlg.ReplacePlatforms -> listOf("A" to "Select", "B" to "Cancel", "Start" to "Done")
+                // Android's keyboard types the letters; B takes them back
+                d is Dlg.Text -> listOf("A" to "Select", "B" to "Cancel")
+                d == Dlg.Work && LocalRunning.current?.stop == null -> ONLY_CLOSE
                 else -> SELECT_BACK
             },
         )
     }
     Box(Modifier.fillMaxSize()) {
         // the dimmed layer that closes the dialog is a box of its own, behind the card (never around it)
-        FireScrim(f, Modifier.padding(bottom = if (overBar) 0.dp else windowBar()).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null })
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null })
         // overlays stop above the hint bar. The buttons always keep their full height: what stands above them takes what they
         // leave and scrolls (WindowPart), by finger, and with the controller as the focus moves
         // the artwork window needs the whole height of a low screen, over the hint bar, so its buttons stay in view
@@ -203,7 +213,13 @@ private fun DialogCard(
                 .widthIn(max = dialogWidth(d))
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(FireSpec.CARD_RADIUS))
-                .fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS))
+                .then(
+                    if (d.isList()) {
+                        Modifier.fireFloat(f, RoundedCornerShape(FireSpec.CARD_RADIUS), animate = LocalFireAnimate.current)
+                    } else {
+                        Modifier.fireSolid(f, RoundedCornerShape(FireSpec.CARD_RADIUS))
+                    },
+                )
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                 .holdFocus(d, nowhere)
                 .focusGroup()
@@ -224,6 +240,7 @@ private fun DialogCard(
                 is Dlg.Confirm -> ConfirmDialog(st, d)
                 is Dlg.Info -> InfoDialog(st, d)
                 is Dlg.Slider, Dlg.StartMenu -> {}
+                Dlg.Work -> WorkDialog(st)
                 is Dlg.Resume -> ResumeDialog(st, d)
                 is Dlg.Notifications -> NotificationsDialog(st, d)
                 is Dlg.Capture -> CaptureBody(d, { st.dialog = null })
@@ -246,7 +263,7 @@ private fun UpdateHost(
     val close = { st.dialog = null }
     WindowHints(SELECT_BACK)
     Box(Modifier.fillMaxSize()) {
-        FireScrim(f, Modifier.padding(bottom = windowBar()).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
         Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
             com.swordfish.lemuroid.app.flint.ui.firelight.FireUpdateDialog(
                 st.updateState(),
@@ -284,7 +301,7 @@ private fun ViewHost(st: FlintState) {
         }
     WindowHints(SELECT_BACK)
     Box(Modifier.fillMaxSize()) {
-        FireScrim(f, Modifier.padding(bottom = windowBar()).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null })
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null })
         Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
             com.swordfish.lemuroid.app.flint.ui.firelight.FireViewWindow(
                 LibraryView.ALL,
@@ -313,7 +330,7 @@ private fun ChangesHost(st: FlintState) {
     val stepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
     WindowHints(ONLY_CLOSE)
     Box(Modifier.fillMaxSize()) {
-        FireScrim(f, Modifier.padding(bottom = windowBar()).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
         Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
             com.swordfish.lemuroid.app.flint.ui.firelight.FireChangesDialog(
                 "Cauldron",
@@ -355,7 +372,7 @@ private fun AboutHost(st: FlintState) {
     val stepPx = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
     WindowHints(ONLY_CLOSE)
     Box(Modifier.fillMaxSize()) {
-        FireScrim(f, Modifier.padding(bottom = windowBar()).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
         Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
             com.swordfish.lemuroid.app.flint.ui.firelight.FireAboutDialog(
                 com.swordfish.lemuroid.app.flint.ui.firelight.FireApp.Cauldron,
@@ -437,7 +454,7 @@ private fun CardOverlay(
     val first = rememberAutoFocus()
     WindowHints(SELECT_BACK)
     Box(Modifier.fillMaxSize()) {
-        FireScrim(f, Modifier.padding(bottom = windowBar()).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
         Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
             Column(
                 Modifier
@@ -527,7 +544,7 @@ private fun GameSheetHost(
     val f = LocalFire.current
     WindowHints(SELECT_BACK)
     Box(Modifier.fillMaxSize()) {
-        FireScrim(f, Modifier.padding(bottom = windowBar()).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null }, light = true)
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null }, light = true)
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             val density = androidx.compose.ui.platform.LocalDensity.current
             var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
@@ -1134,17 +1151,25 @@ private fun androidx.compose.foundation.layout.ColumnScope.CoversDialog(
     LandOnPicture(landing, own.isNotEmpty() || visible.isNotEmpty(), tile, first) { gridState.scrollToItem(0) }
     // new pictures start below the old ones, out of view: scroll there so the first new one is built and takes the focus
     LaunchedEffect(focusIdx) { if (focusIdx >= 0) runCatching { gridState.animateScrollToItem(focusIdx + own.size) } }
+    // what the title, the tabs and the buttons leave
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f, fill = false)) {
     LazyVerticalGrid(
-        // Hearth's tiles: 100 wide for the tall and square covers, 140 for 4:3, 190 for 16:9 (and every other kind)
-        GridCells.Adaptive(
-            when {
-                ratio > 1.6f -> 190.dp
-                ratio > 1.2f -> 140.dp
-                else -> 100.dp
-            },
+        // Hearth's tiles: 100 wide for the tall and square covers, 140 for 4:3, 190 for 16:9 (and every other kind); smaller where else not even
+        // one row would be whole
+        GridCells.Fixed(
+            pictureColumns(
+                maxWidth - FireSpec.EDGE * 2,
+                // clear of the soft end below it
+                maxHeight - FireSpec.EDGE - maxOf(FireSpec.EDGE, FireSpec.LIST_FADE),
+                ratio,
+                when {
+                    ratio > 1.6f -> 190.dp
+                    ratio > 1.2f -> 140.dp
+                    else -> 100.dp
+                },
+            ),
         ),
-        // what the title, the tabs and the buttons leave
-        Modifier.weight(1f, fill = false).fireListFade(gridState),
+        Modifier.fireListFade(gridState),
         state = gridState,
         contentPadding = PaddingValues(FireSpec.EDGE),
         horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP),
@@ -1231,6 +1256,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.CoversDialog(
             }
         }
     }
+    }
     if (!low) Spacer(Modifier.height(4.dp))
     // the buttons below the pictures; Upload and Remove keep the window open, Done closes it
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1261,9 +1287,22 @@ private fun androidx.compose.foundation.layout.ColumnScope.CoversDialog(
     }
 }
 
-/** A handheld held sideways: too low for the artwork window's own measures with the hint bar under it. */
+/** A handheld or a phone held sideways, 4:3 and square too: too low for the artwork window's own measures with the hint bar under it. */
 @Composable
-private fun artworkLow(): Boolean = !LocalCompact.current && LocalScreenSize.current.height < 600.dp
+private fun artworkLow(): Boolean = !upright() && LocalScreenSize.current.height < 600.dp
+
+/** How many pictures of [ratio] stand side by side in [width], each at least [least] wide, or as many more as it takes for a whole row in [height]. */
+internal fun pictureColumns(
+    width: Dp,
+    height: Dp,
+    ratio: Float,
+    least: Dp,
+): Int {
+    val gap = FireSpec.GAP
+    var n = ((width + gap) / (least + gap)).toInt().coerceAtLeast(1)
+    while (n < 12 && (width - gap * (n - 1)) / n / ratio > height) n++
+    return n
+}
 
 /** Where the focus goes after L1 and R1 in the artwork window: [turn] counts the switches, [done] is the last one it has followed. */
 private class PictureLanding {
@@ -1349,8 +1388,24 @@ private fun androidx.compose.foundation.layout.ColumnScope.PicturesInUse(
     }
     val flat = 16f / 9f
     val gap = Arrangement.spacedBy(FireSpec.GAP)
-    Column(Modifier.weight(1f, fill = false).panelScroll().padding(FireSpec.EDGE), verticalArrangement = gap) {
-        if (LocalCompact.current) {
+    // two by two held upright and on a square screen
+    val two = LocalCompact.current && LocalScreenSize.current.let { it.width < it.height * 1.25f }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+    val cover = (coverRatio * 1.35f).coerceIn(0.8f, 1.8f)
+    // the first row is always whole, with its words: where the height isn't enough all pictures get smaller, the words never
+    val words = with(androidx.compose.ui.platform.LocalDensity.current) { (FireType.HINT * 1.5f).toDp() } + 8.dp
+    val high = (maxHeight - FireSpec.EDGE * 2 - words).coerceAtLeast(40.dp)
+    val widest = maxWidth - FireSpec.EDGE * 2
+    val rowWide =
+        if (two) {
+            minOf(widest, high * minOf(coverRatio, flat) * 2 + FireSpec.GAP)
+        } else {
+            // the height of a flat one is the measure: a flat one is [flat] of it wide, the cover [cover]
+            val unit = minOf(high, high * coverRatio / cover)
+            minOf(widest, unit * (cover + flat * 3) + FireSpec.GAP * 3)
+        }
+    Column(Modifier.panelScroll().padding(FireSpec.EDGE).width(rowWide), verticalArrangement = gap) {
+        if (two) {
             Row(horizontalArrangement = gap, verticalAlignment = Alignment.Bottom) {
                 one(0, Modifier.weight(1f), coverRatio)
                 one(3, Modifier.weight(1f), flat)
@@ -1362,10 +1417,11 @@ private fun androidx.compose.foundation.layout.ColumnScope.PicturesInUse(
         } else {
             // the cover is higher than the flat ones
             Row(horizontalArrangement = gap, verticalAlignment = Alignment.Bottom) {
-                one(0, Modifier.weight((coverRatio * 1.35f).coerceIn(0.8f, 1.8f)), coverRatio)
+                one(0, Modifier.weight(cover), coverRatio)
                 for (i in 1..3) one(i, Modifier.weight(flat), flat)
             }
         }
+    }
     }
 }
 
@@ -1607,7 +1663,7 @@ private fun SliderHost(
     androidx.compose.runtime.DisposableEffect(d) { onDispose { if (!done[0]) d.onCancel?.invoke() } }
     WindowHints(com.swordfish.lemuroid.app.flint.ui.firelight.fireSliderHints(!onCancel && !onDone).map { it.key to it.label })
     Box(Modifier.fillMaxSize()) {
-        FireScrim(f, Modifier.padding(bottom = windowBar()).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
         Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
             com.swordfish.lemuroid.app.flint.ui.firelight.FireSliderDialog(
                 d.title, v, d.min, d.max, step, com.swordfish.lemuroid.app.flint.ui.firelight.fireSliderWord(v, d.unit), f,
@@ -1658,7 +1714,7 @@ fun CaptureOverlay(
     val f = LocalFire.current
     WindowHints(emptyList())
     Box(Modifier.fillMaxSize()) {
-        FireScrim(f, Modifier.padding(bottom = windowBar()).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() })
         Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
             Column(
                 Modifier

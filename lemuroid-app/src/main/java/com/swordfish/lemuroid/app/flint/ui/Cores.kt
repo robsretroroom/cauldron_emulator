@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private fun coreFile(
+internal fun coreFile(
     st: FlintState,
     core: CoreID,
 ): File? =
@@ -80,9 +80,8 @@ fun CoresList(
 ) {
     val ctx = LocalContext.current
     var version by remember { mutableIntStateOf(0) }
-    var busy by remember { mutableStateOf<CoreID?>(null) }
-    // how far the core that downloads is, 0 to 1; null until its size is known
-    var progress by remember { mutableStateOf<Float?>(null) }
+    // the download belongs to the app, not to this page: it goes on when the page is left, and its row is here again afterwards
+    val busy = st.coreLoading
     val counts by remember { st.db.gameDao().selectSystemsWithCount() }.collectAsState(initial = emptyList(), context = kotlinx.coroutines.Dispatchers.Main.immediate)
     val withGames = counts.filter { it.count > 0 }.map { it.systemId }.toSet()
     val systems = remember(withGames, only) { GameSystem.all().filter { only == null || it.id.dbname in only }.sortedBy { if (it.id.dbname in withGames) 0 else 1 } }
@@ -90,7 +89,7 @@ fun CoresList(
     var installed by remember { mutableStateOf<Set<CoreID>>(emptySet()) }
     var bios by remember { mutableStateOf<BiosInfo?>(null) }
 
-    LaunchedEffect(version) {
+    LaunchedEffect(version, st.coresVersion) {
         // what was read is shown from the main thread, also in the tests, whose own way would go on where it was read
         withContext(Dispatchers.Main.immediate) {
             selected =
@@ -106,22 +105,14 @@ fun CoresList(
         core: CoreID,
         fresh: Boolean,
     ) {
-        if (busy != null) return
-        busy = core
-        progress = null
-        st.scope.launch {
-            val r =
-                runCatching {
-                    withContext(Dispatchers.IO) {
-                        if (fresh) coreFile(st, core)?.takeIf { it.canWrite() }?.delete()
-                        st.coreUpdater.downloadCores(ctx, listOf(core)) { share -> st.scope.launch { if (busy == core) progress = share } }
-                    }
-                }
-            busy = null
-            version++
-            r.exceptionOrNull()?.let { st.logged("Core " + core.coreDisplayName, it) }
-            st.say(core.coreDisplayName + if (r.isSuccess) " is ready" else " did not download. Does the internet work?", ok = r.isSuccess)
-        }
+        st.downloadCore(core) { if (fresh) coreFile(st, core)?.takeIf { it.canWrite() }?.delete() }
+    }
+
+    // while the row of the core that downloads is on this page, the header needs no sign for it
+    val seen = only == null || busy != null && systems.any { selected[it.id.dbname] == busy }
+    androidx.compose.runtime.DisposableEffect(seen) {
+        if (seen) st.coreRowSeen = true
+        onDispose { if (seen) st.coreRowSeen = false }
     }
 
     fun changeCore(system: GameSystem) {
@@ -199,7 +190,7 @@ fun CoresList(
                 focusRequester = rowOf(system),
                 onLongClick = if (others > 0) ({ if (selected.isNotEmpty()) changeCore(system) }) else null,
                 // without a size from the server the bar's light moves, and there is no number
-                download = if (busy == core) RowDownload(progress, core.coreDisplayName, "Downloading") else null,
+                download = if (busy == core) RowDownload(st.coreShare, core.coreDisplayName, "Downloading") else null,
                 below = {
                     // the fastest core: a lit ember when it is the one in use, a coal with the way to switch when not (the guide's Embers)
                     val inUse = core == fastest

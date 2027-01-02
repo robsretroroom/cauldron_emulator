@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0-rc32
+**Firelight**, the thirty-second test version. It installs over rc31 and earlier and keeps your games, saves and settings.
+
+- **See-through menus:** a new switch below the theme. Off at first, so the menus are solid again; on, the page shows through them, blurred.
+- **Running work** has one small sign in the header, on every page: artwork, new games, and a core that downloads. Tap it to see more or to stop it.
+- **On 4:3 handhelds** the pause menu shows the saves and "This game" side by side, and the next covers show below "Continue"
+- **Behind an open window** the bar at the bottom is as dark as the rest of the page. Only the window's own hints are bright.
+- **"Artwork for …"** always shows at least one whole row of pictures, on every screen.
+- **A core that downloads** goes on when you leave "Cores and BIOS", and can't be started twice.
+- **B** counts only when you pressed it in Cauldron, so one press never does something in two apps.
+- **"Choose platforms"** says "B Cancel", because B takes your choice back.
+- **The setup on 4:3:** the small logo makes room for the first step.
+
+Kit beta, the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/d27003c
+
 ## 0.3.0-rc31
 **Firelight**, the thirty-first test version. It installs over rc29 and earlier and keeps your games, saves and settings. There is no rc30: from now on a test version has the same number in every Firelight app.
 

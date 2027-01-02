@@ -17,17 +17,22 @@ object GameStarting {
     val active: Boolean
         get() = since != 0L && SystemClock.elapsedRealtime() - since < LIMIT
 
+    /** The same for what is drawn: the sign for running work goes while a game starts. Ask [active] as well, which also knows a start that never arrived. */
+    val seen = androidx.compose.runtime.mutableStateOf(false)
+
     /** Marks a start; false if one is already on its way, and then nothing must be started. */
     @Synchronized
     fun begin(): Boolean {
         if (active) return false
         since = SystemClock.elapsedRealtime()
+        seen.value = true
         return true
     }
 
     /** The game has drawn (the screen that started it stopped), ended, or could not start. */
     fun end() {
         since = 0L
+        seen.value = false
     }
 
     @Volatile private var endedAt = 0L

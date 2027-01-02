@@ -685,6 +685,23 @@ private fun HearthPage(st: FlintState) {
 
 private const val ACCENT_ABOUT = "Tints the glow of the focused item, the embers and the main buttons. The whole look follows it."
 
+/** "See-through menus", right below the theme: Cauldron's own, also where Hearth sets the theme. AMOLED stays solid, and the line says so. */
+@Composable
+private fun SeeThroughRow(changed: () -> Unit) {
+    readsSettings()
+    val ctx = LocalContext.current
+    val amoled = LocalFire.current.mode == com.swordfish.lemuroid.app.flint.ui.firelight.FireMode.Amoled
+    ToggleRow(
+        FireSettingWords.SEE_THROUGH,
+        if (amoled) FireSettingWords.SEE_THROUGH_AMOLED else FireSettingWords.SEE_THROUGH_SUB,
+        FlintPrefs.seeThrough(ctx),
+        more = FireSettingWords.SEE_THROUGH_ABOUT,
+    ) {
+        FlintPrefs.setSeeThrough(ctx, it)
+        changed()
+    }
+}
+
 @Composable
 private fun LookPage(st: FlintState) {
     val ctx = LocalContext.current
@@ -698,6 +715,7 @@ private fun LookPage(st: FlintState) {
         if (follow) {
             val mode = mapOf("light" to "Light", "dark" to "Dark", "amoled" to "AMOLED", "system" to "Follow system")[hearthRow?.mode.orEmpty()]
             SetInHearthRow("Theme", mode, "Set in Hearth: Match Hearth is on, so Cauldron takes Hearth's theme. Turn Match Hearth off in Settings, Hearth, to choose here.", onTap = locked, focusRequester = first)
+            SeeThroughRow { changed() }
             // the colours stay to be seen, locked; the heading says who sets them, so "About this setting" names Hearth's
             val about = LocalAbout.current
             val theirs = accentNamed(hearthRow?.accentName)
@@ -726,6 +744,7 @@ private fun LookPage(st: FlintState) {
                     changed()
                 }
             }
+            SeeThroughRow { changed() }
             // as Hearth's Look page: the colours on the page itself, a check on the one in use
             val about = LocalAbout.current
             if (about != null) AboutSink.watch?.invoke(about, "Accent colour", ACCENT_ABOUT)
@@ -921,11 +940,11 @@ private fun ControlsPage(st: FlintState) {
             val locked: () -> Unit = { st.say(HEARTH_SETS) }
             val why = "Set in Hearth: Use Hearth's button layout is on. Turn it off in Settings, Hearth, to choose here."
             SetInHearthRow(FireSettingWords.LAYOUT, buttonLayout(ctx), why, line = FireSettingWords.LAYOUT_SUB, onTap = locked)
-            SetInHearthRow("Learn the confirm button", null, why, line = "Press the button you use", onTap = locked)
+            SetInHearthRow(FireSettingWords.LEARN, null, why, line = "Press the button you use", onTap = locked)
             ButtonLetterRow(locked) { changed() }
         } else {
             ButtonLayoutRow { changed() }
-            SettingRow("Learn the confirm button", "Press here, then press the button you use to confirm", "Start", line = "Press here, then the button you use") { st.askConfirmButton { changed() } }
+            SettingRow(FireSettingWords.LEARN, FireSettingWords.LEARN_SUB, "Start", more = "Press here, then press the button you use to confirm") { st.askConfirmButton { changed() } }
             ButtonLetterRow({}) { changed() }
         }
         // which of the controller's buttons is the game's A, in every game (each core can have its own in the pause menu)
@@ -1277,8 +1296,9 @@ private fun UpdateRow(
 
 private fun updateCores(st: FlintState) {
     val ctx = st.context
+    if (st.coresBusy()) return
+    st.updatingCores = true
     st.scope.launch {
-        st.activity = "Updating cores"
         val r =
             runCatching {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -1294,7 +1314,7 @@ private fun updateCores(st: FlintState) {
                     have.size
                 }
             }
-        st.activity = null
+        st.updatingCores = false
         r.exceptionOrNull()?.let { st.logged("Update cores", it) }
         st.say(r.map { if (it == 1) "Updated 1 core" else "Updated $it cores" }.getOrElse { "The cores did not update. Does the internet work?" }, ok = r.isSuccess)
     }
@@ -1375,6 +1395,7 @@ internal val settingsEntries =
         SettingsEntry("Use Hearth's look", "Hearth", SettingsPage.HEARTH, "Match Hearth"),
         SettingsEntry("Theme", "Look and sound", SettingsPage.LOOK, "Theme", "Light"),
         SettingsEntry("Follow system", "Look and sound, Theme", SettingsPage.LOOK, "Follow system", "Theme"),
+        SettingsEntry(FireSettingWords.SEE_THROUGH, "Look and sound, Theme", SettingsPage.LOOK),
         SettingsEntry("Accent colour", "Look and sound", SettingsPage.LOOK),
         SettingsEntry("Background blur", "Look and sound, Library", SettingsPage.LOOK, "Background blur", "Favorites and Recent cover shape"),
         SettingsEntry("Favorites and Recent cover shape", "Look and sound, Library", SettingsPage.LOOK),
@@ -1388,7 +1409,7 @@ internal val settingsEntries =
         SettingsEntry("Use Hearth's button layout", "Hearth", SettingsPage.HEARTH),
         SettingsEntry("Button layout", "Controls, Buttons", SettingsPage.CONTROLS),
         SettingsEntry("Game buttons", "Controls, In games", SettingsPage.CONTROLS),
-        SettingsEntry("Learn the confirm button", "Controls, Buttons", SettingsPage.CONTROLS),
+        SettingsEntry(FireSettingWords.LEARN, "Controls, Buttons", SettingsPage.CONTROLS),
         SettingsEntry("Letter on the button", "Controls, Buttons", SettingsPage.CONTROLS),
         SettingsEntry("Controllers and shortcuts", "Controls, Controllers", SettingsPage.CONTROLS),
         SettingsEntry("Test buttons", "Controls, Controllers", SettingsPage.CONTROLLERS),

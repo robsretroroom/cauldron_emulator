@@ -159,6 +159,9 @@ object Meta {
     /** A fixed list for the picture tests, which have no internet. Null on a device. */
     @Volatile var coversForPictures: List<CoverCandidate>? = null
 
+    /** The same for the wide covers, the backgrounds and the logos. */
+    @Volatile var artForPictures: List<CoverCandidate>? = null
+
     /** Covers of one source, for the picker's tab of that source. */
     suspend fun coversFrom(
         ctx: Context,
@@ -178,6 +181,7 @@ object Meta {
         kind: String,
     ): Result<List<CoverCandidate>> =
         withContext(Dispatchers.IO) {
+            artForPictures?.let { return@withContext Result.success(it) }
             runCatching { s.artCandidates(scrapeGame(game), scraperSystem(game.systemId), FlintPrefs.key(ctx, s.name), kind) }
         }
 

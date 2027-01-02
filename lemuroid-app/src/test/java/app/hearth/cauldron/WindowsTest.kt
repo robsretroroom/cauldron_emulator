@@ -100,6 +100,7 @@ class WindowsTest : FirelightShots() {
             win("the view", Dlg.View),
             win("replace artwork", Dlg.Replace(), "Cancel", "Choose platforms"),
             win("for which platforms", Dlg.ReplacePlatforms(2, false), "Back", "Done"),
+            Win("what goes on", Dlg.Work.javaClass, listOf("Close", "Stop")) { it.activity = "Artwork 48 of 112"; frames(4); it.dialog = Dlg.Work },
             Win("another game is open", LibrarySwitch.javaClass, listOf("Cancel", "Start")) { LibrarySwitch.ask("Donkey Kong Country 2: Diddy's Kong Quest", "The Legend of Zelda: A Link to the Past") {} },
             Win("the open game wasn't saved", LibrarySwitch.javaClass, listOf("Close")) { LibrarySwitch.state.value = StillRunning.Failed("Donkey Kong Country 2: Diddy's Kong Quest") },
         )
@@ -128,6 +129,7 @@ class WindowsTest : FirelightShots() {
                 if (glass.isNotEmpty()) bad += "${w.name}: with the glass look: $glass"
                 glass.clear()
                 st.dialog = null
+                st.activity = null
                 LibrarySwitch.state.value = null
                 frames(6)
             }
@@ -152,13 +154,14 @@ class WindowsTest : FirelightShots() {
                         "a button to press" -> emptySet()
                         "the open game wasn't saved" -> setOf("A, Close")
                         "a number" -> setOf("A, Done", "B, Cancel")
-                        "for which platforms" -> setOf("A, Select", "B, Back", "Start, Done")
+                        "for which platforms" -> setOf("A, Select", "B, Cancel", "Start, Done")
                         // a page of its own, with its own bar
                         "a text" -> null
                         else -> setOf("A, Select", "B, Back")
                     }
                 if (want != null && bar() != want) bad += "${w.name}: ${bar()} and not $want"
                 st.dialog = null
+                st.activity = null
                 LibrarySwitch.state.value = null
                 frames(6)
                 if (bar() != page) bad += "${w.name} closed: ${bar()}"

@@ -4,6 +4,7 @@ import com.swordfish.lemuroid.app.flint.ui.firelight.FireUpdateAnswer
 import android.content.Context
 import android.net.Uri
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -78,6 +79,8 @@ sealed class Dlg {
         val choice: Boolean = index >= 0,
         /** What it is about, small under the title: the game's or the platform's name. */
         val about: String? = null,
+        /** Never see-through: it restores or replaces something, or it belongs to a question. Any other list is, with "See-through menus". */
+        val solid: Boolean = false,
         val onPick: (Int) -> Unit,
     ) : Dlg()
 
@@ -109,6 +112,8 @@ sealed class Dlg {
 
     data object StartMenu : Dlg()
 
+    /** What goes on behind the screen, opened by a tap on its sign in the header: how far it is, and "Stop" where it can be stopped. */
+    data object Work : Dlg()
 
     data class Resume(val game: Game, val savedAt: Long) : Dlg()
 
@@ -265,7 +270,7 @@ class FlintState(
             changed()
             val now = ButtonLetters.of(context)?.confirm ?: if (FlintPrefs.nintendoLayout(context)) "B" else "A"
             dialog =
-                Dlg.Pick("Which letter is on that button?", listOf("A", "B"), if (now == "B") 1 else 0) { i ->
+                Dlg.Pick("Which letter is on that button?", listOf("A", "B"), if (now == "B") 1 else 0, solid = true) { i ->
                     ButtonLetters.answer(context, if (i == 1) "B" else "A")
                     say("Confirm button set", ok = true)
                     changed()
@@ -356,7 +361,7 @@ class FlintState(
                 restoreFromFile()
             } else {
                 dialog =
-                    Dlg.Pick("Restore settings", listOf("Newest backup in the Hearth folder", "Pick a file"), -1, subs = listOf(newest.name, null)) { i ->
+                    Dlg.Pick("Restore settings", listOf("Newest backup in the Hearth folder", "Pick a file"), -1, subs = listOf(newest.name, null), solid = true) { i ->
                         dialog = if (i == 0) asksToRestore("of " + newest.day) { restoreFrom(newest.uri) } else null
                         if (i != 0) restoreFromFile()
                     }
@@ -699,6 +704,8 @@ class FlintState(
                 "Download again", listOf("Artwork", "Details", "Both"), -1,
                 subs = listOf(if (mine) warn else "Cover, background and logo", "Release date, genre, description and more", if (mine) warn else null),
                 about = name,
+                // it replaces what is there
+                solid = true,
                 onPick = act,
             )
         if (from == null) dialog = d else openOver(d, from)
@@ -981,7 +988,7 @@ class FlintState(
                 return@launch
             }
             dialog =
-                Dlg.Pick("Restore saves", listOf("All games") + games.map { it.displayName() }, -1) { i ->
+                Dlg.Pick("Restore saves", listOf("All games") + games.map { it.displayName() }, -1, solid = true) { i ->
                     dialog = null
                     restoreSavesOf(if (i == 0) games else listOf(games[i - 1]))
                 }
@@ -1154,7 +1161,7 @@ class FlintState(
     }
 
     /** True while the row is on the screen: it says it itself. */
-    var updateSeen = false
+    var updateSeen by mutableStateOf(false)
 
     private fun tellUpdate(version: String) {
         if (FlintPrefs.updateTold(context) != version) updateNews = version
@@ -1282,6 +1289,55 @@ class FlintState(
     /** At start, in the background: the downloaded update.apk goes once it is installed or of no use (see [Updates.cleanUp]). */
     fun cleanUpUpdate() {
         scope.launch(Dispatchers.IO) { runCatching { Updates.cleanUp(context) } }
+    }
+
+    /** The core that "Cores and BIOS" is downloading, null for none. It goes on when that page is left. */
+    var coreLoading by mutableStateOf<com.swordfish.lemuroid.lib.library.CoreID?>(null)
+        internal set
+
+    /** How far it is, 0 to 1; null until its size is known. */
+    var coreShare by mutableStateOf<Float?>(null)
+        internal set
+
+    /** Every downloaded core gets its newest build. */
+    var updatingCores by mutableStateOf(false)
+        internal set
+
+    /** Counts up when a core was downloaded, so an open list of cores looks again. */
+    var coresVersion by mutableIntStateOf(0)
+        private set
+
+    /** An open page shows the core that downloads in its own row, so the header has no sign for it. */
+    var coreRowSeen by mutableStateOf(false)
+
+    /** Downloads [core], one at a time: what is on its way already isn't loaded twice. [before] runs first, in the background. */
+    fun downloadCore(
+        core: com.swordfish.lemuroid.lib.library.CoreID,
+        before: () -> Unit = {},
+    ) {
+        if (coresBusy()) return
+        coreLoading = core
+        coreShare = null
+        scope.launch {
+            val r =
+                runCatching {
+                    kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        before()
+                        coreUpdater.downloadCores(context, listOf(core)) { share -> scope.launch { if (coreLoading == core) coreShare = share } }
+                    }
+                }
+            coreLoading = null
+            coresVersion++
+            r.exceptionOrNull()?.let { logged("Core " + core.coreDisplayName, it) }
+            say(core.coreDisplayName + if (r.isSuccess) " is ready" else " did not download. Does the internet work?", ok = r.isSuccess)
+        }
+    }
+
+    /** A core is being downloaded already: says so, and nothing is started. */
+    fun coresBusy(): Boolean {
+        if (coreLoading == null && !updatingCores) return false
+        say(com.swordfish.lemuroid.app.flint.ui.firelight.fireStillDownloading(coreShare.takeIf { coreLoading != null }), news = false)
+        return true
     }
 
     fun stopScrape() {

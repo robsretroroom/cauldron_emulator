@@ -332,14 +332,14 @@ fun LibraryScreen(st: FlintState) {
     val fire = LocalFire.current
     // also for an empty list: the last picture then fades into the plain room instead of being cut off
     if (showcase) ShowcaseBackground(focused)
-    // what Cauldron is busy with: the loading line under the header and a solid pill with Stop for a finger, on every screen size
-    val busy = st.activity ?: if (scanning && tabs.isNotEmpty()) "Looking for new games" else null
     // as Hearth: a system's tab shows its own cover shape; Favorites and Recent, which mix systems, one shape of their own
     val tabRatio =
         remember(tab?.key, SettingsVersion.value, com.swordfish.lemuroid.app.flint.HearthTheme.last(ctx)) {
             ratioValue(if (tab?.meta == null) FlintPrefs.favCoverRatio(ctx) else FlintPrefs.systemCoverRatio(ctx, tab.meta.name))
         }
-    androidx.compose.runtime.CompositionLocalProvider(LocalCoverRatio provides tabRatio) {
+    // the first search has a page of its own here ([Scanning]), which shows it in full: no sign beside it
+    val sign = com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireWork.current.takeUnless { scanning && tabs.isEmpty() && st.activity == null }
+    androidx.compose.runtime.CompositionLocalProvider(LocalCoverRatio provides tabRatio, com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireWork provides sign) {
     Box(Modifier.fillMaxSize()) {
     Frame(
         title = "Cauldron",
@@ -366,11 +366,6 @@ fun LibraryScreen(st: FlintState) {
                             FlintPrefs.setLastTab(ctx, it.key)
                         }, onMove = ::moveTab, onHold = ::openSystem, focus = tabFr)
                     }
-                }
-                // the board "Library, busy": what Cauldron is busy with sits in the header right after the tabs
-                if (busy != null && !compact) {
-                    Spacer(Modifier.width(8.dp))
-                    BusyPill(busy, stoppable = st.activity != null) { st.stopScrape() }
                 }
             }
         },
@@ -426,49 +421,7 @@ fun LibraryScreen(st: FlintState) {
         LetterBubble(jump)
         if (st.tour == null && games.isNotEmpty()) Tips(st, counts.orEmpty().filter { it.count > 0 }.map { it.systemId })
     }
-    if (busy != null) BusyLine(busy, stoppable = st.activity != null, pill = compact) { st.stopScrape() }
     }
-    }
-}
-
-/**
- * What Cauldron is busy with, as Hearth shows it: the loading line under the header (how far, where "3 of 20" says so) and,
- * at the top, the words on a solid pill with "Stop" for a finger when it can be stopped; a controller has it in the Start menu. Nothing covers the games or the hints.
- */
-@Composable
-private fun BusyLine(
-    text: String,
-    stoppable: Boolean,
-    pill: Boolean,
-    stop: () -> Unit,
-) {
-    val f = LocalFire.current
-    val m = Regex("(\\d+) of (\\d+)").find(text)
-    val part = m?.let { (it.groupValues[1].toFloatOrNull() ?: 0f) / (it.groupValues[2].toFloatOrNull() ?: 1f).coerceAtLeast(1f) }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        FireLoadingLine(f, Modifier.padding(top = FireSpec.HEADER), progress = part, animate = LocalFireAnimate.current)
-        // held upright or on a narrow screen the header has no room: the pill sits at the top, over the middle
-        if (pill) Box(Modifier.padding(top = 6.dp, start = 16.dp, end = 16.dp)) { BusyPill(text, stoppable, stop) }
-    }
-}
-
-/** "Artwork 3 of 20  Stop" on a glass pill 40 high, as on the board. */
-@Composable
-private fun BusyPill(
-    text: String,
-    stoppable: Boolean,
-    stop: () -> Unit,
-) {
-    val f = LocalFire.current
-    Row(
-        Modifier.height(40.dp).fireGlass(f, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Label(text, size = FireType.HINT, maxLines = 1)
-        if (stoppable) {
-            Label("Stop", Modifier.clip(RoundedCornerShape(50)).focusProperties { canFocus = false }.clickable { stop() }.padding(horizontal = 4.dp, vertical = 8.dp), FireType.HINT, f.accentText, FontWeight.SemiBold)
-        }
     }
 }
 
@@ -949,6 +902,17 @@ private fun GameGrid(
     val tap = rememberTapToPlay(st, focusedId, select)
     val f = LocalFire.current
     val anim = LocalFireAnimate.current
+    // on a 4:3 handheld a row of tall covers fills the page: the row with "Continue" is lower there, so about a quarter of the next covers shows
+    val low43 = header == 1 && LocalScreenSize.current.let { it.width < 700.dp && it.width > it.height * 1.25f && it.width < it.height * 1.45f }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    val firstRow: Dp? =
+        if (!low43) {
+            null
+        } else {
+            val whole = (maxWidth - sidePad() * 2 - coverGap() * 2) / 3 / LocalCoverRatio.current
+            // above it the grid's edge, below it the gap, a quarter of a cover and half of the soft end
+            (maxHeight - FireSpec.EDGE - FireSpec.GAP - whole / 4 - FireSpec.EDGE / 2).coerceAtLeast(150.dp).takeIf { it < whole }
+        }
     LazyVerticalGrid(
         columns = coverColumns(),
         state = state,
@@ -965,7 +929,7 @@ private fun GameGrid(
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val coverH = (maxWidth - gap) / 2 / ratio
                     // the first game of the grid: the tour points at it
-                    ContinueCard(st, continueList.first(), first, select, Modifier.fillMaxWidth().height(coverH).tourTarget("game"))
+                    ContinueCard(st, continueList.first(), first, select, Modifier.fillMaxWidth().height(firstRow ?: coverH).tourTarget("game"))
                 }
             }
         }
@@ -987,7 +951,9 @@ private fun GameGrid(
                 // the star is part of the cover: drawn with it, it never shows before its tile
                 val named = titles == 1 || (titles == 0 && focusedId == g.id)
                 FireCover(
-                    g.displayName(), f, on, Modifier.fillMaxWidth().aspectRatio(LocalCoverRatio.current),
+                    g.displayName(), f, on,
+                    // beside a lower "Continue" it is as high as that
+                    Modifier.fillMaxWidth().then(if (i == 0 && firstRow != null) Modifier.height(firstRow) else Modifier.aspectRatio(LocalCoverRatio.current)),
                     showTitle = named, animate = anim,
                     art = {
                         CoverArt(g, 34, uniform = tabKey == "fav" || tabKey == "recent" || tabKey.startsWith("col:"))
@@ -996,6 +962,7 @@ private fun GameGrid(
                 )
             }
         }
+    }
     }
 }
 

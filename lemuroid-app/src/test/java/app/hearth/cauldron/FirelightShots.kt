@@ -299,6 +299,7 @@ abstract class FirelightShots {
             .putInt("flint_theme", com.swordfish.lemuroid.app.flint.FlintPrefs.THEME_DARK)
             .putInt("cauldron_library_style", 0)
             .remove("cauldron_vibration")
+            .remove("cauldron_see_through")
             .remove("cauldron_key_refused")
             .remove("cauldron_notifications_refused")
             .also { e -> com.swordfish.lemuroid.app.flint.Scrapers.all.forEach { e.remove("flint_key_" + it.name) } }
@@ -331,6 +332,9 @@ abstract class FirelightShots {
         java.io.File(app.filesDir, "cauldron_known_games.txt").delete()
         com.swordfish.lemuroid.app.flint.Updates.notesForPictures = null
         com.swordfish.lemuroid.app.flint.Meta.coversForPictures = null
+        com.swordfish.lemuroid.app.flint.Meta.artForPictures = null
+        // no game is on its way
+        com.swordfish.lemuroid.app.flint.GameStarting.end()
         // nor does a shot's auto save (a game with one shows Continue)
         runCatching { com.swordfish.lemuroid.lib.storage.DirectoriesManager(app).getStatesDirectory().listFiles()?.forEach { it.deleteRecursively() } }
     }
@@ -1012,6 +1016,8 @@ abstract class FirelightShots {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         com.swordfish.lemuroid.app.flint.Meta.coversForPictures =
             (1..12).map { n -> android.net.Uri.fromFile(sampleCover(app, "Cover $n", n)).toString().let { com.swordfish.lemuroid.app.flint.CoverCandidate(it, it, "SteamGridDB") } }
+        com.swordfish.lemuroid.app.flint.Meta.artForPictures =
+            (1..12).map { n -> android.net.Uri.fromFile(sampleLogo(app, "Logo $n")).toString().let { com.swordfish.lemuroid.app.flint.CoverCandidate(it, it, "SteamGridDB") } }
     }
 
     // ---- what the tests that press and look share ----

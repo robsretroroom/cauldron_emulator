@@ -56,8 +56,11 @@ fun FlintApp(st: FlintState) {
             remember(compactNow) { TourTargets.map.clear() }
             val back: (() -> Unit)? = if (st.canGoBack()) ({ st.back(); Unit }) else null
             val windowHints = remember { WindowHintsHolder() }
+            readsSettings()
+            val seeThrough = FlintPrefs.seeThrough(st.context)
             // the setup has no hints, so its windows have none either and dim all of it
-            CompositionLocalProvider(LocalBack provides back, LocalPicker provides { st.dialog = it }, LocalWindowHints provides windowHints.takeIf { st.current != Screen.Setup }) {
+            CompositionLocalProvider(LocalBack provides back, LocalPicker provides { st.dialog = it }, LocalWindowHints provides windowHints.takeIf { st.current != Screen.Setup }, com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireSeeThrough provides seeThrough) {
+             WithRunningWork(st, scanning) {
                 Box(Modifier.fillMaxSize()) {
                     when (val s = st.current) {
                         Screen.Library -> LibraryScreen(st)
@@ -94,11 +97,14 @@ fun FlintApp(st: FlintState) {
                 DialogHost(st)
                 // another game started in the library while one is open: the window over the dimmed library
                 LibrarySwitchHost()
+                // the hints of whichever window is open, over its dimmed layer
+                WindowBar()
                 ToastHost(st)
                 CloseHintHost(st)
                 FocusParkSpot()
                 if (st.setupAnimation) SetupAnimation { st.setupAnimation = false }
                 if (st.splash && !st.setupAnimation) LaunchSplash { st.splash = false }
+             }
             }
           }
          }

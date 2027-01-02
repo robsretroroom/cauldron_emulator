@@ -5,6 +5,9 @@ package com.swordfish.lemuroid.app.flint.ui
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
+import com.swordfish.lemuroid.app.flint.ui.firelight.fireWorkRoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireText
 import com.swordfish.lemuroid.app.flint.ui.firelight.fireInOrder
@@ -566,15 +569,17 @@ fun TakesRowFocus(
 
 /**
  * Cauldron's hints for a part of the kit that draws its own bottom bar (settings, setup): each key does what tapping it
- * does elsewhere in Cauldron; on a phone without a controller there are none, as [HintBar].
+ * does elsewhere in Cauldron; on a phone without a controller there are none, as [HintBar]. None either while a window shows its own
+ * ([WindowBar]): the page's would stand dimmed under them, and its buttons do nothing then.
  */
 @Composable
 fun kitHints(hints: List<Pair<String, String>>): List<com.swordfish.lemuroid.app.flint.ui.firelight.FireHint> {
-    return if (showHints()) fireHints(LocalWindowHints.current?.now ?: hints) else emptyList()
+    return if (showHints() && LocalWindowHints.current?.now == null) fireHints(hints) else emptyList()
 }
 
 /**
- * The hints of the open window. The page's bar shows them in place of its own, whose buttons do nothing then (the guide). One for the
+ * The hints of the open window. They stand in place of the page's own, whose buttons do nothing then (the guide), bright over the dimmed
+ * layer that covers the page and its bar ([WindowBar]). One for the
  * library and one for the pause menu; null where windows don't change the bar: in the setup, which has no hints, and in Hearth's question.
  */
 class WindowHintsHolder {
@@ -601,9 +606,18 @@ internal fun WindowHints(hints: List<Pair<String, String>>) {
     }
 }
 
-/** How high the bar under a window is: its dimmed layer ends above it. None where there are no hints. */
+/**
+ * The hints of the open window at their place in the bar, over the dimmed layer, which covers the whole screen: bright, without a ground or a
+ * band of their own. It comes after every window in the code. A finger beside a hint does nothing, as on the page's bar.
+ */
 @Composable
-internal fun windowBar(): Dp = if (LocalWindowHints.current != null && showHints()) FireSpec.BAR else 0.dp
+internal fun WindowBar() {
+    val hints = LocalWindowHints.current?.now ?: return
+    if (!showHints()) return
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        BarOfHints(hints, Modifier.pointerInput(Unit) { detectTapGestures { } }, window = true)
+    }
+}
 
 /**
  * What [FocusBox] gives an item, as a modifier for a part of the kit that draws the item itself and takes the app's focus
@@ -1444,7 +1458,7 @@ fun fireHints(hints: List<Pair<String, String>>): List<FireHint> = hintsInOrder(
 
 /**
  * One hint as the kit draws it, whose word a finger can press too. [role]: the button by what it does. Its place is known, so the
- * Start menu can open right above it. [byName]: the names are Android's, not what the buttons do in the menus (the layout editor).
+ * Start menu can open right above it; not [known] where a window shows the same key for a moment. [byName]: the names are Android's, not what the buttons do in the menus (the layout editor).
  */
 @Composable
 fun HintItem(
@@ -1452,6 +1466,7 @@ fun HintItem(
     word: String,
     byName: Boolean = false,
     modifier: Modifier = Modifier,
+    known: Boolean = true,
 ) {
     val f = LocalFire.current
     val ctx = LocalContext.current
@@ -1467,10 +1482,10 @@ fun HintItem(
         }
     // rounded down as the kit's row does: a hint as high as the bar stands on the same pixel as the others
     val middle = androidx.compose.ui.Alignment { size, space, _ -> androidx.compose.ui.unit.IntOffset(0, (space.height - size.height) / 2) }
-    Box(modifier.tourTarget("hint-$role").then(tap), contentAlignment = middle) {
+    Box((if (known) modifier.tourTarget("hint-$role") else modifier).then(tap), contentAlignment = middle) {
         FireHintItem(FireHint(letters.joinToString("/"), word), f)
         // where the key itself is: the ring around it while the Start menu is open. Never seen or read
-        if (role == "Start") Box(Modifier.alpha(0f).clearAndSetSemantics { }) { FireHintKey(role, f, Modifier.tourTarget("key-$role")) }
+        if (role == "Start" && known) Box(Modifier.alpha(0f).clearAndSetSemantics { }) { FireHintKey(role, f, Modifier.tourTarget("key-$role")) }
     }
 }
 
@@ -1499,13 +1514,13 @@ fun keyShown(role: String): String = com.swordfish.lemuroid.app.flint.ButtonLett
 /** Where the hints of the bar begin, in the window's pixels, for a page whose words stand beside them. */
 internal val LocalHintsAt = staticCompositionLocalOf<TopOf?> { null }
 
-/** Tells [LocalHintsAt] where this hint begins. Not while a window shows its own: the page behind it stays as it is. */
+/** Tells [LocalHintsAt] where this hint begins. */
 @Composable
-private fun Modifier.beginsAt(window: Boolean): Modifier {
+private fun Modifier.beginsAt(): Modifier {
     val at = LocalHintsAt.current ?: return this
     val me = remember { Any() }
     androidx.compose.runtime.DisposableEffect(at) { onDispose { at.gone(me) } }
-    return if (window) this else this.onGloballyPositioned { at.put(me, it.positionInWindow().x) }
+    return this.onGloballyPositioned { at.put(me, it.positionInWindow().x) }
 }
 
 /** The bar of a screen: the hints, and at the left the app's own button where the screen has one. Without hints there is no bar. */
@@ -1515,33 +1530,45 @@ fun HintBar(
     left: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) {
     if (!showHints()) return
-    val window = LocalWindowHints.current?.now
-    val roles = hintsInOrder(window ?: hints)
+    val covered = LocalWindowHints.current?.now != null
+    // while a window shows its own hints ([WindowBar]) this bar stays as it is, unseen and untouched: nothing of the page moves, and the
+    // app's button can get the focus back when the window closes
+    val unseen =
+        if (!covered) {
+            Modifier
+        } else {
+            Modifier.alpha(0f).clearAndSetSemantics { }.pointerInput(Unit) {
+                awaitPointerEventScope { while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() } }
+            }
+        }
+    BarOfHints(hints, Modifier.isBar().then(unseen), left = left)
+}
+
+/** The hints of a screen's bar, or of the open [window] in the same place. */
+@Composable
+private fun BarOfHints(
+    hints: List<Pair<String, String>>,
+    modifier: Modifier,
+    window: Boolean = false,
+    left: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
+) {
+    val roles = hintsInOrder(hints)
     // the bar measures the letters that are drawn; each hint finds its button again by its place in the list
     // with its action the touch area is as high as the bar; two keys are as high themselves, each its own half
     val shown = roles.map { it.copy(key = keyShown(it.key), onClick = if ("/" in it.key) null else hintAction(it.key)) }
     FireBottomBar(
         LocalFire.current,
         shown,
-        Modifier.isBar(),
+        modifier,
         side = sidePad(),
         band = false,
-        item = { h -> roles.getOrNull(shown.indexOf(h))?.let { HintItem(it.key, it.label, modifier = Modifier.beginsAt(window != null).then(if ("/" in it.key) Modifier.height(FireSpec.BAR) else Modifier)) } },
-        left = {
-            // the page's own button stays, unseen and untouched, so it can get the focus back when the window closes
-            Row(
-                if (window == null) {
-                    Modifier
-                } else {
-                    Modifier.alpha(0f).clearAndSetSemantics { }.pointerInput(Unit) {
-                        awaitPointerEventScope { while (true) awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() } }
-                    }
-                },
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                content = left,
-            )
+        item = { h ->
+            roles.getOrNull(shown.indexOf(h))?.let {
+                // the places the page knows its own hints by stay theirs while a window shows others
+                HintItem(it.key, it.label, modifier = (if (window) Modifier else Modifier.beginsAt()).then(if ("/" in it.key) Modifier.height(FireSpec.BAR) else Modifier), known = !window)
+            }
         },
+        left = left,
     )
 }
 
@@ -1576,7 +1603,10 @@ fun Frame(
     Column(Modifier.fillMaxSize()) {
         // held upright the kit's strip beside the camera takes the system's status bar's place: the time and the battery
         if (status && upright()) StatusStrip()
-        Row(Modifier.fillMaxWidth().height(FireSpec.HEADER).padding(horizontal = side), verticalAlignment = Alignment.CenterVertically) {
+        // the sign for running work: the kit asks how wide this row wants to be, and shows as much of it as has room
+        val work = com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireWork.current
+        val room = remember { com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkRoom() }
+        Row(Modifier.fillMaxWidth().height(FireSpec.HEADER).padding(horizontal = side).fireWorkRoom(room, work != null), verticalAlignment = Alignment.CenterVertically) {
             if (back != null) {
                 // shut for a moment while a page is swapped, so the focus never stops on it on the way (see FocusPark)
                 HButton(back, Modifier.focusProperties { canFocus = !FocusPark.headerShut }, icon = KitIcons.back, sound = com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back)
@@ -1586,10 +1616,9 @@ fun Frame(
                 Box(Modifier.weight(1f)) { headerCenter() }
             } else {
                 // screen titles in the serif
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                TitleAndWord(Modifier.weight(1f)) {
                     androidx.compose.foundation.text.BasicText(
                         title,
-                        Modifier.weight(1f, fill = false),
                         style = com.swordfish.lemuroid.app.flint.ui.firelight.fireTitle(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.SCREEN_TITLE, LocalFire.current.text),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1597,12 +1626,17 @@ fun Frame(
                     if (titleSub != null && !compact) {
                         androidx.compose.foundation.text.BasicText(
                             titleSub,
-                            Modifier.padding(start = 12.dp),
                             style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.BODY, LocalFire.current.sub),
                             maxLines = 1,
                         )
                     }
                 }
+            }
+            if (work != null) {
+                Spacer(Modifier.width(12.dp))
+                val sign = @Composable { com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkSign(work, room) }
+                if (onArt) com.swordfish.lemuroid.app.flint.ui.firelight.FireArtLabel(LocalFire.current) { sign() } else sign()
+                Spacer(Modifier.width(12.dp))
             }
             trailing()
             // the clock and battery on every screen held sideways (a narrow handheld too), not on a phone held upright
@@ -1614,6 +1648,35 @@ fun Frame(
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         if (bar != null) bar() else HintBar(hints, barLeft)
     }
+}
+
+/** A screen's title and, 12 beside it, the quiet word: only where the whole word has room, and the first thing that goes for the sign of running work. */
+@Composable
+private fun TitleAndWord(
+    modifier: Modifier,
+    content: @Composable () -> Unit,
+) = androidx.compose.ui.layout.Layout(content, modifier, TitlePolicy)
+
+private object TitlePolicy : androidx.compose.ui.layout.MeasurePolicy {
+    override fun androidx.compose.ui.layout.MeasureScope.measure(
+        measurables: List<androidx.compose.ui.layout.Measurable>,
+        constraints: androidx.compose.ui.unit.Constraints,
+    ): androidx.compose.ui.layout.MeasureResult {
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val t = measurables[0].measure(loose)
+        val gap = 12.dp.roundToPx()
+        val w = measurables.getOrNull(1)?.takeIf { t.width + gap + it.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity) <= constraints.maxWidth }?.measure(loose)
+        val h = maxOf(t.height, w?.height ?: 0)
+        return layout(constraints.constrainWidth(constraints.maxWidth), constraints.constrainHeight(h)) {
+            t.placeRelative(0, Alignment.CenterVertically.align(t.height, h))
+            w?.placeRelative(t.width + gap, Alignment.CenterVertically.align(w.height, h))
+        }
+    }
+
+    override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicWidth(
+        measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>,
+        height: Int,
+    ): Int = measurables[0].maxIntrinsicWidth(height)
 }
 
 /** Gives a controller something to be on as soon as a screen appears. */

@@ -220,6 +220,8 @@ fun FlintGameMenu(
                         else -> {}
                     }
                 }
+                // the hints of whichever window is open, over its dimmed layer
+                WindowBar()
             }
           }
         }
@@ -473,8 +475,11 @@ private fun HomePage(
         }
     }
     // held sideways on a wide screen everything fits at once: the four slots two by two, the quick tiles in two columns beside them
-    val sideBySide = !compact && !upright()
-    // on 4:3 two columns would cut the names, so the tiles stand below each other there, as rows; only where all seven fit above the bar
+    // and on a 4:3 handheld with its controller, where the saves in a row would leave no room for a whole row of "This game". By touch alone a
+    // slot needs its own button for more, which has no room in the small cards
+    val handheld43 = compact && showHints() && LocalScreenSize.current.let { it.width > it.height * 1.25f && it.width < it.height * 1.55f }
+    val sideBySide = !compact && !upright() || handheld43
+    // on 4:3 two columns would cut the names, so the tiles stand below each other there, as rows, 4 apart where all seven fit above the bar
     val on43 = sideBySide && LocalScreenSize.current.let { it.width < 768.dp && it.height >= 492.dp }
     // on 3:2 (720 x 480) the names would be cut too: one column as well, which goes on below the edge and scrolls
     val on32 = sideBySide && !on43 && LocalScreenSize.current.let { it.width / it.height < 1.55f }
@@ -541,7 +546,7 @@ private fun HomePage(
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         BlockTitle("This game")
-                        CompositionLocalProvider(LocalWholeName provides oneColumn) { if (on32) TileColumn(quick, scroll) { end } else if (oneColumn) TileRows(quick, 1, gap = 4.dp) else TileRows(quick, 2, gap = 8.dp) }
+                        CompositionLocalProvider(LocalWholeName provides oneColumn) { if (oneColumn) TileColumn(quick, scroll) { end } else TileRows(quick, 2, gap = 8.dp) }
                     }
                 }
             } else {

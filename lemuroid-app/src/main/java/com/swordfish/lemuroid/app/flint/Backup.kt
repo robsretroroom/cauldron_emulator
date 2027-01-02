@@ -59,7 +59,7 @@ object Backup {
      */
     val IN_BACKUP =
         setOf(
-            "flint_theme", "flint_accent", "flint_animations", "flint_ui_sounds", "flint_sound_volume", "cauldron_vibration", "flint_nintendo_layout", "flint_touch_mode",
+            "flint_theme", "flint_accent", "flint_animations", "flint_ui_sounds", "flint_sound_volume", "cauldron_vibration", "cauldron_see_through", "flint_nintendo_layout", "flint_touch_mode",
             "flint_grid_view", "flint_sort", "flint_last_tab", "flint_cover_titles", "flint_cover_ratio", "flint_cover_ratio_", "flint_fav_cover_ratio",
             "flint_hidden", "flint_hearth_hidden", "flint_collections", "flint_follow_hearth", "flint_hearth_buttons", "flint_share_hearth",
             "flint_auto_scrape", "flint_auto_details", "flint_scraper_order", "flint_key_", "flint_resume", "flint_bg_save", "flint_quick_slot",

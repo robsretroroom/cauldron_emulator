@@ -252,6 +252,11 @@ class DecidedTest : FirelightShots() {
             val next = nodes(a, true).first { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && "Next" in n.said() }
             assertEquals("Next is whole", next.size.height.toFloat(), next.boundsInWindow.height, 1.5f)
             assertTrue("the title too", box(a, "Welcome to Cauldron").height > 10 * unit)
+            // nothing of the step is cut by its edge, the last line neither
+            if (name == "real_setup_hearth_43") {
+                val cut = nodes(a, false).filter { n -> n.config.getOrNull(SemanticsProperties.Text) != null && n.boundsInWindow.height < n.size.height - 1.5f }
+                assertEquals(emptyList<String>(), cut.map { "" + it.said() })
+            }
         })
 
     @Config(qualifiers = "w960dp-h720dp-land-mdpi")

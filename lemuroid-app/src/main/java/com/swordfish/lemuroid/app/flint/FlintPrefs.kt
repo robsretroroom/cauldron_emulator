@@ -375,6 +375,14 @@ object FlintPrefs {
         v: Boolean,
     ) = p(ctx).edit().putBoolean("cauldron_vibration", v).apply()
 
+    /** "See-through menus": off at first, Cauldron's own; Hearth never sets it. */
+    fun seeThrough(ctx: Context) = p(ctx).getBoolean("cauldron_see_through", false)
+
+    fun setSeeThrough(
+        ctx: Context,
+        v: Boolean,
+    ) = p(ctx).edit().putBoolean("cauldron_see_through", v).apply()
+
     /** The Documents/Hearth folder Cauldron may read, for favorites, hidden games and artwork keys. */
     fun hearthFolder(ctx: Context) = p(ctx).getString("flint_hearth_folder", null)
 

@@ -296,7 +296,7 @@ class RoundTest : FirelightShots() {
         name: String,
         theme: Int,
         open: (Activity) -> Unit,
-    ) = real(name, MainActivity::class.java, prepare = { seedLibrary(theme = theme) }, then = { controllerInUse(true) }, after = listOf(
+    ) = real(name, MainActivity::class.java, prepare = { seedLibrary(theme = theme); FlintPrefs.setSeeThrough(app, true) }, then = { controllerInUse(true) }, after = listOf(
         { a -> FireStill.test = FireTestStill(behind(a)); open(a) },
         { a -> assertTrue("" + flint(a).dialog, flint(a).dialog != null) },
     ))

@@ -168,7 +168,7 @@ class MainActivity : RetrogradeComponentActivity(), BusyActivity {
             val backKey = if (nintendo) android.view.KeyEvent.KEYCODE_BUTTON_A else android.view.KeyEvent.KEYCODE_BUTTON_B
             when (event.keyCode) {
                 backKey, android.view.KeyEvent.KEYCODE_BACK, android.view.KeyEvent.KEYCODE_ESCAPE -> {
-                    if (event.action == android.view.KeyEvent.ACTION_UP) {
+                    if (if (event.keyCode == backKey) keyRouter.backPressed(event) else event.action == android.view.KeyEvent.ACTION_UP) {
                         com.swordfish.lemuroid.app.flint.Sounds.tap(com.swordfish.lemuroid.app.flint.ui.firelight.FireSound.Back) { com.swordfish.lemuroid.app.flint.ui.LibrarySwitch.cancel() }
                     }
                     return true

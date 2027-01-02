@@ -285,6 +285,41 @@ class FitsTest : FirelightShots() {
             assertEquals(1, tiles.map { tile(a, it) }.count { it.boundsInWindow.height / it.size.height in 0.6f..0.9f })
         })
 
+    /** A 4:3 handheld has the same layout: the saves two by two at the left, "This game" in one column that scrolls. */
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun realPause43Handheld() = pause32("real_pause_43_handheld")
+
+    /** The row with the focus is whole, clear of the bar and of the rows beside it, [down] rows below the first. */
+    private fun pause43At(
+        name: String,
+        down: Int,
+        row: String,
+    ) = real(name, GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots(); controllerInUse(true) }, intent = { pauseIntent() }, onActivity = { await(it, "Slot 2") },
+        keys = listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_RIGHT) + List(down) { KeyEvent.KEYCODE_DPAD_DOWN },
+        after = listOf { a ->
+            assertTrue("" + focused(a), row in focused(a))
+            val n = tile(a, row)
+            assertEquals("whole", n.size.height.toFloat(), n.boundsInWindow.height, 1.5f)
+            val bar = nodes(a, true).first { "A, Select" in it.said() }.boundsInWindow.center.y - 36 * unit
+            assertTrue("clear of the bar: ${n.boundsInWindow.bottom}, $bar", n.boundsInWindow.bottom <= bar - 2 * unit)
+            tiles.filter { it != row }.map { tile(a, it).boundsInWindow }.filter { it.height > 0 }.forEach { assertTrue("clear of the others", it.bottom <= n.boundsInWindow.top - 2 || it.top >= n.boundsInWindow.bottom + 2) }
+        })
+
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun realPause43Middle() = pause43At("real_pause_43_middle", 3, "Touch controls")
+
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun realPause43End() = pause43At("real_pause_43_end", 6, "Core options")
+
+    /** On a larger 4:3 screen all seven fit: nothing scrolls, and they stand 4 apart as before. */
+    @Config(qualifiers = "w1024dp-h768dp-land-mdpi")
+    @Test fun pauseWithRoom() =
+        real("real_pause_43_room", GameMenuActivity::class.java, prepare = { seedLibrary(); seedSlots(); controllerInUse(true) }, intent = { pauseIntent() }, onActivity = { await(it, "Slot 2") }, after = listOf { a ->
+            val rows = tiles.map { tile(a, it) }
+            rows.zipWithNext().forEach { (x, y) -> assertEquals("4 apart", 4f, (y.positionInWindow.y - x.positionInWindow.y - x.size.height) / unit, 1f) }
+            rows.forEach { assertEquals("whole", it.size.height.toFloat(), it.boundsInWindow.height, 1f) }
+        })
+
     /** Scrolled to its last tile. */
     @Config(qualifiers = "w720dp-h480dp-land-mdpi")
     @Test fun realPause32End() =

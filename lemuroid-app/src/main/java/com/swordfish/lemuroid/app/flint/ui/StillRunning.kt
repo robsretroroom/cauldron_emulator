@@ -65,7 +65,7 @@ fun StillRunningScreen(
     val back = { com.swordfish.lemuroid.app.flint.Sounds.tap(FireSound.Back) { onBack() } }
     Box(Modifier.fillMaxSize()) {
         // the dimmed layer takes no taps of its own: the question is answered with a button, not by tapping beside it
-        FireScrim(f, Modifier.padding(bottom = windowBar()).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {})
+        FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {})
         Box(Modifier.fillMaxSize().padding(bottom = FireSpec.BAR), contentAlignment = Alignment.Center) {
             Column(
                 Modifier
