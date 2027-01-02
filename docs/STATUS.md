@@ -2,7 +2,7 @@
 
 Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
-**Built, not released: 0.3.0-rc32** (version code 38, kit beta `d27003c`). It waits for Paul's yes, because "See-through menus" goes into the backup. Everything in `rounds/rc32.md` is in it. To release: push the checked commit to `release-0.3.0`.
+**Built, not released: 0.3.0-rc32** (version code 38, kit beta `d27003c`). It waits for Paul's yes, because "See-through menus" goes into the backup. Everything in `rounds/rc32.md` is in it. To release: push the checked commit `765df8c9` to `release-0.3.0` (all 642 tests passed).
 
 **Newest test version: 0.3.0-rc31** (version code 37, commit `b0ef6ebd`, kit alpha `283e6b6`), a pre-release. Last full version: 0.2.1 on `master`.
 
