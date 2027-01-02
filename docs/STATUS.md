@@ -35,7 +35,7 @@ Empty.
 
 ## Questions for Paul
 
-Whether the tests are split over several machines. A full run takes 33 minutes (rc32, 672 tests); it was 42 before the kit's `FreshFrames`, with 642.
+None.
 
 ## Decisions that stand neither in the guide nor in the code
 
@@ -96,14 +96,16 @@ Whether the tests are split over several machines. A full run takes 33 minutes (
 - **The release push is refused ("non-fast-forward")?** The clone is shallow and doesn't know the old versions: `git fetch --unshallow origin`. Never force it.
 - **`gh release` and `gh pr` fail** in a chat (GraphQL is blocked); `gh api repos/…` works.
 - **Backup tests fail only in the workspace?** `export JDK_JAVA_OPTIONS="--add-opens=java.base/java.io=ALL-UNNAMED"`. If Maven refuses downloads (429), run the same again: each time it gets further.
-- **Try one test first** with `tools/chat-compile.sh 'WindowsTest.name'`: a minute instead of 33. What it needs stands in the script.
+- **Try one test first** with `tools/chat-compile.sh 'WindowsTest.name'`: a minute instead of 13. What it needs stands in the script.
 - **The test machine doesn't draw between two steps:** after a change that only moves things (Android's bar, the keyboard) ask for a new layout.
 - **Read the test lines, not the colour of the run** (`FIRETEST`, `FIRECHANGE`). Changed and new pictures are in the log as `FIREPIC`. A few pixels at a logo's flame are noise (`--noise 8 --spot 40 12`), listed as `FIRELIGHT NOISE`.
 - **A test must not end while something moves:** the tests after it then stand still. Stop the animation or switch animations off first. What the app remembers in memory leaks into the next test: reset it in `freshInstall()`.
 - **The tests' own threads:** `createComposeRule()` lets a flow go on on the thread it read on. What a list shows has to be collected with `Dispatchers.Main.immediate`
   (all of `flint/ui` does), or it can change while it is measured ("Index 0, size 0"). On a device Compose collects on the main thread anyway.
   `StandardTestDispatcher` also cures it, but moves 14 other pictures, and `drawn()` in `GameShotsTest` would have to move the clock.
-- **Every test class has a process of its own** (`forkEvery = 1`), so nothing leaks from one into the next. A full check takes about 33 minutes.
+- **Every test class has a process of its own** (`forkEvery = 1`), so nothing leaks from one into the next. The four longest run in halves on two machines (`tools/firelight-parts.py`), so a test must not need the one before it.
+- **The full check on three machines:** 13 minutes, before that 33 on one. Gradle deals the classes out to its four processes in turn, by name, so the 1st and the 5th of a machine run one after the other.
+  "Play" in a test's name would make Gradle build the Google Play version; `firelight-tests.sh` prevents it. `ScreensTest` only draws for `[screens]` and is no part of the check.
 - **A test that failed only at random** isn't proven by one green run: run it about ten times and say how many passed. Run the whole class of a changed test before pushing.
 - **`layOut()`** in the test helpers does what a device's next frame does. Without it rows that were just read could wait for ever ("More for Slot 2").
 - **In tests:** wait with `await` for what loads (save slots); `press` finds a button by its name; `controllerInUse(true)` stands for a controller; the setup asks about notifications unless the permission is granted.

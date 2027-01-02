@@ -28,7 +28,7 @@ Work branch `firelight-kit`, main branch `master`, releases from `release-0.3.0`
 - Tests: `lemuroid-app/src/test/java/app/hearth/cauldron`; `FirelightShots.kt` has their helpers. Reference pictures: `docs/firelight-pictures`.
 
 ## Tests
-The full check runs on GitHub: a push to `firelight-kit` starts it through pull request 1, about 33 minutes. `tools/chat-check.sh <commit> <folder>` waits and shows tests and changed pictures. Before that, `tools/chat-compile.sh` compiles in the workspace and runs single tests there. It needs Android's SDK: Paul has accepted Google's licence for it, for every chat of this app, so download it into your own workspace, outside the repo, without asking. If Google's servers can't be reached, don't look for a way around it: GitHub builds. `[only WindowsTest]` in a commit message runs one class; `[skip ci]` runs nothing. A new test class goes into `tools/firelight-tests.sh`.
+The full check runs on GitHub: a push to `firelight-kit` starts it through pull request 1, about 13 minutes, 16 when the code has to be compiled anew. It runs on three machines at once; the job `pictures` at the end counts every test and compares the pictures. Only when that job passed has the check passed, and the release asks for it (`tools/firelight-checked.sh`). `tools/chat-check.sh <commit> <folder>` waits and shows tests and changed pictures. Before that, `tools/chat-compile.sh` compiles in the workspace and runs single tests there. It needs Android's SDK: Paul has accepted Google's licence for it, for every chat of this app, so download it into your own workspace, outside the repo, without asking. If Google's servers can't be reached, don't look for a way around it: GitHub builds. `[only WindowsTest]` in a commit message runs one class on one machine; `[skip ci]` runs nothing. A new test class goes onto a machine in `tools/firelight-parts.py`, or the run fails.
 
 ## A test version, step by step
 1. Kit: check out its commit in `firelight_kit`; read its part of `CHANGES.md` and what is new in the guide.
@@ -37,5 +37,7 @@ The full check runs on GitHub: a push to `firelight-kit` starts it through pull 
 4. `git push origin <checked commit>:refs/heads/release-0.3.0`. Its message must not have `[skip ci]`. About 8 minutes later the pre-release is there.
 5. Check it: a pre-release from that commit, `sha256sum -c`, `master` unchanged.
 6. Copy the new pictures into `docs/firelight-pictures`, bring `docs/STATUS.md` up to date, commit with `[skip ci]`, push to `firelight-kit`. Then report.
+
+"What only Paul can try" in `docs/STATUS.md` has only what is new in a version, in five short lines at most (Paul, 2 January).
 
 Change `docs/STATUS.md` with every version and every decision of Paul's. It stays one page: what is done goes out, git keeps it. Copy nothing from the guide.
