@@ -3,7 +3,7 @@
 #
 #   tools/chat-check.sh <commit> <empty folder>
 #
-# Waits at most 9 minutes for the job "pictures" (about 25 from the push; just call it again), then prints the tests, every
+# Waits at most 9 minutes for the job "pictures" (about 33 from the push; just call it again), then prints the tests, every
 # failure and every changed picture, and puts the pictures of this run into the folder.
 set -u
 REPO=repos/robsretroroom/cauldron_emulator

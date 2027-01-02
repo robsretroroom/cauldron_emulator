@@ -28,7 +28,7 @@ Work branch `firelight-kit`, main branch `master`, releases from `release-0.3.0`
 - Tests: `lemuroid-app/src/test/java/app/hearth/cauldron`; `FirelightShots.kt` has their helpers. Reference pictures: `docs/firelight-pictures`.
 
 ## Tests
-The full check runs on GitHub: a push to `firelight-kit` starts it through pull request 1, about 25 minutes. `tools/chat-check.sh <commit> <folder>` waits and shows tests and changed pictures. Before that, `tools/chat-compile.sh` compiles in the workspace and runs single tests there. It needs Android's SDK: Paul has accepted Google's licence for it, for every chat of this app, so download it into your own workspace, outside the repo, without asking. If Google's servers can't be reached, don't look for a way around it: GitHub builds. `[only WindowsTest]` in a commit message runs one class; `[skip ci]` runs nothing. A new test class goes into `tools/firelight-tests.sh`.
+The full check runs on GitHub: a push to `firelight-kit` starts it through pull request 1, about 33 minutes. `tools/chat-check.sh <commit> <folder>` waits and shows tests and changed pictures. Before that, `tools/chat-compile.sh` compiles in the workspace and runs single tests there. It needs Android's SDK: Paul has accepted Google's licence for it, for every chat of this app, so download it into your own workspace, outside the repo, without asking. If Google's servers can't be reached, don't look for a way around it: GitHub builds. `[only WindowsTest]` in a commit message runs one class; `[skip ci]` runs nothing. A new test class goes into `tools/firelight-tests.sh`.
 
 ## A test version, step by step
 1. Kit: check out its commit in `firelight_kit`; read its part of `CHANGES.md` and what is new in the guide.

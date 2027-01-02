@@ -2,9 +2,7 @@
 
 Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
-**Built, not released: 0.3.0-rc32** (version code 38, kit beta `d27003c`). It waits for Paul's yes, because "See-through menus" goes into the backup. Everything in `rounds/rc32.md` is in it. To release: push the checked commit `765df8c9` to `release-0.3.0` (all 642 tests passed).
-
-**Newest test version: 0.3.0-rc31** (version code 37, commit `b0ef6ebd`, kit alpha `283e6b6`), a pre-release. Last full version: 0.2.1 on `master`.
+**Newest test version: 0.3.0-rc32** (version code 38, commit `44cdf66d`, kit beta `d27003c`), a pre-release. Last full version: 0.2.1 on `master`.
 
 ## List for the next version
 
@@ -32,12 +30,12 @@ Empty.
 - **rc28:** allow "Install apps" in Android and come back, the update goes on by itself; a value's window by finger, with its one sound; the setup's first step with a real Hearth; the page after a real crash and with a BIOS file missing; "Restore" from the settings; messages over a running game.
 - **rc29:** learning the confirm button on a real controller, with Start and with a finger; a game's page on the G2 with long texts; the pause menu on a 3:2 handheld.
 - **rc31:** Vibration, how the tick feels; the blurred glass of the menus on the G2; HD mode, the shaders and Rumble in the pause menu show their change at once; "Accounts and keys" with your own keys, also one that SteamGridDB refuses; notifications after a no; the chime next to a real download.
-- **rc32:** the see-through menus on the G2, also going back from "Change artwork" to the list; the sign with real artwork, a real core and "Stop"; closing with B towards Hearth; the pause menu and the library on a 4:3 handheld.
+- **rc32:** the see-through menus on the G2, also going back from "Change artwork" to the list; the sign with real artwork, a real core and "Stop"; on a phone held upright a finger on the ember and on the battery, also beside a real camera; closing with B towards Hearth; the pause menu and the library on a 4:3 handheld.
 - **In a game:** undo a save, "Restart now", "Save and restart", a real update from one test version to the next, the volume in a game started from Hearth.
 
 ## Questions for Paul
 
-Whether rc32 is released.
+Whether the tests are split over several machines. A full run takes 33 minutes (rc32, 672 tests); it was 42 before the kit's `FreshFrames`, with 642.
 
 ## Decisions that stand neither in the guide nor in the code
 
@@ -64,6 +62,7 @@ Whether rc32 is released.
 - **The library on a 4:3 handheld:** the cover beside "Continue" is as low as the card, so its top and bottom are cropped.
 - **Solid although they are lists:** "Download again", "Restore settings", "Restore saves", "Which letter is on that button?" (`Dlg.Pick.solid`).
 - **The artwork window** stands over the bar on every screen that isn't held upright and is low, and the page's hints don't show around it.
+- **The sign beside tabs** never takes room from them (Paul, 2 January): the percentage where it is free, else the ember alone, between the search and the time, or upright in the strip left of the battery. A finger on the time or the battery opens the window too (`SignBesideTabs`, `WorkEmber` in `Kit.kt`).
 - **The sign** also shows Cauldron's own update while it loads, except on the page System, where its row is.
 - **The pause menu on 3:2** has one column too, which scrolls; its tiles stand up to 10 apart, so the edge goes through one that can still be read (`TileColumn`). 16:10 keeps two (Paul asked for 3:2 only).
 - **A game's page held sideways** never scrolls. What gives way, in this order: the description to two lines, the logo down to two thirds, the description to one line and to none (Paul, 1 January);
@@ -94,16 +93,17 @@ Whether rc32 is released.
 ## Good to know when building and testing
 
 - **No run after a push?** Pull request 1 has a conflict with `master`: merge `master` into the work branch. A failed download ("Too Many Requests") only needs the job again.
+- **The release push is refused ("non-fast-forward")?** The clone is shallow and doesn't know the old versions: `git fetch --unshallow origin`. Never force it.
 - **`gh release` and `gh pr` fail** in a chat (GraphQL is blocked); `gh api repos/…` works.
 - **Backup tests fail only in the workspace?** `export JDK_JAVA_OPTIONS="--add-opens=java.base/java.io=ALL-UNNAMED"`. If Maven refuses downloads (429), run the same again: each time it gets further.
-- **Try one test first** with `tools/chat-compile.sh 'WindowsTest.name'`: a minute instead of 25. What it needs stands in the script.
+- **Try one test first** with `tools/chat-compile.sh 'WindowsTest.name'`: a minute instead of 33. What it needs stands in the script.
 - **The test machine doesn't draw between two steps:** after a change that only moves things (Android's bar, the keyboard) ask for a new layout.
-- **Read the test lines, not the colour of the run** (`FIRETEST`, `FIRECHANGE`). The pictures are in the log as `FIREPIC`. A few pixels at a logo's flame are noise.
+- **Read the test lines, not the colour of the run** (`FIRETEST`, `FIRECHANGE`). Changed and new pictures are in the log as `FIREPIC`. A few pixels at a logo's flame are noise (`--noise 8 --spot 40 12`), listed as `FIRELIGHT NOISE`.
 - **A test must not end while something moves:** the tests after it then stand still. Stop the animation or switch animations off first. What the app remembers in memory leaks into the next test: reset it in `freshInstall()`.
 - **The tests' own threads:** `createComposeRule()` lets a flow go on on the thread it read on. What a list shows has to be collected with `Dispatchers.Main.immediate`
   (all of `flint/ui` does), or it can change while it is measured ("Index 0, size 0"). On a device Compose collects on the main thread anyway.
   `StandardTestDispatcher` also cures it, but moves 14 other pictures, and `drawn()` in `GameShotsTest` would have to move the clock.
-- **Every test class has a process of its own** (`forkEvery = 1`), so nothing leaks from one into the next. A full check takes 30 to 45 minutes.
+- **Every test class has a process of its own** (`forkEvery = 1`), so nothing leaks from one into the next. A full check takes about 33 minutes.
 - **A test that failed only at random** isn't proven by one green run: run it about ten times and say how many passed. Run the whole class of a changed test before pushing.
 - **`layOut()`** in the test helpers does what a device's next frame does. Without it rows that were just read could wait for ever ("More for Slot 2").
 - **In tests:** wait with `await` for what loads (save slots); `press` finds a button by its name; `controllerInUse(true)` stands for a controller; the setup asks about notifications unless the permission is granted.
