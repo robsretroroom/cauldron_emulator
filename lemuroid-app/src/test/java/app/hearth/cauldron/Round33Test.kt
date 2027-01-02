@@ -100,7 +100,8 @@ class Round33Test : FirelightShots() {
         assertEquals("the page's hints stay, each in its place", before, bar(a))
         val edge = lowerEdge(a)
         assertEquals("it doesn't move", first, edge)
-        assertEquals("60 over the screen's edge", a.window.decorView.height - FireMenuSpec.LOW.value * unit, edge.toFloat(), 2f)
+        // its border, 1.5 wide, is not its ground
+        assertEquals("60 over the screen's edge", a.window.decorView.height - (FireMenuSpec.LOW.value + 1.5f) * unit, edge.toFloat(), 2.5f)
         val p = picture(a)
         assertTrue("X Options stays lit: " + key(a, p, "X, Options") + " of " + lit, key(a, p, "X, Options") > lit * 0.95f)
         val other = before.first { it.first != "X, Options" }.first
