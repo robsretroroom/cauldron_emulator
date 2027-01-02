@@ -31,7 +31,7 @@ Nothing. Everything up to rc32 is closed by Paul, 2 January.
 
 ## Questions for Paul
 
-- rc33, a narrow screen held sideways or square, by touch: the sign is a pill at the bottom left, above the buttons. The settings, the licences and a game's page have no buttons there. Proposal: the same corner, 12 from the edges, over the end of the page, which can be scrolled a little further so nothing stays behind it.
+- rc33, a narrow screen held sideways or square, by touch: the sign is a pill at the bottom left, above the buttons. The settings, the licences and a game's page have no buttons there. Proposal: in the settings and the licences the same corner, over the end of the page, which can be scrolled a little further so nothing stays behind it. On a game's page, which never scrolls, no sign in this one shape.
 
 ## Decisions that stand neither in the guide nor in the code
 
