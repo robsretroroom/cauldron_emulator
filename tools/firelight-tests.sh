@@ -14,7 +14,9 @@ library() { ls "$HOME"/.m2/repository/org/robolectric/android-all-instrumented/*
 # one list: classes, or Class.test for a single test
 run() {
   local args=() c code=1 try
-  for c in "$@"; do args+=(--tests "app.hearth.cauldron.$c"); done
+  # "Play" in what Gradle is asked for makes lemuroid-app/build.gradle.kts build the Google Play version: a test's name must not do that.
+  # The star stands for the "a"; should it ever fit a second test, the last step of the check says so
+  for c in "$@"; do args+=(--tests "app.hearth.cauldron.${c//Play/Pl*y}"); done
   for try in 1 2 3; do
     # --rerun: a result kept from an earlier run would bring no pictures
     ./gradlew -Pfirelight=true testFreeDynamicReleaseUnitTest --rerun "${args[@]}" --stacktrace
