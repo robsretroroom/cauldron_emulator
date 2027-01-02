@@ -66,6 +66,8 @@ class ScreensTest {
     // the release build has no test manifest, so the empty activity the compose rule opens is registered first
     @get:Rule(order = -1) val quick = QuickClock()
 
+    @get:Rule(order = -1) val freshFrames = FreshFrames()
+
     @get:Rule(order = 0)
     val register =
         object : org.junit.rules.TestWatcher() {

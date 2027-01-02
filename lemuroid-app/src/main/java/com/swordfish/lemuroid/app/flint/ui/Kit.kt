@@ -69,6 +69,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -1595,6 +1597,8 @@ fun Frame(
     onArt: Boolean = false,
     /** The app's own button at the left of the bar. */
     barLeft: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
+    /** The tabs stand in the header ([headerCenter]): the sign for running work never takes room from them. */
+    tabs: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val back = LocalBack.current
@@ -1602,10 +1606,14 @@ fun Frame(
     val compact = LocalCompact.current
     Column(Modifier.fillMaxSize()) {
         // held upright the kit's strip beside the camera takes the system's status bar's place: the time and the battery
-        if (status && upright()) StatusStrip()
-        // the sign for running work: the kit asks how wide this row wants to be, and shows as much of it as has room
-        val work = com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireWork.current
+        val runs = com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireWork.current
+        if (status && upright()) StatusStrip(runs.takeIf { tabs })
+        // the sign for running work: the kit asks how wide this row wants to be, and shows as much of it as has room. Beside tabs it is no
+        // part of the row at all
+        val work = runs.takeUnless { tabs }
         val room = remember { com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkRoom() }
+        val at = remember { HeaderPlaces() }
+        Box {
         Row(Modifier.fillMaxWidth().height(FireSpec.HEADER).padding(horizontal = side).fireWorkRoom(room, work != null), verticalAlignment = Alignment.CenterVertically) {
             if (back != null) {
                 // shut for a moment while a page is swapped, so the focus never stops on it on the way (see FocusPark)
@@ -1613,7 +1621,9 @@ fun Frame(
                 Spacer(Modifier.width(12.dp))
             }
             if (headerCenter != null) {
-                Box(Modifier.weight(1f)) { headerCenter() }
+                Box(Modifier.weight(1f)) {
+                    if (tabs) Box(Modifier.onGloballyPositioned { at.tabs = it.positionInWindow().x + it.size.width }) { headerCenter() } else headerCenter()
+                }
             } else {
                 // screen titles in the serif
                 TitleAndWord(Modifier.weight(1f)) {
@@ -1638,12 +1648,22 @@ fun Frame(
                 if (onArt) com.swordfish.lemuroid.app.flint.ui.firelight.FireArtLabel(LocalFire.current) { sign() } else sign()
                 Spacer(Modifier.width(12.dp))
             }
-            trailing()
+            if (tabs) {
+                Box(Modifier.onGloballyPositioned { at.buttons = it.positionInWindow().x; at.buttonsEnd = at.buttons + it.size.width }) { trailing() }
+            } else {
+                trailing()
+            }
             // the clock and battery on every screen held sideways (a narrow handheld too), not on a phone held upright
             if (status && !upright()) {
                 Spacer(Modifier.width(16.dp))
                 if (onArt) com.swordfish.lemuroid.app.flint.ui.firelight.FireArtLabel(LocalFire.current) { Box(Modifier.offset(x = (-4).dp)) { StatusBar() } } else StatusBar()
             }
+        }
+        if (tabs && runs != null && !upright()) {
+            Box(Modifier.matchParentSize().padding(horizontal = side).onGloballyPositioned { at.right = it.positionInWindow().x + it.size.width }) {
+                if (at.right > 0f) SignBesideTabs(runs, at)
+            }
+        }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) { content() }
         if (bar != null) bar() else HintBar(hints, barLeft)
@@ -1920,9 +1940,86 @@ fun StatusBar() {
 
 /** The kit's strip beside the camera, for screens held upright (the board "Library held upright"). */
 @Composable
-fun StatusStrip() {
+fun StatusStrip(
+    /** Work that goes on, where the header below has no room for its sign (tabs): only its ember, left of the battery. */
+    work: com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkNow? = null,
+) {
     val (time, battery) = rememberStatus()
-    com.swordfish.lemuroid.app.flint.ui.firelight.FireCameraStrip(time, battery, LocalFire.current)
+    val f = LocalFire.current
+    if (work == null) {
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireCameraStrip(time, battery, f)
+        return
+    }
+    androidx.compose.foundation.layout.Box {
+        com.swordfish.lemuroid.app.flint.ui.firelight.FireCameraStrip(time, battery, f)
+        // where the kit's strip has the battery: 28 from the edge, or beside a camera in that corner
+        val camera = com.swordfish.lemuroid.app.flint.ui.firelight.rememberFireCamera()
+        val measure = androidx.compose.ui.text.rememberTextMeasurer()
+        val style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.SMALL, f.sub, FontWeight.SemiBold)
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
+            val end = if (camera != null && camera.right > maxWidth * 3 / 4) maxWidth - camera.left + com.swordfish.lemuroid.app.flint.ui.firelight.FIRE_CAMERA_GAP else 28.dp
+            val wide = with(androidx.compose.ui.platform.LocalDensity.current) { (if (battery == null) 0 else measure.measure("$battery%", style, softWrap = false, maxLines = 1).size.width).toDp() }
+            // as high as the strip and no higher, so no finger for a tab or a button below lands on it
+            WorkEmber(work, Modifier.fillMaxHeight().padding(end = if (end > 28.dp) end - 4.dp else 0.dp), before = 20.dp, after = 10.dp + wide + if (end > 28.dp) 4.dp else end)
+        }
+    }
+}
+
+/**
+ * The sign for running work as its ember alone, for a place between other things: [before] of room at its left and [after] at its right belong to
+ * it for a finger (the time or the battery stands there). Read out it says all its words.
+ */
+@Composable
+private fun WorkEmber(
+    work: com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkNow,
+    modifier: Modifier,
+    before: Dp,
+    after: Dp,
+) {
+    val tap by rememberUpdatedState(work.onTap)
+    Box(
+        modifier.pointerInput(Unit) { detectTapGestures { tap?.invoke() } }
+            .clearAndSetSemantics {
+                contentDescription = work.words
+                role = androidx.compose.ui.semantics.Role.Button
+                onClick { tap?.invoke(); true }
+            }.padding(start = before, end = after),
+        contentAlignment = Alignment.Center,
+    ) { com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkEmber(com.swordfish.lemuroid.app.flint.ui.firelight.FireWork.Working, work.pal, animate = work.animate) }
+}
+
+/** Where things stand in a header with tabs, in the window's pixels: what the sign for running work goes by. Known before any work begins. */
+private class HeaderPlaces {
+    var right by mutableStateOf(0f)
+
+    /** Where the tabs end, where the buttons after them begin and end. */
+    var tabs by mutableStateOf(0f)
+    var buttons by mutableStateOf(0f)
+    var buttonsEnd by mutableStateOf(0f)
+}
+
+/**
+ * The sign in a header with tabs. It lies over the free room and takes none: between the tabs and the buttons where it fits there, as its ember
+ * and the percentage; else the ember alone in the gap between the last button and the time, and a finger on the time opens it too.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.SignBesideTabs(
+    work: com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkNow,
+    at: HeaderPlaces,
+) {
+    val measure = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = com.swordfish.lemuroid.app.flint.ui.firelight.fireText(com.swordfish.lemuroid.app.flint.ui.firelight.FireType.BODY, work.pal.text, FontWeight.Medium)
+    with(androidx.compose.ui.platform.LocalDensity.current) {
+        // the kit's sign: 4 of room at both sides, the ember 8, and 8 beside it the percentage
+        val wide = 16.dp.toPx() + if (work.share == null) 0f else 8.dp.toPx() + measure.measure("100%", style, softWrap = false, maxLines = 1).size.width
+        if (at.buttons - at.tabs >= wide + 24.dp.toPx()) {
+            val room = remember { com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkRoom().also { it.size = com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkSize.Percent } }
+            Box(Modifier.align(Alignment.CenterEnd).padding(end = (at.right - at.buttons).toDp() + 12.dp)) { com.swordfish.lemuroid.app.flint.ui.firelight.FireWorkSign(work, room) }
+        } else {
+            // in the middle of the 24 between the button and the time
+            WorkEmber(work, Modifier.align(Alignment.CenterEnd).height(44.dp).width((at.right - at.buttonsEnd).toDp()), before = 8.dp, after = ((at.right - at.buttonsEnd).toDp() - 16.dp).coerceAtLeast(0.dp))
+        }
+    }
 }
 
 private fun batteryLevel(ctx: Context): Int {

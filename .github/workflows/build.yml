@@ -189,7 +189,7 @@ jobs:
 
       # Every test, and with them the pictures of the Firelight screens (the four …ShotsTest). A failed test makes the job
       # fail; the pictures and their comparison are made all the same. With [only <class>] in the commit message just that
-      # class runs, and nothing is compared.
+      # class runs, and only its pictures are compared.
       - name: Run the Firelight tests
         id: tests
         env:
@@ -213,16 +213,14 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-4.13-sdk34
 
-      # In the log, one line each, to compare with the canvas.
-      - name: Firelight pictures in the log
-        if: always()
-        continue-on-error: true
-        run: for f in lemuroid-app/build/screens/firelight/*.png; do echo "FIREPIC $(basename "$f") $(base64 -w0 "$f")"; done
-
       # Every picture compared with its saved reference in docs/firelight-pictures: what changed, what is new, what is gone.
       # A changed picture that was not meant to change means something else moved along. See firelight_kit/FIRELIGHT.md.
-      # A changed picture alone doesn't fail the job.
+      # A changed picture alone doesn't fail the job. The changed and the new ones stand in the log (FIREPIC).
       - name: Compare the Firelight pictures
-        if: always() && steps.tests.outputs.only != 'yes'
+        if: always()
         continue-on-error: true
-        run: python3 tools/firelight-pictures.py compare lemuroid-app/build/screens/firelight docs/firelight-pictures
+        env:
+          PART: ${{ steps.tests.outputs.only == 'yes' && '--part' || '' }}
+        run: |
+          python3 -m pip install --break-system-packages --only-binary :all: pillow || true
+          python3 tools/firelight-pictures.py compare lemuroid-app/build/screens/firelight docs/firelight-pictures --show --noise 8 --spot 40 12 $PART

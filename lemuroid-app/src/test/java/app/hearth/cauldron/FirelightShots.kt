@@ -67,6 +67,9 @@ abstract class FirelightShots {
     /** Keeps every test as quick as the first (the kit's own file). */
     @get:Rule(order = -1) val quickClock = QuickClock()
 
+    /** No waiting for the clock of the tests before (the kit's own file). */
+    @get:Rule(order = -1) val freshFrames = FreshFrames()
+
     @get:Rule(order = 0)
     val register =
         object : org.junit.rules.TestWatcher() {

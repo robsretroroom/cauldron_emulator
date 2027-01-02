@@ -344,6 +344,8 @@ fun LibraryScreen(st: FlintState) {
     Frame(
         title = "Cauldron",
         hints = emptyList(),
+        // on a narrow screen held sideways they have a row of their own
+        tabs = tabs.isNotEmpty() && (!compact || upright()),
         headerCenter = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FireMark(FireApp.Cauldron, fire, 34.dp, label = null)

@@ -118,12 +118,12 @@ internal fun ColumnScope.WorkDialog(st: FlintState) {
         FireLoadingLine(LocalFire.current, Modifier.padding(vertical = 4.dp), progress = w.share, animate = LocalFireAnimate.current)
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
-        HButton({ st.dialog = null }, label = "Close", kind = BtnKind.Quiet, focusRequester = fr, sound = FireSound.Back)
         if (w.stop != null) {
             HButton({
                 st.dialog = null
                 w.stop.invoke()
             }, label = "Stop", kind = BtnKind.Quiet)
         }
+        HButton({ st.dialog = null }, label = "Close", kind = BtnKind.Quiet, focusRequester = fr, sound = FireSound.Back)
     }
 }
