@@ -31,7 +31,8 @@ Nothing. Everything up to rc32 is closed by Paul, 2 January.
 
 ## Questions for Paul
 
-- rc33, a narrow screen held sideways or square, by touch: the sign is a pill at the bottom left, above the buttons. The settings, the licences and a game's page have no buttons there. Proposal: in the settings and the licences the same corner, over the end of the page, which can be scrolled a little further so nothing stays behind it. On a game's page, which never scrolls, no sign in this one shape.
+- **rc33 is built and stopped before its full run** (kit gamma corrected, `32468163`). A game's page on a wide screen: its lowest line stands beside the hints (Paul, 1 January), where the sign's new place is. Proposal: a game's page shows the sign only held upright. The other way: its words always stand 36 higher.
+- rc33, the first page of the settings on a square screen: "L1/R1 Page" goes while work runs, as the guide says for a bar that is too full. Proposal: leave it so.
 
 ## Decisions that stand neither in the guide nor in the code
 

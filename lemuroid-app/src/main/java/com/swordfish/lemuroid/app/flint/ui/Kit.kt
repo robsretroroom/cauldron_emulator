@@ -1933,7 +1933,7 @@ fun StatusStrip() {
 
 /** About as wide as high. In a bar with hints the word "Random" would cost one of them there, so the button shows only its icon, always (the guide). */
 @Composable
-internal fun square(): Boolean = !upright() && LocalScreenSize.current.let { it.width < it.height * 1.2f }
+internal fun square(): Boolean = !upright() && LocalScreenSize.current.let { it.width < it.height * 1.1f }
 
 /** A narrow screen used only by touch that isn't held upright (a square or a 4:3 one): there is neither the strip nor a bar with hints. */
 @Composable
