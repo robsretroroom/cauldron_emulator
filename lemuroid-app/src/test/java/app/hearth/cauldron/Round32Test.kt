@@ -335,7 +335,7 @@ class Round32Test : FirelightShots() {
         // what a finger can press in the header: none of it lies under the sign
         val others = nodes(a, true).filter { it.id != s.id && it.config.getOrNull(SemanticsActions.OnClick) != null && it.boundsInWindow.top < 110 * unit && it.boundsInWindow.width > 0 }
         others.forEach { n -> assertFalse("$how: over ${n.said()}: $box, ${n.boundsInWindow}", n.boundsInWindow.overlaps(box.deflate(0.5f))) }
-        finger(a, box.left + 24 * unit, box.center.y)
+        finger(a, minOf(box.left + 24 * unit, box.center.x), box.center.y)
         frames(12)
         assertEquals("$how: a finger on the ember", Dlg.Work, st.dialog)
         st.dialog = null
@@ -399,6 +399,32 @@ class Round32Test : FirelightShots() {
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun lastTabSideways() = besideTabs("PSX", false)
+
+    /** The phone's letters 1.3 times as large. */
+    private fun large(run: () -> Unit) {
+        org.robolectric.RuntimeEnvironment.setFontScale(1.3f)
+        try { run() } finally { org.robolectric.RuntimeEnvironment.setFontScale(1f) }
+    }
+
+    @Test fun realWorkLibraryLarge() = large { work("real_work_library_large") }
+
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun realWorkLibrary43Large() = large { work("real_work_library_43_large") }
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realWorkLibrarySquareLarge() = large { work("real_work_library_square_large") }
+
+    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun realWorkLibrarySidewaysLarge() = large { work("real_work_library_sideways_large") }
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun realWorkLibraryUprightLarge() = large { work("real_work_library_upright_large", pad = false) }
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun lastTabUprightLarge() = large { besideTabs("PSX", true) }
+
+    @Config(qualifiers = "w720dp-h480dp-land-mdpi")
+    @Test fun lastTab32Large() = large { besideTabs("PSX", true) }
 
     @Test fun realWorkSettings() = work("real_work_settings", screen = Screen.Settings(SettingsPage.ARTWORK)) { it.activity = "Artwork 112 of 112" }
 
@@ -470,6 +496,27 @@ class Round32Test : FirelightShots() {
                 st.dialog = Dlg.Work
             },
         ))
+
+    private fun window(name: String, pad: Boolean = true) = shot(name, pad = pad, after = arrayOf({ a ->
+        flint(a).activity = "Artwork and details 48 of 112"
+        frames(14)
+        flint(a).dialog = Dlg.Work
+    }))
+
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun realWorkWindow43() = window("real_work_window_43")
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realWorkWindowSquareLarge() = large { window("real_work_window_square_large") }
+
+    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun realWorkWindowSidewaysLarge() = large { window("real_work_window_sideways_large") }
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun realWorkWindowUpright() = window("real_work_window_upright", pad = false)
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun realWorkWindowUprightLarge() = large { window("real_work_window_upright_large", pad = false) }
 
     @Test fun whereThereIsNoSign() =
         shot("", after = arrayOf({ a ->
