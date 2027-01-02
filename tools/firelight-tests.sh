@@ -1,21 +1,17 @@
 #!/usr/bin/env bash
-# Runs Cauldron's Firelight tests on the build machine (.github/workflows/build.yml, the job "pictures").
+# Runs Cauldron's Firelight tests on one build machine (.github/workflows/build.yml, the job "tests").
 #
-#   tools/firelight-tests.sh "<commit message>"
+#   tools/firelight-tests.sh <part>               what tools/firelight-parts.py gives that machine in the full check
+#   tools/firelight-tests.sh only <class> [...]   just these classes, from [only <class>] in the commit message
 #
-# The full check: the fourteen classes with the pictures at the same time, then the tests that draw nothing.
-# With [only <class>] in the commit message just that class (several are possible: [only BackupTest] [only GameShotsTest]).
-# Ends with a line for every class (FIRETEST) and fails when a test failed or a class did not run.
+# The reports go into build/firelight-tests. What they say, and whether every test ran, is read from all machines together at the end (the job "pictures").
 set -u
-PICTURES="ActionsTest DecidedTest FitsTest GameShotsTest LibraryShotsTest MenusTest Round32Test RoundTest SettingsShotsTest SetupShotsTest SetupStepsTest WaysTest WindowsTest WindowsUseTest"
-OTHERS="BackupTest KeysTest PicturesTest ProgressTest UpdatesTest"
-# only letters, digits and _ get through: the message is a text anybody could have written
-ONLY=$(printf '%s' "${1:-}" | grep -oE '\[only [A-Za-z0-9_]+\]' | sed -E 's/^\[only (.*)\]$/\1/' | sort -u | tr '\n' ' ')
 RESULTS=build/firelight-tests
 rm -rf "$RESULTS" && mkdir -p "$RESULTS"
 
 library() { ls "$HOME"/.m2/repository/org/robolectric/android-all-instrumented/*/*.jar > /dev/null 2>&1; }
 
+# one list: classes, or Class.test for a single test
 run() {
   local args=() c code=1 try
   for c in "$@"; do args+=(--tests "app.hearth.cauldron.$c"); done
@@ -28,22 +24,19 @@ run() {
     echo "The download of the test library was refused (try $try): again in a minute"
     sleep 60
   done
-  for c in "$@"; do cp lemuroid-app/build/test-results/testFreeDynamicReleaseUnitTest/TEST-app.hearth.cauldron."$c".xml "$RESULTS/" 2> /dev/null || true; done
+  cp lemuroid-app/build/test-results/testFreeDynamicReleaseUnitTest/TEST-*.xml "$RESULTS/" 2> /dev/null || true
   return $code
 }
 
 failed=0
-if [ -n "$ONLY" ]; then
-  echo "Only: $ONLY"
-  # shellcheck disable=SC2086
-  run $ONLY || failed=1
-  python3 tools/firelight-results.py "$RESULTS" $ONLY || failed=1
+if [ "$1" = only ]; then
+  shift
+  run "$@" || failed=1
 else
-  # shellcheck disable=SC2086
-  run $PICTURES || failed=1
-  # shellcheck disable=SC2086
-  run $OTHERS || failed=1
-  # shellcheck disable=SC2086
-  python3 tools/firelight-results.py "$RESULTS" $PICTURES $OTHERS || failed=1
+  LISTS=$(python3 tools/firelight-parts.py list "$1") || exit 1
+  while read -r -a list <&3; do
+    echo "Machine $1: ${#list[@]} classes and single tests"
+    run "${list[@]}" || failed=1
+  done 3<<< "$LISTS"
 fi
 exit $failed

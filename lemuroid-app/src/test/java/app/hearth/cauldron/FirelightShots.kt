@@ -56,7 +56,7 @@ import org.robolectric.annotation.GraphicsMode
  * Draws Cauldron's Firelight screens with the canvas's sample data at the canvas's size (1280 by 720) into
  * build/screens/firelight, to lay beside the boards of "Firelight — all four apps".
  *
- * This is what the picture tests share. Their classes run at the same time, four at once (tools/firelight-tests.sh has the list):
+ * This is what the picture tests share. Their classes run at the same time, four at once (tools/firelight-parts.py has the list):
  * [ActionsTest], [LibraryShotsTest], [SettingsShotsTest], [GameShotsTest], [MenusTest], [SetupShotsTest], [SetupStepsTest], [WaysTest], [WindowsTest] and [WindowsUseTest]. A new
  * picture goes into the one it belongs to; keep them about equally long. Every class has a process of its own, so nothing one leaves reaches another.
  */

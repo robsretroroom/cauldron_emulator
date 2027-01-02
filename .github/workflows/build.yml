@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: write
+  # to see before a release whether the commit passed its full check
+  checks: read
 
 jobs:
   apk:
@@ -133,6 +135,8 @@ jobs:
           echo "version $VERSION, title $TITLE"
           case "$GITHUB_REF_NAME" in release-*) case "$VERSION" in *rc*|*beta*|*alpha*) ;; *) echo "$VERSION is not a test version: release-* branches only make pre-releases"; exit 1;; esac;; esac
           if gh api "repos/$REPO/releases/tags/v$VERSION" > /dev/null 2>&1; then echo "v$VERSION already exists, left as it is"; exit 0; fi
+          # only what passed its full check, on all machines
+          tools/firelight-checked.sh "$GITHUB_SHA"
           mkdir rel
           cp lemuroid-app/build/outputs/apk/freeDynamic/release/*.apk "rel/Cauldron-$VERSION.apk"
           (cd rel && sha256sum "Cauldron-$VERSION.apk" > "Cauldron-$VERSION.apk.sha256")
@@ -150,10 +154,35 @@ jobs:
           case "$VERSION" in *rc*|*beta*|*alpha*) FLAGS="--prerelease";; esac
           gh release create "v$VERSION" "rel/Cauldron-$VERSION.apk" "rel/Cauldron-$VERSION.apk.sha256" --target "$GITHUB_SHA" $FLAGS --title "$TITLE" --notes-file notes.md
 
-  # The Firelight tests and pictures, beside the build of the alpha instead of after it (as in Hearth).
-  pictures:
+  # The Firelight tests and pictures, beside the build of the alpha. Three jobs in a row: "plan" says which machines this run needs, "tests" runs
+  # on them at the same time, "pictures" looks at everything together. Only when "pictures" passed the check has passed.
+  plan:
     if: github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit'
     runs-on: ubuntu-latest
+    outputs:
+      only: ${{ steps.plan.outputs.only }}
+      parts: ${{ steps.plan.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+      # Three machines; one with [only <class>] in the commit message. Stops here when a test class is on no machine or on two.
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          MESSAGE=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --jq .commit.message)
+          python3 tools/firelight-parts.py plan "$MESSAGE" > plan.txt
+          tee -a "$GITHUB_OUTPUT" < plan.txt
+
+  tests:
+    name: tests ${{ matrix.part }}
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      # a failed test on one machine doesn't stop the others
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -187,18 +216,27 @@ jobs:
       - name: Make gradlew runnable
         run: chmod +x gradlew
 
-      # Every test, and with them the pictures of the Firelight screens (the four …ShotsTest). A failed test makes the job
-      # fail; the pictures and their comparison are made all the same. With [only <class>] in the commit message just that
-      # class runs, and only its pictures are compared.
+      # This machine's tests, and with them the pictures of the Firelight screens. The classes of every machine stand in tools/firelight-parts.py.
       - name: Run the Firelight tests
-        id: tests
         env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PART: ${{ matrix.part }}
+          ONLY: ${{ needs.plan.outputs.only }}
+        run: tools/firelight-tests.sh "$PART" $ONLY
+
+      - name: Gather the reports and the pictures
+        if: always()
         run: |
-          MESSAGE=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --jq .commit.message)
-          if printf '%s' "$MESSAGE" | grep -qE '\[only [A-Za-z0-9_]+\]'; then echo "only=yes" >> "$GITHUB_OUTPUT"; fi
-          tools/firelight-tests.sh "$MESSAGE"
+          mkdir -p part/tests part/pictures
+          cp build/firelight-tests/*.xml part/tests/ || true
+          cp lemuroid-app/build/screens/firelight/*.png part/pictures/ || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: firelight-part-${{ matrix.part }}
+          path: part
+          if-no-files-found: ignore
+          retention-days: 3
 
       # Kept only when it is complete: after a refused download there is nothing to keep.
       - name: Is the test library there
@@ -213,6 +251,31 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-4.13-sdk34
 
+  # All machines together: did every test run exactly once and pass, and what changed on the pictures.
+  pictures:
+    needs: [plan, tests]
+    if: always() && (github.head_ref == 'firelight-kit' || github.ref_name == 'firelight-kit')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          pattern: firelight-part-*
+          path: parts
+
+      # A line for every class (FIRETEST). Fails when a test failed, is missing or ran twice, or when a class is on no machine.
+      - name: Did every test run once and pass
+        env:
+          ONLY: ${{ needs.plan.outputs.only }}
+        run: python3 tools/firelight-parts.py check parts $ONLY
+
+      - name: Put the pictures together
+        if: always()
+        run: python3 tools/firelight-parts.py collect parts pictures
+
       # Every picture compared with its saved reference in docs/firelight-pictures: what changed, what is new, what is gone.
       # A changed picture that was not meant to change means something else moved along. See firelight_kit/FIRELIGHT.md.
       # A changed picture alone doesn't fail the job. The changed and the new ones stand in the log (FIREPIC).
@@ -220,7 +283,14 @@ jobs:
         if: always()
         continue-on-error: true
         env:
-          PART: ${{ steps.tests.outputs.only == 'yes' && '--part' || '' }}
+          PART: ${{ needs.plan.outputs.only && '--part' || '' }}
         run: |
           python3 -m pip install --break-system-packages --only-binary :all: pillow || true
-          python3 tools/firelight-pictures.py compare lemuroid-app/build/screens/firelight docs/firelight-pictures --show --noise 8 --spot 40 12 $PART
+          python3 tools/firelight-pictures.py compare pictures docs/firelight-pictures --show --noise 8 --spot 40 12 $PART
+
+      - name: Did every machine finish well
+        if: always()
+        env:
+          PLAN: ${{ needs.plan.result }}
+          TESTS: ${{ needs.tests.result }}
+        run: echo "plan $PLAN, tests $TESTS"; [ "$PLAN $TESTS" = "success success" ]
