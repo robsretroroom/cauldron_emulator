@@ -99,6 +99,7 @@ class Round32Test : FirelightShots() {
         }))
 
     /** The glass shows the page, never the window that was open before: one still from the first window to the last, also past a solid one. */
+    @Config(shadows = [NoCopy::class])
     @Test fun theStillIsThePages() =
         shot("", prepare = { FlintPrefs.setSeeThrough(app, true) }, after = arrayOf({ a ->
             FireStill.test = null
@@ -504,4 +505,21 @@ class Round32Test : FirelightShots() {
                 assertTrue("$w is whole in its card", n.boundsInWindow.bottom <= card.bottom && n.boundsInWindow.height >= n.size.height - 1)
             }
         }))
+}
+
+/** Android copies the screen on a thread of its own; this machine would draw it in the middle of Compose's work. Here only how often it is asked for counts. */
+@org.robolectric.annotation.Implements(android.view.PixelCopy::class)
+class NoCopy {
+    companion object {
+        @JvmStatic
+        @org.robolectric.annotation.Implementation
+        fun request(
+            source: android.view.Window,
+            dest: android.graphics.Bitmap,
+            listener: android.view.PixelCopy.OnPixelCopyFinishedListener,
+            thread: android.os.Handler,
+        ) {
+            thread.post { listener.onPixelCopyFinished(android.view.PixelCopy.ERROR_SOURCE_NO_DATA) }
+        }
+    }
 }
