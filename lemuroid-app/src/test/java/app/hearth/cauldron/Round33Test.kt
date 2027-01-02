@@ -66,7 +66,8 @@ class Round33Test : FirelightShots() {
         val row = rows.last().boundsInWindow
         val p = picture(a)
         val at = row.center.x.toInt()
-        val own = p.getPixel(at, (rows.first().boundsInWindow.top + 2 * unit).toInt())
+        // beside the first row
+        val own = rows.first().boundsInWindow.let { p.getPixel((it.left - 4 * unit).toInt(), it.center.y.toInt()) }
         return (p.height - 1 downTo 0).first { y -> p.getPixel(at, y) == own && p.getPixel(at, y - 3) == own }
     }
 
