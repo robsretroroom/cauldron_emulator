@@ -398,7 +398,7 @@ class MenusTest : FirelightShots() {
                 },
                 { a ->
                     val h = hints(a).firstOrNull { it.startsWith("A, ") }
-                    if (name == "the Start menu") {
+                    if (name == "the Start menu" || name == "a game's menu") {
                         // the bar under it is dimmed and still the library's: a finger there closes the menu and presses nothing
                         T.presses = 0
                         val here = flint(a).current

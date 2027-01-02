@@ -58,10 +58,14 @@ class Round33Test : FirelightShots() {
 
     /** The lower edge of the open menu: from the bar upwards the first point that has the menu's own colour, at its left, where no row reaches. */
     private fun lowerEdge(a: Activity): Int {
-        val rows = nodes(a, true).filter { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && generateSequence(n.parent) { it.parent }.any { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null } }
+        fun list(n: androidx.compose.ui.semantics.SemanticsNode) = generateSequence(n.parent) { it.parent }.firstOrNull { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null }?.id
+        val all = nodes(a, true).filter { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && list(n) != null }
+        // the first row of either menu; the library's list behind it has rows too
+        val menu = list(all.last { it.said().firstOrNull() in listOf("Play", "Continue", "Settings") })
+        val rows = all.filter { list(it) == menu && it.boundsInWindow.height > 0 }
         val row = rows.last().boundsInWindow
         val p = picture(a)
-        val at = (row.left - 4 * unit).toInt()
+        val at = (row.left - 3 * unit).toInt()
         val own = p.getPixel(at, (rows.first().boundsInWindow.top + 2 * unit).toInt())
         return (p.height - 1 downTo 0).first { y -> p.getPixel(at, y) == own && p.getPixel(at, y - 3) == own }
     }
@@ -87,8 +91,8 @@ class Round33Test : FirelightShots() {
         val page = picture(a)
         val lit = key(a, page, "X, Options")
         key(a, x)
-        frames(2)
         // from the first picture on it stands in its place
+        for (i in 0 until 12) { frames(1); if (st.dialog != null && nodes(a, true).any { it.said().firstOrNull() == "Favorite" && it.config.getOrNull(SemanticsActions.OnClick) != null }) break }
         val first = lowerEdge(a)
         frames(16)
         assertTrue("X opens: " + st.dialog, st.dialog is Dlg.Options)
@@ -211,7 +215,16 @@ class Round33Test : FirelightShots() {
             frames(20)
             Thread.sleep(150)
             frames(20)
-            val before = picture(a)
+            // until the page stands still: its pictures are read beside the screen
+            var before = picture(a)
+            for (i in 0 until 40) {
+                Thread.sleep(60)
+                frames(10)
+                val next = picture(a)
+                val same = next.sameAs(before)
+                before = next
+                if (same && i > 2) break
+            }
             st.activity = "Artwork and details 48 of 112"
             frames(16)
             val s = signs(a)
@@ -220,10 +233,11 @@ class Round33Test : FirelightShots() {
             val busy = picture(a)
             val box = s.firstOrNull()?.boundsInWindow
             var out = 0
+            val where = android.graphics.Rect()
             for (y in 0 until v.height) for (px in 0 until v.width) {
-                if (before.getPixel(px, y) != busy.getPixel(px, y) && (box == null || px < box.left - 12 * unit || px > box.right + 12 * unit || y < box.top - 2 * unit || y > box.bottom + 2 * unit)) out++
+                if (before.getPixel(px, y) != busy.getPixel(px, y) && (box == null || px < box.left - 12 * unit || px > box.right + 12 * unit || y < box.top - 2 * unit || y > box.bottom + 2 * unit)) { if (out++ == 0) where.set(px, y, px, y) else where.union(px, y) }
             }
-            if (out > 0) bad += "$page: $out points beside the sign changed"
+            if (out > 0) bad += "$page: $out points beside the sign changed, in $where"
             if (box != null) {
                 if (upright && (box.bottom > 30 * unit || box.left > v.width / 3f)) bad += "$page: not in the strip, $box"
                 if (!upright && (box.top < v.height - 140 * unit || box.right > v.width / 2f)) bad += "$page: not at the bottom left, $box"
@@ -378,7 +392,7 @@ class Round33Test : FirelightShots() {
         pad: Boolean = true,
     ) = shot(name, pad = pad, prepare = {
         FlintPrefs.p(app).edit().putBoolean("flint_follow_hearth", true).commit()
-        hearth(value).says["mode"] = theme
+        hearth(value).says.also { if (theme == "amoled") { it["bg"] = "#FF000000"; it["surface"] = "#FF0A0A0A" }; it["mode"] = theme }
     }, after = arrayOf(
         { a -> says(a, value == "1", "from Hearth"); flint(a).open(Screen.Settings(SettingsPage.LOOK)) },
         { a -> frames(20); assertTrue("" + onScreen(a), FireSettingWords.SEE_THROUGH in onScreen(a)) },
