@@ -19,19 +19,7 @@ Empty.
 
 ## What only Paul can try
 
-- **A start from Roost** up to the game, with the next Hearth and Roost: nothing shows between the apps and nothing goes dark (rc24), the card fades over the game, no second sound. Also with another game still open, with the same game still open, and a start that fails.
-- **Phone:** Random, Search and Menu by finger; the setup's last line with Android's bar and keyboard; a slot's "…" with TalkBack.
-- **Controller:** R1 and L1 in both searches, swapped letters, learning the confirm button in the setup, L1 and R1 in the artwork window; on 4:3 the setup's buttons and the search in the header.
-- **Data:** back up and restore with pictures, the weekly backup, the SD card with the Hearth folder out and in again.
-- **The update from rc24 to rc25** is the first that makes a backup before it: with the card in, and with it out.
-- **rc25:** a finger on "A" in the bar presses the item with the focus, also in a window; the camera's room held upright on a real phone; the setup by touch and with a controller.
-- **rc26:** "L1/R1" by finger in the settings, the licences and the pause menu; "Choose a folder" and "Create a Hearth folder" as cards, with Android's picker.
-- **rc27:** closing with B and with Android's back gesture; the new menus and their small windows; "L1" and "R1" by finger, each on its own; the tour on the Classic; a scan that goes on after closing.
-- **rc28:** allow "Install apps" in Android and come back, the update goes on by itself; a value's window by finger, with its one sound; the setup's first step with a real Hearth; the page after a real crash and with a BIOS file missing; "Restore" from the settings; messages over a running game.
-- **rc29:** learning the confirm button on a real controller, with Start and with a finger; a game's page on the G2 with long texts; the pause menu on a 3:2 handheld.
-- **rc31:** Vibration, how the tick feels; the blurred glass of the menus on the G2; HD mode, the shaders and Rumble in the pause menu show their change at once; "Accounts and keys" with your own keys, also one that SteamGridDB refuses; notifications after a no; the chime next to a real download.
-- **rc32:** the see-through menus on the G2, also going back from "Change artwork" to the list; the sign with real artwork, a real core and "Stop"; on a phone held upright a finger on the ember and on the battery, also beside a real camera; closing with B towards Hearth; the pause menu and the library on a 4:3 handheld.
-- **In a game:** undo a save, "Restart now", "Save and restart", a real update from one test version to the next, the volume in a game started from Hearth.
+Nothing. Everything up to rc32 is closed by Paul, 2 January.
 
 ## Questions for Paul
 
