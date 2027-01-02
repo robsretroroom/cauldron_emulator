@@ -270,6 +270,18 @@ class Round33Test : FirelightShots() {
     @Config(qualifiers = "w720dp-h720dp-mdpi")
     @Test fun everyPageSquare() = everywhere(true, 1)
 
+    /** The same with the ember alone, where nobody knows how much there is: it takes the room of the percentage. */
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun emberAloneSquare() =
+        shot("real_work_library_square_ember", after = arrayOf({ a ->
+            val before = bar(a)
+            assertTrue("" + before, before.any { it.first == "X, Options" })
+            flint(a).updatingCores = true
+            frames(16)
+            assertEquals("no hint moves", before, bar(a))
+            assertTrue(nodes(a, true).any { "Updating cores" in it.said() })
+        }))
+
     @Config(qualifiers = "w472dp-h411dp-land-420dpi")
     @Test fun everyPageClassic() = everywhere(true, 1)
 

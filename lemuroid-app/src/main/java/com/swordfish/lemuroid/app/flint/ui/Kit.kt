@@ -1931,6 +1931,10 @@ fun StatusStrip() {
     com.swordfish.lemuroid.app.flint.ui.firelight.FireCameraStrip(time, battery, LocalFire.current, work = com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireWork.current)
 }
 
+/** About as wide as high. In a bar with hints the word "Random" would cost one of them there, so the button shows only its icon, always (the guide). */
+@Composable
+internal fun square(): Boolean = !upright() && LocalScreenSize.current.let { it.width < it.height * 1.2f }
+
 /** A narrow screen used only by touch that isn't held upright (a square or a 4:3 one): there is neither the strip nor a bar with hints. */
 @Composable
 internal fun noStripNoBar(): Boolean = !upright() && !showHints()

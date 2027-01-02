@@ -458,7 +458,7 @@ internal fun LibraryBar(
             )
         androidx.compose.runtime.key(withRandom) { FireTouchBar(items.map { it.first }, f, Modifier.isBar(), focused = items.indexOfFirst { it.first.label == at }.takeIf { it >= 0 }, animate = anim, itemModifier = { items[it].second }) }
     } else {
-        HintBar(hints) { if (random != null) FireBarButton("Random", FireIcons.random, f, at == "Random", stop("Random", random), animate = anim) }
+        HintBar(hints) { if (random != null) FireBarButton("Random", FireIcons.random, f, at == "Random", stop("Random", random), animate = anim, short = square()) }
     }
 }
 
