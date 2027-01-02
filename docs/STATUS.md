@@ -2,19 +2,11 @@
 
 Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
-**Newest test version: 0.3.0-rc32** (version code 38, commit `44cdf66d`, kit beta `d27003c`), a pre-release. Last full version: 0.2.1 on `master`.
+**Newest test version: 0.3.0-rc33** (version code 39, commit `ea54b3f5`, kit gamma `3246816`), a pre-release. Last full version: 0.2.1 on `master`.
 
 ## List for the next version
 
-**0.3.0-rc33 with kit gamma** (`a0cf8f71c6be965228ed46d54a8151a32290cded`, 46 in the code), version code 39. Waits for Paul's "start". The order is `rounds/rc33.md` on `main` of `firelight_kit`: "For every app", "The menu on X", "The sign for running work", "See-through menus follows Match Hearth", "Cauldron"; mockups 29, 33, 36, 37, 38. What the code says about it:
-
-- **The menu on X** is `GameSheetHost` alone: library, search, Showcase and a game's page, by X, the "…" button or a held finger. Its `WindowHints` go, `FireMenuScrim` comes with "hint-X" and "key-X" from `TourTargets`, `room` ends at the number of `StartMenuHost`
-  (hints: 60; touch bar: its `HEIGHT` - 10 + 12). X closes it a moment later, as Start does, so the page doesn't open it again. "X Change core" opens a window to choose from, no menu: it keeps its own hints. A save's menu (`GameMenu.kt`) stays.
-- **The sign:** `StatusStrip` gives it to the kit's strip on every page held upright, never in the pause menu, the setup and after a crash. `HintBar` gives it to the bar, with `workRoom`. Out go `SignBesideTabs`, `HeaderPlaces`, `WorkEmber`, `tabs` of `Frame`, `fireWorkRoom` and `longest`.
-  In the strip it stays while its own window is open. The tour's bar has none. Still none beside the page of the first search, and none where a row on the page shows the same download.
-- **The kit's own pages** (`FireSettingsHome`, `FireSettingsPage`, `FireLicences`, `FireLicencePage`) draw their bar themselves and take no `work`: they get `bar = false` and Cauldron's `HintBar` below them, so the kit stays as it is.
-- **See-through menus:** `seeThrough` into `HearthRow` (0, 1, or none from an older Hearth), one function for the value that counts, `SetInHearthRow` in place of the switch. `cauldron_see_through` stays the own choice and stays in the backup; `Backup.kt` doesn't change. The pause menu never gets the value, so it stays solid.
-- **Tests:** a new class for the round, on a machine in `tools/firelight-parts.py`; the sign's tests for the header go back to what they were before rc32. The release step is used for real for the first time: look at it.
+Empty.
 
 ## Open faults
 
@@ -27,12 +19,16 @@ Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
 ## What only Paul can try
 
-Nothing. Everything up to rc32 is closed by Paul, 2 January.
+New in rc33:
+- The menu on X with a real controller: X opens, X closes, each press once; also from the search and Showcase.
+- The sign with real artwork and a real core, and on a phone beside its real camera.
+- "See-through menus" with Hearth's rc33: change it there while Cauldron is open.
+- A square screen: "Random" as an icon, and the sign beside the hints.
+- A square or 4:3 screen by touch: the pill at the bottom left.
 
 ## Questions for Paul
 
-- **rc33 is built and stopped before its full run** (kit gamma corrected, `32468163`). A game's page on a wide screen: its lowest line stands beside the hints (Paul, 1 January), where the sign's new place is. Proposal: a game's page shows the sign only held upright. The other way: its words always stand 36 higher.
-- rc33, the first page of the settings on a square screen: "L1/R1 Page" goes while work runs, as the guide says for a bar that is too full. Proposal: leave it so.
+None.
 
 ## Decisions that stand neither in the guide nor in the code
 
@@ -41,7 +37,7 @@ Nothing. Everything up to rc32 is closed by Paul, 2 January.
 - **Weekly backup:** only with the Hearth folder and only when something changed; the newest ten stay, also counting those made by hand. While the card with the folder is out, nothing is written anywhere else.
 - **API keys** are in a backup only when the player switches it on.
 - **Artwork:** a search never replaces a picture the player chose; only "Download again" for one game does, and says so. New games get their artwork by themselves.
-- **Match Hearth** takes the look, the sound volume and the blur, never Hearth's switch for sounds or animations.
+- **Match Hearth** takes the look, "See-through menus", the sound volume and the blur, never Hearth's switch for sounds or animations.
 - **Random** opens the game's page and never starts the game.
 - **Library by touch:** the first tap selects, the second starts. Showcase starts with one tap on the cover in the middle.
 - **Words:** "Touch controls", never "On-screen"; "Platform settings", never "System settings"; "Set in Hearth" on every locked row.
@@ -50,7 +46,7 @@ Nothing. Everything up to rc32 is closed by Paul, 2 January.
 - **The artwork window** may cover the bar on low screens, so its buttons stay in view (Paul, 31 December).
 - **The tour's card about a game** points at the cover beside "Continue" on 4:3 and square screens, and is narrower with a shorter text (Paul, 31 December).
 - **A game's menu:** "Description" goes back to the menu when it closes, "Delete saves" closes to the page (the chat's own choice).
-- **B and Android's back** always go back one step, also while artwork is searched. "Stop" is in the header for a finger and in the Start menu.
+- **B and Android's back** always go back one step, also while artwork is searched. "Stop" is in the window behind the sign for a finger and in the Start menu.
 - **The library's list view** opens every tab on its first row, the grid and Showcase on the game played last.
 - **"Choose platforms":** "Done" with the number beside the buttons, Start is Done, "Back" stays.
 - **Rows of buttons on the tour's cards** follow the guide, also on narrow cards (Paul, 1 January; it replaces "stay as they are").
@@ -59,7 +55,9 @@ Nothing. Everything up to rc32 is closed by Paul, 2 January.
 - **The library on a 4:3 handheld:** the cover beside "Continue" is as low as the card, so its top and bottom are cropped.
 - **Solid although they are lists:** "Download again", "Restore settings", "Restore saves", "Which letter is on that button?" (`Dlg.Pick.solid`).
 - **The artwork window** stands over the bar on every screen that isn't held upright and is low, and the page's hints don't show around it.
-- **The sign beside tabs** never takes room from them (Paul, 2 January): the percentage where it is free, else the ember alone, between the search and the time, or upright in the strip left of the battery. A finger on the time or the battery opens the window too (`SignBesideTabs`, `WorkEmber` in `Kit.kt`).
+- **The sign and a full bar:** on the first page of the settings on a square screen "L1/R1 Page" goes while work runs (Paul, 2 January). A game's page has the sign only held upright, and `HintBar(work = false)` keeps no room for it.
+- **"X Change core"** opens a window to choose from, no menu on X: it has its own hints. The tour's bar has no sign.
+- **The kit's settings and licence pages** have `bar = false`, and Cauldron's `KitBar` below them, because the kit's own bar there knows no sign.
 - **The sign** also shows Cauldron's own update while it loads, except on the page System, where its row is.
 - **The pause menu on 3:2** has one column too, which scrolls; its tiles stand up to 10 apart, so the edge goes through one that can still be read (`TileColumn`). 16:10 keeps two (Paul asked for 3:2 only).
 - **A game's page held sideways** never scrolls. What gives way, in this order: the description to two lines, the logo down to two thirds, the description to one line and to none (Paul, 1 January);
