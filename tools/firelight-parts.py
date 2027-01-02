@@ -9,6 +9,7 @@ Which machine runs which Firelight tests, and whether in the end every one ran o
   firelight-parts.py check <parts> [<class>…]   after the run: a FIRETEST line for every class, the failed tests with why, and the sum.
                                                 Every test that stands in the source must have run exactly once and passed. With classes
                                                 (a run with [only <class>]) only theirs.
+  firelight-parts.py report <folder> <class>    the same lines for one class in a chat's workspace, where perhaps only one of its tests ran
 
 <parts> has a folder for every machine, with its reports in tests/ and its pictures in pictures/.
 """
@@ -21,8 +22,8 @@ import xml.etree.ElementTree as ET
 # A new class: put it on the machine that is done first. Halve one only when its machine takes more than 15 minutes.
 # A machine has one list, and machine 3 a second one that runs after it: the tests that draw nothing, half a minute together.
 PARTS = {
-    1: [['ActionsTest', 'GameShotsTest', 'RoundTest', 'SetupStepsTest', 'WaysTest 2/2', 'WindowsUseTest 2/2']],
-    2: [['FitsTest 2/2', 'LibraryShotsTest', 'Round32Test 2/2', 'SettingsShotsTest', 'SetupShotsTest', 'WaysTest 1/2', 'WindowsTest', 'WindowsUseTest 1/2']],
+    1: [['ActionsTest', 'RoundTest', 'SettingsShotsTest', 'SetupStepsTest', 'WaysTest 2/2', 'WindowsTest', 'WindowsUseTest 2/2']],
+    2: [['FitsTest 2/2', 'GameShotsTest', 'LibraryShotsTest', 'Round32Test 2/2', 'SetupShotsTest', 'WaysTest 1/2', 'WindowsUseTest 1/2']],
     3: [['DecidedTest', 'FitsTest 1/2', 'MenusTest', 'Round32Test 1/2'], ['BackupTest', 'KeysTest', 'PicturesTest', 'ProgressTest', 'UpdatesTest']],
 }
 # Draws the building blocks for [screens] on the branch "cauldron" and checks nothing: never part of the full check.
@@ -107,9 +108,9 @@ def collect(parts, folder):
     print(f'{len(drawn)} pictures: ' + ', '.join(f'{n} from {m}' for m, n in sorted(collections.Counter(drawn.values()).items())))
 
 
-def check(parts, some):
+def check(parts, some, whole=True):
     tests, bad, ran = source(), 0, collections.defaultdict(list)
-    for p in sorted(glob.glob(parts + '/*/tests/TEST-*.xml')):
+    for p in sorted(glob.glob(parts + '/*/tests/TEST-*.xml') if whole else glob.glob(f'{parts}/TEST-*.{some[0]}.xml')):
         suite = ET.parse(p).getroot()
         ran[suite.get('name').split('.')[-1]].append((p.split('/')[-3], suite))
     if not some:
@@ -126,7 +127,7 @@ def check(parts, some):
         failed = [c for c in cases if c.find('failure') is not None or c.find('error') is not None]
         skipped = [c for c in cases if c.find('skipped') is not None]
         # by name against the source: none left out, none twice, none that nobody knows
-        out, twice, strange = sorted(set(tests.get(name, [])) - set(times)), sorted(n for n, k in times.items() if k > 1), sorted(set(times) - set(tests.get(name, [])))
+        out, twice, strange = sorted(set(tests.get(name, [])) - set(times)) if whole else [], sorted(n for n, k in times.items() if k > 1), sorted(set(times) - set(tests.get(name, [])))
         total += len(cases)
         bad += len(failed) + len(skipped) + len(out) + len(twice) + len(strange) + (0 if cases else 1)
         where = ' and '.join(f'{float(s.get("time", 0)):.0f} s ({m.replace("firelight-part-", "machine ")})' for m, s in ran[name])
@@ -155,4 +156,5 @@ if __name__ == '__main__':
     elif what == 'list' and len(more) == 1: listed(more[0])
     elif what == 'collect' and len(more) == 2: collect(*more)
     elif what == 'check' and more: check(more[0], more[1:])
+    elif what == 'report' and len(more) == 2: check(more[0], more[1:], whole=False)
     else: sys.exit(__doc__)

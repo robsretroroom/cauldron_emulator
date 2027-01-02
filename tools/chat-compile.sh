@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # For a chat: compiles Cauldron and its tests in the workspace, where the Gradle plugin portal can't be reached. It works in a
 # copy beside the repo (../cauldron_local) with a few build files changed; the repo itself stays as it is. About 4 minutes, the
-# first time longer. It finds what doesn't compile, and with a name it runs single tests: a minute instead of 25 on GitHub.
+# first time longer. It finds what doesn't compile, and with a name it runs single tests: a minute instead of 15 on GitHub.
 #
 #   ANDROID_HOME=<sdk> tools/chat-compile.sh                                 compiles
 #   ANDROID_HOME=<sdk> tools/chat-compile.sh 'WindowsTest.setupLineLook411'  runs that test (WindowsTest: the whole class)
@@ -67,5 +67,5 @@ what=(:lemuroid-app:compileFreeDynamicReleaseUnitTestKotlin)
 sh ./gradlew -Pfirelight=true "${what[@]}" --no-configuration-cache --max-workers=1 --no-parallel \
   -Dorg.gradle.jvmargs="-Xmx4g -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process > compile.log 2>&1 || code=$?
 grep -E '^e:|FAILED|went wrong|429|BUILD' compile.log | cut -c1-260 | head -40
-[ -n "${1:-}" ] && { python3 "$FROM/tools/firelight-results.py" lemuroid-app/build/test-results/testFreeDynamicReleaseUnitTest "${1%%.*}" || true; }
+[ -n "${1:-}" ] && { python3 "$FROM/tools/firelight-parts.py" report lemuroid-app/build/test-results/testFreeDynamicReleaseUnitTest "${1%%.*}" || true; }
 exit $code
