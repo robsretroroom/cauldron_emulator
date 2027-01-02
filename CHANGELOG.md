@@ -4,7 +4,7 @@
 **Firelight**, the thirty-second test version. It installs over rc31 and earlier and keeps your games, saves and settings.
 
 - **See-through menus:** a new switch below the theme. Off at first, so the menus are solid again; on, the page shows through them, blurred.
-- **Running work** has one small sign in the header, on every page: artwork, new games, and a core that downloads. Tap it to see more or to stop it.
+- **Running work** has one small sign in the header, on every page: artwork, new games, and a core that downloads. Tap it to see more or to stop it. The tabs never move for it: where they need the room, only its ember glows beside the time or the battery.
 - **On 4:3 handhelds** the pause menu shows the saves and "This game" side by side, and the next covers show below "Continue"
 - **Behind an open window** the bar at the bottom is as dark as the rest of the page. Only the window's own hints are bright.
 - **"Artwork for …"** always shows at least one whole row of pictures, on every screen.
