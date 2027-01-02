@@ -281,7 +281,7 @@ class Round32Test : FirelightShots() {
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
     @Test fun realWorkSettingsSideways() = work("real_work_settings_sideways", screen = Screen.Settings(SettingsPage.CONTROLS))
 
-    @Test fun realWorkSystemPage() = work("real_work_system_page", screen = Screen.SystemPage(com.swordfish.lemuroid.lib.library.MetaSystemID.SNES))
+    @Test fun realWorkSystemPage() = work("real_work_system_page", screen = Screen.SystemPage(com.swordfish.lemuroid.lib.library.MetaSystemID.SNES.name))
 
     @Test fun realWorkUnderAWindow() = work("real_work_under_a_window", over = Dlg.Confirm("Reset all touch layouts?", "Every system and game goes back to the default layout.", "Reset", danger = true) {})
 
