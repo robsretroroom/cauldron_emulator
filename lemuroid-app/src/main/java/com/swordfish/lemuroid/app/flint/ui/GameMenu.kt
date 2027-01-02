@@ -578,7 +578,8 @@ private fun HomePage(
                     },
                 ),
                 side = sidePad(),
-                band = true,
+                // under a window's dimmed layer there is no edge above the bar
+                band = LocalWindowHints.current?.now == null,
             )
         }
     }

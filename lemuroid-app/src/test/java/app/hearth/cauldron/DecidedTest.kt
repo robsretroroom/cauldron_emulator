@@ -376,7 +376,8 @@ class DecidedTest : FirelightShots() {
             it.activity = "Artwork 3 of 20"
         }, after = listOf(
             { a ->
-                assertTrue("" + onScreen(a), "Stop" in onScreen(a))
+                frames(8)
+                assertTrue("its sign: " + onScreen(a), "Artwork 3 of 20" in onScreen(a))
                 flint(a).closeHintMs = 600_000
                 assertFalse(flint(a).backOrClose(byController = true))
                 assertEquals("the message", true, flint(a).closeHint)

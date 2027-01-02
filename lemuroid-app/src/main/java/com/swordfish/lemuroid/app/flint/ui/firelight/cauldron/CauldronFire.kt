@@ -605,6 +605,7 @@ fun FireCauldronMenuPage(
             if (about) FireAboutPanel(aboutTitle, aboutText, pal, Modifier.width(aboutWidth), solid = true, extra = aboutExtra)
         }
         // over the game: the hints have to stay readable. Without any (a phone without a controller) the page reaches down
-        if (bar) FireBottomBar(pal, hints, side = side, band = true)
+        // without hints a window lies over it, whose dimmed layer shows no edge above the bar
+        if (bar) FireBottomBar(pal, hints, side = side, band = hints.isNotEmpty())
     }
 }

@@ -1152,7 +1152,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.CoversDialog(
     // new pictures start below the old ones, out of view: scroll there so the first new one is built and takes the focus
     LaunchedEffect(focusIdx) { if (focusIdx >= 0) runCatching { gridState.animateScrollToItem(focusIdx + own.size) } }
     // what the title, the tabs and the buttons leave
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f, fill = false)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f, fill = false).fireListFade(gridState)) {
     LazyVerticalGrid(
         // Hearth's tiles: 100 wide for the tall and square covers, 140 for 4:3, 190 for 16:9 (and every other kind); smaller where else not even
         // one row would be whole
@@ -1169,7 +1169,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.CoversDialog(
                 },
             ),
         ),
-        Modifier.fireListFade(gridState),
         state = gridState,
         contentPadding = PaddingValues(FireSpec.EDGE),
         horizontalArrangement = Arrangement.spacedBy(FireSpec.GAP),

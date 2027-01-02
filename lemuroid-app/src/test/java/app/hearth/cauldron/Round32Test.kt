@@ -98,6 +98,31 @@ class Round32Test : FirelightShots() {
             assertFalse("the letter's question is solid", st.dialog!!.isList())
         }))
 
+    /** The glass shows the page, never the window that was open before: one still from the first window to the last, also past a solid one. */
+    @Test fun theStillIsThePages() =
+        shot("", prepare = { FlintPrefs.setSeeThrough(app, true) }, after = arrayOf({ a ->
+            FireStill.test = null
+            val stills = com.swordfish.lemuroid.app.flint.ui.firelight.FireStills
+            val st = flint(a)
+            val list = Dlg.ArtworkAndName(sampleGame("Super Metroid"))
+            val before = stills.taken
+            st.dialog = list
+            frames(12)
+            assertEquals("one for the list", before + 1, stills.taken)
+            st.openOver(Dlg.Covers(list.game), list)
+            frames(20)
+            assertTrue("" + st.dialog, st.dialog is Dlg.Covers)
+            st.dialog = null
+            frames(12)
+            assertEquals(list, st.dialog)
+            assertEquals("no other after the solid window", before + 1, stills.taken)
+            st.closeAll()
+            frames(12)
+            st.dialog = list
+            frames(12)
+            assertEquals("a new one the next time", before + 2, stills.taken)
+        }))
+
     /** Off at first, right below the theme, turned by a press; in the search, and in the backup like the others. */
     @Test fun theSwitch() =
         real("real_see_through_on", MainActivity::class.java, prepare = { seedLibrary() }, then = { controllerInUse(true); it.open(Screen.Settings(SettingsPage.LOOK)) }, after = listOf(
@@ -385,7 +410,7 @@ class Round32Test : FirelightShots() {
 
     /** The pictures of the open tab; the tabs themselves are lower. */
     private fun tilesOf(a: Activity): List<SemanticsNode> =
-        nodes(a, true).filter { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && n.size.height > 42 * unit && n.said().any { Regex("In use|Picture set before|Picture \\d+|Cover|Wide cover|Background|Logo").matches(it) } }
+        nodes(a, true).filter { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && n.size.height > 42 * unit && n.said().none { it.startsWith("Artwork for") } && n.said().any { Regex("In use|Picture set before|Picture \\d+|Cover|Wide cover|Background|Logo").matches(it) } }
 
     /** On every tab up to [last]: the first row of pictures whole, with room for the edge of its focus, above the buttons. The picture is the last tab's. */
     private fun pictures(
