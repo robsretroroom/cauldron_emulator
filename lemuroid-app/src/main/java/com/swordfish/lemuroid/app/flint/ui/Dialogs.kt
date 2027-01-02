@@ -541,7 +541,6 @@ private fun GameSheetHost(
     st: FlintState,
     d: Dlg.Options,
 ) {
-    val f = LocalFire.current
     PadEffect {
         // closed a moment later, so the page doesn't take the same press for opening it again
         if (it == com.swordfish.lemuroid.app.flint.Pad.X) st.scope.launch { com.swordfish.lemuroid.app.flint.Sounds.back(); st.dialog = null }
@@ -549,41 +548,55 @@ private fun GameSheetHost(
     Box(Modifier.fillMaxSize()) {
         // the page's bar stays, dimmed; "X Options" in it stays lit where that opened the menu
         MenuScrim(if (st.menuByX && showHints()) "X" else null) { st.dialog = null }
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-            val density = androidx.compose.ui.platform.LocalDensity.current
-            var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-            var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
-            // from the header down to the Start menu's line, 12 from the sides
-            val line = if (st.current == com.swordfish.lemuroid.app.flint.Screen.Library && touchBar()) MENU_OVER_BUTTONS + FireSpec.EDGE else com.swordfish.lemuroid.app.flint.ui.firelight.FireMenuSpec.LOW
-            val room =
-                with(density) {
-                    val edge = FireSpec.EDGE.toPx()
-                    val top = FireSpec.HEADER.toPx()
-                    androidx.compose.ui.geometry.Rect(edge, top, constraints.maxWidth - edge, maxOf(top + 1f, constraints.maxHeight - line.toPx()))
-                }
-            val at =
-                com.swordfish.lemuroid.app.flint.ui.firelight.firePopupPlace(
-                    st.menuAt?.translate(-origin),
-                    androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat()),
-                    room,
-                    with(density) { FireSpec.EDGE.toPx() },
-                )
-            Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() })
-            com.swordfish.lemuroid.app.flint.ui.firelight.FirePopupMenu(
-                f,
-                Modifier
-                    .offset { androidx.compose.ui.unit.IntOffset(at.x.toInt(), at.y.toInt()) }
-                    .heightIn(max = with(density) { room.height.toDp() })
-                    .onSizeChanged { size = it }
-                    // measured first, so it never jumps
-                    .graphicsLayer { alpha = if (size.height > 0) 1f else 0f }
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                    .holdFocus(d.game.id)
-                    .focusGroup(),
-                animate = LocalFireAnimate.current,
-            ) { GameSheet(st, asItIsNow(st, d.game), d.at) }
-        }
+        MenuOnX(st.menuAt, overButtons = st.current == com.swordfish.lemuroid.app.flint.Screen.Library && touchBar(), Modifier.holdFocus(d.game.id).focusGroup()) { GameSheet(st, asItIsNow(st, d.game), d.at) }
     }
+}
+
+/**
+ * Where the menu on X stands: beside what it belongs to ([item], in the window), else in the middle, its lower edge on the Start menu's line. It grows upwards from there, below the
+ * header as long as it fits; one that is too high for that reaches over the header, to 12 from the top or below the strip, and only then does it scroll.
+ * [overButtons]: the library has Random, Search and Menu at the bottom in place of the hints.
+ */
+@Composable
+internal fun MenuOnX(
+    item: androidx.compose.ui.geometry.Rect?,
+    overButtons: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) = androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val line = if (overButtons) MENU_OVER_BUTTONS + FireSpec.EDGE else com.swordfish.lemuroid.app.flint.ui.firelight.FireMenuSpec.LOW
+    // held upright the strip with the time stays free
+    val strip = if (upright()) TourTargets.map["strip"]?.let { it.bottom - origin.y }?.coerceAtLeast(0f) ?: 0f else 0f
+    val edge = with(density) { FireSpec.EDGE.toPx() }
+    val bottom = constraints.maxHeight - with(density) { line.toPx() }
+    val highest = strip + edge
+    val header = strip + with(density) { FireSpec.HEADER.toPx() }
+    val most = (bottom - highest).coerceAtLeast(1f)
+    val top = if (size.height <= bottom - header) header else highest
+    val at =
+        com.swordfish.lemuroid.app.flint.ui.firelight.firePopupPlace(
+            item?.translate(-origin),
+            androidx.compose.ui.geometry.Size(size.width.toFloat(), size.height.toFloat()),
+            androidx.compose.ui.geometry.Rect(edge, top, constraints.maxWidth - edge, maxOf(top + 1f, bottom)),
+            edge,
+        )
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() })
+    com.swordfish.lemuroid.app.flint.ui.firelight.FirePopupMenu(
+        LocalFire.current,
+        Modifier
+            .offset { androidx.compose.ui.unit.IntOffset(at.x.toInt(), at.y.toInt()) }
+            .heightIn(max = with(density) { most.toDp() })
+            .onSizeChanged { size = it }
+            // measured first, so it never jumps
+            .graphicsLayer { alpha = if (size.height > 0) 1f else 0f }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .then(modifier),
+        animate = LocalFireAnimate.current,
+        content = content,
+    )
 }
 
 /** [game] as the library has it now: its name or its star can change while its menu is open. */

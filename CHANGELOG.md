@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0-rc33
+**Firelight**, the thirty-third test version. It installs over rc32 and earlier and keeps your games, saves and settings.
+
+- **A game's menu (X)** behaves as the Start menu: the page's hints stay, "X Options" is lit, and X closes it again
+- **Running work** has its sign in one fixed place: on a phone held upright after the time, else at the left of the bar
+- **"See-through menus"** follows Hearth while you match it
+- **Both menus** end on the same line, right above the bar. A game's menu that is too high for the room below the header reaches over it, so more of its rows show.
+- **The sign** is an ember and the percentage. A tap opens its window with what is going on, and "Stop". No title, tab or hint makes room for it, and a game's page shows it only held upright. Used only by touch, a square or 4:3 screen has it in a small pill at the bottom left.
+- **On a square screen** "Random" shows only its icon, so every hint beside it stays.
+- **Your own choice for "See-through menus"** stays saved and counts again when you no longer match Hearth. It needs the next Hearth; with an older one your own choice counts as before. Over a running game every menu stays solid.
+
+Kit gamma, the look all the apps share, has its own repository. GitHub's ZIP of the source doesn't contain it; the version used here is at https://github.com/robsretroroom/firelight_kit/tree/3246816
+
 ## 0.3.0-rc32
 **Firelight**, the thirty-second test version. It installs over rc31 and earlier and keeps your games, saves and settings.
 

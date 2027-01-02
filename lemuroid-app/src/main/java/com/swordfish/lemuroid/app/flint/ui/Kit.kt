@@ -1928,7 +1928,8 @@ fun StatusBar() {
 @Composable
 fun StatusStrip() {
     val (time, battery) = rememberStatus()
-    com.swordfish.lemuroid.app.flint.ui.firelight.FireCameraStrip(time, battery, LocalFire.current, work = com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireWork.current)
+    // where it ends is known, so a high menu stays below it
+    Box(Modifier.tourTarget("strip")) { com.swordfish.lemuroid.app.flint.ui.firelight.FireCameraStrip(time, battery, LocalFire.current, work = com.swordfish.lemuroid.app.flint.ui.firelight.LocalFireWork.current) }
 }
 
 /** About as wide as high. In a bar with hints the word "Random" would cost one of them there, so the button shows only its icon, always (the guide). */

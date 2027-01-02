@@ -2,7 +2,13 @@ package app.hearth.cauldron
 
 import android.app.Activity
 import android.view.KeyEvent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -11,6 +17,7 @@ import com.swordfish.lemuroid.app.flint.Dlg
 import com.swordfish.lemuroid.app.flint.FlintPrefs
 import com.swordfish.lemuroid.app.flint.HearthTheme
 import com.swordfish.lemuroid.app.flint.Screen
+import com.swordfish.lemuroid.app.flint.ui.MenuRows
 import com.swordfish.lemuroid.app.flint.ui.SettingsPage
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireMenuSpec
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingWords
@@ -192,6 +199,85 @@ class Round33Test : FirelightShots() {
             st.dialog = Dlg.Options(sampleGame("Super Metroid"))
         }))
 
+    /**
+     * The menu on X with one row more each time, up to far more than fit: always on the line; below the header as long as it fits there; over the header when it doesn't, to 12 from the top or
+     * below the strip; and it scrolls only when that isn't enough either.
+     */
+    private fun everyLength(upright: Boolean = false) {
+        freshInstall()
+        FlintPrefs.p(app).edit().putBoolean("flint_setup_done", true).putBoolean("flint_animations", false).commit()
+        var n by androidx.compose.runtime.mutableStateOf(1)
+        var px = 1f
+        rule.setContent {
+            com.swordfish.lemuroid.app.flint.ui.FlintTheme {
+                com.swordfish.lemuroid.app.flint.ui.firelight.cauldron.ProvideFire {
+                    com.swordfish.lemuroid.app.flint.ui.HearthScale {
+                        px = androidx.compose.ui.platform.LocalDensity.current.density
+                        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) { if (upright) com.swordfish.lemuroid.app.flint.ui.StatusStrip() }
+                        com.swordfish.lemuroid.app.flint.ui.MenuOnX(null, false, androidx.compose.ui.Modifier.testTag("menu")) {
+                            com.swordfish.lemuroid.app.flint.ui.DialogTitle("A game")
+                            MenuRows { repeat(n) { i -> row { com.swordfish.lemuroid.app.flint.ui.SettingRow("Row $i") {} } } }
+                        }
+                    }
+                }
+            }
+        }
+        val all = ArrayList<String>()
+        val bad = ArrayList<String>()
+        var first = 0f
+        var step = 0f
+        var over = 0
+        var scrolled = 0
+        for (rows in 1..22) {
+            n = rows
+            repeat(3) { rule.waitForIdle(); layOut(); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100)) }
+            rule.waitForIdle()
+            val node = rule.onNodeWithTag("menu").fetchSemanticsNode()
+            val box = node.boundsInRoot
+            val high = rule.onRoot().fetchSemanticsNode().size.height
+            val line = high - FireMenuSpec.LOW.value * px
+            val strip = if (upright) 24 * px else 0f
+            val list = rule.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange]
+            val scrolls = list.maxValue() > 0.5f
+            if (rows == 1) first = box.height
+            if (rows == 2) step = box.height - first
+            val whole = first + step * (rows - 1)
+            val below = line - strip - 56 * px
+            val most = line - strip - 12 * px
+            all += "$rows rows: ${box.top.toInt()} to ${box.bottom.toInt()}, whole ${whole.toInt()}, below the header ${below.toInt()}, most ${most.toInt()}, scrolls $scrolls"
+            if (abs(box.bottom - line) > 2) bad += "$rows: not on the line, ${box.bottom} and $line"
+            if (whole <= below - 2 && (box.top < strip + 56 * px - 2 || scrolls)) bad += "$rows: it fits below the header"
+            if (whole > below + 2 && whole <= most - 2) { over++; if (scrolls || abs(box.height - whole) > 3) bad += "$rows: it fits over the header, whole" }
+            if (whole > most + 2) { scrolled++; if (!scrolls) bad += "$rows: too long, it has to scroll" }
+            if (box.top < strip + 12 * px - 2) bad += "$rows: over the top, ${box.top}"
+            // what rc32 had room for: 68 from the lower edge up to 56 from the top
+            if (whole <= high - (68 + 56) * px - 2 && scrolls) bad += "$rows: it didn't scroll in rc32"
+        }
+        println("MENU " + all.joinToString("\nMENU "))
+        assertTrue((bad + all).joinToString("\n"), bad.isEmpty())
+        assertTrue("some go over the header, some scroll: $over, $scrolled\n" + all.joinToString("\n"), over > 0 && scrolled > 0)
+    }
+
+    @Test fun everyLengthOfTheMenu() = everyLength()
+
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun everyLengthOfTheMenu43() = everyLength()
+
+    @Config(qualifiers = "w720dp-h480dp-land-mdpi")
+    @Test fun everyLengthOfTheMenu32() = everyLength()
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun everyLengthOfTheMenuSquare() = everyLength()
+
+    @Config(qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun everyLengthOfTheMenuClassic() = everyLength()
+
+    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun everyLengthOfTheMenuSideways() = everyLength()
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun everyLengthOfTheMenuUpright() = everyLength(upright = true)
+
     // ---- the sign for running work ----
 
     private fun signs(a: Activity) = nodes(a, true).filter { n -> n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { it == "Artwork 48 of 112" } }
@@ -205,8 +291,10 @@ class Round33Test : FirelightShots() {
     /** Every page with and without work: nothing but the sign differs, not by a pixel; there is one, never two, and no button or word of the page lies under it. */
     private fun everywhere(
         pad: Boolean,
-        /** How many signs a game's page has. */
+        /** How many signs a game's page has: only held upright, in the strip. */
         onGame: Int,
+        /** Where four hints fill the bar: "Page" goes while the sign is there (Paul, 2 January). */
+        full: Screen? = null,
     ) = shot("", pad = pad, after = arrayOf({ a ->
         val st = flint(a)
         val v = a.window.decorView
@@ -232,7 +320,7 @@ class Round33Test : FirelightShots() {
             frames(16)
             val s = signs(a)
             val want = if (page is Screen.GamePage) onGame else 1
-            if (hints(a) != said) bad += "$page: $said, with work ${hints(a)}"
+            if (hints(a) != (if (page == full) said - "L1 or R1, Page" else said)) bad += "$page: $said, with work ${hints(a)}"
             if (s.size != want) bad += "$page: ${s.size} signs"
             val busy = picture(a)
             val box = s.firstOrNull()?.boundsInWindow
@@ -241,7 +329,7 @@ class Round33Test : FirelightShots() {
             for (y in 0 until v.height) for (px in 0 until v.width) {
                 if (before.getPixel(px, y) != busy.getPixel(px, y) && (box == null || px < box.left - 12 * unit || px > box.right + 12 * unit || y < box.top - 2 * unit || y > box.bottom + 2 * unit)) { if (out++ == 0) where.set(px, y, px, y) else where.union(px, y) }
             }
-            if (out > 0) bad += "$page: $out points beside the sign changed, in $where"
+            if (out > 0 && page != full) bad += "$page: $out points beside the sign changed, in $where"
             if (box != null) {
                 if (upright && (box.bottom > 30 * unit || box.left > v.width / 3f)) bad += "$page: not in the strip, $box"
                 if (!upright && (box.top < v.height - 140 * unit || box.right > v.width / 2f)) bad += "$page: not at the bottom left, $box"
@@ -265,10 +353,10 @@ class Round33Test : FirelightShots() {
     @Test fun everyPage() = everywhere(true, 0)
 
     @Config(qualifiers = "w960dp-h720dp-land-mdpi")
-    @Test fun everyPage43() = everywhere(true, 1)
+    @Test fun everyPage43() = everywhere(true, 0)
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
-    @Test fun everyPageSquare() = everywhere(true, 1)
+    @Test fun everyPageSquare() = everywhere(true, 0, full = Screen.Settings(SettingsPage.HOME))
 
     /** The same with the ember alone, where nobody knows how much there is: it takes the room of the percentage. */
     @Config(qualifiers = "w720dp-h720dp-mdpi")
@@ -283,7 +371,7 @@ class Round33Test : FirelightShots() {
         }))
 
     @Config(qualifiers = "w472dp-h411dp-land-420dpi")
-    @Test fun everyPageClassic() = everywhere(true, 1)
+    @Test fun everyPageClassic() = everywhere(true, 0)
 
     @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun everyPage43Touch() = everywhere(false, 0)
@@ -307,9 +395,8 @@ class Round33Test : FirelightShots() {
         showcase: Boolean = false,
         menu: Boolean = false,
         toTheEnd: Boolean = false,
-        game: Boolean = false,
     ) = shot(name, pad = pad, showcase = showcase, after = arrayOf(
-        { a -> if (game) flint(a).open(Screen.GamePage(sampleId("Super Metroid"))) else if (page != null) flint(a).open(page) },
+        { a -> if (page != null) flint(a).open(page) },
         { a ->
             if (toTheEnd) {
                 nodes(a, true).filter { it.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) != null }.forEach { n -> repeat(6) { n.config.getOrNull(SemanticsActions.ScrollBy)?.action?.invoke(0f, 4000f); frames(8) } }
@@ -333,12 +420,6 @@ class Round33Test : FirelightShots() {
     @Test fun realWorkLicences() = work("real_work_licences", Screen.Licences)
 
     @Test fun realWorkShowcase() = work("real_work_showcase", null, showcase = true)
-
-    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
-    @Test fun realWorkPage43() = work("real_work_game_page_43", null, game = true)
-
-    @Config(qualifiers = "w720dp-h720dp-mdpi")
-    @Test fun realWorkPageSquare() = work("real_work_game_page_square", null, game = true)
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
     @Test fun realWorkTouchLibrary() = work("real_work_touch_library", null, pad = false)

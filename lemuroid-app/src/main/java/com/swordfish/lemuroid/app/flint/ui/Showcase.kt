@@ -748,9 +748,9 @@ fun GamePageScreen(
                 }
             },
             onArt = onArt,
-            // the page never scrolls, and its words stand in that corner; on a wide screen also beside the hints
+            // the sign for running work only in the strip, held upright: the page never scrolls, and its words stand in that corner, on a wide screen beside the hints
             pill = null,
-            signInBar = !(onArt && !compact),
+            signInBar = false,
         ) {
             // logos come in every shape and often have empty margins: trim them, then the kit says how big (fireLogoSize); it starts
             // where the Play button does

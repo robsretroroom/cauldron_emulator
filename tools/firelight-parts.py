@@ -22,9 +22,9 @@ import xml.etree.ElementTree as ET
 # A new class: put it on the machine that is done first. Halve one only when its machine takes more than 15 minutes.
 # A machine has one list, and machine 3 a second one that runs after it: the tests that draw nothing, half a minute together.
 PARTS = {
-    1: [['ActionsTest', 'RoundTest', 'SettingsShotsTest', 'SetupStepsTest', 'WaysTest 2/2', 'Round33Test 2/2', 'WindowsTest', 'WindowsUseTest 2/2']],
-    2: [['FitsTest 2/2', 'GameShotsTest', 'LibraryShotsTest', 'Round32Test 2/2', 'SetupShotsTest', 'WaysTest 1/2', 'WindowsUseTest 1/2']],
-    3: [['DecidedTest', 'FitsTest 1/2', 'MenusTest', 'Round32Test 1/2', 'Round33Test 1/2'], ['BackupTest', 'KeysTest', 'PicturesTest', 'ProgressTest', 'UpdatesTest']],
+    1: [['FitsTest 2/2', 'GameShotsTest', 'LibraryShotsTest', 'Round32Test 1/2', 'Round33Test 1/2', 'RoundTest', 'WaysTest 1/2', 'WindowsUseTest 2/2']],
+    2: [['FitsTest 1/2', 'Round32Test 2/2', 'Round33Test 2/2', 'SettingsShotsTest', 'SetupShotsTest', 'WindowsTest', 'WindowsUseTest 1/2']],
+    3: [['ActionsTest', 'DecidedTest', 'MenusTest', 'SetupStepsTest', 'WaysTest 2/2'], ['BackupTest', 'KeysTest', 'PicturesTest', 'ProgressTest', 'UpdatesTest']],
 }
 # Draws the building blocks for [screens] on the branch "cauldron" and checks nothing: never part of the full check.
 NOT_HERE = {'ScreensTest'}
