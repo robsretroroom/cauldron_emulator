@@ -893,9 +893,9 @@ abstract class FirelightShots {
             n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty().flatMap { listOf(it, it.substringAfter(", ")) }.distinct() +
             n.children.flatMap { words(it) }
 
-    /** The hints of the bar as a screen reader says them ("A, Play"), from left to right. */
+    /** The hints of the bar as a screen reader says them ("A, Play"), from left to right. Behind a window the page's own are still there, but not for it. */
     protected fun hints(a: android.app.Activity): List<String> =
-        nodes(a, false).filter { n -> n.layoutInfo.isPlaced && n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty().any { HINT.matches(it) } }
+        nodes(a, true).filter { n -> n.layoutInfo.isPlaced && n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription).orEmpty().any { HINT.matches(it) } }
             .sortedBy { it.positionInWindow.x }.map { it.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].first() }
 
     private val HINT = Regex("(L1|R1|L2|R2|L1 or R1|L2 or R2|A|B|X|Y|Select|Start), .+")

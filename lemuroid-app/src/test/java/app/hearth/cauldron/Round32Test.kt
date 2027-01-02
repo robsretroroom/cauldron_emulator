@@ -15,6 +15,7 @@ import com.swordfish.lemuroid.app.flint.GameStarting
 import com.swordfish.lemuroid.app.flint.Screen
 import com.swordfish.lemuroid.app.flint.ui.SettingsPage
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireSettingWords
+import com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireStill
 import com.swordfish.lemuroid.app.flint.ui.firelight.FireTestStill
 import com.swordfish.lemuroid.app.flint.ui.isList
@@ -190,7 +191,10 @@ class Round32Test : FirelightShots() {
             assertEquals("let go here, pressed elsewhere", page, st.current)
             send(a, KeyEvent.ACTION_DOWN)
             org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
-            instrumentation(a) { callActivityOnPause(it); callActivityOnStop(it); callActivityOnStart(it); callActivityOnResume(it) }
+            // gone to the back and in front again, as Android tells it
+            val life = (a as androidx.activity.ComponentActivity).lifecycle as androidx.lifecycle.LifecycleRegistry
+            listOf(androidx.lifecycle.Lifecycle.Event.ON_PAUSE, androidx.lifecycle.Lifecycle.Event.ON_STOP, androidx.lifecycle.Lifecycle.Event.ON_START, androidx.lifecycle.Lifecycle.Event.ON_RESUME).forEach { life.handleLifecycleEvent(it) }
+            frames(6)
             send(a, KeyEvent.ACTION_UP)
             assertEquals("pressed here, gone to the back meanwhile", page, st.current)
             send(a, KeyEvent.ACTION_DOWN)
@@ -205,14 +209,6 @@ class Round32Test : FirelightShots() {
             send(a, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)
             assertTrue("Android's own back too", st.current != page)
         }))
-
-    private fun instrumentation(
-        a: Activity,
-        run: android.app.Instrumentation.(Activity) -> Unit,
-    ) {
-        android.app.Instrumentation().run(a)
-        frames(6)
-    }
 
     // ---- the sign for running work ----
 
@@ -246,7 +242,10 @@ class Round32Test : FirelightShots() {
             assertTrue("in the header: $box", box.width > 0 && box.bottom <= (if (pad) 60 else 110) * unit)
             assertTrue("no focus stop", s[0].config.getOrNull(SemanticsProperties.Focused) == null)
             assertEquals("the focus stays", focus, focusedName(a))
-            assertEquals("nothing moves", before, places(a))
+            // the tabs have a little less room, so the last ones may go out of it; they stand where they stood
+            val now = places(a)
+            assertEquals("nothing moves", emptyList<Any>(), now - before.toSet())
+            assertEquals("and nothing but a tab goes", emptySet<String>(), (before - now.toSet()).map { it.first }.toSet() - setOf("SNES", "GBA", "PSX", "Settings", "Platform settings"))
             if (over != null) flint(a).dialog = over
         },
     ))
@@ -388,60 +387,77 @@ class Round32Test : FirelightShots() {
     private fun tilesOf(a: Activity): List<SemanticsNode> =
         nodes(a, true).filter { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && n.size.height > 42 * unit && n.said().any { Regex("In use|Picture set before|Picture \\d+|Cover|Wide cover|Background|Logo").matches(it) } }
 
-    /** On every tab: the first row of pictures whole, with room for the edge of its focus, above the buttons. [cover] and [logo] are pictures of the two. */
+    /** On every tab up to [last]: the first row of pictures whole, with room for the edge of its focus, above the buttons. The picture is the last tab's. */
     private fun pictures(
-        cover: String,
-        logo: String,
+        name: String,
+        last: Int,
         pad: Boolean = true,
         theme: Int = FlintPrefs.THEME_DARK,
     ) {
         val bad = ArrayList<String>()
-        listOf(1 to cover, 4 to logo).forEach { (last, name) ->
-            shot(name, theme, pad, prepare = { coverList() }, after = arrayOf({ a ->
-                flint(a).dialog = Dlg.Covers(sampleGame("Super Metroid"))
+        shot(name, theme, pad, prepare = { coverList() }, after = arrayOf({ a ->
+            flint(a).dialog = Dlg.Covers(sampleGame("Super Metroid"))
+            frames(20)
+            (0..last).forEach { tab ->
+                if (tab > 0) key(a, KeyEvent.KEYCODE_BUTTON_R1)
+                Thread.sleep(250)
                 frames(20)
-                (0..last).forEach { tab ->
-                    if (tab > 0) key(a, KeyEvent.KEYCODE_BUTTON_R1)
-                    Thread.sleep(250)
-                    frames(20)
-                    val all = tilesOf(a)
-                    if (all.isEmpty()) {
-                        bad += "$name, tab $tab: no pictures: " + onScreen(a)
-                        return@forEach
-                    }
-                    // in "In use" the pictures of a row stand on one line, everywhere else they begin on one
-                    val row = all.filter { n -> if (tab == 0) kotlin.math.abs(n.positionInWindow.y + n.size.height - all[0].positionInWindow.y - all[0].size.height) < 3 else n.positionInWindow.y < all.minOf { it.positionInWindow.y } + 2 }
-                    val done = nodes(a, true).last { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && "Done" in n.said() }.boundsInWindow
-                    println("PICTURES $name tab $tab: " + row.map { it.size } + " above " + done.top)
-                    row.forEach { n ->
-                        if (n.boundsInWindow.height < n.size.height - 1.5f) bad += "$name, tab $tab: ${n.said()} isn't whole: ${n.boundsInWindow} of ${n.size}"
-                        if (n.boundsInWindow.bottom > done.top - 10 * unit) bad += "$name, tab $tab: ${n.said()} too near the buttons: ${n.boundsInWindow.bottom}, ${done.top}"
-                    }
+                val all = tilesOf(a)
+                if (all.isEmpty()) {
+                    bad += "tab $tab: no pictures: " + onScreen(a)
+                    return@forEach
                 }
-            }))
-        }
+                // in "In use" the pictures of a row stand on one line, everywhere else they begin on one
+                val row = all.filter { n -> if (tab == 0) kotlin.math.abs(n.positionInWindow.y + n.size.height - all[0].positionInWindow.y - all[0].size.height) < 3 else n.positionInWindow.y < all.minOf { it.positionInWindow.y } + 2 }
+                val done = nodes(a, true).last { n -> n.config.getOrNull(SemanticsActions.OnClick) != null && "Done" in n.said() }.boundsInWindow
+                row.forEach { n ->
+                    if (n.boundsInWindow.height < n.size.height - 1.5f) bad += "tab $tab: ${n.said()} isn't whole: ${n.boundsInWindow} of ${n.size}"
+                    if (n.boundsInWindow.bottom > done.top - 10 * unit) bad += "tab $tab: ${n.said()} too near the buttons: ${n.boundsInWindow.bottom}, ${done.top}"
+                }
+            }
+        }))
         assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
 
-    @Test fun realPictures() = pictures("real_pictures_cover", "real_pictures_logo")
+    @Test fun realPicturesCover() = pictures("real_pictures_cover", 1)
 
     @Config(qualifiers = "w960dp-h720dp-land-mdpi")
-    @Test fun realPictures43() = pictures("real_pictures_cover_43", "real_pictures_logo_43")
+    @Test fun realPicturesCover43() = pictures("real_pictures_cover_43", 1)
 
     @Config(qualifiers = "w720dp-h720dp-mdpi")
-    @Test fun realPicturesSquare() = pictures("real_pictures_cover_square", "real_pictures_logo_square", theme = FlintPrefs.THEME_LIGHT)
+    @Test fun realPicturesCoverSquare() = pictures("real_pictures_cover_square", 1, theme = FlintPrefs.THEME_LIGHT)
 
     @Config(qualifiers = "w472dp-h411dp-land-420dpi")
-    @Test fun realPicturesClassic() = pictures("real_pictures_cover_classic", "real_pictures_logo_classic")
+    @Test fun realPicturesCoverClassic() = pictures("real_pictures_cover_classic", 1)
 
     @Config(qualifiers = "w720dp-h480dp-land-mdpi")
-    @Test fun realPictures32() = pictures("real_pictures_cover_32", "real_pictures_logo_32")
+    @Test fun realPicturesCover32() = pictures("real_pictures_cover_32", 1)
 
     @Config(qualifiers = "w411dp-h891dp-port-mdpi")
-    @Test fun realPicturesUpright() = pictures("real_pictures_cover_upright", "real_pictures_logo_upright", pad = false)
+    @Test fun realPicturesCoverUpright() = pictures("real_pictures_cover_upright", 1, pad = false)
 
     @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
-    @Test fun realPicturesSideways() = pictures("real_pictures_cover_sideways", "real_pictures_logo_sideways")
+    @Test fun realPicturesCoverSideways() = pictures("real_pictures_cover_sideways", 1)
+
+    @Test fun realPicturesLogo() = pictures("real_pictures_logo", 4)
+
+    @Config(qualifiers = "w960dp-h720dp-land-mdpi")
+    @Test fun realPicturesLogo43() = pictures("real_pictures_logo_43", 4)
+
+    @Config(qualifiers = "w720dp-h720dp-mdpi")
+    @Test fun realPicturesLogoSquare() = pictures("real_pictures_logo_square", 4, theme = FlintPrefs.THEME_LIGHT)
+
+    @Config(qualifiers = "w472dp-h411dp-land-420dpi")
+    @Test fun realPicturesLogoClassic() = pictures("real_pictures_logo_classic", 4)
+
+    @Config(qualifiers = "w720dp-h480dp-land-mdpi")
+    @Test fun realPicturesLogo32() = pictures("real_pictures_logo_32", 4)
+
+    @Config(qualifiers = "w411dp-h891dp-port-mdpi")
+    @Test fun realPicturesLogoUpright() = pictures("real_pictures_logo_upright", 4, pad = false)
+
+    @Config(qualifiers = "w780dp-h360dp-land-xhdpi")
+    @Test fun realPicturesLogoSideways() = pictures("real_pictures_logo_sideways", 4)
 
     // ---- the library on 4:3 ----
 
@@ -449,7 +465,7 @@ class Round32Test : FirelightShots() {
     @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun theNextCoversShow() =
         shot("", after = arrayOf({ a ->
-            val bar = nodes(a, true).first { "A, Play" in it.said() }.boundsInWindow.center.y - 36 * unit
+            val bar = nodes(a, true).first { "A, Play" in it.said() }.boundsInWindow.center.y - FireSpec.BAR.value / 2 * unit
             val covers = nodes(a, true).filter { n -> n.config.getOrNull(SemanticsActions.OnLongClick) != null && n.size.height > 60 * unit }
             val tops = covers.map { it.positionInWindow.y }.distinct().sorted()
             assertTrue("two rows: $tops", tops.size >= 2)

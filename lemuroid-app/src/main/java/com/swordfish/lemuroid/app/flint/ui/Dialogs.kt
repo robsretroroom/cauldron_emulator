@@ -182,9 +182,10 @@ private fun DialogCard(
     val nowhere = if (st.asksForConfirm(d)) remember { FocusRequester() } else null
     // the artwork window covers the bar on a low screen
     val overBar = d is Dlg.Covers && artworkLow()
-    if (!overBar) {
-        WindowHints(
+    WindowHints(
             when {
+                // it stands where the hints would be: the page's own don't show around it either
+                overBar -> emptyList()
                 // the pressed button is the answer, A and B too
                 d is Dlg.Capture || st.asksForConfirm(d) -> emptyList()
                 d is Dlg.Info -> listOf("A" to d.close)
@@ -197,8 +198,7 @@ private fun DialogCard(
                 d == Dlg.Work && LocalRunning.current?.stop == null -> ONLY_CLOSE
                 else -> SELECT_BACK
             },
-        )
-    }
+    )
     Box(Modifier.fillMaxSize()) {
         // the dimmed layer that closes the dialog is a box of its own, behind the card (never around it)
         FireScrim(f, Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { st.dialog = null })

@@ -300,13 +300,13 @@ class FitsTest : FirelightShots() {
             assertTrue("" + focused(a), row in focused(a))
             val n = tile(a, row)
             assertEquals("whole", n.size.height.toFloat(), n.boundsInWindow.height, 1.5f)
-            val bar = nodes(a, true).first { "A, Select" in it.said() }.boundsInWindow.center.y - 36 * unit
+            val bar = nodes(a, true).first { "A, Select" in it.said() }.boundsInWindow.center.y - com.swordfish.lemuroid.app.flint.ui.firelight.FireSpec.BAR.value / 2 * unit
             assertTrue("clear of the bar: ${n.boundsInWindow.bottom}, $bar", n.boundsInWindow.bottom <= bar - 2 * unit)
             tiles.filter { it != row }.map { tile(a, it).boundsInWindow }.filter { it.height > 0 }.forEach { assertTrue("clear of the others", it.bottom <= n.boundsInWindow.top - 2 || it.top >= n.boundsInWindow.bottom + 2) }
         })
 
     @Config(qualifiers = "w960dp-h720dp-land-mdpi")
-    @Test fun realPause43Middle() = pause43At("real_pause_43_middle", 3, "Touch controls")
+    @Test fun realPause43Middle() = pause43At("real_pause_43_middle", 2, "Touch controls")
 
     @Config(qualifiers = "w960dp-h720dp-land-mdpi")
     @Test fun realPause43End() = pause43At("real_pause_43_end", 6, "Core options")

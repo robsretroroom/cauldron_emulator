@@ -149,7 +149,9 @@ class WindowsTest : FirelightShots() {
                 frames(16)
                 val want =
                     when (w.name) {
-                        "the Start menu", "artwork", "artwork, the covers" -> page
+                        "the Start menu" -> page
+                        // it stands over the bar
+                        "artwork", "artwork, the covers" -> emptySet()
                         "a message", "what changed", "about" -> setOf("A, Close")
                         "a button to press" -> emptySet()
                         "the open game wasn't saved" -> setOf("A, Close")
