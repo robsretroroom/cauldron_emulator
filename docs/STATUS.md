@@ -6,7 +6,15 @@ Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
 ## List for the next version
 
-Empty.
+**0.3.0-rc33 with kit gamma** (`a0cf8f71c6be965228ed46d54a8151a32290cded`, 46 in the code), version code 39. Waits for Paul's "start". The order is `rounds/rc33.md` on `main` of `firelight_kit`: "For every app", "The menu on X", "The sign for running work", "See-through menus follows Match Hearth", "Cauldron"; mockups 29, 33, 36, 37, 38. What the code says about it:
+
+- **The menu on X** is `GameSheetHost` alone: library, search, Showcase and a game's page, by X, the "…" button or a held finger. Its `WindowHints` go, `FireMenuScrim` comes with "hint-X" and "key-X" from `TourTargets`, `room` ends at the number of `StartMenuHost`
+  (hints: 60; touch bar: its `HEIGHT` - 10 + 12). X closes it a moment later, as Start does, so the page doesn't open it again. "X Change core" opens a window to choose from, no menu: it keeps its own hints. A save's menu (`GameMenu.kt`) stays.
+- **The sign:** `StatusStrip` gives it to the kit's strip on every page held upright, never in the pause menu, the setup and after a crash. `HintBar` gives it to the bar, with `workRoom`. Out go `SignBesideTabs`, `HeaderPlaces`, `WorkEmber`, `tabs` of `Frame`, `fireWorkRoom` and `longest`.
+  In the strip it stays while its own window is open. The tour's bar has none. Still none beside the page of the first search, and none where a row on the page shows the same download.
+- **The kit's own pages** (`FireSettingsHome`, `FireSettingsPage`, `FireLicences`, `FireLicencePage`) draw their bar themselves and take no `work`: they get `bar = false` and Cauldron's `HintBar` below them, so the kit stays as it is.
+- **See-through menus:** `seeThrough` into `HearthRow` (0, 1, or none from an older Hearth), one function for the value that counts, `SetInHearthRow` in place of the switch. `cauldron_see_through` stays the own choice and stays in the backup; `Backup.kt` doesn't change. The pause menu never gets the value, so it stays solid.
+- **Tests:** a new class for the round, on a machine in `tools/firelight-parts.py`; the sign's tests for the header go back to what they were before rc32. The release step is used for real for the first time: look at it.
 
 ## Open faults
 
@@ -23,7 +31,7 @@ Nothing. Everything up to rc32 is closed by Paul, 2 January.
 
 ## Questions for Paul
 
-None.
+- rc33, a narrow screen held sideways or square, by touch: the sign is a pill at the bottom left, above the buttons. The settings, the licences and a game's page have no buttons there. Proposal: the same corner, 12 from the edges, over the end of the page, which can be scrolled a little further so nothing stays behind it.
 
 ## Decisions that stand neither in the guide nor in the code
 
