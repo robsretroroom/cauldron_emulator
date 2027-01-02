@@ -1,6 +1,6 @@
 # Status
 
-Up to date on 1 January 2027. How we work is in `CLAUDE.md`.
+Up to date on 2 January 2027. How we work is in `CLAUDE.md`.
 
 **Newest test version: 0.3.0-rc31** (version code 37, commit `b0ef6ebd`, kit alpha `283e6b6`), a pre-release. The guide chat has read its code for the backup and the keys. Before it: rc29 (`1f32d89f`, kit 43); there is no rc30. Last full version: 0.2.1 on `master`.
 
@@ -21,9 +21,9 @@ From Paul, 1 January, in the evening. Nothing of it goes into rc31. Point 1 also
 
 **4:3, on a real 960 x 720 screen** (Paul, 1 January, late). Not before his "start". All three are the same in rc29; the tests used 1024 x 768 until then.
 
-3. **The pause menu on 4:3** gets the layout of 3:2: the saves two by two at the left, "This game" in one column at the right that scrolls, with the same distances as there, not 4 (it replaces "rows 4 apart"). The next row shows in part at the lower edge.
+3. **The pause menu on a 4:3 handheld (960 x 720)** gets the layout of 3:2: the saves two by two at the left, "This game" in one column at the right that scrolls, with the same distances as there, not 4. The next row shows in part at the lower edge.
    The row with the focus is always whole, clear of the bar and of the rows beside it. Show Paul a picture with the focus on a row in the middle and one on the last row.
-   - To ask at the start: also on a larger 4:3 screen (1024 x 768), where all seven rows fit today without scrolling?
+   - Where all seven rows of "This game" fit without scrolling, as on 1024 x 768, the menu stays as it is, rows 4 apart. So the room there is decides, not the name of the screen's shape (Paul, 2 January).
 4. **The library on 4:3:** the "Continue" row is lower, so about a quarter of the next covers shows, as on a square screen. Its words stay whole.
 5. **The setup on 4:3:** the kit does that in its next version. Change nothing there.
 
